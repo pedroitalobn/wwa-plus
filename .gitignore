@@ -1,0 +1,17 @@
+# Dependências e builds
+node_modules/
+dist/
+.turbo/
+*.log
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Claude Code: versionar skills, nunca configurações locais/credenciais
+.claude/settings.local.json
+.claude/*.local.*
+
+# SO
+.DS_Store

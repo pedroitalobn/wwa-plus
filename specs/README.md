@@ -3,24 +3,25 @@
 O WWA+ é construído com [GitHub Spec Kit](https://github.github.com/spec-kit/). Cada feature tem uma pasta
 `specs/NNN-nome/` com:
 
-| Arquivo | Conteúdo | Comando Spec Kit |
+| Arquivo | Conteúdo | Skill no Claude Code |
 |---|---|---|
-| `spec.md` | O quê e por quê: histórias de usuário, critérios de aceite, fora de escopo. Sem tecnologia. | `/speckit.specify` |
-| `plan.md` | Como: arquitetura, modelo de dados, contratos, riscos, aderência à constitution | `/speckit.plan` |
-| `tasks.md` | Tarefas pequenas, ordenadas e testáveis | `/speckit.tasks` |
-| `contracts/` | Schemas de API/eventos | gerado no plan |
+| `spec.md` | O quê e por quê: histórias de usuário, critérios de aceite, fora de escopo. Sem tecnologia. | `/speckit-specify` (+ `/speckit-clarify` opcional) |
+| `plan.md` | Como: arquitetura, modelo de dados, contratos, riscos, aderência à constitution | `/speckit-plan` (+ `/speckit-checklist` opcional) |
+| `tasks.md` | Tarefas pequenas, ordenadas e testáveis | `/speckit-tasks` (+ `/speckit-analyze` antes de implementar) |
+| código | Execução das tarefas | `/speckit-implement`, depois `/speckit-converge` |
 
-Os princípios estão em [`.specify/memory/constitution.md`](../.specify/memory/constitution.md).
+Os princípios estão em [`.specify/memory/constitution.md`](../.specify/memory/constitution.md) (edite com `/speckit-constitution`).
 
-## Como ativar os comandos no Claude Code
+## Spec Kit instalado
 
-O instalador não foi executado automaticamente neste repo. Para instalar os comandos `/speckit.*`:
+Spec Kit `1.4.6` já está inicializado neste repo com integração Claude Code: skills em `.claude/skills/speckit-*`,
+templates em `.specify/templates/` e scripts em `.specify/scripts/bash/`. Para reinstalar ou atualizar:
 
 ```bash
-uvx --from git+https://github.com/github/spec-kit.git specify init --here --ai claude
+uvx --from git+https://github.com/github/spec-kit.git specify init --here --force --integration claude
 ```
 
-Ao perguntar sobre arquivos existentes, mantenha a `constitution.md` atual.
+(A flag antiga `--ai` foi renomeada para `--integration`.) A reinstalação não sobrescreve a `constitution.md`, mas confira o diff.
 
 ## Backlog de specs (ordem de construção)
 
