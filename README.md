@@ -1,0 +1,40 @@
+# WWA+
+
+**Agentes de IA plug-and-play para empresas.** Um SaaS da [wwa.today](https://wwa.today) que transforma
+o setup de agentes (modelo, conhecimento, canais, integrações, governança e infraestrutura) em algo
+que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
+
+> Pense num "OpenClaw empresarial": a mesma ideia de um agente que vive nos canais que você já usa e
+> ganha skills, só que multiusuário, governado, auditável, com packs prontos e rodando na nuvem,
+> no servidor da empresa ou no desktop.
+
+## Onde roda
+
+| Superfície | Para quem | Tecnologia |
+|---|---|---|
+| Web (`app.wwa.plus`) | Gestores, operadores, builders | React + Vite (SPA) |
+| Desktop (macOS / Windows / Linux, nas lojas) | Quem quer runtime local e acesso a arquivos/apps | Electron + mesma SPA + runtime local |
+| Mobile (iOS / Android) | Aprovações, inbox, chat com agentes, alertas | Expo (React Native) |
+| CLI (`wwa`) | Devs e times de implantação | TypeScript compilado em binário único |
+| Código (SDK + "agents as code") | Devs, GitOps, parceiros | `@wwa/sdk` (TS), SDK Python gerado via OpenAPI |
+| Self-hosted | Enterprise / dados sensíveis | Docker Compose e Helm |
+
+## Documentos de desenho
+
+1. [Visão de produto](docs/01-visao-produto.md): problema, público, proposta e posicionamento
+2. [Benchmark de mercado](docs/02-benchmark.md): concorrentes, lacunas e diferenciais
+3. [Features e roadmap](docs/03-features.md): MVP, v0.2, v1 e catálogo de fluxos prontos
+4. [Arquitetura](docs/04-arquitetura.md): stack, monorepo, runtime de agentes, multi-tenant e decisões (ADRs)
+5. [Referências open source](docs/05-referencias-open-source.md): o que aprendemos com Rakazo, Open Dot, OpenMausBot e Codync
+6. [Fundação da plataforma](docs/06-fundacao-plataforma.md): obrigatório no dia 1 (multi-tenant, funções e roles, créditos, API/sandbox, backoffice, white-label, agnóstico de LLM)
+7. [Camada de Contexto da Empresa](docs/07-contexto-empresarial.md): **o diferencial**, conexão com ERPs e bancos com o mínimo de fricção
+
+## Como construímos
+
+Spec-Driven Development com [GitHub Spec Kit](https://github.github.com/spec-kit/):
+[constitution](.specify/memory/constitution.md) → [backlog de specs](specs/README.md) → `spec.md` → `plan.md` → `tasks.md` → código.
+
+## Status
+
+Fase de desenho (nov/2026). Próximo passo: scaffold do monorepo e primeiro fluxo ponta a ponta
+(agente de atendimento no WhatsApp com base de conhecimento).

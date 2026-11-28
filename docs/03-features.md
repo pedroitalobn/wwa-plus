@@ -1,0 +1,181 @@
+# 03 · Features e roadmap
+
+## Conceitos do domínio
+
+| Conceito | O que é |
+|---|---|
+| **Enterprise** | Grupo empresarial: políticas corporativas e cobrança consolidada. Contém organizações. |
+| **Organização** | Uma empresa do grupo (CNPJ, marca, país): usuários, departamentos, times, funções, contexto da empresa. Contém workspaces. |
+| **Workspace** | Espaço de operação da organização (ex.: "Atendimento SP"): agentes, canais, inbox, conhecimento, orçamento. Ambientes live/test. |
+| **Usuário · Função · Role** | O usuário tem funções (cargo), cada função agrupa roles, cada role é um conjunto de permissões. |
+| **Contexto da empresa** | Perfil, modelo semântico dos dados (ERP/bancos), conhecimento, memória e eventos da organização. |
+| **Agente** | Persona + instruções + modelo + skills + conhecimento + guardrails. Versionado. |
+| **Skill** | Capacidade que o agente usa: ferramenta MCP, conector nativo, HTTP, código em sandbox. Tem permissões declaradas. |
+| **Fluxo** | Orquestração com gatilho, passos (agente, skill, condição, espera, aprovação humana, código) e saída. Execução durável. |
+| **Pack** | Bundle instalável: agentes + fluxos + skills + perguntas de setup + dashboards. É o "fluxo pronto". |
+| **Canal** | Por onde o agente fala: WhatsApp, webchat, e-mail, Telegram, Slack, Teams, voz, API. |
+| **Conhecimento** | Fontes indexadas (arquivos, sites, Drive, Notion, ERP) com sincronização. |
+| **Conversa / Execução** | Uma interação ou rodada de fluxo, com trace completo, custo e resultado. |
+| **Runtime** | Onde o agente executa: cloud WWA, dedicado, self-host ou local (desktop/CLI). |
+
+## Fundações e diferencial
+
+Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
+
+- **Fundação da plataforma** (multi-tenant Enterprise → Organização → Workspace, usuários/funções/roles, times e departamentos,
+  cobrança e créditos, API com sandbox, backoffice, white-label, personalização de agentes, agnóstico de LLM):
+  [06-fundacao-plataforma.md](06-fundacao-plataforma.md).
+- **Camada de Contexto da Empresa** (conexão com ERPs, bancos e dados internos com o mínimo de fricção, Modelo Canônico,
+  WWA Connector): [07-contexto-empresarial.md](07-contexto-empresarial.md). **É o principal diferencial do produto.**
+
+## Pilares de features
+
+### P1 · Onboarding plug-and-play
+- Wizard "Empresa em 15 minutos": URL do site → leitura automática → proposta de persona, FAQ e base de conhecimento.
+- Escolha de um Pack por objetivo ("quero atender", "quero vender", "quero cobrar"…).
+- Perguntas de setup do Pack (horário, tom de voz, tabela de preços, regras de transferência).
+- Conectar canal em 1 clique (WhatsApp Embedded Signup, widget com snippet, e-mail por encaminhamento).
+- **Sandbox de teste**: simular conversas e ver o trace antes de publicar.
+
+### P2 · Agent Studio
+- Editor de agente: persona, instruções, modelo (com fallback), temperatura, skills, conhecimento, guardrails.
+- Playground com trace por passo (raciocínio, chamadas de skill, custo, latência).
+- Versionamento, diff e rollback; ambientes **draft → staging → produção**.
+- "Melhorar com IA": o agente sugere ajustes de instrução a partir de conversas ruins.
+
+### P3 · Flow Builder (visual + código)
+- Canvas visual (nós: gatilho, agente, skill, condição, loop, espera, aprovação humana, código, sub-fluxo).
+- **Rotinas primeiro**: prompt agendado ou disparado por evento ("todo dia às 8h, resuma as cobranças vencidas"), sem canvas.
+- Gatilhos: mensagem em canal, webhook, agendamento (cron), evento de sistema (novo lead no CRM, NF emitida), manual.
+- Execução durável: fluxos que esperam dias (ex.: aguardar pagamento) sobrevivem a deploys e falhas.
+- Paridade total com código: todo fluxo visual exporta para `wwa.config.ts` / YAML e vice-versa.
+
+### P4 · Conhecimento (RAG)
+- Upload (PDF, DOCX, XLSX, CSV, imagens com OCR), URLs/sitemaps, Google Drive, Notion, SharePoint.
+- Sincronização incremental, busca híbrida (vetorial + texto), citações nas respostas.
+- Permissões por fonte (o agente de RH não lê o financeiro).
+- Detecção de lacunas: perguntas sem resposta viram sugestões de conteúdo.
+
+### P5 · Canais
+- **MVP:** WhatsApp Cloud API (oficial), webchat embutível, e-mail, Telegram, API/SDK.
+- **v0.2:** Instagram DM, Slack, Microsoft Teams, Google Chat.
+- **v1:** voz (telefonia/SIP e WebRTC), SMS/RCS, Meta Business Agent como canal/provider. O que é pedido numa ligação continua rodando depois, e a transcrição aparece na conversa.
+- Recursos de WhatsApp: templates, janela de 24h, opt-in, mídia, botões/listas, catálogo, pagamentos.
+
+### P6 · Skills e integrações
+- **MCP como padrão**: consumir qualquer servidor MCP e expor o WWA+ como servidor MCP.
+- Conectores nativos prioritários (Brasil-first): Google Workspace, Microsoft 365, HubSpot, RD Station, Pipedrive,
+  Omie, Bling, Conta Azul, TOTVS (v1), Asaas/PIX, Mercado Pago, Stripe, NF-e, consulta CNPJ/CEP, Calendly/Google Calendar.
+- Skill HTTP genérica (OpenAPI import) e skill de código (TypeScript/Python em sandbox).
+- **Skill Registry verificado**: skills assinadas, permissões declaradas (rede, dados, ações), revisão antes de publicar.
+- Credenciais em cofre por workspace, OAuth gerenciado. **O modelo nunca vê o segredo**: o runtime injeta credenciais
+  na chamada ou digita direto no navegador.
+- Long tail de apps via provedores agregadores (Composio, Pipedream), atrás de adaptadores; conectores nativos para sistemas brasileiros.
+
+### P7 · Inbox e humano no comando
+- Inbox omnichannel: ver todas as conversas, filtrar, assumir (takeover), devolver ao agente.
+- Regras de handoff: intenção, sentimento, valor do cliente, palavra-chave, falha do agente.
+- **Aprovações (human-in-the-loop)**: ações sensíveis (desconto, reembolso, enviar proposta, pagar boleto) pedem aprovação
+  com push no mobile/desktop, aprovar/editar/rejeitar em 1 toque.
+- Notas internas, etiquetas, atribuição a filas/times.
+- **Políticas de ação em linguagem natural** (inspirado no Open Dot): o cliente escreve regras como
+  "pergunte antes de dar desconto acima de 10%" ou "nunca envie boleto sem confirmar o CPF"; um modelo pequeno
+  revisa cada ação arriscada contra as regras e decide entre executar, pedir aprovação ou bloquear.
+- Padrão dos packs: **leitura livre, escrita com permissão** (enviar, postar, pagar e alterar pedem aprovação até o cliente liberar).
+
+### P8 · Observabilidade, qualidade e ROI
+- Trace completo de cada execução (OpenTelemetry), replay.
+- Dashboard por agente: volume, taxa de resolução, handoff, CSAT, tempo de resposta, custo, **horas economizadas e receita influenciada**.
+- Evals: conjuntos de teste por agente, rodar antes de publicar nova versão (regressão).
+- Avaliação automática de conversas (LLM-as-judge) + revisão humana por amostragem.
+- Alertas: queda de qualidade, pico de custo, canal desconectado.
+
+### P9 · Governança e segurança
+- RBAC (owner, admin, builder, operador, viewer) e permissões por agente.
+- Auditoria de tudo (quem mudou o quê, quais dados o agente acessou).
+- Guardrails: redação de PII, tópicos proibidos, detecção de prompt injection, limites de ação.
+- Limites de gasto por workspace/agente, BYOK, escolha de região (BR/EUA/UE).
+- LGPD: retenção configurável, exportação/exclusão por titular, DPA.
+- **v1:** SSO (SAML/OIDC), SCIM, IP allowlist, chaves gerenciadas pelo cliente, SOC 2.
+
+### P10 · Multi-superfície
+- **Web:** tudo.
+- **Mobile:** inbox, aprovações, chat com os agentes ("pergunte ao agente financeiro"), dashboards, push.
+- **Desktop:** tudo da web + **runtime local** (agente com acesso a arquivos, apps e rede interna, controlado pelo usuário),
+  modo offline com modelos locais (Ollama/llama.cpp), bandeja do sistema e atalhos globais.
+  **Browser persistente com takeover**: o agente opera sistemas legados sem API (portais de prefeitura, bancos, ERPs antigos);
+  em login/captcha o humano assume e devolve.
+- **CLI:** `wwa init`, `wwa dev` (roda o agente localmente com hot reload), `wwa test` (evals), `wwa deploy`, `wwa logs`, `wwa packs install`.
+- **SDK:** criar e chamar agentes, embutir chat, receber webhooks.
+
+### P11 · Marketplace de Packs
+- Packs oficiais WWA, de parceiros e da comunidade, com instalação em 1 clique.
+- Packs parametrizáveis (perguntas de setup) e atualizáveis (semver, changelog, migração).
+- Monetização para parceiros (revenue share), selo de verificação.
+
+### P12 · Multi-workspace para agências/parceiros
+- Um implantador gerencia vários clientes, clona packs customizados entre workspaces, faturamento consolidado ou white-label (v1).
+
+## Catálogo inicial de Packs (fluxos prontos)
+
+| # | Pack | Área | Canais | Integrações-chave | Fase |
+|---|---|---|---|---|---|
+| 1 | **Atendente 24/7** (FAQ + base de conhecimento + handoff) | Atendimento | WhatsApp, webchat, e-mail | Base de conhecimento, inbox | MVP |
+| 2 | **SDR / Qualificação de leads** (BANT, agenda reunião, registra no CRM) | Vendas | WhatsApp, webchat, Instagram | HubSpot, RD Station, Pipedrive, Google Calendar | MVP |
+| 3 | **Agendamento** (marca, confirma, lembra, remarca) | Serviços / saúde / beleza | WhatsApp | Google Calendar, agendas setoriais | MVP |
+| 4 | **Cobrança amigável** (lembretes, 2ª via, PIX, negociação com aprovação) | Financeiro | WhatsApp, e-mail | Asaas, Mercado Pago, Omie, Bling | v0.2 |
+| 5 | **Pós-venda e NPS** (pesquisa, reativação, avaliação) | CX / Marketing | WhatsApp, e-mail | CRM, Google Reviews | v0.2 |
+| 6 | **Helpdesk interno** (TI e RH: dúvidas, políticas, abertura de chamados) | Operações / RH | Slack, Teams, WhatsApp | Notion, Drive, Jira/Glpi | v0.2 |
+| 7 | **Triagem de currículos e recrutamento** | RH | E-mail, WhatsApp | Gupy, LinkedIn (via export), Drive | v0.2 |
+| 8 | **Contas a pagar / documentos fiscais** (lê NF/boleto do e-mail, lança no ERP, pede aprovação) | Financeiro | E-mail, desktop | NF-e, Omie, Conta Azul | v1 |
+| 9 | **Vendedor de catálogo / e-commerce** (recomenda, monta carrinho, link de pagamento) | Varejo | WhatsApp, Instagram | Shopify, Nuvemshop, VTEX, PIX | v1 |
+| 10 | **Analista de dados conversacional** ("quanto vendemos ontem?") | Gestão | Mobile, Slack, WhatsApp | ERP, planilhas, BI | v1 |
+| 11 | **Copiloto jurídico/contratos** (revisão contra playbook) | Jurídico | Desktop, web | Drive, DocuSign/Clicksign | v1 |
+| 12 | **Conteúdo e social** (calendário, posts, respostas a comentários) | Marketing | Web, Slack | Meta, LinkedIn, ferramentas de social | v1 |
+
+> A WWA trabalha com um modelo de "time de agentes por área de negócio". O catálogo deve crescer
+> até cobrir todas essas áreas, mantendo a mesma estrutura de Pack.
+
+## Roadmap
+
+### MVP (v0.1): "primeiro agente no ar em 15 minutos"
+Objetivo: 10 clientes WWA rodando em produção na plataforma.
+- **Todas as fundações F1–F9** em versão enxuta (ver tabela em [06](06-fundacao-plataforma.md#impacto-no-roadmap)): Enterprise/organizações/workspaces,
+  usuários com funções e roles customizados, times e departamentos, planos com créditos e cobrança, API + sandbox, backoffice, white-label,
+  personalização de agentes, model gateway agnóstico
+- **Contexto da empresa v1**: perfil (site + CNPJ), planilhas, conectores nuvem (Omie, Bling, HubSpot, RD Station, Google), Modelo Canônico v1
+- Wizard de onboarding + 3 Packs (Atendente, SDR, Agendamento)
+- Agent Studio (sem canvas visual completo, fluxos dos packs parametrizados)
+- Conhecimento: upload, URL/sitemap, Google Drive
+- Canais: WhatsApp Cloud API, webchat, e-mail, Telegram
+- Skills: HTTP/OpenAPI, Google Calendar, HubSpot, RD Station, consumo de MCP
+- Inbox com takeover + aprovações simples
+- Traces, dashboard básico, custo por conversa
+- Região BR
+- Superfícies: **web + CLI (`init/dev/deploy`) + SDK TS**
+
+### v0.2: "operar e escalar"
+- **WWA Connector** (bancos on-prem sem abrir firewall), auto-descoberta, Context Packs Protheus e Sankhya
+- Flow Builder visual completo, gatilhos por evento/cron, execução durável com esperas longas
+- **App mobile** (inbox, aprovações, push, chat com agentes)
+- Packs 4–7, marketplace (apenas oficiais), Instagram, Slack, Teams
+- Evals e regressão antes de publicar, avaliação automática de conversas
+- Multi-workspace para parceiros
+- Conectores: Omie, Bling, Asaas, Pipedrive, Notion
+
+### v1.0: "enterprise e qualquer lugar"
+- **App desktop** (macOS/Windows/Linux nas lojas) com runtime local e modelos locais
+- **Self-host** (Docker Compose / Helm) e nuvem dedicada
+- SSO/SCIM, auditoria avançada, chaves do cliente, residência de dados
+- Voz, Meta Business Agent, Packs 8–12, marketplace aberto a parceiros, white-label
+- SDK Python, servidor MCP do WWA+, compatibilidade com skills do formato OpenClaw (verificadas)
+
+## Métricas de sucesso
+
+| Métrica | Meta inicial |
+|---|---|
+| Tempo até o primeiro agente publicado | < 15 min (mediana) |
+| % de workspaces com agente em produção em 7 dias | > 60% |
+| Taxa de resolução sem humano (Pack Atendente) | > 60% |
+| Custo de modelo / receita | < 25% |
+| Churn mensal logo | < 3% |

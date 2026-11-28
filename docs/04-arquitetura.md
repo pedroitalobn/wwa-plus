@@ -1,0 +1,330 @@
+# 04 · Arquitetura
+
+## Requisitos que mandam na arquitetura
+
+1. **Seis superfícies**: web, desktop (macOS/Windows/Linux nas lojas), iOS, Android, CLI e código (SDK/self-host).
+2. **Mesma definição de agente em qualquer runtime**: cloud multi-tenant, dedicado, self-host e local (desktop/CLI).
+3. **Execuções longas e confiáveis**: fluxos que esperam horas ou dias (pagamento, aprovação) sem perder estado.
+4. **Multi-tenant hierárquico e seguro**: Enterprise → Organizações → Workspaces, com isolamento de dados, credenciais e execução de código
+   (detalhes em [06-fundacao-plataforma.md](06-fundacao-plataforma.md)).
+7. **Contexto da empresa**: conectar ERPs, bancos e dados internos com o mínimo de fricção, inclusive on-premise sem abrir firewall
+   (detalhes em [07-contexto-empresarial.md](07-contexto-empresarial.md)).
+5. **Agnóstico de modelo e de canal.**
+6. **Time pequeno, entrega rápida**: o mínimo de linguagens e de peças para operar.
+
+## Decisão de linguagem
+
+### Recomendação: **TypeScript de ponta a ponta**, com Python só como worker especializado.
+
+| Camada | Linguagem | Por quê |
+|---|---|---|
+| Web, desktop (UI), mobile, CLI, SDK | **TypeScript** | Única linguagem que cobre todas as superfícies com o mesmo código e os mesmos tipos |
+| API e runtime de agentes | **TypeScript (Node.js LTS)** | SDKs de agente de primeira linha (Claude Agent SDK, OpenAI Agents SDK, Vercel AI SDK, MCP SDK) e tipos compartilhados com o front: um contrato só, sem drift |
+| Workers de documento/RAG/ML | **Python** (opcional) | Parsing de PDF/OCR, embeddings locais, evals, onde o ecossistema Python é melhor |
+| Shell desktop nativo | **TypeScript** (Electron) | Mesma linguagem; o runtime local roda no processo principal |
+
+**Alternativas consideradas:**
+- *Go no backend*: melhor performance bruta e binários pequenos, mas duplica tipos e contratos e tem
+  SDKs de agentes menos maduros. O gargalo de um agente é a latência do modelo, não a CPU. Rejeitado para o MVP;
+  dá para reavaliar para componentes específicos (ex.: gateway de canais) se a escala pedir.
+- *Python no backend inteiro*: ótimo ecossistema de IA, mas obriga duas linguagens (front TS + back Python),
+  e a CLI e o runtime local ficam mais pesados de distribuir. Rejeitado como linguagem principal.
+- *Flutter / Kotlin Multiplatform para os apps*: não compartilham código com a web React. Rejeitado.
+
+## Decisão de frontend por superfície
+
+| Superfície | Escolha | Motivo | Alternativa descartada |
+|---|---|---|---|
+| **Web app** | React 19 + Vite + TanStack Router/Query (SPA) | A mesma SPA roda dentro do desktop sem servidor; build estático simples | Next.js: SSR é desnecessário num painel autenticado e complica o empacotamento no desktop |
+| **Site/marketing/docs** | Astro (ou Next.js) separado | SEO e conteúdo, ciclo de deploy separado do app | |
+| **Desktop** | **Electron** hospedando a mesma SPA + runtime local em Node no processo principal | O runtime de agentes é TypeScript/Node: no Electron ele roda nativo, sem sidecar; controle de browser (Playwright/CDP) e sistema de arquivos sem atrito; é a escolha das duas referências estudadas (Rakazo e Open Dot); publica em Mac App Store, Microsoft Store e Linux; auto-update com electron-updater | Tauri 2: binário bem menor, mas exigiria empacotar o Node como sidecar, o que complica a sandbox da Mac App Store e o controle de browser. Reavaliar se o tamanho do app virar problema |
+| **Mobile** | **Expo (React Native)** | UX nativa, push, biometria, OTA updates, EAS Build para lojas; reaproveita lógica TS | Tauri mobile: ainda mais novo que o desktop, com menos plugins; WebView piora a UX de inbox/push |
+| **Design system** | Tailwind + shadcn/ui (web/desktop), NativeWind (mobile), tokens compartilhados | Mesmo visual e mesmos tokens em todas as superfícies | |
+| **Flow builder** | React Flow (xyflow) | Padrão de mercado para canvas de nós | |
+
+> O mobile não precisa replicar o Studio. Ele é o app do **operador e do gestor**: inbox, aprovações,
+> chat com agentes, alertas e dashboards. O desktop replica a web inteira e soma o runtime local.
+
+## Visão geral
+
+```
+                ┌──────────────────────────── Clientes ────────────────────────────┐
+                │  Web SPA   Desktop (Electron) Mobile (Expo)  CLI `wwa`   SDK/MCP  │
+                └─────┬──────────┬─────────────────┬────────────┬──────────┬───────┘
+                      │          │ runtime local   │            │          │
+                      │          ▼ (in-process)    │            │          │
+                      │   ┌──────────────┐         │            │          │
+                      │   │ Agent Runtime│◄── sync de definições/segredos ─┤
+                      │   │   (local)    │         │            │          │
+                      │   └──────────────┘         │            │          │
+                      ▼                            ▼            ▼          ▼
+          ┌──────────────────────────────── API Gateway (Hono) ─────────────────────────┐
+          │ auth · tenant resolution · rate limit · OpenAPI · webhooks de canais         │
+          └──┬─────────────┬───────────────┬─────────────────┬───────────────┬──────────┘
+             │             │               │                 │               │
+     ┌───────▼──────┐ ┌────▼───────┐ ┌─────▼────────┐ ┌──────▼──────┐ ┌──────▼────────┐
+     │ Control plane│ │ Channel    │ │ Run executor │ │ Knowledge   │ │ Billing &     │
+     │ workspaces,  │ │ gateway    │ │ (runs)       │ │ ingest + RAG│ │ metering      │
+     │ agentes,     │ │ WhatsApp,  │ │ fluxos       │ │ (TS + Python│ │ créditos,     │
+     │ packs, RBAC  │ │ email, ... │ │ (Postgres)   │ │  workers)   │ │ planos        │
+     └───────┬──────┘ └────┬───────┘ └─────┬────────┘ └──────┬──────┘ └──────┬────────┘
+             │             │               ▼                 │               │
+             │             │       ┌──────────────┐          │               │
+             │             └──────►│ Agent Runtime│◄─────────┘               │
+             │                     │ (cloud)      │                          │
+             │                     │ loop, skills,│──► Model Gateway ──► Anthropic / OpenAI /
+             │                     │ guardrails   │    (roteamento,       Google / locais
+             │                     └──────┬───────┘     fallback, custo)  (vLLM, Ollama)
+             │                            ▼
+             │                     Sandbox de código (Firecracker/gVisor/E2B) · MCP servers
+             ▼
+   Postgres (+pgvector, RLS, runs) · S3 · Vault/KMS · [depois: Valkey, ClickHouse]
+   OpenTelemetry → Langfuse (traces LLM) + Grafana/Loki/Tempo
+```
+
+## Componentes
+
+### 1. API Gateway e Control Plane
+- **Hono** sobre Node.js: leve, roda em Node, Bun e edge; contratos com **Zod** e **OpenAPI** gerado automaticamente
+  (base para SDKs em TS e Python e para a CLI).
+- Camada de RPC tipado para os próprios clientes (**oRPC** ou **tRPC**) com o mesmo schema Zod.
+- Responsável por workspaces, membros, RBAC, agentes, versões, packs, credenciais, auditoria.
+
+### 2. Agent Runtime (o coração)
+- Pacote `@wwa/runtime`, **isomórfico**: o mesmo código roda na cloud, no self-host, dentro do Electron e na CLI (`wwa dev`).
+- Base candidata para o loop: `pi-agent-core`/`pi-ai` (usada pelo Rakazo) ou loop próprio sobre Vercel AI SDK. Decidir na spec 004 com um spike comparativo.
+- Loop de agente próprio e fino sobre uma abstração de modelos (Vercel AI SDK core ou adaptador próprio), com suporte a:
+  tool calling, streaming, memória (curta = conversa; longa = fatos do contato no Postgres), sub-agentes, MCP client.
+- **Não acoplar** a um framework de agentes de um fornecedor (lição AgentKit). Usar os SDKs dos fornecedores como
+  *providers* plugáveis, inclusive Claude Managed Agents / Vertex Agent Engine como runtimes remotos opcionais.
+- **Guardrails** como middleware: PII, injection, tópicos proibidos, limite de ações, aprovação humana.
+- **Skills**: manifesto declarando permissões (`network`, `data`, `actions`), executadas via MCP, conector nativo ou sandbox.
+
+### 2b. Adaptadores de fornecedor
+- Toda integração com terceiros (modelos, canais, sandboxes, integrações, billing, storage, voz, segredos) implementa
+  um contrato neutro e vive em `packages/adapters/src/providers/<família>/<id>/`.
+- Fora dos adaptadores, o id do provedor é uma string opaca: nada de `if (provider === "x")`. Capacidades são declaradas
+  num *descriptor* que o servidor envia à UI (labels, campos de configuração, defaults).
+- Lint de fronteiras de import garante a regra; cada família tem testes de conformidade offline e determinísticos.
+- Provedores raramente usados são carregados via `import()` dinâmico só quando configurados.
+
+### 3. Execução durável: **Run executor no Postgres**
+- Cada execução (turno de agente, passo de fluxo, rotina) é uma linha no Postgres. O processo que a torna
+  "devida" (mensagem recebida, webhook, timer) a inicia na hora; um **lease atômico com fencing** garante que ela
+  roda uma única vez, com heartbeats enquanto executa.
+- Workers varrem execuções órfãs (processo morreu, lease expirou) a cada poucos segundos e as retomam.
+  Em deploy, o processo que sai drena o turno atual e devolve as execuções. Padrão comprovado no Rakazo.
+- Esperas longas (aguardar pagamento, aprovação) são execuções com `wake_at` futuro, sem ninguém bloqueado.
+- **Vantagem:** self-host precisa só de Postgres (sem Temporal, Kafka ou Redis obrigatórios).
+- Tudo atrás da interface `RunExecutor`: se o Flow Builder exigir orquestração complexa (sagas, fan-out grande),
+  plugar **Temporal** como implementação alternativa sem mudar os contratos.
+- O Flow Builder compila o grafo visual para uma definição JSON interpretada pelo executor, então criar fluxo não exige deploy.
+
+### 4. Channel Gateway
+- Adaptadores por canal normalizando para um modelo único de `Message` / `Conversation` / `Contact`.
+- Webhooks entram, vão para a fila, são deduplicados (idempotência por `message_id`) e disparam o fluxo.
+- WhatsApp: Cloud API oficial + Embedded Signup + gestão de templates; respeito à janela de 24h no próprio gateway.
+
+### 5. Knowledge
+- Ingestão assíncrona: extração (Python worker: unstructured/docling/OCR) → chunking → embeddings → **pgvector** + índice de texto (busca híbrida).
+- Conectores de sincronização incremental (Drive, Notion, SharePoint, sites).
+- ACL por fonte, herdada na busca.
+- Escala futura: mover vetores para um serviço dedicado (Qdrant/Turbopuffer) atrás da interface `VectorStore`.
+
+### 5b. Context Service e WWA Connector
+- **Context Service**: modelo semântico por organização (entidades canônicas, métricas, glossário, regras), planejador de consultas
+  (entidade → SQL do dialeto ou chamada de API), políticas de mascaramento e filtro por linha, eventos (CDC/polling) e geração de skills tipadas.
+- **WWA Connector**: binário instalado na rede do cliente, com túnel **só de saída**, drivers de banco locais, cofre local de credenciais,
+  execução local das consultas e cache DuckDB. O app desktop pode atuar como Connector.
+- **Context Packs**: mapeamentos versionados de cada ERP para o Modelo Canônico de Negócios.
+- Desenho completo em [07-contexto-empresarial.md](07-contexto-empresarial.md).
+
+### 6. Model Gateway (agnóstico de LLM)
+- Adaptadores para **qualquer** origem de modelo: provedores diretos (Anthropic, OpenAI, Google, Mistral, Cohere, xAI, DeepSeek, Groq…),
+  nuvens (Azure OpenAI/Foundry, AWS Bedrock, Vertex AI), gateways (OpenRouter, LiteLLM, Portkey, Vercel AI Gateway, Cloudflare AI Gateway),
+  self-hosted (Ollama, vLLM, llama.cpp, TGI, NIM) e **qualquer endpoint compatível com OpenAI ou Anthropic**.
+- Todas as modalidades: chat, visão, raciocínio, tools, saída estruturada, embeddings, rerank, STT, TTS, voz em tempo real, imagem.
+- **Catálogo de modelos** com capacidades e preços (mantido no backoffice); o runtime escolhe e degrada por capacidade.
+- **Runtimes de agente externos** como drivers: agentes via **ACP** (Claude Code, Codex, Gemini CLI…) e runtimes gerenciados remotos.
+- Roteamento por agente (modelo primário + fallback), por política (custo/latência/qualidade) e por tarefa; cache de prompt; BYOK por organização ou parceiro;
+  restrição de modelos e regiões herdada da Enterprise.
+- **Metering** de tokens e custo por execução → eventos de uso → billing.
+- Modelos locais (Ollama/llama.cpp/vLLM) para desktop offline e self-host air-gapped.
+
+### 7. Billing e metering
+- Eventos de uso idempotentes (execução, mensagem, token) → ClickHouse/Postgres → agregação → provedor de billing.
+- Provedor: **Stripe** (internacional) + gateway brasileiro com PIX/boleto (ex.: Asaas, Iugu ou Pagar.me) para clientes BR.
+- Créditos pré-pagos + planos; corte suave ao estourar limite.
+
+### 8. Observabilidade
+- **OpenTelemetry** em tudo; traces de LLM no **Langfuse** (self-hostable); métricas e logs no Grafana/Loki/Tempo.
+- Cada execução tem `trace_id` exposto no Studio (replay, custo, latência por passo).
+
+## Multi-tenancy
+
+Hierarquia: **Parceiro → Enterprise → Organização → Workspace → ambiente (live/test)**; pessoas em Departamentos → Times dentro da organização.
+Usuário → Funções → Roles → Permissões, com escopo e herança. O plano sempre pertence a um usuário titular.
+
+| Modo | Isolamento | Para quem |
+|---|---|---|
+| **Cloud compartilhada** | Schema compartilhado com `organization_id` + `workspace_id` + `environment` nas tabelas + **Postgres RLS** como rede de segurança (`FORCE ROW LEVEL SECURITY`, app conecta com role não-superuser) | PME, mid-market |
+| **Cloud dedicada** | Banco e workers dedicados, mesma base de código | Clientes grandes, compliance |
+| **Self-host** | Tudo no cliente (Helm/Compose), licença offline | Bancos, saúde, governo |
+| **Local** | Runtime no desktop/CLI, dados locais; sincroniza definições e, se permitido, traces | Usuários avançados, offline |
+
+Regras:
+- Filtro por tenant na aplicação **e** RLS no banco (defesa em profundidade). Migrations rodam com role separada.
+- Credenciais de integrações com **envelope encryption** por organização (KMS/Vault); credenciais de bancos on-prem ficam no Connector.
+- Código de usuário e skills de terceiros **sempre em sandbox** (microVM), sem acesso à rede interna.
+- Região de dados por organização (BR por padrão, `sa-east-1` ou equivalente), com política herdada da Enterprise.
+
+## "Agents as code"
+
+Toda configuração feita na UI é serializável e versionável. Exemplo:
+
+```ts
+// wwa.config.ts
+import { defineAgent, defineFlow, pack } from "@wwa/sdk";
+
+export const atendente = defineAgent({
+  name: "Atendente Loja X",
+  model: { primary: "anthropic:claude-sonnet", fallback: "openai:gpt" },
+  instructions: "./prompts/atendente.md",
+  knowledge: ["kb:site", "kb:politicas"],
+  skills: ["calendar.book", "hubspot.upsertContact"],
+  guardrails: { pii: "redact", handoff: { onSentiment: "negative" } },
+});
+
+export default pack("atendente-24-7", {
+  agents: [atendente],
+  flows: [
+    defineFlow({
+      trigger: { channel: "whatsapp" },
+      steps: [{ agent: atendente }, { approval: { when: "discount > 10%" } }],
+    }),
+  ],
+});
+```
+
+- `wwa dev` roda localmente com o runtime isomórfico; `wwa test` roda os evals; `wwa deploy --env prod` publica.
+- A UI e o código editam a **mesma** definição (JSON canônico validado por Zod), o que permite GitOps.
+
+## Monorepo
+
+**pnpm workspaces + Turborepo.**
+
+```
+wwa-plus/
+├── apps/
+│   ├── web/          # SPA React (Vite): app do cliente
+│   ├── admin/        # backoffice da plataforma (staff WWA e parceiros)
+│   ├── desktop/      # Electron: hospeda a SPA + runtime local
+│   ├── mobile/       # Expo
+│   ├── cli/          # `wwa` (compilado com bun build --compile → binários por OS)
+│   ├── api/          # Hono: gateway + control plane
+│   ├── worker/       # executor de execuções, canais, ingestão, recuperação
+│   ├── connector/    # WWA Connector (on-prem, túnel só de saída)
+│   ├── ingest-py/    # worker Python de documentos (opcional)
+│   └── site/         # marketing + docs
+├── packages/
+│   ├── core/         # domínio, schemas Zod, tipos (fonte única da verdade)
+│   ├── runtime/      # agent runtime isomórfico
+│   ├── sdk/          # @wwa/sdk (público)
+│   ├── api-client/   # cliente tipado para web/mobile/desktop/cli
+│   ├── contracts/    # contratos oRPC/Zod compartilhados por todas as superfícies
+│   ├── adapters/     # contratos de provedor + providers/<família>/<id>/
+│   ├── db/           # ORM, migrations, políticas RLS
+│   ├── packs/        # packs oficiais
+│   ├── context/      # modelo canônico, modelo semântico, compilador de consultas
+│   ├── context-packs/# mapeamentos de ERPs (Protheus, Sankhya, Omie, Bling...)
+│   ├── authz/        # usuários, funções, roles, permissões, escopos
+│   ├── billing/      # planos, contas de cobrança, ledger de créditos, tarifas
+│   ├── ui/           # design system web
+│   ├── ui-native/    # design system mobile
+│   └── config/       # tsconfig, eslint, tailwind presets
+├── specs/            # especificações (Spec-Driven Development)
+├── infra/            # Docker Compose, Helm, Terraform
+└── docs/
+```
+
+## Distribuição
+
+| Superfície | Como chega ao usuário |
+|---|---|
+| Web | CDN (Cloudflare) |
+| Desktop | Mac App Store + DMG notarizado; Microsoft Store + MSI/winget; Linux AppImage/deb/rpm/Snap; electron-updater fora das lojas |
+| Mobile | App Store / Google Play via EAS Build; OTA updates para JS |
+| CLI | `npm i -g @wwa/cli`, Homebrew, winget/Scoop, binários no GitHub Releases |
+| SDK | npm (`@wwa/sdk`), PyPI (`wwa`) |
+| Self-host | Imagens OCI + Helm chart + Docker Compose |
+
+## Infra inicial (cloud)
+
+- Containers em Kubernetes gerenciado (ou Railway/Render/Fly.io no MVP para velocidade; migrar quando precisar).
+- Postgres gerenciado (com pgvector), S3; Valkey e ClickHouse entram quando a escala pedir.
+- IaC com Terraform; CI/CD no GitHub Actions; ambientes `dev`, `staging`, `prod`.
+
+## Stack resumida
+
+| Área | Escolha |
+|---|---|
+| Linguagem | TypeScript (Python em workers específicos) |
+| Monorepo | pnpm + Turborepo |
+| API | Hono + Zod + OpenAPI + oRPC/tRPC |
+| Banco | PostgreSQL 17 + pgvector + RLS, Drizzle ou Prisma (decidir na spec 001) |
+| Execução durável | Lease + fencing no Postgres (estilo Rakazo); Temporal se fluxos complexos exigirem |
+| Cache/pubsub | Valkey (Redis) |
+| Auth | Better Auth (organizações, OAuth, passkeys); SSO/SCIM via WorkOS ou plugin na v1 |
+| IA | Abstração própria sobre Vercel AI SDK + MCP SDK; providers Anthropic/OpenAI/Google/locais |
+| Sandbox | E2B / Firecracker / gVisor |
+| Observabilidade | OpenTelemetry, Langfuse, Grafana |
+| Web | React 19, Vite, TanStack, Tailwind, shadcn/ui, React Flow |
+| Desktop | Electron (+ electron-updater) |
+| Mobile | Expo (React Native), NativeWind |
+| CLI | TypeScript + Bun compile |
+| Billing | Stripe + gateway BR (PIX/boleto) |
+| Testes | Vitest, Playwright, evals próprios |
+
+## Registro de decisões (ADRs)
+
+| # | Decisão | Status |
+|---|---|---|
+| 001 | TypeScript como linguagem principal em todas as superfícies e backend | Proposta |
+| 002 | Monorepo pnpm + Turborepo | Proposta |
+| 003 | Web como SPA (Vite), não Next.js; site separado | Proposta |
+| 004 | Desktop com Electron hospedando a SPA e o runtime local; Tauri como alternativa (revisado após estudo do Rakazo/Open Dot) | Proposta |
+| 005 | Mobile com Expo, focado em operador/gestor | Proposta |
+| 006 | Runtime de agentes próprio e isomórfico; SDKs de fornecedores como providers | Proposta |
+| 007 | Execução durável no próprio Postgres (lease, fencing, heartbeat, recuperação) atrás da interface `RunExecutor`; Temporal só se fluxos complexos exigirem (revisado) | Proposta |
+| 011 | Código de fornecedor só em `packages/adapters/src/providers/<família>/<id>/`, com testes de conformidade offline | Proposta |
+| 012 | Integrações long-tail via provedores agregadores (Composio, Pipedream) + conectores nativos para sistemas BR | Proposta |
+| 013 | Agnóstico de agente: runtime próprio + runtimes externos via ACP e runtimes gerenciados como drivers | Proposta |
+| 014 | Open-core: entitlements por plano na cloud e chave de licença no self-host; pasta `enterprise/` source-available (modelo OpenMausBot) | Proposta, decisão de negócio |
+| 015 | Hierarquia Enterprise → Organização → Workspace; Usuário → Funções → Roles → Permissões; plano pertence a um usuário titular | Proposta |
+| 016 | Camada de Contexto: Modelo Canônico + modelo semântico + WWA Connector com túnel só de saída; escrita só via API do sistema | Proposta |
+| 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
+| 009 | MCP como padrão de skills e integrações | Proposta |
+| 010 | Spec-Driven Development (GitHub Spec Kit) como processo de construção | Proposta |
+
+## Processo de construção: Spec-Driven Development
+
+O WWA+ será construído com **Spec-Driven Development** usando o [GitHub Spec Kit](https://github.github.com/spec-kit/),
+que funciona com Claude Code. Cada feature passa por:
+
+1. **Constitution** (uma vez): princípios que toda spec e todo código devem respeitar. Ver `.specify/memory/constitution.md`.
+2. **Specify**: o *o quê* e o *porquê* (histórias, critérios de aceite), sem tecnologia.
+3. **Plan**: o *como* (arquitetura, contratos, modelo de dados), seguindo este documento.
+4. **Tasks**: quebra em tarefas pequenas e testáveis.
+5. **Implement**: execução das tarefas, com testes.
+6. **Analyze**: checagem de consistência entre spec, plano, tarefas e constitution.
+
+As specs ficam em `specs/NNN-nome-da-feature/` (`spec.md`, `plan.md`, `tasks.md`, contratos).
+Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md).
+
+## Referências
+
+- Repositórios open source estudados: [docs/05-referencias-open-source.md](05-referencias-open-source.md)
+
+- Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)
+- Tauri vs Expo: [Tauri v2: one codebase for all?](https://medium.com/andamp/tauri-v2-one-codebase-4-all-909a07e9c827), [Tauri 2 em 2026](https://blog.codercops.com/blog/tauri-2-desktop-mobile-apps-rust-web-2026), [Comparativo de frameworks mobile 2026](https://dev.to/_6638a39c349d7e9c85ee20/best-mobile-frameworks-2026-react-native-vs-flutter-vs-swiftui-vs-expo-vs-tauri-mobile-3mbo), [Expo + Tauri (Netguru)](https://netguru.com/blog/react-native-expo-tauri)
+- Spec-Driven Development: [GitHub Spec Kit](https://github.github.com/spec-kit/), [Microsoft: Spec Kit](https://developer.microsoft.com/blog/spec-driven-development-spec-kit), [Microsoft Learn: Spec Kit](https://learn.microsoft.com/en-us/training/modules/spec-driven-development-github-spec-kit-enterprise-developers/3-examine-github-spec-kit)

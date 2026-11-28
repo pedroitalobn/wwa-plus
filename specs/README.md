@@ -1,0 +1,69 @@
+# Specs (Spec-Driven Development)
+
+O WWA+ é construído com [GitHub Spec Kit](https://github.github.com/spec-kit/). Cada feature tem uma pasta
+`specs/NNN-nome/` com:
+
+| Arquivo | Conteúdo | Comando Spec Kit |
+|---|---|---|
+| `spec.md` | O quê e por quê: histórias de usuário, critérios de aceite, fora de escopo. Sem tecnologia. | `/speckit.specify` |
+| `plan.md` | Como: arquitetura, modelo de dados, contratos, riscos, aderência à constitution | `/speckit.plan` |
+| `tasks.md` | Tarefas pequenas, ordenadas e testáveis | `/speckit.tasks` |
+| `contracts/` | Schemas de API/eventos | gerado no plan |
+
+Os princípios estão em [`.specify/memory/constitution.md`](../.specify/memory/constitution.md).
+
+## Como ativar os comandos no Claude Code
+
+O instalador não foi executado automaticamente neste repo. Para instalar os comandos `/speckit.*`:
+
+```bash
+uvx --from git+https://github.com/github/spec-kit.git specify init --here --ai claude
+```
+
+Ao perguntar sobre arquivos existentes, mantenha a `constitution.md` atual.
+
+## Backlog de specs (ordem de construção)
+
+A ordem segue as dependências. As fundações (F1–F9, [docs/06](../docs/06-fundacao-plataforma.md)) e a Camada de Contexto
+([docs/07](../docs/07-contexto-empresarial.md)) vêm antes dos packs.
+
+### Fundação (MVP)
+| # | Spec | Depende de |
+|---|---|---|
+| 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n, CI, Docker Compose de dev | — |
+| 002 | **Tenancy**: Parceiro → Enterprise → Organização → Workspace → ambientes live/test, RLS, auditoria | 001 |
+| 003 | **Identidade e acesso**: usuários, convites, login, Funções → Roles → Permissões customizáveis, escopos, `authz.can()` | 002 |
+| 004 | **Times e departamentos**: árvore, visibilidade time/departamento, acesso a workspaces, posse de recursos | 003 |
+| 005 | **Planos, cobrança e créditos**: titular do plano, conta de cobrança (Enterprise ou organização), ledger, tarifas, orçamentos em cascata, Stripe + PIX/boleto | 002, 003 |
+| 006 | **Model gateway agnóstico**: catálogo por capacidades, provedores diretos, gateways, OpenAI/Anthropic-compatible, self-hosted, BYOK, metering | 001, 005 |
+| 007 | **API pública + sandbox**: OpenAPI, versão por data, chaves com escopo/ambiente, idempotência, webhooks, simuladores de canal | 002, 003 |
+| 008 | **Backoffice**: app admin, funções de staff, tenants, créditos, planos, tarifas, catálogo de modelos, impersonação auditada | 003, 005, 006 |
+| 009 | **White-label**: marca, domínio, e-mail, planos do parceiro, tema dinâmico nos apps | 002, 005 |
+
+### Agentes e contexto (MVP)
+| # | Spec | Depende de |
+|---|---|---|
+| 010 | **Agent runtime e execuções duráveis**: loop, skills, lease/fencing, traces, drivers de agente | 006 |
+| 011 | **Personalização de agentes**: identidade, avatar, estilo, comportamento | 010 |
+| 012 | **Contexto da empresa v1**: perfil (site + CNPJ), Modelo Canônico v1, planilhas, conectores nuvem, skills geradas de leitura | 010 |
+| 013 | **Conhecimento (RAG)**: upload, URL/sitemap, Drive, busca híbrida, citações | 010 |
+| 014 | **Canal WhatsApp** (Cloud API + Embedded Signup) e **webchat** | 010 |
+| 015 | **Inbox, handoff, aprovações e políticas de ação** | 004, 014 |
+| 016 | **Skills e integrações**: MCP client, HTTP/OpenAPI, provedores agregadores, Calendar/CRM | 010 |
+| 017 | **Packs**: formato, instalação, perguntas de setup; Atendente, SDR, Agendamento | 012–016 |
+| 018 | **Onboarding "15 minutos"** (agente) e **"3 passos"** (contexto) | 012, 017 |
+| 019 | **CLI `wwa` e SDK** (`init`, `dev`, `test`, `deploy`, `connect`) | 010, 017 |
+| 020 | **Observabilidade e ROI** | 010 |
+
+### Depois do MVP
+| # | Spec | Fase |
+|---|---|---|
+| 021 | **WWA Connector** (on-prem, túnel só de saída, SQL Server/PostgreSQL/MySQL) | v0.2 |
+| 022 | **Auto-descoberta e Context Packs** (Protheus, Sankhya), mascaramento e filtro por linha | v0.2 |
+| 023 | **App mobile** (inbox, aprovações, push, chat) | v0.2 |
+| 024 | **Rotinas e Flow Builder visual** | v0.2 |
+| 025 | **Evals e regressão** | v0.2 |
+| 026 | **App desktop + runtime local** (+ Connector embutido, relay para mobile) | v1 |
+| 027 | **Self-host e licenciamento** (Compose/Helm, chave de licença, entitlements) | v1 |
+| 028 | **SSO/SCIM e governança enterprise** | v1 |
+| 029 | **Escrita via API com aprovação, CDC, modo analista** | v1 |
