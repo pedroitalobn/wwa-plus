@@ -44,6 +44,9 @@ oferece **ambientes gerenciados**: o mesmo software do host desktop, rodando num
 | Região | Brasil por padrão; segue a política de residência da organização |
 | Cobrança | Tempo de computação e armazenamento em créditos; o uso de modelo só é cobrado quando a credencial é a dos créditos WWA+ |
 
+**N agentes × M ambientes (doc 20):** snapshot e clone de ambientes, um agente usando vários sandboxes para comparar configurações, enxames
+de agentes em várias VMs, tudo configurável pelo próprio agente dentro de orçamento e política.
+
 **Ativar a nuvem** ("Continuar na nuvem"): um agente que roda no desktop pode ser movido ou espelhado na WWA+ Cloud em um toque, inclusive
 pelo celular. O workspace e o histórico são sincronizados; a sessão do provedor recomeça com **handoff de contexto** quando ele não
 consegue retomar a sessão original. O caminho inverso (trazer de volta ao desktop) também existe.

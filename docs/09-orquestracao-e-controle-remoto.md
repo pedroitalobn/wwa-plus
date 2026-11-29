@@ -106,8 +106,9 @@ para escolher o Worker (ou despacha sozinho, se a Task já tiver um papel com ag
 
 ### Transferência de contexto entre agentes
 
-O WWA+ separa a **conversa da aplicação** (`AppThread`, do WWA+) das **sessões nativas de cada provedor** (`ProviderThread`, do Claude
-Code, do Codex etc.), como o T3 Code:
+O WWA+ separa a **Conversa** (`AppThread`: objeto de primeira classe, como um chat do WhatsApp ou uma thread de e-mail, onde os agentes
+**publicam por ferramenta**) das **sessões nativas de cada provedor** (`ProviderThread`, do Claude Code, do Codex etc.), que ficam para
+inspeção e depuração (doc 20):
 - Cada sessão nativa guarda um **cursor** de até onde ela já viu a conversa.
 - Ao voltar para um agente que já participou (Codex → Claude → Codex), o WWA+ **retoma a sessão nativa original** e envia **só o trecho
   que faltou**, sem reenviar tudo a cada troca (menos tokens, menos créditos).

@@ -101,6 +101,17 @@ marco M2 as frentes andam juntas.
 | 080 | **Entregáveis e artefatos** (aba de artefatos, comentários por trecho, rastreabilidade, transcript visual, quadro branco) | 077 | MVP (artefatos) · v0.2 · v1 |
 | 081 | **Segredos na saída e chaves do time** (proxy com marcador, chaves do time, pool com failover, credenciais curtas com aprovação) | 054 | MVP · v0.2 · v1 |
 | 082 | **O agente opera o WWA+ e personalização da interface** (comandos de app, cartões de confirmação, Cmd+K, seções, status, atalhos) | 055 | v0.2 |
+
+### Plataforma 2027 · ver [docs/20](../docs/20-plataforma-2027.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 083 | **Definição × instância × sessão e camada de atores** (spike de biblioteca de atores em TS) | 036, 041 | MVP (separação) · v0.2 (atores) |
+| 084 | **Filesystem da organização com RBAC** (montagem em qualquer ambiente, versão por diretório, modelos de permissão) | 003, 053 | MVP · v0.2 |
+| 085 | **Conversa como objeto de primeira classe** (publicação por ferramenta, várias sessões e canais na mesma conversa, sessão como inspeção) | 036 | MVP |
+| 086 | **Listeners e monitores sob demanda** (fontes, filtros determinísticos e por modelo, escopo, prazo, orçamento) | 065, 079 | MVP · v1 |
+| 087 | **Workflows como código** gerados por agentes, com visualização (substitui a autoria visual da 024) | 066, 070 | v0.2 |
+| 088 | **Apps da empresa** (apps padrão forkáveis, apps de revisão no inbox, contêineres, isolamento, mescla de atualizações) | 084, 080 | v0.2 · v1 |
+| 089 | **Ambientes N × M** (snapshot, clone, enxames, configuração pelo agente) | 053 | v0.2 · v1 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
@@ -150,7 +161,7 @@ marco M2 as frentes andam juntas.
 | 021 | **WWA Connector** (on-prem, túnel só de saída, SQL Server/PostgreSQL/MySQL) | v0.2 |
 | 022 | **Auto-descoberta e Context Packs** (Protheus, Sankhya), mascaramento e filtro por linha | v0.2 |
 | 023 | **App mobile** (inbox, aprovações, push, chat) | v0.2 |
-| 024 | **Rotinas e Flow Builder visual** | v0.2 |
+| 024 | **Rotinas** (o Flow Builder visual virou visualização de workflows como código, spec 087) | v0.2 |
 | 025 | **Evals e regressão** | v0.2 |
 | 026 | **Desktop v0.2**: chats compartilhados, rotinas no host, host headless, relay para web/mobile, inventário e kill switch | v0.2 |
 | 027 | **Self-host e licenciamento** (Compose/Helm, chave de licença, entitlements) | v1 |

@@ -346,6 +346,12 @@ wwa-plus/
 | 051 | **Segredos inseridos na saída**: chaves nunca chegam ao ambiente (marcador + proxy de rede), chaves do time com escolha de quem usa, credenciais curtas e aprovação de colega para alterar produção, pool de contas com failover | Proposta |
 | 052 | **Entregáveis e artefatos**: entregável em aba ao lado da sessão, comentários por trecho que voltam ao agente, rastreabilidade, aba de artefatos, transcript visual (HTML clicável, gráficos, tabelas, diagramas) | Proposta |
 | 053 | **O agente opera o WWA+**: comandos de app em linguagem natural, cartões de confirmação para chaves/MCP/skills, scripts de preparação, relato de bug | Proposta |
+| 054 | **Agentes como atores**: cada instância de agente é um ator (caixa de entrada, estado, um turno por vez) num runtime isolado por harness; extensões escritas pelo agente rodam isoladas; separação definição × instância × sessão; spike de biblioteca de atores em TS (ver [20](20-plataforma-2027.md)) | Proposta |
+| 055 | **Filesystem da organização com RBAC**, montável em qualquer ambiente, separado do computador; versão por diretório (git/jj); permissões por agente, por quem iniciou o turno ou interseção; segredos nunca em arquivos | Proposta |
+| 056 | **Conversa separada da sessão**: conversa é objeto de primeira classe onde agentes publicam por ferramenta; sessão é inspeção/depuração | Proposta |
+| 057 | **Listeners e monitores** criados sob demanda por agentes (webhook, e-mail, Uniq, Connector, Kafka, WebSocket, CDC, cron) com filtros determinísticos ou por modelo; superconjunto de check-ins e vigiar eventos | Proposta |
+| 058 | **Workflows como código** gerados e editados por agentes; o Flow Builder visual vira visualização e ajuste (revisa o pilar P3) | Proposta |
+| 059 | **Tudo é app**: telas do produto como apps padrão forkáveis por organização/usuário, modificados por agentes sob comando; apps gerados (revisão, painéis, portais); contêineres múltiplos; apps isolados acessando dados só pelas APIs | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -378,6 +384,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Contexto compartilhado entre provedores (Context Fabric e papéis): [17-contexto-compartilhado-entre-provedores.md](17-contexto-compartilhado-entre-provedores.md)
 - Harness personalizável com a conduta da empresa: [18-harness-personalizavel.md](18-harness-personalizavel.md)
 - Multiplayer e compartilhamento em equipe: [19-multiplayer-e-compartilhamento.md](19-multiplayer-e-compartilhamento.md)
+- Plataforma de agentes 2027 (atores, filesystem, conversas, listeners, workflows, apps): [20-plataforma-2027.md](20-plataforma-2027.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

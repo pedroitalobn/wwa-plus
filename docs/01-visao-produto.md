@@ -37,11 +37,15 @@ softwares (ERP, CRM, planilhas, sistemas setoriais) passam a funcionar como **ba
 é uma "fábrica de fábricas", e sim a **base de um jardim**: cada cliente planta suas próprias **sementes** (Packs, constituição, dados,
 processos, skills), que crescem geridas por **agentes, pessoas e sinais dos sensores do negócio** (eventos, resultados, métricas).
 
+É um **sistema operacional dentro do sistema operacional**: o valor está em o cliente poder customizar e estender a camada de aplicação,
+com agentes modificando apps, workflows e listeners sob comando, em vez de depender de equipes de implantação ([20](20-plataforma-2027.md)).
+
 O WWA+ é desenhado para ser essa base:
 - os sistemas da empresa viram fontes de dados e ações (Camada de Contexto, doc 07; Uniq, doc 16);
 - os sinais do negócio alimentam o aprendizado verificado (doc 10) e o ROI;
 - a conduta da empresa molda o comportamento de todos os agentes (doc 18);
-- pessoas e agentes trabalham juntos, no mesmo lugar, como um time (doc 19).
+- pessoas e agentes trabalham juntos, no mesmo lugar, como um time (doc 19);
+- todas as telas são apps que cada empresa adapta com agentes, sobre um filesystem com permissões (doc 20).
 
 ## Os quatro diferenciais centrais
 

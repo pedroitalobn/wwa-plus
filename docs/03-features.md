@@ -45,7 +45,9 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 - Versionamento, diff e rollback; ambientes **draft → staging → produção**.
 - "Melhorar com IA": o agente sugere ajustes de instrução a partir de conversas ruins.
 
-### P3 · Flow Builder (visual + código)
+### P3 · Workflows como código (com visualização)
+> **Revisado (doc 20):** workflows são **código TypeScript gerado e editado por agentes** a partir de linguagem natural; o canvas visual é
+> visualização, inspeção e ajuste simples, não a forma principal de criar.
 - Canvas visual (nós: gatilho, agente, skill, condição, loop, espera, aprovação humana, código, sub-fluxo).
 - **Rotinas primeiro**: prompt agendado ou disparado por evento ("todo dia às 8h, resuma as cobranças vencidas"), sem canvas.
 - Gatilhos: mensagem em canal, webhook, agendamento (cron), evento de sistema (novo lead no CRM, NF emitida), manual.

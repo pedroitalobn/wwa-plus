@@ -40,6 +40,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 17. [Contexto compartilhado entre provedores](docs/17-contexto-compartilhado-entre-provedores.md): uma fonte única de instruções, skills e memória para todos os agentes, e roteamento por papel
 18. [Harness personalizável](docs/18-harness-personalizavel.md): **terceiro diferencial**, a constituição da empresa dentro dos agentes, com Laboratório de conduta
 19. [Multiplayer e compartilhamento](docs/19-multiplayer-e-compartilhamento.md): **quarto diferencial**, o time compartilha sessões, agentes, skills e entregáveis (modelo Polaris)
+20. [Plataforma de agentes 2027](docs/20-plataforma-2027.md): agentes como atores, filesystem com RBAC, conversa separada da sessão, listeners, workflows como código e apps forkáveis
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 
