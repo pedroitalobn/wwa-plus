@@ -1,6 +1,70 @@
 # 05 · Referências open source
 
-Repositórios estudados para não reinventar o que já foi resolvido: Rakazo, Open Dot, OpenMausBot e Codync. Análise feita em nov/2026 sobre o branch principal de cada um.
+Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal**; Rakazo, Open Dot,
+OpenMausBot, Codync, OpenClaw e OpenManus são referências complementares. Análise feita em nov/2026 sobre o branch principal de cada um.
+
+## ⭐ OpenBot ([nightly-labs/openbot](https://github.com/nightly-labs/openbot)) · REFERÊNCIA PRINCIPAL
+
+> ⚠️ **Licença: PolyForm Noncommercial 1.0.0.** O código **não pode ser usado, copiado nem adaptado para fins comerciais**.
+> O WWA+ é um SaaS comercial, então o OpenBot serve **só como referência de produto, UX e arquitetura**: nada de copiar código,
+> trechos ou arquivos. Quem estudar o repo deve reescrever do zero (*clean room*). Isso diferencia o OpenBot das outras
+> referências, que são Apache-2.0/MIT.
+
+**O que é:** um workspace desktop *local-first* para "colegas de IA" persistentes. Cada agente é uma sessão independente
+de um agente existente (Codex, Claude Code ou qualquer agente ACP: Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin,
+Copilot, Mistral Vibe, Hermes), com workspace, conversa, filas, navegador embutido e mensagens entre agentes. Tem servidores
+de time (desktop, VPS, Docker ou hospedado), app web, iPhone/Android, extensão de Chrome e apps de Slack, Discord, Telegram
+e WhatsApp. Lança release quase todo dia (análise de 29/11/2026, ~10.500 arquivos).
+
+### Stack
+
+| Camada | Stack do OpenBot |
+|---|---|
+| Linguagem | **TypeScript** em tudo (~6.400 `.ts` + ~2.000 `.tsx`); Swift só para extensões do iPhone (Live Activity, widgets) |
+| Runtime e ferramentas | **Bun** (gerenciador de pacotes, scripts e serviços) + Node 24, Biome + regras GritQL, knip, Vitest, Storybook |
+| Arquitetura de serviços | **Effect** (effect-ts): serviços com injeção por construtor, erros tipados, concorrência e retries compostos |
+| Desktop | **Electron** + electron-vite; `src/main` (ciclo de vida, IPC confiável, host server), `src/preload` (ponte tipada sem regra de negócio), `src/backend` (runtime de agentes, adaptadores de provedor, eventos, filas, navegador) |
+| UI desktop e web | **SolidJS** + Tailwind + Kobalte, pacote `@openbot/ui` compartilhado; web em TanStack Solid Start |
+| Mobile | **Expo (React Native)** + Skia, Legend List, TanStack Query, Effect; WebRTC via componente DOM do Expo; iOS Live Activity |
+| Banco local (host) | **SQLite** (`openbot.db`): fonte da verdade de agentes, conversas, **filas**, anexos e sessões |
+| Filas | **FIFO no SQLite**, à prova de crash, com pausar, retomar e cancelar (`DrainScheduler`); outbox para exclusão de arquivos. **Sem Redis, sem RabbitMQ** |
+| Plano de controle na nuvem | **Cloudflare Workers + D1** (contas, membros, convites, sessões, cópia do billing), **R2** (sites publicados, OTA do mobile), **Durable Objects** (estado de hosts) |
+| Conexão remota | Serviço **Signal** próprio (Bun) que só troca SDP/ICE + **coturn**; clientes falam com o host por **WebRTC P2P** (canais `rpc`, `events`, `files`). Os dados nunca passam pela nuvem. Tickets ES256 validados por JWKS |
+| Sync | Motor próprio de coleções e logs com chave sobre o canal `events` |
+| Agentes | **Não tem loop próprio de LLM**: orquestra agentes externos (Claude Agent SDK, Codex App Server, **ACP**); endpoints compatíveis com OpenAI; detecta Ollama/LM Studio; compactação automática de contexto |
+| Ferramentas | **MCP**, skills (`SKILL.md`), marketplace de plugins, computer use (`cua-driver`), navegador embutido via CDP |
+| Billing | **Stripe** via REST (sem SDK), por servidor; o Stripe é a fonte da verdade e o D1 guarda uma cópia via webhook |
+| Analytics | OpenPanel |
+
+### Ideias para adotar (reescritas do zero)
+1. **Separação plano de controle × plano de dados**: a nuvem guarda só contas, membros, sessões e billing; o **host** guarda
+   agentes, conversas, arquivos e filas. Para o WWA+, isso vira um modo de implantação: o host da organização pode rodar no
+   pool compartilhado da WWA, num servidor dedicado ou on-premise, sempre com o mesmo plano de controle. Encaixa com a
+   Camada de Contexto (os dados ficam na empresa).
+2. **Fronteiras de dependência rígidas**: `contracts` sem dependência de Electron, Node, UI ou nuvem; o renderer não importa o
+   backend; o preload só mapeia chamadas tipadas; o main valida toda entrada não confiável.
+3. **Projeções no banco antes da UI**: o código de provedor nunca escreve estado de UI; ele emite eventos para um serviço que
+   grava projeções no banco, e só então a UI é notificada.
+4. **Filas FIFO persistentes por agente e por canal**, com pausar, retomar, cancelar, delegação e "dono da tarefa" em chats
+   compartilhados (Stop, Resume, Reassign).
+5. **Criação de agente por prompt**: o usuário descreve o agente; o sistema gera instruções, avatar e seções para revisar antes de salvar.
+6. **Templates de agente por link**: snapshot de nome, instruções, avatar, rotinas e skills (sem arquivos, memórias ou segredos;
+   bloqueia o publish se um campo parece segredo), com página pública e card de compartilhamento.
+7. **Rotinas e "routine flows"**: a resposta de uma rotina de um agente é entregue a outros agentes; um agente com várias
+   entradas espera todas. Webhooks como gatilhos de rotina, com segredo cifrado e recibos.
+8. **Níveis de permissão por agente**: "Só workspace", "Perguntar antes", "Acesso total".
+9. **Conexão remota P2P** (WebRTC com TURN de fallback) em que a nuvem só faz sinalização: boa referência para o mobile alcançar
+   o runtime local/desktop e o Connector.
+10. **Instalação de servidor em 1 comando** (`install-server.sh` + `openbot login`), imagem Docker com seccomp e documentação de ECS.
+11. **Temas por arquivo JSON** recarregados ao vivo: base simples para o white-label (tokens de cor por marca).
+12. **Effect como espinha dorsal do backend**: vale avaliar no WWA+ para orquestração de agentes (erros tipados, retries, interrupção, DI).
+
+### O que NÃO copiar
+- **Licença não comercial** (ver aviso acima).
+- **Agentes com `danger-full-access` e sem aprovação por padrão**: o oposto da constitution do WWA+ (art. VI).
+- **WhatsApp via Baileys** (biblioteca não oficial): risco de banimento do número e conflito com os termos do WhatsApp. O WWA+ usa a **Cloud API oficial**.
+- **Multi-tenant por usuário de macOS / um host por tenant**: funciona para "servidores de time", não para um SaaS B2B com
+  Enterprise → Organização → Workspace, billing por créditos e backoffice.
 
 ## Rakazo ([elie222/rakazo](https://github.com/elie222/rakazo)) · Apache-2.0
 
@@ -128,15 +192,26 @@ em bots persistentes que você aciona do iPhone, desktop ou terminal. Host em Ru
 7. **Chat mostra só o que importa** (mensagens, resposta final, cards de aprovação); tool calls, diffs e raciocínio ficam a um toque em "conversa completa".
 8. **Leitura de limites de uso** das assinaturas dos agentes, exibida em widgets e na barra de menu.
 
-## Síntese: o que as quatro referências confirmam
+## OpenClaw e OpenManus (resumo)
+
+- **OpenClaw** ([openclaw/openclaw](https://github.com/openclaw/openclaw)): TypeScript em Node 24 (núcleo, gateway, CLI), UI web em SolidJS,
+  apps nativos em Swift (macOS/iOS) e Kotlin (Android), Rust para o túnel P2P (iroh). SQLite local e Postgres (Kysely) no servidor,
+  cron em processo, sem Redis/RabbitMQ. Cada provedor e canal é uma extensão.
+- **OpenManus** ([FoundationAgents/OpenManus](https://github.com/FoundationAgents/OpenManus)): Python 3.12 + Pydantic + asyncio, SDK `openai`,
+  Playwright/browsergym, sandbox Docker ou Daytona, MCP. Sem fila nem banco. Referência de loop de agente, não de produto.
+
+## Síntese: o que as referências confirmam
 
 | Tema | Consenso | Decisão no WWA+ |
 |---|---|---|
-| Desktop | Electron nas quatro | Electron (ADR 004) |
+| Linguagem do produto | TypeScript em OpenBot, OpenClaw, Rakazo, OpenMausBot e Open Dot; Rust só no host do Codync; Python só no OpenManus | TypeScript é o padrão do ecossistema (ver ADR 001) |
+| Desktop | Electron em OpenBot, Rakazo, OpenMausBot, Open Dot e Codync | Electron (ADR 004) |
+| Filas | Banco local/Postgres em todos; ninguém usa Redis ou RabbitMQ | Postgres na cloud, SQLite no host local (ADR 017) |
+| Topologia | OpenBot separa plano de controle (nuvem) e plano de dados (host) | Adotar como modo de implantação (ADR 018) |
 | Mobile | Expo (Rakazo) ou nativo (Codync) | Expo, reavaliando módulos nativos para widgets/Live Activity |
 | Protocolos | MCP para ferramentas; ACP para agentes | MCP (ADR 009) + ACP para runtimes externos (ADR 013) |
 | Integrações | Composio/Pipedream como agregadores | Adaptadores agregadores + conectores BR nativos (ADR 012) |
 | Aprovações | Card não bloqueante, broker central, regras em linguagem natural | Políticas de ação + broker (F2/P7) |
 | Modelo de negócio | Open-core com entitlements e chave de licença (OpenMausBot) | Entitlements por plano na cloud e chave de licença no self-host (ADR 014) |
 | Mobile ↔ local | Relay E2E + pareamento de dispositivo | Relay para o runtime local (v1) |
-| Lacuna de todos | Nenhum é multi-tenant B2B com Enterprise/organizações, billing por créditos, backoffice e packs de negócio | É exatamente o espaço do WWA+ |
+| Lacuna de todos | Nenhum (nem o OpenBot) é multi-tenant B2B com Enterprise/organizações, billing por créditos, backoffice e packs de negócio | É exatamente o espaço do WWA+ |

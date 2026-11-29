@@ -289,7 +289,7 @@ wwa-plus/
 
 | # | Decisão | Status |
 |---|---|---|
-| 001 | TypeScript como linguagem principal em todas as superfícies e backend | Proposta |
+| 001 | TypeScript como linguagem principal em todas as superfícies e backend; Go avaliado para Connector/CLI. A referência principal (OpenBot) e quase todo o ecossistema usam TS | Proposta, depende da experiência do time |
 | 002 | Monorepo pnpm + Turborepo | Proposta |
 | 003 | Web como SPA (Vite), não Next.js; site separado | Proposta |
 | 004 | Desktop com Electron hospedando a SPA e o runtime local; Tauri como alternativa (revisado após estudo do Rakazo/Open Dot) | Proposta |
@@ -302,6 +302,8 @@ wwa-plus/
 | 014 | Open-core: entitlements por plano na cloud e chave de licença no self-host; pasta `enterprise/` source-available (modelo OpenMausBot) | Proposta, decisão de negócio |
 | 015 | Hierarquia Enterprise → Organização → Workspace; Usuário → Funções → Roles → Permissões; plano pertence a um usuário titular | Proposta |
 | 016 | Camada de Contexto: Modelo Canônico + modelo semântico + WWA Connector com túnel só de saída; escrita só via API do sistema | Proposta |
+| 017 | Filas e tempo real: Postgres + River como fila durável na cloud, NATS para streaming/eventos, SQLite no host local; sem Redis/RabbitMQ como fila | Proposta |
+| 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
 | 010 | Spec-Driven Development (GitHub Spec Kit) como processo de construção | Proposta |
@@ -323,7 +325,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 
 ## Referências
 
-- Repositórios open source estudados: [docs/05-referencias-open-source.md](05-referencias-open-source.md)
+- Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
 - Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)
 - Tauri vs Expo: [Tauri v2: one codebase for all?](https://medium.com/andamp/tauri-v2-one-codebase-4-all-909a07e9c827), [Tauri 2 em 2026](https://blog.codercops.com/blog/tauri-2-desktop-mobile-apps-rust-web-2026), [Comparativo de frameworks mobile 2026](https://dev.to/_6638a39c349d7e9c85ee20/best-mobile-frameworks-2026-react-native-vs-flutter-vs-swiftui-vs-expo-vs-tauri-mobile-3mbo), [Expo + Tauri (Netguru)](https://netguru.com/blog/react-native-expo-tauri)

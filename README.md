@@ -25,7 +25,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 2. [Benchmark de mercado](docs/02-benchmark.md): concorrentes, lacunas e diferenciais
 3. [Features e roadmap](docs/03-features.md): MVP, v0.2, v1 e catálogo de fluxos prontos
 4. [Arquitetura](docs/04-arquitetura.md): stack, monorepo, runtime de agentes, multi-tenant e decisões (ADRs)
-5. [Referências open source](docs/05-referencias-open-source.md): o que aprendemos com Rakazo, Open Dot, OpenMausBot e Codync
+5. [Referências open source](docs/05-referencias-open-source.md): **OpenBot** (referência principal, licença não comercial: só ideias, nunca código), Rakazo, Open Dot, OpenMausBot, Codync, OpenClaw e OpenManus
 6. [Fundação da plataforma](docs/06-fundacao-plataforma.md): obrigatório no dia 1 (multi-tenant, funções e roles, créditos, API/sandbox, backoffice, white-label, agnóstico de LLM)
 7. [Camada de Contexto da Empresa](docs/07-contexto-empresarial.md): **o diferencial**, conexão com ERPs e bancos com o mínimo de fricção
 
