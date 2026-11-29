@@ -305,6 +305,8 @@ wwa-plus/
 | 017 | Filas e tempo real: Postgres + River como fila durável na cloud, NATS para streaming/eventos, SQLite no host local; sem Redis/RabbitMQ como fila | Proposta |
 | 019 | WWA+ Desktop local-first com paridade funcional com o OpenBot (workspace e conversa por agente, filas locais, arquivos, navegador embutido, mensagens entre agentes) + camada empresarial | Proposta |
 | 020 | Termos de provedores: Claude em organizações via chave de API/Bedrock/Vertex/Foundry; login por assinatura só individual, pelo fluxo oficial, nunca compartilhado; WWA+ nunca guarda credenciais de provedor | Proposta, validar com jurídico |
+| 021 | **Hermes Agent (MIT) como agente padrão do WWA+ Desktop**, empacotado e acionado via ACP, usando o model gateway do WWA+ (créditos); runtime próprio em TS segue para os agentes de negócio na cloud | Proposta |
+| 022 | **Tool Gateway** cobrado em créditos (busca web, imagem, TTS, navegador na nuvem) e regra de **cache de prompt intocável** no meio da conversa | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |

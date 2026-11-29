@@ -233,6 +233,10 @@ App separado (`apps/admin`), em domínio próprio, para o **time interno do oper
 - **BYOK** por workspace ou parceiro, chaves gerenciadas da plataforma, ou ambos; restrição de modelos/regiões pelo admin do workspace
   (ex.: "só modelos com dados no Brasil").
 - Custos medidos por chamada alimentam o ledger de créditos (F4).
+- **Tool Gateway** (inspirado no Nous Portal do Hermes): busca web, geração de imagem, TTS/STT e navegador na nuvem pelos mesmos créditos,
+  sem o cliente juntar chaves de cada serviço; BYOK por ferramenta continua possível.
+- **Cache de prompt intocável**: o runtime não altera prompt de sistema, ferramentas ou memórias no meio de uma conversa (só a compactação);
+  mudanças valem na próxima sessão. Reduz o custo por conversa e, portanto, o consumo de créditos.
 - Testes de conformidade por adaptador com emulador de modelo offline.
 
 ---

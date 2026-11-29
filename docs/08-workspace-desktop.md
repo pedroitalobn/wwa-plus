@@ -85,7 +85,7 @@ Um contrato único, implementado por cada driver:
 | **Claude** | Claude Agent SDK (TypeScript), que inicia o Claude Code CLI | Claude Code |
 | **Codex** | Codex App Server (JSON-RPC sobre stdio) | Codex |
 | **ACP** | [Agent Client Protocol](https://agentclientprotocol.com) com o SDK TypeScript oficial; registro ACP para descoberta | Grok CLI, OpenCode, Gemini, Cursor CLI, Cline CLI, Kimi Code CLI, Devin CLI, GitHub Copilot CLI, Mistral Vibe, Hermes Agent e agentes ACP customizados |
-| **WWA+** | Loop próprio sobre o model gateway | Qualquer modelo: APIs diretas, gateways, endpoints compatíveis com OpenAI, Ollama, LM Studio |
+| **WWA+ (padrão)** | **Hermes Agent (MIT) empacotado**, via ACP, apontado para o model gateway do WWA+ (proposta, ADR 021) | Qualquer modelo: APIs diretas, gateways, endpoints compatíveis com OpenAI, Ollama, LM Studio, cobrado em créditos |
 
 Um driver desconhecido ou quebrado aparece como "indisponível" e nunca derruba os outros agentes.
 
@@ -179,6 +179,6 @@ O WWA+ é um produto comercial; os termos de cada provedor valem para o uso dos 
 
 | Fase | Entrega |
 |---|---|
-| **MVP** | Shell Electron, host com SQLite, drivers **Claude**, **Codex** e **ACP** (com detecção e download verificado), runtime WWA+ com OpenAI-compatible/Ollama, workspace e conversa por agente, criação por prompt, filas locais, anexos, navegador embutido com takeover, servidor MCP `team`, níveis de permissão, login na organização + políticas básicas |
+| **MVP** | Shell Electron, host com SQLite, drivers **Claude**, **Codex** e **ACP** (com detecção e download verificado), **Hermes empacotado como agente padrão** apontado para o model gateway, workspace e conversa por agente, criação por prompt, filas locais, anexos, navegador embutido com takeover, servidor MCP `team`, níveis de permissão, login na organização + políticas básicas |
 | **v0.2** | Chats compartilhados com dono da tarefa, rotinas e webhooks no host, host headless (Linux/Docker), acesso pelo mobile e web via relay, inventário e kill switch, cofre de credenciais do navegador |
 | **v1** | Computer use, host gerenciado pela WWA, DLP e gravação de navegador, catálogo de templates da Enterprise, auditoria de conteúdo opcional |

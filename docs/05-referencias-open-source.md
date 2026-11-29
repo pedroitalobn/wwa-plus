@@ -1,6 +1,6 @@
 # 05 · Referências open source
 
-Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal**; Rakazo, Open Dot,
+Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal**; Hermes Agent, Rakazo, Open Dot,
 OpenMausBot, Codync, OpenClaw e OpenManus são referências complementares. Análise feita em nov/2026 sobre o branch principal de cada um.
 
 ## ⭐ OpenBot ([nightly-labs/openbot](https://github.com/nightly-labs/openbot)) · REFERÊNCIA PRINCIPAL
@@ -65,6 +65,62 @@ e WhatsApp. Lança release quase todo dia (análise de 29/11/2026, ~10.500 arqui
 - **WhatsApp via Baileys** (biblioteca não oficial): risco de banimento do número e conflito com os termos do WhatsApp. O WWA+ usa a **Cloud API oficial**.
 - **Multi-tenant por usuário de macOS / um host por tenant**: funciona para "servidores de time", não para um SaaS B2B com
   Enterprise → Organização → Workspace, billing por créditos e backoffice.
+
+## Hermes Agent ([NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)) · MIT
+
+**O que é:** o "agente que se aprimora sozinho" da Nous Research. Um único núcleo de agente servido por CLI, TUI, app desktop
+(Electron), dashboard web, editores via **ACP** e um gateway de mensagens com 25+ plataformas. Cria skills a partir da experiência,
+melhora essas skills durante o uso, mantém memória curada e busca nas próprias conversas antigas. Roda em notebook, VPS de US$ 5,
+cluster de GPU ou sandbox serverless. É um dos agentes que o OpenBot (e o WWA+ Desktop) aciona via ACP.
+Análise de 29/11/2026 (~27.800 arquivos, release contínua).
+
+> **Licença MIT**: diferente do OpenBot, o código **pode** ser usado comercialmente, com aviso de copyright e licença (NOTICE).
+
+### Stack
+
+| Camada | Stack |
+|---|---|
+| Núcleo do agente | **Python 3.14** (~12.900 `.py`): loop de turnos, ferramentas, memória, skills, gateway, cron |
+| Dependências | `openai` como cliente base; adaptadores próprios para Anthropic, Bedrock, Azure, Codex, Ollama; provedores específicos como *extras* opcionais; **versões fixadas exatamente** (resposta a ataques de supply chain no PyPI) |
+| Persistência | **SQLite** (interface `persistence/` com backend sqlite), busca **FTS5** nas sessões com resumo por LLM |
+| Gerenciamento de ambiente | **uv** (Python), pnpm (TS), Nix, instalador em 1 comando (Linux, macOS, WSL2, Windows nativo, Termux) |
+| Desktop | **Electron + React** + assistant-ui, xterm.js (terminal embutido), noVNC, CodeMirror, TanStack Query |
+| Web | React + React Router (dashboard) |
+| TUI | Ink (React no terminal), fork próprio |
+| Protocolos | **ACP** (servidor: `acp_adapter/`; também cliente), **MCP**, API **compatível com OpenAI** (`api_server_openai_routes`), A2A |
+| Gateway de mensagens | 25+ plugins: Telegram, Discord, Slack, **WhatsApp (Cloud API oficial e não oficial)**, Signal, Teams, Google Chat, e-mail, SMS, Matrix, Mattermost, LINE, iMessage (BlueBubbles), webhooks |
+| Execução de comandos | 6 backends de terminal: local, Docker, SSH, Modal, Daytona, Vercel Sandbox (+ plugins) |
+| Extensão | **Plugins e skills** (padrão aberto [agentskills.io](https://agentskills.io)); núcleo mínimo ("narrow waist") |
+
+### Ideias para adotar
+1. **Loop de aprendizado**: o agente cria skills depois de tarefas complexas, melhora skills durante o uso, recebe lembretes para
+   persistir conhecimento e faz revisão em segundo plano (curador). No WWA+, as skills aprendidas passam por revisão humana antes de valer
+   para a organização.
+2. **Memória e modelagem do usuário**: memória curada pelo agente, busca FTS5 entre sessões com resumo, provedores de memória plugáveis (ex.: Honcho).
+3. **Cache de prompt é sagrado**: nada muda no prompt de sistema ou nas ferramentas no meio de uma conversa (só a compactação),
+   porque isso multiplica o custo. Alterações valem a partir da próxima sessão. Regra a adotar no runtime do WWA+ (impacto direto no custo de créditos).
+4. **Núcleo estreito**: toda ferramenta do núcleo vai em toda chamada ao modelo, então capacidade nova entra como skill, ferramenta
+   condicionada a serviço ou plugin. Teste de CI que trava mudanças no prompt/ferramentas sem aprovação.
+5. **Sistema de aprovação de comandos** muito detalhado (detecção de comandos perigosos, níveis mínimos, modo "smart", espera por humano no gateway).
+6. **Tool Gateway** (Nous Portal): uma assinatura cobre modelos **e** ferramentas (busca web, geração de imagem, TTS, navegador na nuvem).
+   No WWA+ isso vira um **Tool Gateway cobrado em créditos**: o cliente não precisa juntar chaves de cinco serviços.
+7. **Rotinas em linguagem natural** com entrega em qualquer canal ("todo dia às 8h, resumo das cobranças no WhatsApp").
+8. **Sub-agentes isolados em paralelo**, com provedor, modelo e limites próprios; scripts Python que chamam ferramentas via RPC sem custo de contexto.
+9. **Migração de outros agentes** (importador do OpenClaw): o WWA+ pode importar agentes do OpenClaw, do Hermes e de outros.
+10. **Higiene de supply chain**: dependências fixadas, extras opcionais por provedor, *lockfile* regenerado só intencionalmente.
+
+### Como o WWA+ usa o Hermes
+- **Driver ACP de primeira classe** no WWA+ Desktop (já previsto em [08](08-workspace-desktop.md)).
+- **Proposta: agente padrão empacotado.** Por ser MIT, o Hermes pode vir embutido no WWA+ Desktop como o agente "pronto para usar"
+  de quem não tem assinatura do Claude ou do Codex, apontado para o **model gateway do WWA+** (endpoint compatível com OpenAI), com
+  consumo cobrado em créditos. Assim o MVP do Desktop não depende de construir um loop de agente próprio. Ver ADR 021.
+
+### Cuidados
+- É um **agente pessoal** (um usuário, perfil em `~/.hermes`): não é multi-tenant. No WWA+ ele roda como processo isolado por agente,
+  dentro do workspace e das políticas do host.
+- **Python embutido** no desktop aumenta o instalador e a superfície de atualização (o Hermes resolve com `uv`); fixar versões e verificar integridade.
+- Projeto grande e muito ativo: fixar versão, testar antes de atualizar e manter o NOTICE com a atribuição.
+- O gateway dele também fala com WhatsApp não oficial: no WWA+ só a **Cloud API oficial** é permitida.
 
 ## Rakazo ([elie222/rakazo](https://github.com/elie222/rakazo)) · Apache-2.0
 
@@ -204,7 +260,7 @@ em bots persistentes que você aciona do iPhone, desktop ou terminal. Host em Ru
 
 | Tema | Consenso | Decisão no WWA+ |
 |---|---|---|
-| Linguagem do produto | TypeScript em OpenBot, OpenClaw, Rakazo, OpenMausBot e Open Dot; Rust só no host do Codync; Python só no OpenManus | TypeScript é o padrão do ecossistema (ver ADR 001) |
+| Linguagem do produto | TypeScript em OpenBot, OpenClaw, Rakazo, OpenMausBot e Open Dot; Rust só no host do Codync; Python no núcleo do Hermes e no OpenManus (com shells TS no Hermes) | TypeScript é o padrão do ecossistema (ver ADR 001) |
 | Desktop | Electron em OpenBot, Rakazo, OpenMausBot, Open Dot e Codync | Electron (ADR 004) |
 | Filas | Banco local/Postgres em todos; ninguém usa Redis ou RabbitMQ | Postgres na cloud, SQLite no host local (ADR 017) |
 | Topologia | OpenBot separa plano de controle (nuvem) e plano de dados (host) | Adotar como modo de implantação (ADR 018) |
