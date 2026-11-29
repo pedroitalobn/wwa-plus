@@ -23,6 +23,7 @@ incorporação de novas referências ao plano.
 |---|---|---|---|
 | 5 | Post do X `ethanlinai/status/2126982898209481103`: o `x.com` está bloqueado pela rede desta sessão | Colar o texto/print aqui **ou** autorizar `api.fxtwitter.com` na rede do ambiente | Conversa |
 | 5b | Post do X `clementdelangue/status/2125270100496265626` (mesmo bloqueio de rede); a ideia de harness personalizável já foi incorporada no doc 18 | Colar o texto/print **ou** autorizar `api.fxtwitter.com` | Conversa |
+| 5c | Blog do Hugging Face `harness-adapters-at-scale`: `huggingface.co` bloqueado nesta sessão; incorporado por busca no doc 18, com números a conferir | Autorizar `huggingface.co` na rede do ambiente para leitura completa (opcional) | Doc 18 |
 | 6 | **memcontext.in**: não encontrado nas buscas | Enviar o link do produto ou repositório | Doc 17 |
 | 7 | **"Inspector"** no Zenox: os papéis publicados são Explorer, Librarian, Oracle e UI Planner | Confirmar se era outro plugin/agente (no plano virou o papel Revisor) | Doc 17 |
 

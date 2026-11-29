@@ -199,6 +199,14 @@ Referência complementar para o Context Fabric ([17](17-contexto-compartilhado-e
 - **Memória persistente via MCP** (memcontext e projetos como memcp e Promem): memória entre sessões e entre agentes por MCP, com `recall`
   no início. Inspira o **servidor MCP de memória** do WWA+.
 
+## Hugging Face · harness adapters (resumo)
+
+- Posts "Introducing harness adapters" e "Harness adapters: Safe RL for efficient agentic development" (nov/2026): LoRA rank 32 sobre modelo
+  aberto, **um por modelo × harness**, treinado com RL (TRL `AsyncGRPOTrainer`) em tarefas verificáveis dentro de harnesses sem modificação
+  (pi, opencode, hermes); mais preciso e com menos tokens; super-adaptador por concatenação de LoRAs.
+- Papel no WWA+: base dos **adaptadores de harness** por plataforma, Pack e empresa ([18](18-harness-personalizavel.md)).
+- Observação: o huggingface.co está bloqueado na rede desta sessão; o resumo veio de busca e de fontes secundárias, com números a conferir.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

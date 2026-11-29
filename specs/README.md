@@ -89,7 +89,8 @@ marco M2 as frentes andam juntas.
 | 072 | **Roteamento por papel** (papéis, modelo e orçamento por papel, paralelo em segundo plano) | 066, 043 | MVP básico · v0.2 |
 | 073 | **Constituição da empresa e compilador de política** (camadas, instruções, regras do Governor, juiz, aplicação a agentes externos) ([docs/18](../docs/18-harness-personalizavel.md)) | 043, 071 | MVP |
 | 074 | **Laboratório de conduta** (cenários adversariais, avaliação, comparação, bloqueio de regressão, canary, adesão) e piloto | 073, 046 | Piloto no MVP · completo v0.2 |
-| 075 | **Modelo próprio da empresa** (adaptadores sobre modelos abertos treinados com exemplos aprovados, com consentimento) | 073, 044 | v1 |
+| 075 | **Adaptadores de harness** (LoRA + RL em tarefas verificáveis; plataforma, Pack e empresa com consentimento; super-adaptador) | 073, 074 | v1 (adaptadores públicos para Hermes/OpenCode na v0.2) |
+| 076 | **Ambientes de RL e serviço multi-LoRA** (cenários do Laboratório e replays como ambientes com verificadores; vários adaptadores por modelo base, por tenant) | 074, 006 | v1 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
