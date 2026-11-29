@@ -89,6 +89,23 @@ ações arriscadas, Context Fabric). O que entra agora:
 - **Chaves do time**: adicionadas uma vez, com escolha de quem pode usar, nunca exibidas de novo.
 - Ambientes podem entrar na rede privada da empresa (ex.: Tailscale), além do Connector (doc 07).
 
+## Organização das sessões (vocabulário preciso)
+
+Inspirado no Agent of Empires, com regras exatas de interação entre estados:
+
+| Estado / ação | Significado |
+|---|---|
+| **Fixar** | Sobe a sessão (e as do mesmo workspace) para o topo; cancela arquivar, ignorar e adiar |
+| **Adiar** | Esconde até uma data; volta sozinha |
+| **Arquivar** | Esconde, restaurável |
+| **Lixeira → Purge** | Exclusão restaurável; purge destrói de vez (com regras de retenção e LGPD) |
+| **Ignorada** | Sessão **gerida por outra sessão ou agente**: fica viva e na lista, mas fora da atenção; recusa mensagens que não venham de pessoas até ser retomada |
+| **Sessão gerida** | Tem um pai (`parent_session_id`) que a criou ou conduz |
+| **Fork** | Nova sessão a partir da conversa de outra |
+| **Avulsa** (scratch) | Sessão sem projeto/cliente, em diretório temporário |
+| **Não lida** | Mudou desde a última vez que você olhou |
+| **Renomear automaticamente** | Título derivado do trabalho do agente (desligável) |
+
 ## Do seu jeito
 
 - Temas, papéis de parede, largura da sessão; **seções próprias na barra lateral** (ordenar, filtrar, agrupar); status com marcas e cores próprias.

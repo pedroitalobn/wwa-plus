@@ -216,6 +216,33 @@ conversas laterais, check-ins, vigiar PR, /recap com fontes, compactação antes
 artefatos; o agente opera o próprio app; máquina por trabalho que dorme quando ociosa; **chaves que nunca chegam à máquina** (marcador +
 inserção na saída); personalização completa da interface; celular.
 
+## Agent of Empires ([agent-of-empires/agent-of-empires](https://github.com/agent-of-empires/agent-of-empires)) · MIT
+
+**O que é:** gerenciador de sessões de agentes de código (Linux e macOS), apoiado pela Mozilla.ai: agentes em paralelo, cada um numa sessão
+persistente (tmux ou worker estruturado), com worktree e sandbox opcionais (Docker, Podman, Apple Containers), e interfaces TUI, web
+(inclusive celular), CLI e API HTTP. Núcleo em **Rust**, web em TypeScript. Análise de 29/11/2026 (~2.600 arquivos).
+
+### Ideias para adotar
+1. **Núcleo pequeno + plugins com capacidades controladas**: tudo que não é essencial vira plugin, ligável e desligável em tempo de
+   execução; o worker do plugin fala **JSON-RPC por stdio em qualquer linguagem**; manifesto com `api_version`; plugins podem contribuir
+   configurações e **páginas no quadro de sessões**.
+2. **Vocabulário canônico versionado (`_meta.aoe`)**: o núcleo só entende ACP padrão + um pequeno vocabulário próprio versionado; o que é
+   específico de cada agente é traduzido **fora do núcleo** por um proxy por sessão. Primitivas com lease que expira, chave de idempotência e
+   ordenação; **falha fechada** (`IntegrationLost` no meio da sessão, recusa na partida se o proxy for inválido); **checagem de conformidade
+   no CI** (`aoe acp lint-stream`).
+3. **Detecção de status em três níveis**: básica, leitura da tela do terminal, ou hooks do agente.
+4. **Vocabulário preciso do ciclo de vida da sessão**: Fork, sessão Scratch (sem projeto), Grupos, Arquivar, Lixeira (restaurável) →
+   Purge (destruir), Adiar (snooze), **Ignorada** (gerida por outra sessão, fora da atenção mas viva), **Sessão gerida** (`parent_session_id`),
+   Não lida, Renomear automaticamente, Fixar, com regras exatas de interação entre esses estados.
+5. **Glossário de domínio** (`CONTEXT.md`): termos canônicos e termos a evitar; mantém pessoas e agentes de código falando a mesma língua.
+6. **Daemon de um usuário, multiusuário numa camada acima** (CityHall: usuários, SSO, RBAC, segredos por usuário, um workspace por usuário
+   atrás de um proxy), com um **Principal tipado** como única costura no daemon.
+7. **Elevação para ações sensíveis**: modo somente leitura e sessão elevada (frase-senha) para mudar plugins e configurações críticas.
+
+### Papel no WWA+
+Contrato de drivers e conformidade ([08](08-workspace-desktop.md)), sistema de plugins, Principal tipado e elevação ([09](09-orquestracao-e-controle-remoto.md)),
+organização de sessões ([19](19-multiplayer-e-compartilhamento.md)) e o glossário de domínio ([21](21-glossario.md)).
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

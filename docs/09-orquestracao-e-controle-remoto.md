@@ -234,6 +234,14 @@ então um agente pode migrar do desktop para a cloud mudando só o driver.
 | Políticas gerenciadas | A organização limita: modo máximo de permissão, clientes permitidos (ex.: mobile só leitura), acesso remoto liberado ou não |
 | Auditoria | Toda ação remota registra usuário, dispositivo, rota e escopo |
 
+### Principal tipado e elevação
+
+- Toda requisição a um host tem um **Principal tipado**: dono local, dispositivo pareado, sessão delegada a outro agente, conta de serviço
+  ou usuário da organização via plano de controle. O host não modela vários usuários por conta própria; o multiusuário vem do plano de
+  controle (funções, roles, times), como o Agent of Empires separa o daemon de um usuário da camada CityHall.
+- **Elevação** para ações sensíveis (instalar plugin, mudar política, liberar acesso remoto, revelar configuração crítica): confirmação forte
+  (biometria, passkey ou frase-senha) com validade curta; modo **somente leitura** disponível para quem só acompanha.
+
 ### `client-runtime` compartilhado
 
 Um pacote único (`packages/client-runtime`) usado por mobile, web e desktop, com o padrão do t3code:

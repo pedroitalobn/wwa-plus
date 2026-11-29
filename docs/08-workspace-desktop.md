@@ -89,6 +89,17 @@ Um contrato único, implementado por cada driver:
 
 Um driver desconhecido ou quebrado aparece como "indisponível" e nunca derruba os outros agentes.
 
+**Vocabulário canônico versionado (inspirado no Agent of Empires):** o núcleo do host só entende ACP padrão e um pequeno vocabulário
+próprio do WWA+, com versão própria. O que é específico de cada agente é traduzido **fora do núcleo**, por um adaptador por sessão.
+Primitivas têm lease que expira, chave de idempotência e ordenação; a integração **falha fechada** (perda de integração no meio da sessão
+vira evento explícito; adaptador inválido na partida recusa a sessão); e um **verificador de conformidade** roda no CI de cada driver.
+
+**Detecção de status em três níveis:** básica (processo vivo), leitura da saída do terminal, ou hooks do próprio agente (o mais confiável).
+
+**Plugins:** o host tem núcleo pequeno; capacidades opcionais são plugins com manifesto versionado e **permissões declaradas**, cujo worker
+fala JSON-RPC por stdio em qualquer linguagem e pode contribuir configurações e páginas na interface. Ligar ou desligar plugins exige
+**elevação** (confirmação forte) e segue a política da organização.
+
 ## Por agente
 
 - **Workspace**: pasta própria (`~/WWA/<organização>/<agente>/`), com arquivos, skills (`SKILL.md`) e configuração de MCP.

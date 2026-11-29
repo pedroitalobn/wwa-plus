@@ -112,6 +112,8 @@ marco M2 as frentes andam juntas.
 | 087 | **Workflows como código** gerados por agentes, com visualização (substitui a autoria visual da 024) | 066, 070 | v0.2 |
 | 088 | **Apps da empresa** (apps padrão forkáveis, apps de revisão no inbox, contêineres, isolamento, mescla de atualizações) | 084, 080 | v0.2 · v1 |
 | 089 | **Ambientes N × M** (snapshot, clone, enxames, configuração pelo agente) | 053 | v0.2 · v1 |
+| 090 | **Sistema de plugins do host** (manifesto, permissões, worker JSON-RPC por stdio, páginas na interface, elevação) | 030 | v0.2 |
+| 091 | **Vocabulário canônico e conformidade dos drivers** (tradutores fora do núcleo, falha fechada, verificador no CI, status em três níveis) | 031 | MVP |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

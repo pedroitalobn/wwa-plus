@@ -352,6 +352,10 @@ wwa-plus/
 | 057 | **Listeners e monitores** criados sob demanda por agentes (webhook, e-mail, Uniq, Connector, Kafka, WebSocket, CDC, cron) com filtros determinísticos ou por modelo; superconjunto de check-ins e vigiar eventos | Proposta |
 | 058 | **Workflows como código** gerados e editados por agentes; o Flow Builder visual vira visualização e ajuste (revisa o pilar P3) | Proposta |
 | 059 | **Tudo é app**: telas do produto como apps padrão forkáveis por organização/usuário, modificados por agentes sob comando; apps gerados (revisão, painéis, portais); contêineres múltiplos; apps isolados acessando dados só pelas APIs | Proposta |
+| 060 | **Sistema de plugins** com núcleo pequeno: manifesto versionado, permissões declaradas, worker em qualquer linguagem via JSON-RPC por stdio, páginas e configurações contribuídas, ligar/desligar com elevação | Proposta |
+| 061 | **Vocabulário canônico versionado** no contrato de drivers: núcleo entende só ACP + vocabulário WWA+, tradução específica fora do núcleo, primitivas com lease/idempotência/ordenação, falha fechada, verificador de conformidade no CI | Proposta |
+| 062 | **Principal tipado e elevação**: toda requisição ao host tem Principal tipado; multiusuário vem do plano de controle; ações sensíveis exigem confirmação forte de curta duração; modo somente leitura | Proposta |
+| 063 | **Glossário de domínio** mantido como fonte única de termos para pessoas e agentes de código ([21](21-glossario.md)) | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -385,6 +389,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Harness personalizável com a conduta da empresa: [18-harness-personalizavel.md](18-harness-personalizavel.md)
 - Multiplayer e compartilhamento em equipe: [19-multiplayer-e-compartilhamento.md](19-multiplayer-e-compartilhamento.md)
 - Plataforma de agentes 2027 (atores, filesystem, conversas, listeners, workflows, apps): [20-plataforma-2027.md](20-plataforma-2027.md)
+- Glossário de domínio: [21-glossario.md](21-glossario.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
