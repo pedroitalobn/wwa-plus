@@ -361,6 +361,9 @@ wwa-plus/
 | 066 | **Linter da constituição** no Laboratório de conduta: aponta padrões que pioram o modelo (personas sem regras, mensagens de sistema falsas, texto codificado, pressão, extração de raciocínio, regras antigas) | Proposta |
 | 067 | **Galeria** de skills, agentes, Packs, workflows, apps, listeners, constituições e Context Packs; **replicar** = fork para o filesystem da organização + setup + conexões + constituição + sandbox + canary; selos Oficial/Parceiro/Comunidade/Da sua empresa (ver [23](23-galeria-skills-e-agentes.md)) | Proposta |
 | 068 | **Open source como skill/plugin só com licença compatível** (MIT, Apache-2.0, BSD), em sandbox, com versão fixada e revisão de segurança | Proposta |
+| 069 | **Cérebro da Empresa como wiki viva** em markdown (raw/wiki/projects, uma página por entidade, recibos), busca texto + links com vetores como complemento, segundo cérebro por pessoa (ver [24](24-cerebro-wiki-viva.md)) | Proposta |
+| 070 | **Modelos de decisão** (Jev e similares) como tipo de provedor: perguntas tipadas para filtros de listeners, juiz de política, roteamento, triagem e gates; LLM juiz com justificativa em amostras | Proposta |
+| 071 | **Higiene de avaliação**: treino + conjunto separado, juiz sozinho não certifica upgrade, runtime decide a parada, compactação sem resumo de resumo, diagnóstico de memória em três falhas | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -397,6 +400,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Glossário de domínio: [21-glossario.md](21-glossario.md)
 - Configuração dos modelos (esforço, interruptores, constituição base): [22-configuracao-dos-modelos.md](22-configuracao-dos-modelos.md)
 - Galeria de skills e agentes prontos: [23-galeria-skills-e-agentes.md](23-galeria-skills-e-agentes.md)
+- Cérebro da Empresa como wiki viva: [24-cerebro-wiki-viva.md](24-cerebro-wiki-viva.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

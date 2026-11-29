@@ -121,6 +121,9 @@ Cada organização tem um **Cérebro** que alimenta todos os agentes, com cinco 
 | **Memória** | Fatos aprendidos nas conversas (preferências do cliente final, exceções combinadas), com revisão | Personalização e continuidade |
 | **Eventos** | Mudanças nos sistemas: novo pedido, título venceu, estoque abaixo do mínimo (CDC, webhooks ou polling incremental) | Gatilhos de rotinas e fluxos |
 
+**Wiki viva** ([24](24-cerebro-wiki-viva.md)): o Cérebro também é mantido como markdown (raw/wiki/projects), uma página por entidade com
+recibos de cada fato, legível por pessoas e exportável.
+
 **Frescor por entidade:** consulta **ao vivo** para dados transacionais (status do pedido, saldo), **réplica/cache incremental** para
 análises (histórico de vendas), com o frescor exibido na resposta quando relevante ("dados de 5 minutos atrás").
 

@@ -59,6 +59,9 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **Skill** | Procedimento reutilizável no formato `SKILL.md` | ferramenta |
 | **Ferramenta** | Função chamável por um agente (MCP, conector, código) | skill |
 | **Cérebro da Empresa** | Perfil, modelo semântico, conhecimento, memória e eventos de uma organização | base de conhecimento (é só uma parte) |
+| **Wiki viva** | Forma markdown do Cérebro: raw/wiki/projects, uma página por entidade, com recibos | base vetorial |
+| **Recibo** | Fonte que sustenta um fato ou ligação da wiki | citação (ok em UI) |
+| **Modelo de decisão** | Modelo que responde perguntas tipadas com probabilidade (ex.: Jev) | classificador (ambíguo) |
 | **Modelo Canônico** | Vocabulário de entidades de negócio independente de ERP | — |
 | **Context Pack** | Mapeamento de um sistema (ERP, Uniq) para o Modelo Canônico | conector |
 | **WWA Connector** | Componente on-premise com túnel só de saída | agente local |

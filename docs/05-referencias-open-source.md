@@ -251,6 +251,13 @@ MoviePy → títulos, legendas e hashtags → publicação em TikTok, Instagram 
 **Criador de vídeos curtos** da Galeria ([23](23-galeria-skills-e-agentes.md)), integrável como skill em sandbox; atenção aos termos de
 uso de assinaturas que ele aceita (matriz de termos, doc 12) e às licenças de mídia.
 
+## Second Brain OS ([undefined-ui/second-brain-os](https://github.com/undefined-ui/second-brain-os)) · MIT
+
+Curso de agentes (contexto, loops, gates, harnesses, evals, produção), cinco handbooks por camada, projeto de **segundo cérebro** em
+markdown mantido por agente (padrão LLM wiki: `raw/` → `wiki/`, uma página por entidade), toolkit para Claude Code (18 skills, 72
+comandos, 6 sub-agentes) e 114 recursos verificados (memória, grafos, compactação, avaliação, modelos de decisão como o **Jev**).
+Base do doc [24](24-cerebro-wiki-viva.md) e das lições de avaliação e compactação no doc 10.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

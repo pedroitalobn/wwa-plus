@@ -139,6 +139,11 @@
 7. **Medir**: compara com o controle na métrica alvo (taxa de aprovação sem edição, resolução, custo, CSAT…).
 8. **Manter ou reverter**: piorou ou não melhorou com significância → rollback automático e registro do motivo.
 
+> **Higiene de avaliação (doc 24):** uma mudança só fica se melhorar **no conjunto de treino e num conjunto separado**; um juiz fixo erra
+> de forma diferente em cada versão do agente, então **juiz sozinho não certifica upgrade**: entram resultados de negócio, rótulos humanos
+> por amostragem e verificadores determinísticos. Compactação só corta ou descarta (nunca resume um resumo), e **o runtime decide quando
+> parar**, não o relato de progresso do modelo. Falhas de memória são classificadas como não guardado, não encontrado ou não usado.
+
 > **"Efetivo" = só fica o que melhora um número.** O que se prova estável em memória, skills e regras pode **graduar para os pesos**
 > via adaptadores de harness treinados com RL em tarefas verificáveis ([18](18-harness-personalizavel.md#adaptadores-de-harness-a-conduta-da-empresa-também-nos-pesos)). Aprendizado que não se prova é descartado, e isso aparece no ledger.
 

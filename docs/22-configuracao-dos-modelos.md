@@ -30,6 +30,26 @@ Jailbreaks atacam a camada 2 e disparam a camada 1. O WWA+ atua só nas camadas 
   mais do que trocar de modelo (doc 10).
 - O custo de cada combinação vem do catálogo de modelos com preço por milhão de tokens de entrada e saída (backoffice).
 
+## Modelos de decisão (Jev e similares)
+
+**Jev** (TypeSafe) é um **modelo de decisão**: recebe dados de estado e **perguntas tipadas** e devolve **respostas com probabilidade**, em
+vez de texto. O fornecedor afirma ser de 40× a 200× mais rápido e de 40× a 400× mais barato que um LLM juiz, dependendo da tarefa; há
+relatos independentes positivos (moderação) e negativos (guardrails), e ele **não dá justificativa**. Ferramentas de avaliação (Langfuse,
+LangSmith) já o suportam como juiz, e a API de decisões da OpenAI segue a mesma ideia.
+
+O WWA+ suporta **modelos de decisão** como um tipo de provedor no gateway, usado onde a resposta é uma escolha entre opções conhecidas:
+
+| Uso | Exemplo de pergunta tipada |
+|---|---|
+| Filtro de listeners (doc 20) | "Este e-mail exige ação hoje? sim/não" · "Tipo: cobrança, suporte, venda, spam" |
+| Juiz de política (doc 18) | "A resposta viola alguma proibição? nenhuma/tom/concorrente/promessa/dado sensível" |
+| Roteamento por papel (doc 17) | "Dificuldade: baixa/média/alta" → escolhe modelo e esforço |
+| Moderação e triagem | "Lead qualificado? sim/não/talvez" |
+| Gates de Runs (doc 09) | "Critério de aceite atendido? sim/não" |
+
+Padrão recomendado: modelo de decisão em **todos** os casos e **LLM juiz com justificativa em amostras e casos sinalizados**; nenhum dos
+dois certifica sozinho uma mudança do harness (doc 10).
+
 ## A constituição base da plataforma (o "arquivo único")
 
 A nota propõe **um arquivo de configuração que funciona em todos os modelos**. O WWA+ adota essas diretivas como **camada de plataforma**

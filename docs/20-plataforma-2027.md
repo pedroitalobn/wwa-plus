@@ -95,6 +95,8 @@ separado do computador**:
   > próxima semana são urgentes".
 - Têm escopo, prazo de validade, orçamento e política; aparecem para o usuário e para o admin.
 - **Superconjunto** de cron, check-ins e vigiar eventos (doc 19): tudo vira listener.
+- Cada listener guarda um **marcador do último item processado**, um **ledger** do que fez e um **teto de gasto**; filtros podem usar
+  **modelos de decisão** (ex.: Jev) com perguntas tipadas, muito mais baratos que um LLM (doc 22).
 
 ## 7. Workflows como código
 
