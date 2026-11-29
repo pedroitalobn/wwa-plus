@@ -124,7 +124,8 @@
 - Adaptadores por canal normalizando para um modelo único de `Message` / `Conversation` / `Contact`.
 - Webhooks entram, vão para a fila, são deduplicados (idempotência por `message_id`) e disparam o fluxo.
 - WhatsApp: Cloud API oficial (padrão) + Embedded Signup com coexistência + gestão de templates; respeito à janela de atendimento no próprio gateway.
-  Opcional: WhatsApp não oficial por QR via sidecar **whatsmeow** (Go), isolado como provedor de canal (ADR 037). Hub completo em [13](13-conexoes-canais.md).
+  WhatsApp (oficial com coexistência, híbrido e não oficial via whatsmeow), Instagram, Facebook, Telegram, LinkedIn, Kwai e webchat chegam pelo
+  **provedor de canais Uniq** (ADR 040), atrás do contrato neutro de canal. Hub completo em [13](13-conexoes-canais.md).
 
 ### 5. Knowledge
 - Ingestão assíncrona: extração (Python worker: unstructured/docling/OCR) → chunking → embeddings → **pgvector** + índice de texto (busca híbrida).
@@ -328,10 +329,10 @@ wwa-plus/
 | 034 | **Harness × local × credencial independentes**, em desktop, web e celular (ver [12](12-harness-local-credencial.md)) | Proposta |
 | 035 | **WWA+ Cloud com ambientes gerenciados**: o mesmo host do desktop em sandbox isolado por usuário/agente, volume criptografado, hibernação, rede controlada; roda qualquer harness | Proposta |
 | 036 | **Credenciais**: créditos WWA+, BYOK em cofre injetado só no ambiente do agente, login de assinatura só pelo fluxo oficial com token guardado pelo CLI no ambiente do usuário; **matriz de termos** por provedor × modo × local × compartilhamento | Proposta, validar com jurídico |
-| 037 | **WhatsApp não oficial opcional** via sidecar baseado em whatsmeow (Go, MPL-2.0), isolado na família de adaptadores de canal; desligado por padrão, ligado pelo admin com aceite de riscos, uso conversacional, migração para a API oficial em 1 clique; única exceção ao TypeScript (ADR 001) | **Decidida (29/11/2026)** |
+| 037 | **WhatsApp não oficial opcional** (whatsmeow), entregue pelo **provedor de canais Uniq** (ADR 040), sem sidecar Go no WWA+; desligado por padrão, ligado pelo admin com aceite de riscos, uso conversacional, migração para a API oficial em 1 clique | **Decidida (29/11/2026, revisada)** |
 | 038 | **Global desde o nascimento**: pt-BR, en e es no dia 1; organizações por país (BR, US, UE) com regras fiscais, de privacidade e pagamento em adaptadores; multimoeda (valor + ISO 4217, câmbio datado); créditos com preço por moeda; regiões de dados BR, US e UE (ver [14](14-global-idiomas-paises-moedas.md)) | **Decidida (29/11/2026)** |
 | 039 | **Hub de conexões**: WhatsApp (oficial e não oficial), Meta, outras redes, e-mail, sites e plugins de CMS/lojas, com modos atender/publicar/ouvir/aprender (ver [13](13-conexoes-canais.md)) | Proposta |
-| 040 | **Uniq.chat no fluxo**: opção B recomendada, com a Uniq como plataforma de negócio e camada de canais (contas, RBAC, planos/Uniq Tokens, pagamentos, multimoeda, parceiros, white-label, backoffice, canais, CRM, inbox, jornadas, API, MCP) e o WWA+ construindo só as camadas novas em TS (ver [15](15-uniq-no-fluxo.md)) | **Pendente de decisão** |
+| 040 | **Uniq.chat integrada, nunca fundida (opção A)**: a Uniq é plataforma externa e **provedor de canais** do WWA+ (WhatsApp oficial/híbrido/não oficial, redes, webchat) via API, webhooks e MCP; modos "gerenciado pelo WWA+" e "traga sua conta"; o WWA+ mantém fundação própria em TS e usa os docs da Uniq como referência para replicar features; sem código, banco, repositório ou deploy compartilhados (ver [15](15-uniq-no-fluxo.md)) | **Decidida (29/11/2026)** |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |

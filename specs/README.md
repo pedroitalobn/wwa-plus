@@ -30,7 +30,8 @@ com o orçamento de passos, campos, decisões, tempo e ações fora do produto, 
 
 ## Backlog de specs (ordem de construção)
 
-A ordem segue as dependências. O MVP tem **três frentes em paralelo** (ADR 025): **A · Desktop** (030–035), **B · Web** e
+A ordem segue as dependências. A **Uniq.chat é integrada como provedor de canais, nunca fundida** (ADR 040); seus documentos são
+referência para as specs de fundação. O MVP tem **três frentes em paralelo** (ADR 025): **A · Desktop** (030–035), **B · Web** e
 **C · Agentes de negócio na nuvem** (010–020), todas sobre a **Fundação** (001–009). Comece pela 001 e pela 002–003; a partir do
 marco M2 as frentes andam juntas.
 
@@ -113,11 +114,12 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 057 | **Hub de conexões** (catálogo, modos, saúde, conexão ↔ agente, permissões, auditoria) | 014 | MVP |
-| 058 | **WhatsApp não oficial** via sidecar whatsmeow (opt-in do admin, aceite de riscos, migração para oficial) | 057 | MVP |
+| 058 | **WhatsApp não oficial** pelo provedor Uniq (opt-in do admin, aceite de riscos, migração para oficial) | 057, 063 | MVP |
 | 059 | **Sites**: widget, plugin WordPress, detecção de plataforma, verificação, site como conhecimento | 057, 013 | MVP |
 | 060 | **Redes sociais**: Instagram/Facebook (DM, comentários), Google Business Profile, publicação com aprovação | 057 | v0.2 |
 | 061 | **Organizações por país e compliance** (BR, US, UE: identificação, LGPD/GDPR/CCPA, termos, região de dados) | 002 | MVP |
 | 062 | **Multimoeda e impostos** (preços por moeda, valor + ISO 4217, câmbio datado, NFS-e/sales tax/VAT) | 005 | MVP (impostos UE/EUA na v0.2) |
+| 063 | **Integração Uniq** (provedor de canais): `uniq-client`, modos gerenciado e "traga sua conta", mapeamento de tenancy, webhooks, consumo, saúde e outbox ([docs/15](../docs/15-uniq-no-fluxo.md)) | 057 | MVP |
 
 ### Depois do MVP
 | # | Spec | Fase |

@@ -3,7 +3,7 @@
 Princípios que toda spec, plano, tarefa e linha de código do WWA+ devem respeitar.
 Uma spec ou PR que viole um artigo precisa justificar a exceção explicitamente no `plan.md`.
 
-**Versão:** 0.6.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
+**Versão:** 0.7.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
 
 ---
 
@@ -32,6 +32,8 @@ Modelos, canais, sandboxes, integrações, billing, armazenamento e voz ficam at
 neutras. Código, SDK e configuração de fornecedor vivem **apenas** em
 `packages/adapters/src/providers/<família>/<id>/`. Nomes de fornecedor não aparecem em contratos,
 colunas de banco, rotas ou UI. Nenhum fornecedor hospedado é obrigatório para o núcleo rodar em self-host.
+**Produtos externos, inclusive a Uniq.chat, são integrados e nunca fundidos**: só por API pública, webhooks e MCP, sem código, banco,
+repositório ou deploy compartilhados. Features inspiradas neles são reimplementadas no WWA+.
 
 ## V. Multi-tenant seguro por padrão (NÃO NEGOCIÁVEL)
 - Hierarquia única: Parceiro → Enterprise → Organização → Workspace → ambiente (`live`/`test`).

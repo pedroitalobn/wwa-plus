@@ -3,9 +3,9 @@
 > No fluxo de onboarding e a qualquer momento depois, o usuário **conecta suas contas e seus sites em poucos cliques** e escolhe quais
 > agentes atendem, publicam ou aprendem com cada conexão. Funciona em desktop, web e celular.
 
-> **Infraestrutura existente:** a Uniq.chat já implementa quase todo este hub (WhatsApp oficial com coexistência, canal híbrido,
-> whatsmeow, Instagram, Facebook, Telegram, LinkedIn, Kwai, webchat, e-mail, proxies e fila anti-ban por canal). Ver [15](15-uniq-no-fluxo.md):
-> se a opção B for aprovada, o hub do WWA+ usa a Uniq em vez de reimplementar canais.
+> **Provedor de canais: Uniq.chat (ADR 040, opção A).** WhatsApp (oficial com coexistência, híbrido e não oficial), Instagram,
+> Facebook, Telegram, LinkedIn, Kwai, webchat e e-mail chegam ao WWA+ pelo **provedor Uniq**, integrado por API, webhooks e MCP,
+> nunca fundido. O cliente vê só o hub do WWA+ (modo gerenciado) ou conecta a própria conta Uniq. Ver [15](15-uniq-no-fluxo.md).
 
 ## O que dá para conectar
 
@@ -42,12 +42,8 @@ Cada conexão tem um **modo**: atender (conversas entrantes), publicar (posts, r
 "Conectar WhatsApp por QR (não oficial)" ──► aviso de riscos + aceite do admin ──► QR code
    ──► escanear em "Aparelhos conectados" no WhatsApp do celular ──► pronto
 ```
-- **Como funciona:** um serviço isolado baseado em [whatsmeow](https://github.com/tulir/whatsmeow) (biblioteca em Go do protocolo
-  multidispositivo do WhatsApp Web) roda como **provedor dentro da família de adaptadores de canal**, conversando com o gateway de canais
-  por uma interface interna. É a única peça fora de TypeScript, isolada como sidecar (exceção registrada na ADR 037).
-- **Onde roda:** na WWA+ Cloud (um processo e um armazenamento de sessão por número, criptografado) ou no host do cliente (desktop/servidor).
-- **Licença:** whatsmeow é MPL-2.0 (confirmar na versão usada): pode ser usado comercialmente; alterações nos arquivos da biblioteca
-  precisam ser publicadas.
+- **Como funciona:** entregue pelo **provedor Uniq**, que já opera o whatsmeow (protocolo multidispositivo do WhatsApp Web) com sessões
+  isoladas, proxies, fila anti-ban e o canal híbrido (oficial + whatsmeow no mesmo número). O WWA+ não roda whatsmeow próprio (ADR 037 revisada).
 - **Riscos que o cliente aceita explicitamente:**
   - viola os termos de uso do WhatsApp; o número pode ser **banido** sem aviso e a Meta pode bloquear o protocolo a qualquer momento;
   - sem SLA: quebras do protocolo podem parar o canal até haver atualização;

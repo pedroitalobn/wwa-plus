@@ -1,7 +1,10 @@
 # 15 · Uniq.chat no fluxo do WWA+
 
-> Análise do repositório `pedroitalobn/uniq-chat` (commit `814d13a`, 29/11/2026) para decidir como aproveitar a infraestrutura da Uniq
-> no WWA+: conexões (WhatsApp, redes, sites) e, possivelmente, boa parte da fundação da plataforma.
+> Análise do repositório `pedroitalobn/uniq-chat` (commit `814d13a`, 29/11/2026).
+>
+> **Decisão (29/11/2026): opção A.** A Uniq é uma **plataforma externa integrada** ao WWA+, nunca um substituto e **nunca fundida**:
+> sem código, banco, repositório ou deploy compartilhados. O WWA+ constrói a própria plataforma em TypeScript; a documentação da Uniq
+> serve de referência para criar e replicar features no WWA+.
 
 ## O que é a Uniq hoje
 
@@ -46,52 +49,91 @@ campanhas, agentes de IA, billing e backoffice.
 WWA+ é: **Desktop de colegas de IA, WWA+ Harness, Camada de Contexto/Connector, controle remoto, ambientes gerenciados para harnesses
 de terceiros e a camada Enterprise**.
 
-## Opções
+## Decisão: Uniq integrada, nunca fundida
 
-| Opção | Como | Prós | Contras |
-|---|---|---|---|
-| **A. Uniq como provedor de canais** | O hub de conexões do WWA+ delega WhatsApp, redes e webchat à Uniq via API pública, webhooks e MCP; o resto do WWA+ é construído do zero em TypeScript | Integração rápida e isolada | Duas plataformas de contas, billing, RBAC e backoffice: fricção para o cliente e trabalho dobrado para o time |
-| **B. Uniq como plataforma de negócio do WWA+** (recomendado) | A Uniq é o **plano de controle e a plataforma de negócio** (contas, organizações, workspaces, RBAC, planos, Uniq Tokens, pagamentos, multimoeda, parceiros, white-label, backoffice, canais, CRM, inbox, jornadas, API, MCP). O WWA+ constrói **só as camadas novas** em TypeScript e as conecta à Uniq por API, OAuth e MCP | Reaproveita anos de trabalho; um único cadastro, billing e RBAC; time foca no diferencial | Backend principal em Go (revisar ADR 001 para a cloud); acoplamento ao roadmap da Uniq |
-| **C. Fundir os produtos** | WWA+ vira a evolução da Uniq, no mesmo repositório | Uma base só | Mistura stacks e ritmos; o desktop/harness em TS dentro de um monolito Go |
+| Regra | O que significa |
+|---|---|
+| **Integração só por interfaces públicas** | API pública, webhooks e MCP da Uniq. Nada de acessar o banco da Uniq, importar código dela ou compartilhar infraestrutura |
+| **Produtos independentes** | Repositórios, bancos, deploys, releases e roadmaps separados. Uma queda da Uniq degrada os canais que dependem dela, mas não derruba o WWA+ |
+| **Fronteira de adaptador** (ADR 011) | A Uniq é um **provedor** na família de adaptadores de canal (`packages/adapters/src/providers/channels/uniq/`). O nome "Uniq" não aparece em contratos, banco, rotas nem UI do WWA+ fora do catálogo de conexões |
+| **Replicar, não copiar** | Features da Uniq que o WWA+ precisa nativamente (RBAC, créditos, pagamentos por país, multimoeda, sandbox, backoffice, white-label) são **reimplementadas** no WWA+ em TypeScript, usando a documentação da Uniq como especificação de referência |
+| **Fundação própria** | Contas, organizações, RBAC, billing, créditos e backoffice do WWA+ são do WWA+ (specs 002–009 seguem como construção) |
 
-### Recomendação: opção B
+## Desenho da integração
 
 ```
-┌─────────────────────────── Uniq (plataforma de negócio, Go) ───────────────────────────┐
-│ contas · organizações · workspaces · RBAC · planos · Uniq Tokens · pagamentos por país │
-│ multimoeda · parceiros · white-label · backoffice · canais (WhatsApp oficial/híbrido/  │
-│ whatsmeow, Instagram, Facebook, Telegram, LinkedIn, Kwai, webchat, e-mail, RCS)         │
-│ CRM · inbox · jornadas · campanhas · API pública · MCP · sandbox                        │
-└───────────────▲───────────────────────▲───────────────────────────▲───────────────────┘
-                │ OAuth / API / MCP      │ webhooks de eventos        │ consumo em Uniq Tokens
-┌───────────────┴───────────────────────┴───────────────────────────┴───────────────────┐
-│                         Camadas novas do WWA+ (TypeScript + Effect)                     │
-│ WWA+ Desktop (base t3code) · WWA+ Harness · Camada de Contexto + WWA Connector          │
-│ client-runtime + relay + controle remoto · WWA+ Cloud (ambientes gerenciados)            │
-│ camada Enterprise e políticas                                                           │
-└─────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────── WWA+ (plataforma própria, TypeScript) ────────────────────────────┐
+│ hub de conexões · gateway de canais · WWA+ Harness · inbox · créditos · RBAC · backoffice      │
+│                                                                                               │
+│   packages/adapters/src/providers/channels/uniq/  ◄── contrato neutro de canal (ADR 011)      │
+│        │  uniq-client (SDK tipado da API/MCP)                                                  │
+└────────┼──────────────────────────────────────────────────────────────────────────────────────┘
+         │ API pública · webhooks assinados · MCP (OAuth)
+┌────────▼──────────────────────────── Uniq (plataforma externa) ────────────────────────────────┐
+│ WhatsApp oficial (coexistência) · canal híbrido · whatsmeow · Instagram · Facebook · Telegram   │
+│ LinkedIn · Kwai · webchat · e-mail · RCS · proxies · fila anti-ban por canal                    │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Identidade única**: login na Uniq; desktop, harness e mobile do WWA+ usam OAuth/tokens da Uniq (o MCP da Uniq já tem OAuth e pareamento).
-- **Billing único**: harness, ambientes gerenciados e Tool Gateway registram consumo como **Uniq Tokens** num centro de consumo próprio.
-- **Canais**: o WWA+ Harness atende conversas dos canais da Uniq (como mais um runtime/provedor de agente), e os agentes do desktop podem
-  enviar e receber por eles via API/MCP.
-- **Lacunas viram contribuições na Uniq**: camada Enterprise, multimarca em tempo de execução, failover de pagamento, região UE,
-  ambientes por API.
+### O que o WWA+ usa da Uniq
 
-## O que muda nas decisões e no backlog (se B for aprovada)
+| Capacidade | Uso no WWA+ |
+|---|---|
+| **Canais** | WhatsApp (oficial com coexistência, híbrido e não oficial), Instagram, Facebook, Telegram, LinkedIn, Kwai, webchat, e-mail, RCS |
+| **Entrada** | Webhooks da Uniq (mensagem recebida, status, eventos do canal) entram no gateway de canais do WWA+, que dispara o agente |
+| **Saída** | O WWA+ Harness responde pela API da Uniq; a Uniq cuida de fila anti-ban, proxy, janela de atendimento e templates |
+| **Ferramentas** | Agentes do WWA+ (cloud e desktop) podem usar o MCP da Uniq para ações de canal (enviar, consultar conversa, templates) |
+| **Opcional** | CRM, jornadas e campanhas da Uniq, para clientes que já usam a Uniq e querem manter esses módulos lá |
+
+### Dois modos de conexão (plug and play)
+
+| Modo | Como | Para quem |
+|---|---|---|
+| **Gerenciado pelo WWA+** (padrão) | O WWA+ provisiona e administra, nos bastidores, o espaço do cliente na Uniq; o cliente só vê "Conectar WhatsApp" no WWA+. O consumo da Uniq é cobrado pela WWA+ em créditos | Quem não tem Uniq; fricção zero |
+| **Traga sua conta Uniq** | O cliente conecta a conta Uniq que já usa via OAuth e escolhe quais canais o WWA+ pode usar | Clientes atuais da Uniq |
+
+- **Mapeamento de tenancy**: cada organização/workspace do WWA+ aponta para um workspace da Uniq; credenciais (token OAuth ou chave de API)
+  ficam no cofre do WWA+, por organização.
+- **Consumo**: no modo gerenciado, o custo da Uniq entra no ledger do WWA+ como um centro de consumo "canais"; no modo "traga sua conta",
+  a Uniq cobra o cliente diretamente.
+- **Saúde e resiliência**: status das conexões da Uniq exibido no hub do WWA+; webhooks com assinatura, idempotência e reprocessamento;
+  se a Uniq ficar indisponível, as mensagens de saída ficam no outbox do WWA+ e são reenviadas.
+- **Independência**: o contrato neutro de canal permite ter outros provedores ao lado da Uniq (ex.: Cloud API direta da Meta) sem mudar o resto do WWA+.
+
+### O que precisamos pedir à Uniq (como produto externo)
+
+| Necessidade | Motivo |
+|---|---|
+| API de **provisionamento** de workspaces/canais para o modo gerenciado (provavelmente via programa de parceiros) | Plug and play sem o cliente criar conta na Uniq |
+| Webhooks de eventos com assinatura e versão estável | Entrada confiável no gateway do WWA+ |
+| Relatório de consumo por workspace via API | Repassar custo em créditos no modo gerenciado |
+| OAuth para apps de terceiros | Modo "traga sua conta" |
+
+## Documentação da Uniq como referência para o WWA+
+
+Features que o WWA+ implementa **por conta própria**, lendo estes documentos da Uniq como especificação de referência:
+
+| Feature no WWA+ | Documentos da Uniq |
+|---|---|
+| RBAC, funções de staff, escopo de carteira | `AGENTS.md` (RBAC), `docs/RBAC_AUDIT.md`, `docs/MCP_ROLE_GAPS.md` |
+| Créditos por centro de consumo, PAYG, ilimitado | `AGENTS.md` (Uniq Tokens), `docs/AI_PRICING_V3_PLAN.md`, `docs/USAGE_BILLING_PROVIDERS.md`, `BILLING_ADVANCED_PLAN.md` |
+| Pagamentos por país e multimoeda | `AGENTS.md` (Country routing and currency), `docs/FX_FLOW_AUDIT.md`, `docs/INTL_READINESS_AUDIT_2026-10.md`, `CHECKOUT_MODULE_PLAN.md` |
+| Planos enterprise e parceiros | `docs/ENTERPRISE_CUSTOM_PLANS.md`, `UNIQ_PARTNER_PLAN.md` |
+| White-label | `WHITE_LABEL.md`, `BRAND_MAP.md` |
+| Backoffice e suporte | `docs/BACKOFFICE_SUPORTE_PLAN.md`, `docs/INSPECT_CENTRAL_SUCESSO_PLAN.md` |
+| Sandbox | ADRs do pacote `sandbox` (ex.: `docs/adr/0319-canais-do-sandbox-email-como-evento-e-cli.md`) |
+| Agentes (Studio, rascunho/publicação, modos, memória, aprendizado) | `AGENT_MODES.md`, `AGENT_FLOWS.md`, `docs/AGENT_CONTEXT_FIDELITY.md`, `docs/AUDITORIA_ARQUITETURA_AGENTIC.md`, `docs/MEMORY_NATIVE_MEMPALACE_PORT.md` |
+| Ferramentas de agente (MCP, APIs do cliente) | `docs/AGENT_TOOLS_MCP_EVOLUTION.md`, `docs/agent-api-tools-plan.md`, `docs/MCP_SERVER.md` |
+| i18n trilíngue | `docs/I18N_HARDCODED_AUDIT.md` |
+| Postmortems e lições | `docs/POSTMORTEM-*.md` (ex.: agente respondendo depois de o humano assumir) |
+
+## Impacto nas decisões e no backlog
 
 | Item | Mudança |
 |---|---|
-| ADR 001 (TypeScript em tudo) | Vale para as **camadas novas do WWA+**; a plataforma de negócio na cloud é a Uniq em Go |
-| ADR 037 (whatsmeow) | Já implementado pela Uniq; o WWA+ não cria sidecar próprio |
-| ADRs 023 (auth próprio), 024 (pagamentos), 038 (global) | Atendidos pela Uniq; lacunas viram trabalho no repositório da Uniq |
-| Specs 002–009 (fundação) e 057–062 (conexões e global) | Viram **análise de lacunas + integração com a Uniq**, não construção do zero |
-| Specs 010–020 (agentes de negócio) | O WWA+ Harness integra-se ao runtime de agentes da Uniq em vez de recriar canais, inbox e jornadas |
-| Spec 001 (monorepo do WWA+) | Continua, para as camadas novas, incluindo um pacote `uniq-client` (SDK tipado da API/MCP da Uniq) |
-
-## Perguntas para decidir
-
-1. **Opção A, B ou C?** (recomendação: B)
-2. **Relação de negócio**: o WWA+ é um produto da mesma empresa da Uniq, ou um **parceiro licenciado / white-label** da Uniq?
-3. **Desktop e mobile**: o WWA+ Desktop e o app de controle remoto são **apps separados** ou evoluções dos apps da Uniq?
+| ADR 001 (TypeScript em tudo) | Mantida para todo o WWA+ |
+| ADR 037 (WhatsApp não oficial) | Entregue pelo **provedor Uniq** (que já roda whatsmeow); o WWA+ não cria sidecar Go próprio |
+| ADRs 023, 024, 038 | Mantidas: o WWA+ implementa auth, pagamentos e global por conta própria, usando a documentação da Uniq como referência |
+| Specs 002–009 (fundação) | Continuam como construção própria, com os docs da Uniq listados acima como referência |
+| Specs 057–060 (conexões) | O hub do WWA+ usa o provedor Uniq para WhatsApp, redes e webchat |
+| Nova spec 063 | **Integração Uniq**: `uniq-client`, provedor de canal, modos gerenciado e "traga sua conta", webhooks, consumo, saúde |
