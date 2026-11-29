@@ -140,23 +140,60 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 
 ## Roadmap
 
-### MVP (v0.1): "primeiro agente no ar em 15 minutos"
-Objetivo: 10 clientes WWA rodando em produção na plataforma.
-- **Todas as fundações F1–F9** em versão enxuta (ver tabela em [06](06-fundacao-plataforma.md#impacto-no-roadmap)): Enterprise/organizações/workspaces,
-  usuários com funções e roles customizados, times e departamentos, planos com créditos e cobrança, API + sandbox, backoffice, white-label,
-  personalização de agentes, model gateway agnóstico
+### MVP (v0.1): três frentes em paralelo sobre a mesma fundação
+
+Decisão de 29/11/2026: **Desktop, Web e agentes de negócio na nuvem avançam em paralelo**. Todas compartilham a fundação
+(tenancy, auth, funções e roles, billing, model gateway, contratos) e o mesmo design system em React.
+
+```
+                 ┌──────────────────────── Frente 0 · Fundação (compartilhada) ─────────────────────────┐
+                 │ monorepo · contratos · tenancy · auth próprio · funções/roles · times/departamentos ·  │
+                 │ billing multi-provedor e créditos · model gateway · API + sandbox · backoffice ·       │
+                 │ white-label · design system · runtime de agentes compartilhado                         │
+                 └───────────────┬───────────────────────────┬──────────────────────────┬──────────────┘
+                                 ▼                           ▼                          ▼
+                   Frente A · WWA+ Desktop       Frente B · Web app            Frente C · Agentes de negócio
+                   (workspace local-first)       (app.wwa.plus)                na nuvem
+```
+
+**Frente 0 · Fundação (compartilhada, começa primeiro e destrava as outras)**
+- **Todas as fundações F1–F9** em versão enxuta (ver [06](06-fundacao-plataforma.md#impacto-no-roadmap)): Enterprise/organizações/workspaces,
+  usuários com funções e roles customizados, times e departamentos, planos com créditos, **pagamentos multi-provedor**, API + sandbox,
+  backoffice, white-label, personalização de agentes, model gateway agnóstico, **auth próprio**
+- Design system React compartilhado por desktop e web; runtime de agentes compartilhado entre cloud e desktop
+- Região BR
+
+**Frente A · WWA+ Desktop** (ver [08](08-workspace-desktop.md#ordem-de-construção))
+- Drivers Claude, Codex e ACP (Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, Copilot, Mistral Vibe, Hermes), runtime WWA+
+- Workspace e conversa por agente, criação por prompt, filas locais, arquivos, navegador embutido, mensagens entre agentes
+- Login na organização e políticas básicas
+
+**Frente B · Web app**
+- Administração do cliente: Enterprise, organizações, workspaces, usuários, funções, roles, times, departamentos, billing e créditos
+- Agent Studio (criar, personalizar, testar e publicar agentes), conhecimento, integrações, inbox com takeover e aprovações
+- Traces, dashboard de ROI e consumo, chaves de API e ambiente sandbox
+- Acesso aos agentes do Desktop (status, conversa) quando o relay estiver pronto
+
+**Frente C · Agentes de negócio na nuvem**
 - **Contexto da empresa v1**: perfil (site + CNPJ), planilhas, conectores nuvem (Omie, Bling, HubSpot, RD Station, Google), Modelo Canônico v1
-- Wizard de onboarding + 3 Packs (Atendente, SDR, Agendamento)
-- Agent Studio (sem canvas visual completo, fluxos dos packs parametrizados)
-- Conhecimento: upload, URL/sitemap, Google Drive
 - Canais: WhatsApp Cloud API, webchat, e-mail, Telegram
 - Skills: HTTP/OpenAPI, Google Calendar, HubSpot, RD Station, consumo de MCP
-- Inbox com takeover + aprovações simples
-- Traces, dashboard básico, custo por conversa
-- Região BR
-- **WWA+ Desktop MVP** (ver [08](08-workspace-desktop.md#ordem-de-construção)): drivers Claude, Codex e ACP, workspace e conversa por agente,
-  filas locais, arquivos, navegador embutido, mensagens entre agentes, login na organização
-- Superfícies: **desktop + web + CLI (`init/dev/deploy`) + SDK TS**
+- Wizard de onboarding + 3 Packs (Atendente, SDR, Agendamento)
+- Execuções duráveis na cloud (Postgres + NATS), handoff e aprovações
+
+**Superfícies no MVP:** desktop + web + CLI (`init/dev/deploy`) + SDK TS
+
+**Marcos sugeridos**
+| Marco | Entrega | Frentes |
+|---|---|---|
+| M0 | Monorepo, contratos, CI, tenancy, auth, funções/roles, design system | 0 |
+| M1 | Model gateway, runtime compartilhado, billing com créditos, API + sandbox | 0 |
+| M2 | Desktop com drivers e workspace por agente · Web com administração e Agent Studio · Cloud com WhatsApp/webchat e conhecimento | A, B, C |
+| M3 | Filas, arquivos, navegador e mensagens entre agentes · Inbox, aprovações e ROI · Contexto v1 e 3 Packs | A, B, C |
+| M4 | Backoffice, white-label, pagamentos multi-provedor em produção, hardening e pentest · beta com clientes WWA | todas |
+
+**Organização do time (sugestão):** um núcleo de fundação (plataforma, auth, billing, gateway) e um responsável por frente; contratos
+e design system revisados pelo núcleo para que as três frentes não divirjam.
 
 ### v0.2: "operar e escalar"
 - **WWA Connector** (bancos on-prem sem abrir firewall), auto-descoberta, Context Packs Protheus e Sankhya
@@ -168,7 +205,7 @@ Objetivo: 10 clientes WWA rodando em produção na plataforma.
 - Conectores: Omie, Bling, Asaas, Pipedrive, Notion
 
 ### v1.0: "enterprise e qualquer lugar"
-- **App desktop** (macOS/Windows/Linux nas lojas) com runtime local e modelos locais
+- Desktop nas lojas (Mac App Store, Microsoft Store), modelos locais, computer use, host gerenciado
 - **Self-host** (Docker Compose / Helm) e nuvem dedicada
 - SSO/SCIM, auditoria avançada, chaves do cliente, residência de dados
 - Voz, Meta Business Agent, Packs 8–12, marketplace aberto a parceiros, white-label

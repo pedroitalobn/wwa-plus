@@ -152,9 +152,15 @@
 - Modelos locais (Ollama/llama.cpp/vLLM) para desktop offline e self-host air-gapped.
 
 ### 7. Billing e metering
-- Eventos de uso idempotentes (execução, mensagem, token) → ClickHouse/Postgres → agregação → provedor de billing.
-- Provedor: **Stripe** (internacional) + gateway brasileiro com PIX/boleto (ex.: Asaas, Iugu ou Pagar.me) para clientes BR.
-- Créditos pré-pagos + planos; corte suave ao estourar limite.
+- **Motor de billing próprio**: planos, assinaturas, faturas, dunning, créditos e ledger ficam no nosso banco. O provedor nunca é a fonte da
+  verdade da assinatura, o que permite trocar de provedor sem migrar assinaturas.
+- **Orquestrador de pagamentos** com adaptadores (Stripe, Asaas, Pagar.me, Mercado Pago, Efí…). Interface única: cliente, tokenizar cartão,
+  cobrar, PIX, **Pix Automático**, boleto, estorno, webhook. Cada provedor declara capacidades (PIX, boleto, cartão recorrente, split, internacional).
+- **Roteamento por regra** (método, moeda, parceiro, valor) e **failover** quando um provedor falha, com idempotência para nunca cobrar duas vezes.
+  Parceiros white-label podem usar a própria conta de provedor (definir *merchant of record* com o jurídico).
+- **Portabilidade de cartão**: tokens são presos ao provedor; opções são tokenizar em dois provedores, usar cofre agnóstico/network tokens ou
+  priorizar Pix Automático na recorrência brasileira.
+- Eventos de uso idempotentes (execução, mensagem, token, ferramenta) → agregação → ledger; conciliação diária com o extrato de cada provedor; NFS-e por adaptador.
 
 ### 8. Observabilidade
 - **OpenTelemetry** em tudo; traces de LLM no **Langfuse** (self-hostable); métricas e logs no Grafana/Loki/Tempo.
@@ -272,9 +278,9 @@ wwa-plus/
 | Monorepo | pnpm + Turborepo |
 | API | Hono + Zod + OpenAPI + oRPC/tRPC |
 | Banco | PostgreSQL 17 + pgvector + RLS, Drizzle ou Prisma (decidir na spec 001) |
-| Execução durável | Lease + fencing no Postgres (estilo Rakazo); Temporal se fluxos complexos exigirem |
+| Execução durável e filas | Lease + fencing no Postgres (estilo Rakazo) + pg-boss/Graphile Worker para jobs; NATS para tempo real; Temporal só se fluxos complexos exigirem |
 | Cache/pubsub | Valkey (Redis) |
-| Auth | Better Auth (organizações, OAuth, passkeys); SSO/SCIM via WorkOS ou plugin na v1 |
+| Auth | **Auth próprio** sobre Better Auth self-hosted (sessões, OAuth, passkeys, 2FA, organizações); SAML/OIDC/SCIM na v1 |
 | IA | Abstração própria sobre Vercel AI SDK + MCP SDK; providers Anthropic/OpenAI/Google/locais |
 | Sandbox | E2B / Firecracker / gVisor |
 | Observabilidade | OpenTelemetry, Langfuse, Grafana |
@@ -282,14 +288,14 @@ wwa-plus/
 | Desktop | Electron (+ electron-updater) |
 | Mobile | Expo (React Native), NativeWind |
 | CLI | TypeScript + Bun compile |
-| Billing | Stripe + gateway BR (PIX/boleto) |
+| Billing | Motor de billing próprio + **orquestrador multi-provedor** (Stripe, Asaas, Pagar.me, Mercado Pago, Efí…), Pix Automático |
 | Testes | Vitest, Playwright, evals próprios |
 
 ## Registro de decisões (ADRs)
 
 | # | Decisão | Status |
 |---|---|---|
-| 001 | TypeScript como linguagem principal. **No host/desktop é obrigatório** (Electron, Claude Agent SDK e SDK ACP são TypeScript); no backend cloud é o recomendado para compartilhar o runtime; Go avaliado só para o Connector | Host: decidida · Cloud: recomendada |
+| 001 | **TypeScript em tudo**: backend cloud, host/desktop, web, mobile, CLI, SDK e Connector (binário único via `bun build --compile`). Python só em workers de documento/RAG. Go foi avaliado e descartado: o ecossistema de agentes (OpenBot, Claude Agent SDK, SDK ACP) é TypeScript e o runtime é compartilhado entre cloud e desktop | **Decidida (29/11/2026)** |
 | 002 | Monorepo pnpm + Turborepo | Proposta |
 | 003 | Web como SPA (Vite), não Next.js; site separado | Proposta |
 | 004 | Desktop com **Electron**: host local no processo principal e navegador embutido com Chromium + CDP (Tauri descartado: WebView do sistema não dá o mesmo controle) | **Decidida** |
@@ -302,7 +308,10 @@ wwa-plus/
 | 014 | Open-core: entitlements por plano na cloud e chave de licença no self-host; pasta `enterprise/` source-available (modelo OpenMausBot) | Proposta, decisão de negócio |
 | 015 | Hierarquia Enterprise → Organização → Workspace; Usuário → Funções → Roles → Permissões; plano pertence a um usuário titular | Proposta |
 | 016 | Camada de Contexto: Modelo Canônico + modelo semântico + WWA Connector com túnel só de saída; escrita só via API do sistema | Proposta |
-| 017 | Filas e tempo real: Postgres + River como fila durável na cloud, NATS para streaming/eventos, SQLite no host local; sem Redis/RabbitMQ como fila | Proposta |
+| 017 | Filas e tempo real: **Postgres** como fila durável na cloud (executor de runs com lease/fencing + jobs com pg-boss ou Graphile Worker), **NATS** (JetStream) para streaming de tokens, eventos e cancelamento, **SQLite** no host local; sem Redis/RabbitMQ como fila; Valkey opcional para cache e rate limit | Proposta |
+| 023 | **Auth próprio**: tabelas, domínio e UX nossos, construído sobre bibliotecas auditadas (Better Auth self-hosted como base: sessões, OAuth, passkeys, 2FA, organizações; SAML/OIDC/SCIM na v1); nunca criptografia própria; pentest antes do GA | Proposta |
+| 024 | **Pagamentos multi-provedor**: assinaturas, faturas, créditos e ledger são nossos; provedores (Stripe, Asaas, Pagar.me, Mercado Pago, Efí…) são só trilhos de cobrança atrás de adaptadores, com roteamento por regra, failover e troca de provedor; Pix Automático para recorrência no Brasil | Proposta |
+| 025 | **MVP em três frentes paralelas** sobre a mesma fundação: Desktop, Web e agentes de negócio na nuvem (ver [03](03-features.md#roadmap)) | **Decidida (29/11/2026)** |
 | 019 | WWA+ Desktop local-first com paridade funcional com o OpenBot (workspace e conversa por agente, filas locais, arquivos, navegador embutido, mensagens entre agentes) + camada empresarial | Proposta |
 | 020 | Termos de provedores: Claude em organizações via chave de API/Bedrock/Vertex/Foundry; login por assinatura só individual, pelo fluxo oficial, nunca compartilhado; WWA+ nunca guarda credenciais de provedor | Proposta, validar com jurídico |
 | 021 | **Hermes Agent (MIT) como agente padrão do WWA+ Desktop**, empacotado e acionado via ACP, usando o model gateway do WWA+ (créditos); runtime próprio em TS segue para os agentes de negócio na cloud | Proposta |

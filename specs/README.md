@@ -25,23 +25,24 @@ uvx --from git+https://github.com/github/spec-kit.git specify init --here --forc
 
 ## Backlog de specs (ordem de construção)
 
-A ordem segue as dependências. As fundações (F1–F9, [docs/06](../docs/06-fundacao-plataforma.md)) e a Camada de Contexto
-([docs/07](../docs/07-contexto-empresarial.md)) vêm antes dos packs.
+A ordem segue as dependências. O MVP tem **três frentes em paralelo** (ADR 025): **A · Desktop** (030–035), **B · Web** e
+**C · Agentes de negócio na nuvem** (010–020), todas sobre a **Fundação** (001–009). Comece pela 001 e pela 002–003; a partir do
+marco M2 as frentes andam juntas.
 
 ### Fundação (MVP)
 | # | Spec | Depende de |
 |---|---|---|
 | 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n, CI, Docker Compose de dev | — |
 | 002 | **Tenancy**: Parceiro → Enterprise → Organização → Workspace → ambientes live/test, RLS, auditoria | 001 |
-| 003 | **Identidade e acesso**: usuários, convites, login, Funções → Roles → Permissões customizáveis, escopos, `authz.can()` | 002 |
+| 003 | **Identidade e acesso (auth próprio)**: usuários, convites, login, sessões, passkeys, 2FA, Funções → Roles → Permissões customizáveis, escopos, `authz.can()` | 002 |
 | 004 | **Times e departamentos**: árvore, visibilidade time/departamento, acesso a workspaces, posse de recursos | 003 |
-| 005 | **Planos, cobrança e créditos**: titular do plano, conta de cobrança (Enterprise ou organização), ledger, tarifas, orçamentos em cascata, Stripe + PIX/boleto | 002, 003 |
+| 005 | **Planos, cobrança e créditos**: titular do plano, conta de cobrança (Enterprise ou organização), ledger, tarifas, orçamentos em cascata, **orquestrador multi-provedor** (Stripe, Asaas, Pagar.me…), PIX, Pix Automático, boleto | 002, 003 |
 | 006 | **Model gateway agnóstico**: catálogo por capacidades, provedores diretos, gateways, OpenAI/Anthropic-compatible, self-hosted, BYOK, metering | 001, 005 |
 | 007 | **API pública + sandbox**: OpenAPI, versão por data, chaves com escopo/ambiente, idempotência, webhooks, simuladores de canal | 002, 003 |
 | 008 | **Backoffice**: app admin, funções de staff, tenants, créditos, planos, tarifas, catálogo de modelos, impersonação auditada | 003, 005, 006 |
 | 009 | **White-label**: marca, domínio, e-mail, planos do parceiro, tema dinâmico nos apps | 002, 005 |
 
-### Agentes e contexto (MVP)
+### Frente C · Agentes de negócio na nuvem (MVP) · e telas correspondentes da Frente B · Web
 | # | Spec | Depende de |
 |---|---|---|
 | 010 | **Agent runtime e execuções duráveis**: loop, skills, lease/fencing, traces, drivers de agente | 006 |
@@ -56,7 +57,7 @@ A ordem segue as dependências. As fundações (F1–F9, [docs/06](../docs/06-fu
 | 019 | **CLI `wwa` e SDK** (`init`, `dev`, `test`, `deploy`, `connect`) | 010, 017 |
 | 020 | **Observabilidade e ROI** | 010 |
 
-### WWA+ Desktop (MVP) · ver [docs/08](../docs/08-workspace-desktop.md)
+### Frente A · WWA+ Desktop (MVP) · ver [docs/08](../docs/08-workspace-desktop.md)
 | # | Spec | Depende de |
 |---|---|---|
 | 030 | **Shell desktop e host local**: Electron, preload tipado, SQLite, projeções, login na organização e políticas básicas | 001, 002, 003 |

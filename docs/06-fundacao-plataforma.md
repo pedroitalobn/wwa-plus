@@ -135,8 +135,9 @@ Usuário ──tem──► Função(ões) ──agrupa──► Roles ──con
 **Políticas ao esgotar** (por conta ou organização): bloquear, recarga automática, permitir excedente faturado, ou degradar para modelo mais barato.
 Alertas em 50/80/100%; dashboard de consumo por organização, agente, modelo, canal, departamento e time; exportação CSV/API para o financeiro.
 
-**Pagamentos:** Stripe (cartão, internacional) + gateway brasileiro (PIX, boleto, cartão), atrás de adaptadores de billing; faturamento
-por fatura/boleto com prazo para Enterprise. Upgrade/downgrade com pró-rata, cupons, trial com créditos, notas fiscais (NFS-e) via integração.
+**Pagamentos (multi-provedor):** assinaturas, faturas e créditos são nossos; os provedores só processam a cobrança. Vários provedores ao mesmo tempo
+(Stripe, Asaas, Pagar.me, Mercado Pago, Efí…), com **roteamento por regra** (método, moeda, parceiro), **failover** e **troca de provedor** sem migrar
+assinaturas. PIX, **Pix Automático** (recorrência), boleto e cartão; faturamento por fatura/boleto com prazo para Enterprise. Ver ADR 024. Upgrade/downgrade com pró-rata, cupons, trial com créditos, notas fiscais (NFS-e) via integração.
 
 ## F5 · API robusta com modo sandbox
 
