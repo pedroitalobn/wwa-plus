@@ -13,7 +13,6 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 | # | Referência | O que fazer |
 |---|---|---|
 | 5 | Post do X: https://x.com/ethanlinai/status/2126982898209481103 | Colar o texto ou um print |
-| 5c | Blog do Hugging Face: https://huggingface.co/blog/harness-adapters-at-scale (já incorporado por busca no doc 18) | Opcional: colar o texto ou liberar `huggingface.co` na rede do ambiente |
 | 6 | memcontext.in (sem link; não encontrado nas buscas) | Enviar o link do site ou do repositório |
 | 7 | "Inspector" do Zenox (sem link; o Zenox publica Explorer, Librarian, Oracle e UI Planner) | Dizer de onde veio ou mandar o link |
 
@@ -24,7 +23,7 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 
 ## Resolvidas em 29/11/2026
 
-1. MVP núcleo primeiro (etapas E1–E6 no doc 03) · 2. Time: dono do produto + Claude, etapa a etapa, padrão enterprise (ADR 075) ·
+Blog completo da HF sobre harness adapters (texto recebido; doc 18 atualizado) · 1. MVP núcleo primeiro (etapas E1–E6 no doc 03) · 2. Time: dono do produto + Claude, etapa a etapa, padrão enterprise (ADR 075) ·
 3. Modelo por conta do cliente; planos Free + pagos em USD (ADR 074) · 4. ADRs propostas aprovadas em bloco · 5. t3code: só os pacotes ·
 6. Construção começa ao comando, após as referências · 7. Documento jurídico: preparar (rascunho criado) · 9. Transversais: três novas
 silhuetas (doc 26).

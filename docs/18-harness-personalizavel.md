@@ -70,9 +70,25 @@ Constituição da empresa (linguagem natural + campos estruturados, versionada)
   combinação modelo × harness**, treinados com **RL em tarefas verificáveis** (TRL `AsyncGRPOTrainer`) **dentro do harness sem modificação**
   (pi, opencode, hermes).
 - **Tese:** RL na sua própria distribuição de tarefas, dentro do seu próprio harness, gera um modelo **mais preciso e mais eficiente**.
-- **Resultados citados** (fontes secundárias, números divergem; conferir no post): em tarefas difíceis do SWE-bench Pro no pi, de ~40% para
-  ~64% com cerca de metade dos tokens; um **super-adaptador** (concatenação de todos os LoRAs) elevou a média de pass@1 em seis pares
-  runtime × benchmark e superou o modelo com raciocínio ligado.
+- **Resultados** (post completo da HF, 20/11/2026):
+  - Qwen3.8-27B no harness pi, Terminal-Bench 2.1: **39% → 55%** de acerto, com tokens médios por tarefa caindo de **2,9 mil para 1,5 mil**
+    (o modelo raciocina menos, chama menos ferramentas e acerta mais na primeira vez).
+  - SWE-bench Pro (51 tarefas difíceis): pi **40% → 64%**, Hermes **29,4% → 43,1%**, OpenCode **35,3% → 51,0%**; em todos os pares,
+    **53% a 72% menos chamadas de ferramenta** nas tarefas resolvidas.
+  - **Super-adaptador** (os três LoRAs concatenados, rank 96, peso ½): melhora o modelo base nos seis pares harness × benchmark (média
+    **39,5% → 49,0%** sem raciocínio; **55,5% → 63,5%** com raciocínio ligado, mesmo sem ter sido treinado assim). Os três adaptadores eram
+    quase ortogonais (similaridade de cosseno ~0,01–0,02), o que favorece a fusão; peso 1 deixa o agente curto demais e ⅓ dilui.
+  - **Transferência entre harnesses**: o adaptador do pi rodando no OpenCode igualou o especialista do OpenCode; no Hermes manteve cerca de dois terços do ganho.
+  - **Fora da distribuição** (300 tarefas de **automação de negócio** do AutomationBench, com outro loop de agente): os adaptadores ficaram
+    **no nível do modelo base** (diferenças dentro do ruído; o do Hermes até caiu). RL em tarefas de código **não melhora automação de negócio**.
+  - Questão aberta: no modo sem raciocínio, o modelo aprendeu a escrever um pouco de "pensamento" antes das chamadas (vazamento de
+    raciocínio); a comparação justa é com orçamento de tokens fixo.
+  - Comunidade: um adaptador pequeno (LFM3-1.7B) treinado **num Mac Studio** com MLX foi de 48% para 66,7% em 7,2 horas com 30 tarefas,
+    mostrando que adaptadores pequenos e locais são viáveis.
+
+> **Implicação central para o WWA+:** como o ganho **não transfere** de código para automação de negócio, o diferencial está em ter a
+> **distribuição de tarefas de negócio** e os **verificadores** certos. É exatamente o que o Laboratório de conduta, os Packs, a Uniq
+> (resultados reais) e os replays de tarefas dos clientes produzem. Quem tiver esses ambientes treina adaptadores que os outros não conseguem.
 
 ### Como o WWA+ usa
 
@@ -125,6 +141,21 @@ reproduzir isso em qualquer combinação de tarefa, harness e modelo. O diagrama
 | Checagem de segurança de cada tool call | **Governor e juiz de política** (doc 18) aplicados também durante o treino (RL seguro) |
 | Verificador com testes ocultos; recompensa = acerto + eficiência | **Verificadores do Laboratório de conduta** e **resultados de negócio** (doc 16); eficiência = menos chamadas, tokens e créditos |
 | Novo adaptador sincronizado com a política | **Canary e rollback** do Learning Engine (doc 10) antes de virar padrão |
+
+### O pipeline de tarefas de negócio (adaptado da receita da HF)
+
+| Etapa da HF | Na fábrica do WWA+ |
+|---|---|
+| Fontes: SWE-smith (bugs injetados), SWE-Gym (issues reais), Tasksmith (gerado de PRs) | **Replays de tarefas reais** dos clientes (com consentimento), **cenários do Laboratório** gerados a partir da constituição, **conjuntos públicos por Pack** (atendimento, cobrança, SDR…) |
+| Triagem de metadados: licença, duplicatas, tirar tarefas e repositórios dos benchmarks | Consentimento e LGPD, deduplicação, **separar sempre o conjunto de avaliação** do de treino (por cliente e por Pack) |
+| `openenv validate`: a solução de referência leva a nota máxima; não fazer nada pontua claramente menos; nenhum "canário" pontua acima de não fazer nada; repetir a referência dá a mesma nota | As mesmas quatro checagens nos **verificadores de negócio**: pegam verificador que aceita resposta errada (a HF achou esse defeito até num benchmark público) |
+| Checagem de dificuldade: o modelo base tenta 4 a 8 vezes; ficam só as tarefas que ele resolve **às vezes** (171 de 442) | Igual: tarefa que o agente sempre acerta ou sempre erra não ensina nada no GRPO |
+| Recompensa = acerto do verificador + bônus pequeno de eficiência (0,1) | Acerto (verificador + resultado de negócio) + 0,1 de eficiência (menos chamadas, tokens e créditos) |
+| safeagents bloqueando ações suspeitas; bloqueios caem ao longo do treino | Governor e juiz de política no loop; o painel mostra a queda de bloqueios |
+| Intercalar tarefas por família a cada passo | Intercalar por área e por cliente, para nenhum dominar |
+| LoRA rank 32, todas as camadas lineares, LR 2e-5, 2 GPUs por adaptador (uma servindo, uma treinando) | Mesmo ponto de partida; o custo por adaptador entra na precificação do plano Enterprise |
+| Especialistas por harness + super-adaptador a ½ | Especialistas por **área/Pack**; super-adaptador da plataforma com checagem de ortogonalidade antes de fundir |
+| Avaliar dentro do harness e fora da distribuição, com orçamento de tokens fixo | Avaliar no WWA+ Harness, em outros harnesses e em tarefas de outras áreas, sempre com orçamento fixo |
 
 **Consequência:** a "fábrica de adaptadores" por plataforma, Pack e empresa é uma montagem de peças que o WWA+ já constrói por outros
 motivos, mais o treinador (TRL). Por isso o piloto de adaptadores sobe para a **v0.2** (começando pelo adaptador da plataforma para o WWA+

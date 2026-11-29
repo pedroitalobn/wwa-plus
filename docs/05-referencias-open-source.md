@@ -205,7 +205,8 @@ Referência complementar para o Context Fabric ([17](17-contexto-compartilhado-e
   aberto, **um por modelo × harness**, treinado com RL (TRL `AsyncGRPOTrainer`) em tarefas verificáveis dentro de harnesses sem modificação
   (pi, opencode, hermes); mais preciso e com menos tokens; super-adaptador por concatenação de LoRAs.
 - Papel no WWA+: base dos **adaptadores de harness** por plataforma, Pack e empresa ([18](18-harness-personalizavel.md)).
-- Observação: o huggingface.co está bloqueado na rede desta sessão; o resumo veio de busca e de fontes secundárias, com números a conferir.
+- Post completo lido em 29/11/2026 (texto enviado pelo dono do produto): resultados, pipeline de tarefas (`openenv validate`, checagem de
+  dificuldade), super-adaptador a ½ e o achado de que o ganho **não transfere** para automação de negócio estão no doc 18.
 
 ## Polaris ([plrs.sh](https://plrs.sh/)) · modelo de multiplayer
 

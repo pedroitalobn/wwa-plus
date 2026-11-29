@@ -91,6 +91,7 @@ marco M2 as frentes andam juntas.
 | 074 | **Laboratório de conduta** (cenários adversariais, avaliação, comparação, bloqueio de regressão, canary, adesão) e piloto | 073, 046 | Piloto no MVP · completo v0.2 |
 | 075 | **Adaptadores de harness** (LoRA + RL em tarefas verificáveis; plataforma, Pack e empresa com consentimento; super-adaptador) | 073, 074 | v1 (adaptadores públicos para Hermes/OpenCode na v0.2) |
 | 076 | **Fábrica de adaptadores** (receita da HF: política com multi-LoRA no gateway, um sandbox da WWA+ Cloud por rollout com o harness sem modificação, gateway gravando traces, Governor/juiz checando tool calls, verificadores do Laboratório e resultados de negócio como recompensa, TRL AsyncGRPO, canary) | 074, 006, 053 | Piloto v0.2 · por empresa v1 |
+| 076b | **Ambientes de RL de negócio** (replays com consentimento, cenários do Laboratório, conjuntos por Pack; triagem; as quatro checagens de validação do verificador; checagem de dificuldade; conjunto de avaliação separado) | 074, 076 | v0.2 |
 
 ### Multiplayer e compartilhamento (transversal) · ver [docs/19](../docs/19-multiplayer-e-compartilhamento.md)
 | # | Spec | Depende de | Fase |
