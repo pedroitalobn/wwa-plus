@@ -32,6 +32,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 9. [Orquestração, harness e controle remoto](docs/09-orquestracao-e-controle-remoto.md): t3code como base técnica, harnesses, relay, mobile para controlar agentes remotamente
 10. [WWA+ Harness](docs/10-harness-wwa.md): **o segundo diferencial**, harness autogerenciável com aprendizado efetivo (base Hermes)
 11. [Instalação plug and play e fricção mínima](docs/11-instalacao-e-friccao.md): fluxos de instalação por superfície, orçamentos de fricção e como garantimos com testes que bloqueiam release
+12. [Qualquer harness, em qualquer lugar](docs/12-harness-local-credencial.md): WWA+ ou terceiros, desktop ou WWA+ Cloud, créditos, chave de API ou assinatura própria
 
 ## Como construímos
 

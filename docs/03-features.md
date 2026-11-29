@@ -191,6 +191,10 @@ entrando junto para que o usuário controle os agentes de qualquer lugar desde o
 - Memória com escopo, exemplos de ouro, candidatos de skill/regra com revisão humana e ledger de aprendizado
 - Usado pela cloud desde o início; no desktop o Hermes empacotado é o padrão até a v0.2
 
+**Transversal · Harness, local e credencial** (ver [12](12-harness-local-credencial.md))
+- Escolha de harness (WWA+ ou terceiros), local (desktop, servidor, WWA+ Cloud) e credencial (créditos, BYOK, assinatura) em desktop, web e celular
+- WWA+ Cloud com ambientes gerenciados e hibernação; cofre de chaves; matriz de termos configurável
+
 **Superfícies no MVP:** desktop + web + **mobile** + CLI (`init/dev/deploy`) + SDK TS
 
 **Marcos sugeridos**

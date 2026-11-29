@@ -324,6 +324,9 @@ wwa-plus/
 | 032 | **Autonomia conquistada** por tipo de tarefa (N0–N3), limitada pela política da organização | Proposta |
 | 030 | **Controle remoto**: ambiente executa e emite sessões com escopo; relay WWA como broker fora do caminho dos dados; DPoP, aprovação de dispositivo, push selado; `client-runtime` compartilhado; mobile no MVP | Proposta |
 | 033 | **Plug and play como requisito verificável**: orçamento de fricção por spec, detecção automática, `wwa doctor`, downloads assinados e verificados, atualização silenciosa com rollback, caminhos de ouro em máquinas limpas bloqueando release (ver [11](11-instalacao-e-friccao.md)) | Proposta |
+| 034 | **Harness × local × credencial independentes**, em desktop, web e celular (ver [12](12-harness-local-credencial.md)) | Proposta |
+| 035 | **WWA+ Cloud com ambientes gerenciados**: o mesmo host do desktop em sandbox isolado por usuário/agente, volume criptografado, hibernação, rede controlada; roda qualquer harness | Proposta |
+| 036 | **Credenciais**: créditos WWA+, BYOK em cofre injetado só no ambiente do agente, login de assinatura só pelo fluxo oficial com token guardado pelo CLI no ambiente do usuário; **matriz de termos** por provedor × modo × local × compartilhamento | Proposta, validar com jurídico |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -349,6 +352,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - WWA+ Desktop (workspace local-first de colegas de IA): [08-workspace-desktop.md](08-workspace-desktop.md)
 - Orquestração, harness e controle remoto (mobile): [09-orquestracao-e-controle-remoto.md](09-orquestracao-e-controle-remoto.md)
 - WWA+ Harness autogerenciável com aprendizado efetivo: [10-harness-wwa.md](10-harness-wwa.md)
+- Qualquer harness, em qualquer lugar, com a credencial do usuário: [12-harness-local-credencial.md](12-harness-local-credencial.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
 - Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)

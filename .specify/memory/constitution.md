@@ -3,7 +3,7 @@
 Princípios que toda spec, plano, tarefa e linha de código do WWA+ devem respeitar.
 Uma spec ou PR que viole um artigo precisa justificar a exceção explicitamente no `plan.md`.
 
-**Versão:** 0.4.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
+**Versão:** 0.5.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
 
 ---
 
@@ -71,7 +71,10 @@ Conectar dados da empresa usa sempre o degrau de menor fricção disponível (ar
 O Connector só abre conexões de saída; credenciais de bancos on-prem não saem da rede do cliente. Agentes consultam dados pelo modelo
 semântico, com mascaramento e filtro por linha; **escrita nunca é feita direto no banco**, só pela API do sistema e sob políticas de ação.
 
-## XII. Agnóstico de modelo e de agente
+## XII. Agnóstico de modelo, de agente e de local
+O usuário escolhe de forma independente o **harness** (WWA+ ou de terceiros), o **local** (desktop, servidor próprio ou WWA+ Cloud) e a
+**credencial** (créditos WWA+, chave de API própria ou login na própria assinatura), de qualquer cliente. Assinaturas são usadas só pelo
+fluxo oficial do provedor, para uso individual, sem que a WWA+ leia ou intermedeie credenciais, e respeitando a matriz de termos.
 Nenhuma feature depende de um modelo, provedor, gateway ou runtime de agente específico. O runtime escolhe por capacidade declarada
 no catálogo; qualquer endpoint compatível com OpenAI/Anthropic, gateways, modelos self-hosted e agentes via ACP são suportados por adaptadores.
 

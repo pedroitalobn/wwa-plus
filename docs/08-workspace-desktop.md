@@ -146,6 +146,8 @@ Um driver desconhecido ou quebrado aparece como "indisponível" e nunca derruba 
 | Acesso remoto | Web e mobile alcançam os agentes do desktop ou do host headless pelo relay criptografado (sem abrir portas) |
 | Hosts | Desktop pessoal, **host headless** (Linux/Docker, 1 comando) ou **host gerenciado** pela WWA; o mesmo host serve de plano de dados (ADR 018) e de Connector (doc 07) |
 
+> A escolha de harness, local e credencial vale também fora do desktop (WWA+ Cloud e celular): ver [12](12-harness-local-credencial.md).
+
 ## Termos dos provedores (obrigatório ler)
 
 O WWA+ é um produto comercial; os termos de cada provedor valem para o uso dos CLIs:

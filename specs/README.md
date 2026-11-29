@@ -101,6 +101,14 @@ marco M2 as frentes andam juntas.
 | 051 | **Detecção automática**: agentes instalados, modelos locais, proxy/certificados, locale, dados por CNPJ/site | 031 | MVP |
 | 052 | **Implantação corporativa**: pacote MDM/GPO, política gerenciada assinada, SCIM | 028 | v1 |
 
+### Harness, local e credencial (transversal) · ver [docs/12](../docs/12-harness-local-credencial.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 053 | **WWA+ Cloud: ambientes gerenciados** (sandbox isolado, volume criptografado, hibernação, rede, adaptadores de sandbox) | 030, 038 | MVP |
+| 054 | **Credenciais**: cofre BYOK, login de assinatura pelo fluxo oficial (inclusive código de dispositivo pelo celular), matriz de termos | 003, 031 | MVP |
+| 055 | **Seleção de harness, local e credencial** na UI de desktop, web e celular, com políticas da organização | 053, 054 | MVP |
+| 056 | **Continuar na nuvem**: mover/espelhar agente entre ambientes com handoff de contexto | 053 | v0.2 |
+
 ### Depois do MVP
 | # | Spec | Fase |
 |---|---|---|
