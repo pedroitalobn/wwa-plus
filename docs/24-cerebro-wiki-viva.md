@@ -27,7 +27,9 @@ O conhecimento de uma empresa não deveria ficar só em vetores opacos. O WWA+ m
   85% num benchmark de navegação); vetores entram como complemento, não como base (pgvector continua disponível).
 - **Recibos**: cada fato e cada ligação guarda a evidência; quando uma fonte é retirada (ou um titular pede exclusão pela LGPD/GDPR), o
   WWA+ remove o que dependia dela **sem precisar de chamadas a modelos** (pesquisa "Keep Your Receipts").
-- **Markdown sobrevive**: o cliente pode abrir o cérebro da empresa em qualquer editor (inclusive Obsidian) e exportá-lo; não há lock-in.
+- **Markdown por baixo, interface simples por cima**: ninguém precisa de ferramenta externa (como o Obsidian, que é confuso para o público
+  do WWA+). A pessoa usa só a interface do WWA+ (Mapa Vivo, páginas, busca, revisão em cartas). O markdown é o formato interno do motor e
+  garante **exportação completa** (um .zip de arquivos simples) quando a empresa quiser levar seus dados: sem lock-in, sem complexidade.
 
 > O grafo da wiki é visto e editado de forma visual e lúdica no **Mapa Vivo** ([25](25-grafos-faceis-e-ludicos.md)).
 
@@ -83,5 +85,5 @@ próprio produto.
 | Fase | Entrega |
 |---|---|
 | **MVP** | Wiki viva da empresa (raw/wiki/projects) com uma página por entidade e recibos; ingestão de documentos, web e reuniões; busca texto + links (+ vetores); /health |
-| **v0.2** | Segundo cérebro pessoal com promoção para o time; diagnóstico de memória em três falhas; exportação compatível com Obsidian; /metrics e /graph |
+| **v0.2** | Segundo cérebro pessoal com promoção para o time; diagnóstico de memória em três falhas; exportação completa em arquivos simples; /metrics e /graph |
 | **v1** | Academia WWA+; ingestão de exportações de chat com marcação de dados sensíveis; exclusão por recibos em escala |

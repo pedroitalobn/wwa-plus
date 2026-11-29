@@ -59,7 +59,7 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **Skill** | Procedimento reutilizável no formato `SKILL.md` | ferramenta |
 | **Ferramenta** | Função chamável por um agente (MCP, conector, código) | skill |
 | **Cérebro da Empresa** | Perfil, modelo semântico, conhecimento, memória e eventos de uma organização | base de conhecimento (é só uma parte) |
-| **Wiki viva** | Forma markdown do Cérebro: raw/wiki/projects, uma página por entidade, com recibos | base vetorial |
+| **Wiki viva** | Forma markdown do Cérebro: raw/wiki/projects, uma página por entidade, com recibos; usada só pela interface do WWA+ (nenhuma ferramenta externa) | base vetorial, vault, Obsidian |
 | **Recibo** | Fonte que sustenta um fato ou ligação da wiki | citação (ok em UI) |
 | **Modelo de decisão** | Modelo que responde perguntas tipadas com probabilidade (ex.: Jev) | classificador (ambíguo) |
 | **Mapa Vivo** | Canvas com as lentes de conhecimento e de trabalho | grafo (ok em contexto técnico) |

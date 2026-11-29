@@ -60,7 +60,8 @@ Coerente com a visão da "base do jardim" (doc 01), o mapa pode ser exibido em *
 
 ## O motor por baixo do mapa (o que realmente deixa rápido)
 
-Referência: post sobre graph engineering em segundos cérebros (Obsidian). Tese: **"o grafo bonito é para você; o índice é para o modelo.
+Referência: post sobre graph engineering em segundos cérebros (escrito para cofres do Obsidian; o WWA+ aplica as mesmas ideias **sem
+exigir Obsidian**: tudo acontece na própria interface). Tese: **"o grafo bonito é para você; o índice é para o modelo.
 Só um deles deixa mais rápido."** Sem estrutura, cada pergunta faz o modelo ler o acervo inteiro (milhares de notas, centenas de milhares
 de tokens); com o motor certo, ele lê **2 ou 3 arquivos** e responde em menos de um segundo, mais barato e acertando mais.
 
