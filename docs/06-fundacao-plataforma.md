@@ -239,6 +239,8 @@ App separado (`apps/admin`), em domínio próprio, para o **time interno do oper
 - **BYOK** por workspace ou parceiro, chaves gerenciadas da plataforma, ou ambos; restrição de modelos/regiões pelo admin do workspace
   (ex.: "só modelos com dados no Brasil").
 - Custos medidos por chamada alimentam o ledger de créditos (F4).
+- **Interruptores do provedor** (doc 22): catálogo dos padrões de cada provedor/modelo (filtros, nível de raciocínio, esforço, fallback,
+  regras de aprovação), definidos deliberadamente por organização; o gateway registra o **modelo que de fato respondeu** e o esforço usado.
 - **Modelos abertos com adaptadores**: o gateway serve modelos abertos com **vários adaptadores LoRA por requisição** (um por cliente ou Pack),
   para os adaptadores de harness do doc 18.
 - **Tool Gateway** (inspirado no Nous Portal do Hermes): busca web, geração de imagem, TTS/STT e navegador na nuvem pelos mesmos créditos,

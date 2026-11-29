@@ -356,6 +356,9 @@ wwa-plus/
 | 061 | **Vocabulário canônico versionado** no contrato de drivers: núcleo entende só ACP + vocabulário WWA+, tradução específica fora do núcleo, primitivas com lease/idempotência/ordenação, falha fechada, verificador de conformidade no CI | Proposta |
 | 062 | **Principal tipado e elevação**: toda requisição ao host tem Principal tipado; multiusuário vem do plano de controle; ações sensíveis exigem confirmação forte de curta duração; modo somente leitura | Proposta |
 | 063 | **Glossário de domínio** mantido como fonte única de termos para pessoas e agentes de código ([21](21-glossario.md)) | Proposta |
+| 064 | **Esforço e interruptores do provedor como configuração gerenciada**: roteamento por (modelo, esforço); catálogo de padrões por provedor; registro do modelo que respondeu; política de fallback por papel para conteúdo não confiável (ver [22](22-configuracao-dos-modelos.md)) | Proposta |
+| 065 | **Constituição base da plataforma** (diretivas de qualidade: resultado primeiro, intenção legítima explícita, verificar antes de entregar, marcar suposições, voz simples) e **contrato de conclusão** ENTREGUE · PRECISA CONFERIR · BLOQUEADO | Proposta |
+| 066 | **Linter da constituição** no Laboratório de conduta: aponta padrões que pioram o modelo (personas sem regras, mensagens de sistema falsas, texto codificado, pressão, extração de raciocínio, regras antigas) | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -390,6 +393,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Multiplayer e compartilhamento em equipe: [19-multiplayer-e-compartilhamento.md](19-multiplayer-e-compartilhamento.md)
 - Plataforma de agentes 2027 (atores, filesystem, conversas, listeners, workflows, apps): [20-plataforma-2027.md](20-plataforma-2027.md)
 - Glossário de domínio: [21-glossario.md](21-glossario.md)
+- Configuração dos modelos (esforço, interruptores, constituição base): [22-configuracao-dos-modelos.md](22-configuracao-dos-modelos.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

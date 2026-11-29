@@ -144,6 +144,8 @@ Em código, T3 Code e Orca isolam trabalhos paralelos com Git Worktree. Para tar
 - **Retentativas explícitas e idempotentes** (ID de requisição reaproveitado; retentativa não herda posição implicitamente).
 - **Clientes assinam mudanças** (web, desktop, celular) e retomam do ponto certo ao reconectar.
 - **Conclusão honesta**: "concluída" mesmo com achados ruins (listados); "falhou" só quando não conseguiu executar.
+- **Contrato de conclusão** (doc 22): todo resultado fecha com **ENTREGUE · PRECISA CONFERIR · BLOQUEADO: <o que você precisa fazer>**,
+  que define a raia no inbox e no painel da equipe.
 - **Aprovações não sobem de autoridade**: pedidos de permissão de Workers vão para humanos; o coordenador pode negar com motivo e só
   aprova se a política da organização e a autonomia conquistada permitirem (doc 10).
 - **Coordenador não espera ocupado**: despacha, encerra o turno e é acordado por eventos; só consome créditos quando há algo a fazer.

@@ -7,7 +7,7 @@
 ## Camadas de conduta (precedência)
 
 ```
-Plataforma WWA+  ── piso não negociável: lei, segurança, termos dos provedores, constitution do produto
+Plataforma WWA+  ── piso não negociável (lei, segurança, termos dos provedores) + constituição base de diretivas de qualidade (doc 22)
    └─ Enterprise  ── código de conduta do grupo, compliance setorial
        └─ Organização ── políticas da empresa, alçadas, tom de voz da marca
            └─ Departamento / Time ── regras da área (ex.: Cobrança nunca liga antes das 8h)

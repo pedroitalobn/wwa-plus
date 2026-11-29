@@ -114,6 +114,8 @@ marco M2 as frentes andam juntas.
 | 089 | **Ambientes N × M** (snapshot, clone, enxames, configuração pelo agente) | 053 | v0.2 · v1 |
 | 090 | **Sistema de plugins do host** (manifesto, permissões, worker JSON-RPC por stdio, páginas na interface, elevação) | 030 | v0.2 |
 | 091 | **Vocabulário canônico e conformidade dos drivers** (tradutores fora do núcleo, falha fechada, verificador no CI, status em três níveis) | 031 | MVP |
+| 092 | **Esforço e interruptores do provedor** (roteamento por modelo + esforço, catálogo de padrões, modelo que respondeu, política de fallback por papel) ([docs/22](../docs/22-configuracao-dos-modelos.md)) | 006, 072 | MVP |
+| 093 | **Constituição base, contrato de conclusão e linter da constituição** | 073, 074 | MVP (base e contrato) · v0.2 (linter) |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

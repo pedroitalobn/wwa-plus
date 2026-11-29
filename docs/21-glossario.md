@@ -76,4 +76,6 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **Provedor** | Implementação de um adaptador para um fornecedor (modelo, canal, pagamento, Uniq…) | vendor |
 | **Créditos** | Unidade neutra de consumo, com preço por moeda | tokens (ambíguo com tokens de modelo) |
 | **Orçamento** | Limite de créditos em cascata (conta → organização → workspace → time → agente) | cota |
+| **Esforço** | Nível de raciocínio por turno (baixo, médio, alto, máximo), escolhido junto com o modelo | thinking (ok em UI) |
+| **Contrato de conclusão** | Fechamento padrão: ENTREGUE · PRECISA CONFERIR · BLOQUEADO | status final |
 | **Elevação** | Confirmação forte e de curta duração para ações sensíveis | sudo |
