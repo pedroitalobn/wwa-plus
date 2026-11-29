@@ -95,6 +95,41 @@ Constituição da empresa (linguagem natural + campos estruturados, versionada)
 - **Governança**: treino só com consentimento; dados e adaptador do cliente **nunca** usados para outro cliente; cada adaptador passa por
   avaliação no Laboratório, canary e rollback como qualquer aprendizado (constitution, art. XIII); o cliente pode exportar o próprio adaptador.
 
+### A receita de treino dentro do harness (e por que o WWA+ já tem as peças)
+
+Clement Delangue (Hugging Face, nov/2026): *"O futuro são modelos customizados para máximo desempenho, custo e propriedade, graças ao
+open source."* A HF publicou o `Qwen3.8-27B-pi-adapted`, outros modelos adaptados a harnesses e, em seguida, a **receita reutilizável** para
+reproduzir isso em qualquer combinação de tarefa, harness e modelo. O diagrama "Training inside the harness" tem quatro peças:
+
+```
+ vLLM · política (modelo base + adaptadores LoRA por nome)  ◄─── weight sync: novo adaptador ───┐
+        │ chamadas ao modelo                                                                    │
+        ▼                                                                                       │
+ ┌───────────── um sandbox por rollout ─────────────┐                                           │
+ │ harness sem modificação (ex.: Hermes: read, bash, │                                          │
+ │ edit, write, no próprio loop)                     │                                          │
+ │ proxy transparente: grava cada chamada (token IDs │── trace ──► TRL · AsyncGRPOTrainer ───────┘
+ │ + logprobs); verificador de segurança checa cada  │            (atualização relativa ao grupo,
+ │ tool call                                         │             sem esperar o lote inteiro)
+ └──────────────────────┬────────────────────────────┘                     ▲
+                        │ workspace final                                  │ recompensa
+                        ▼                                                  │
+              verificador: testes ocultos da tarefa ── recompensa = acerto (+ eficiência no uso de ferramentas)
+```
+
+| Peça da receita | Equivalente que o WWA+ já tem no plano |
+|---|---|
+| Política servida por vLLM com LoRAs por nome | Model gateway com **multi-LoRA por requisição** (doc 06) |
+| Um sandbox por rollout, com o harness exatamente como é distribuído | **WWA+ Cloud** com ambientes gerenciados, snapshot e clone (docs 12 e 20) rodando o **WWA+ Harness** ou o Hermes |
+| Proxy transparente que grava cada chamada ao modelo | O **model gateway** já é o proxy de todas as chamadas: grava traces de treino (com consentimento) |
+| Checagem de segurança de cada tool call | **Governor e juiz de política** (doc 18) aplicados também durante o treino (RL seguro) |
+| Verificador com testes ocultos; recompensa = acerto + eficiência | **Verificadores do Laboratório de conduta** e **resultados de negócio** (doc 16); eficiência = menos chamadas, tokens e créditos |
+| Novo adaptador sincronizado com a política | **Canary e rollback** do Learning Engine (doc 10) antes de virar padrão |
+
+**Consequência:** a "fábrica de adaptadores" por plataforma, Pack e empresa é uma montagem de peças que o WWA+ já constrói por outros
+motivos, mais o treinador (TRL). Por isso o piloto de adaptadores sobe para a **v0.2** (começando pelo adaptador da plataforma para o WWA+
+Harness e pelos adaptadores públicos do Hermes), com adaptadores por empresa na v1.
+
 ### O aprendizado em três níveis
 
 | Nível | O que muda | Velocidade | Doc |
@@ -120,5 +155,5 @@ O que se prova estável nos níveis 1 e 2 "gradua" para o nível 3, reduzindo pr
 | Fase | Entrega |
 |---|---|
 | **MVP** | Constituição da organização (valores, tom, proibições, alçadas), compilador para instruções + regras do Governor + juiz, aplicação também a agentes externos via Context Fabric, piloto da hipótese |
-| **v0.2** | Adaptadores públicos para os drivers Hermes/OpenCode; Laboratório de conduta completo (cenários adversariais, comparação, bloqueio de regressão, canary), camadas Enterprise/time/agente, Packs de conduta por setor |
+| **v0.2** | Adaptadores públicos para os drivers Hermes/OpenCode; **piloto da fábrica de adaptadores** (adaptador da plataforma para o WWA+ Harness com a receita da HF); Laboratório de conduta completo (cenários adversariais, comparação, bloqueio de regressão, canary), camadas Enterprise/time/agente, Packs de conduta por setor |
 | **v1** | Adaptadores de harness da plataforma, por Pack e por empresa (RL com cenários do Laboratório), serviço multi-LoRA, super-adaptador, compliance setorial avançado (BACEN, ANS, HIPAA) |

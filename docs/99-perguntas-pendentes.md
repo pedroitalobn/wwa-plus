@@ -22,7 +22,6 @@ incorporação de novas referências ao plano.
 | # | Pergunta | Opções | Origem |
 |---|---|---|---|
 | 5 | Post do X `ethanlinai/status/2126982898209481103`: o `x.com` está bloqueado pela rede desta sessão | Colar o texto/print aqui **ou** autorizar `api.fxtwitter.com` na rede do ambiente | Conversa |
-| 5b | Post do X `clementdelangue/status/2125270100496265626` (mesmo bloqueio de rede); a ideia de harness personalizável já foi incorporada no doc 18 | Colar o texto/print **ou** autorizar `api.fxtwitter.com` | Conversa |
 | 5c | Blog do Hugging Face `harness-adapters-at-scale`: `huggingface.co` bloqueado nesta sessão; incorporado por busca no doc 18, com números a conferir | Autorizar `huggingface.co` na rede do ambiente para leitura completa (opcional) | Doc 18 |
 | 5d | O post "Agent platform of 2027" cita "have **JEV** filter over it" ao falar de listeners de e-mail. No início da conversa você pediu "suportar jev": era essa ideia (um filtro sobre eventos que dispara o agente)? No plano, virou o filtro determinístico ou por modelo dos listeners (doc 20) | Confirmar o significado | Docs 20 e conversa inicial |
 | 6 | **memcontext.in**: não encontrado nas buscas | Enviar o link do produto ou repositório | Doc 17 |
@@ -30,6 +29,7 @@ incorporação de novas referências ao plano.
 
 ## Já resolvidas (histórico)
 
+Post do Clement Delangue (recebido por print e incorporado no doc 18) · 
 TypeScript em tudo (ADR 001) · MVP em frentes paralelas (ADR 025) · t3code como base técnica (ADR 026) · harness próprio a partir do
 Hermes (ADRs 021 e 029) · WhatsApp não oficial via Uniq (ADR 037) · produto global (ADR 038) · Uniq integrada, nunca fundida, como
 produto separado (ADR 040).

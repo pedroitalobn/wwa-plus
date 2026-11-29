@@ -90,7 +90,7 @@ marco M2 as frentes andam juntas.
 | 073 | **Constituição da empresa e compilador de política** (camadas, instruções, regras do Governor, juiz, aplicação a agentes externos) ([docs/18](../docs/18-harness-personalizavel.md)) | 043, 071 | MVP |
 | 074 | **Laboratório de conduta** (cenários adversariais, avaliação, comparação, bloqueio de regressão, canary, adesão) e piloto | 073, 046 | Piloto no MVP · completo v0.2 |
 | 075 | **Adaptadores de harness** (LoRA + RL em tarefas verificáveis; plataforma, Pack e empresa com consentimento; super-adaptador) | 073, 074 | v1 (adaptadores públicos para Hermes/OpenCode na v0.2) |
-| 076 | **Ambientes de RL e serviço multi-LoRA** (cenários do Laboratório e replays como ambientes com verificadores; vários adaptadores por modelo base, por tenant) | 074, 006 | v1 |
+| 076 | **Fábrica de adaptadores** (receita da HF: política com multi-LoRA no gateway, um sandbox da WWA+ Cloud por rollout com o harness sem modificação, gateway gravando traces, Governor/juiz checando tool calls, verificadores do Laboratório e resultados de negócio como recompensa, TRL AsyncGRPO, canary) | 074, 006, 053 | Piloto v0.2 · por empresa v1 |
 
 ### Multiplayer e compartilhamento (transversal) · ver [docs/19](../docs/19-multiplayer-e-compartilhamento.md)
 | # | Spec | Depende de | Fase |
