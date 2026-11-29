@@ -9,6 +9,10 @@ incorporação de novas referências ao plano.
 |---|---|---|---|
 | 1 | Reaproveitamento do **t3code**: trazer só os pacotes (protocolo/provedor, `client-runtime`) e seguir a arquitetura, ou **fork** do app inteiro? | Só os pacotes | ADR 026, doc 09 |
 | 2 | Quando começar a construção: rodar o **`/speckit-plan` da spec 001** (fundação do monorepo)? | Assim que terminarem as referências | specs/README |
+| 9 | **Escopo do MVP**: com as referências, o MVP ficou grande (fundação, Desktop, Web, agentes de negócio, mobile, harness, Galeria, time base, Cérebro). Cortar em um **MVP núcleo** (lançável em meses) e um **MVP completo**? | Sim: núcleo = fundação + Web + agentes de negócio (WhatsApp via Uniq) + time base MVP + harness básico + Cérebro; Desktop e mobile logo depois | docs 03, 26 |
+| 10 | **Aprovar em bloco as ADRs propostas** (cerca de 60), deixando só as que você quiser discutir como pendentes? | Aprovar em bloco; reabrir pontualmente | doc 04 |
+| 11 | **Preço e planos**: valores dos planos e dos créditos em BRL, USD e EUR, e o que entra em cada plano | Definir antes do beta, com base em custo de modelo + margem | docs 01, 06, 14 |
+| 12 | **Time e prazo**: quantas pessoas e qual data-alvo para o MVP núcleo (define o corte da pergunta 9) | Informar para eu montar o cronograma por frente | doc 03 |
 
 ## Jurídico
 
