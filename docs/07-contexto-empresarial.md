@@ -100,6 +100,9 @@ Um vocabulário único e versionado que todos os packs e agentes usam, independe
 | Serviço | Chamado, Contrato, Agendamento, Ordem de serviço |
 | Pessoas | Colaborador, Departamento, Cargo (com mascaramento forte por padrão) |
 
+- Todo valor monetário no Modelo Canônico é **valor + moeda (ISO 4217)**; identificadores fiscais são `tax_id` + tipo + país; Context Packs
+  cobrem ERPs do Brasil, dos EUA e da Europa (ver [14](14-global-idiomas-paises-moedas.md)).
+
 **Por que isso importa:** o Pack "Cobrança amigável" é escrito uma vez contra `TituloAReceber` e funciona igual em Omie, Protheus ou
 num banco próprio. **Packs × Context Packs** é o efeito multiplicador do produto: cada ERP novo mapeado destrava todos os packs.
 

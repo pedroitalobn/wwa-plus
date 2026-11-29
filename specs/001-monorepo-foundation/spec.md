@@ -109,21 +109,23 @@ integração; abrir um PR que muda só um pacote e verificar que apenas ele e se
 
 ---
 
-### User Story 5 - Português do Brasil desde o primeiro dia (Priority: P2)
+### User Story 5 - Multilíngue desde o primeiro dia: pt-BR, inglês e espanhol (Priority: P2)
 
-Todo texto visível ao usuário em qualquer superfície vem de um catálogo de mensagens, com pt-BR como idioma primário e estrutura
-pronta para outros idiomas. Um texto visível escrito diretamente no código é apontado pelas checagens.
+Todo texto visível ao usuário em qualquer superfície vem de um catálogo de mensagens em **pt-BR, inglês e espanhol**, com pt-BR como
+idioma de referência e fallback, e estrutura pronta para outros idiomas. Datas, números e moedas seguem o locale. Um texto visível escrito diretamente no código é apontado pelas checagens.
 
-**Why this priority**: a constitution (art. X) exige i18n desde o início; retrofitar depois exige revisar todas as telas.
+**Why this priority**: a constitution (art. X) exige o produto global desde o início (Brasil, EUA e Europa); retrofitar depois exige revisar todas as telas.
 
 **Independent Test**: inserir um texto visível escrito direto no código de um app de exemplo e verificar que a checagem aponta;
-trocar o idioma do app de exemplo para um segundo idioma de teste e verificar que os textos mudam.
+trocar o idioma do app de exemplo entre pt-BR, inglês e espanhol e verificar que todos os textos e formatos mudam.
 
 **Acceptance Scenarios**:
 
-1. **Given** um app de exemplo, **When** ele é aberto, **Then** todos os textos aparecem em pt-BR vindos do catálogo.
+1. **Given** um app de exemplo, **When** ele é aberto em um sistema configurado em pt-BR, inglês ou espanhol, **Then** todos os textos aparecem
+   nesse idioma vindos do catálogo, e datas e números seguem o locale.
 2. **Given** um texto visível adicionado sem passar pelo catálogo, **When** as checagens rodam, **Then** elas apontam o arquivo e a linha.
-3. **Given** uma chave presente no pt-BR e ausente em outro idioma, **When** o app usa esse idioma, **Then** o texto em pt-BR é mostrado como fallback.
+3. **Given** uma chave presente no pt-BR e ausente em inglês ou espanhol, **When** as checagens rodam, **Then** elas apontam a chave faltante
+   (e, em execução, o texto em pt-BR aparece como fallback).
 
 ---
 
@@ -200,7 +202,7 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 **Ambiente de desenvolvimento**
 - **FR-016**: MUST existir um único comando que sobe banco de dados, mensageria e os apps de exemplo (API, web, desktop) com recarga automática.
 - **FR-017**: MUST existir comandos documentados para parar o ambiente e para zerá-lo (apagar dados locais).
-- **FR-018**: Pré-requisitos ausentes ou portas ocupadas MUST gerar mensagens em pt-BR com a causa e a solução.
+- **FR-018**: Pré-requisitos ausentes ou portas ocupadas MUST gerar mensagens no idioma do sistema (pt-BR, inglês ou espanhol) com a causa e a solução.
 
 **Apps de exemplo (ponta a ponta)**
 - **FR-019**: A API de exemplo MUST expor um endpoint de status (nome, versão, ambiente e saúde do banco e da mensageria) definido por contrato.
@@ -209,8 +211,9 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 - **FR-022**: O app desktop de exemplo MUST separar interface, ponte e host conforme a constitution, mesmo sem funcionalidade de produto.
 
 **Internacionalização**
-- **FR-023**: Todo texto visível MUST vir de catálogos de mensagens, com pt-BR como idioma primário e fallback.
-- **FR-024**: As checagens MUST apontar textos visíveis escritos fora do catálogo e chaves ausentes no pt-BR.
+- **FR-023**: Todo texto visível MUST vir de catálogos de mensagens em pt-BR, inglês e espanhol, com pt-BR como referência e fallback;
+  datas, números e moedas MUST ser formatados pelo locale.
+- **FR-024**: As checagens MUST apontar textos visíveis escritos fora do catálogo e chaves ausentes em qualquer um dos três idiomas.
 
 **Convenções**
 - **FR-025**: A raiz MUST conter instruções para pessoas e agentes de código: estrutura, regras da constitution, comandos e fluxo de specs.
@@ -222,7 +225,7 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 - **Pacote compartilhado**: código reutilizado por vários apps, com fronteiras de dependência declaradas.
 - **Contrato**: definição única do formato de uma requisição, resposta, evento ou erro, consumida por todas as superfícies.
 - **Regra de fronteira**: uma restrição de dependência verificável (origem, destino proibido, mensagem de correção).
-- **Catálogo de mensagens**: conjunto de textos visíveis por idioma, com pt-BR como base.
+- **Catálogo de mensagens**: conjunto de textos visíveis por idioma (pt-BR, en, es), com pt-BR como base.
 - **Verificação**: um passo de qualidade (formatação, lint, tipos, testes, fronteiras, i18n, segredos, dependências) executado localmente e no PR.
 
 ## Success Criteria *(mandatory)*
@@ -235,7 +238,7 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
   no código de exemplo.
 - **SC-003**: **100%** das alterações incompatíveis no contrato de exemplo são apontadas antes do merge em todos os consumidores.
 - **SC-004**: O feedback do PR (todas as verificações) chega em **menos de 10 minutos** para mudanças que afetam um único pacote.
-- **SC-005**: **Zero** textos visíveis fora do catálogo nos apps de exemplo; trocar de idioma muda **100%** dos textos visíveis.
+- **SC-005**: **Zero** textos visíveis fora do catálogo nos apps de exemplo; alternar entre pt-BR, inglês e espanhol muda **100%** dos textos visíveis.
 - **SC-006**: Um agente de código cria um novo pacote compartilhado seguindo só as instruções do repositório e o resultado passa em todas as
   verificações **na primeira tentativa**.
 - **SC-007**: O comando local de verificação e o CI produzem **o mesmo resultado** para o mesmo código em macOS, Windows e Linux.
@@ -249,6 +252,6 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 - O dado de exemplo é o **status do sistema**, escolhido por não exigir tenancy, auth nem regras de produto (fora de escopo).
 - O CI roda no GitHub (repositório `pedroitalobn/wwa-plus`); o provedor de CI pode mudar sem alterar os requisitos.
 - Os pré-requisitos locais (runtime de JavaScript, gerenciador de pacotes, serviço de containers) são documentados e instalados pela pessoa.
-- Um segundo idioma de teste (ex.: inglês) é incluído só para validar a troca de idioma; traduções completas ficam para depois.
+- Os apps de exemplo têm textos completos em pt-BR, inglês e espanhol (premissa global, constitution art. X); traduções revisadas por nativos ficam para antes do lançamento.
 - Fora de escopo: tenancy, auth, billing, model gateway, runtime de agentes e qualquer funcionalidade de produto (specs 002 em diante),
   publicação nas lojas e pipeline de release.

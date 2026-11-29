@@ -114,7 +114,8 @@ Legenda: ● forte · ◐ parcial · ○ fraco/inexistente
 1. **"OpenClaw para empresas"**: o conceito de agente que vive nos canais e ganha skills, com governança,
    multiusuário e segurança. Ninguém ocupa isso de forma clara hoje.
 2. **Packs por área, não só atendimento**: financeiro, RH, operações, TI, jurídico e vendas, além do CX.
-3. **Brasil-first**: WhatsApp, PIX, NF-e, CNPJ/CEP, ERPs e CRMs nacionais, LGPD, português nativo, preço em reais.
+3. **Brasil como base, global desde o início**: WhatsApp, PIX, NF-e, ERPs brasileiros e LGPD como cidadãos de primeira classe, com produto em
+   pt-BR, inglês e espanhol, empresas dos EUA e da Europa (GDPR, VAT, SEPA, QuickBooks, Xero) e multimoeda (ver [14](14-global-idiomas-paises-moedas.md)).
 4. **Cloud + self-host + desktop com a mesma definição**: atende da PME ao banco.
 5. **Software + serviço**: a WWA implanta e opera. Builders puros não fazem isso, e as big techs só fazem via parceiros caros.
 
@@ -123,7 +124,7 @@ Legenda: ● forte · ◐ parcial · ○ fraco/inexistente
 | Risco | Mitigação |
 |---|---|
 | Meta lança agente nativo no WhatsApp Business (Meta Business Agent) | Integrar como canal/provider; diferenciar em áreas internas, integrações e governança |
-| Big techs descem para PME com preço agressivo | Brasil-first, multi-modelo, serviço WWA, preço em reais |
+| Big techs descem para PME com preço agressivo | Força no Brasil e na América Latina, multi-modelo, serviço WWA, preço em moeda local |
 | Zenvia/Blip adicionam packs internos | Velocidade, modo local/desktop, marketplace aberto a parceiros |
 | OpenClaw ganha camada enterprise da fundação | Considerar **compatibilidade com o formato de skills do OpenClaw** para herdar o ecossistema (com verificação) |
 

@@ -3,7 +3,7 @@
 Princípios que toda spec, plano, tarefa e linha de código do WWA+ devem respeitar.
 Uma spec ou PR que viole um artigo precisa justificar a exceção explicitamente no `plan.md`.
 
-**Versão:** 0.5.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
+**Versão:** 0.6.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
 
 ---
 
@@ -13,7 +13,7 @@ de forma progressiva, só quando é relevante. Uma feature que exige setup técn
 primeiro valor não está pronta.
 - Ninguém precisa de chave de API, configuração técnica ou TI para chegar ao primeiro valor, salvo exigência de segurança da própria empresa.
 - Toda spec declara um **orçamento de fricção** (passos, campos, decisões, tempo, ações fora do produto) e o caminho zero-configuração.
-- Detectar antes de perguntar; erro sempre com solução em pt-BR.
+- Detectar antes de perguntar; erro sempre com solução no idioma do usuário.
 - Os **caminhos de ouro** de instalação e onboarding rodam em máquinas limpas no CI; release com caminho de ouro falhando ou fora do orçamento é bloqueada.
   Ver [docs/11](../../docs/11-instalacao-e-friccao.md).
 
@@ -61,10 +61,12 @@ agentes e packs têm evals que rodam antes de publicar.
 Toda execução tem trace (OpenTelemetry) com custo, latência e resultado. Todo agente expõe métricas
 de valor de negócio (resolução, horas economizadas, receita influenciada) e custo.
 
-## X. Brasil-first, global-ready
-Português do Brasil é o idioma primário; todo texto visível passa por i18n desde o primeiro dia.
-LGPD, PIX, WhatsApp e sistemas brasileiros são cidadãos de primeira classe. Moeda, fuso e região
-de dados são configuráveis por workspace.
+## X. Global desde o nascimento: multilíngue, multipaís e multimoeda
+- Interface, agentes, Packs, e-mails e documentação em **pt-BR, inglês e espanhol** desde o primeiro dia; nenhum texto visível fora dos catálogos.
+- Organizações têm país (Brasil, EUA, Europa no início); identificadores fiscais, impostos, privacidade (LGPD, GDPR, CCPA) e meios de
+  pagamento ficam em adaptadores por país, nunca em campos ou condicionais fixos de um país.
+- Todo valor monetário tem moeda (ISO 4217) e todo horário tem fuso; datas, números, telefones e endereços seguem o locale.
+- Região de dados escolhida por organização. Ver [docs/14](../../docs/14-global-idiomas-paises-moedas.md).
 
 ## XI. Contexto da empresa com menor fricção e menor privilégio
 Conectar dados da empresa usa sempre o degrau de menor fricção disponível (arquivo → OAuth → Connector → usuário somente leitura → MCP → navegador).

@@ -135,6 +135,9 @@ Usuário ──tem──► Função(ões) ──agrupa──► Roles ──con
 **Políticas ao esgotar** (por conta ou organização): bloquear, recarga automática, permitir excedente faturado, ou degradar para modelo mais barato.
 Alertas em 50/80/100%; dashboard de consumo por organização, agente, modelo, canal, departamento e time; exportação CSV/API para o financeiro.
 
+**Multimoeda:** créditos são unidade neutra com **preço próprio por moeda** (BRL, USD, EUR); conta de cobrança com moeda; impostos por país
+(NFS-e, sales tax, VAT) em adaptadores. Ver [14](14-global-idiomas-paises-moedas.md).
+
 **Pagamentos (multi-provedor):** assinaturas, faturas e créditos são nossos; os provedores só processam a cobrança. Vários provedores ao mesmo tempo
 (Stripe, Asaas, Pagar.me, Mercado Pago, Efí…), com **roteamento por regra** (método, moeda, parceiro), **failover** e **troca de provedor** sem migrar
 assinaturas. PIX, **Pix Automático** (recorrência), boleto e cartão; faturamento por fatura/boleto com prazo para Enterprise. Ver ADR 024. Upgrade/downgrade com pró-rata, cupons, trial com créditos, notas fiscais (NFS-e) via integração.

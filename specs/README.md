@@ -37,7 +37,7 @@ marco M2 as frentes andam juntas.
 ### Fundação (MVP)
 | # | Spec | Depende de |
 |---|---|---|
-| 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n, CI, Docker Compose de dev | — |
+| 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n (pt-BR, en, es), CI, Docker Compose de dev | — |
 | 002 | **Tenancy**: Parceiro → Enterprise → Organização → Workspace → ambientes live/test, RLS, auditoria | 001 |
 | 003 | **Identidade e acesso (auth próprio)**: usuários, convites, login, sessões, passkeys, 2FA, Funções → Roles → Permissões customizáveis, escopos, `authz.can()` | 002 |
 | 004 | **Times e departamentos**: árvore, visibilidade time/departamento, acesso a workspaces, posse de recursos | 003 |
@@ -108,6 +108,16 @@ marco M2 as frentes andam juntas.
 | 054 | **Credenciais**: cofre BYOK, login de assinatura pelo fluxo oficial (inclusive código de dispositivo pelo celular), matriz de termos | 003, 031 | MVP |
 | 055 | **Seleção de harness, local e credencial** na UI de desktop, web e celular, com políticas da organização | 053, 054 | MVP |
 | 056 | **Continuar na nuvem**: mover/espelhar agente entre ambientes com handoff de contexto | 053 | v0.2 |
+
+### Conexões e global (transversal) · ver [docs/13](../docs/13-conexoes-canais.md) e [docs/14](../docs/14-global-idiomas-paises-moedas.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 057 | **Hub de conexões** (catálogo, modos, saúde, conexão ↔ agente, permissões, auditoria) | 014 | MVP |
+| 058 | **WhatsApp não oficial** via sidecar whatsmeow (opt-in do admin, aceite de riscos, migração para oficial) | 057 | MVP |
+| 059 | **Sites**: widget, plugin WordPress, detecção de plataforma, verificação, site como conhecimento | 057, 013 | MVP |
+| 060 | **Redes sociais**: Instagram/Facebook (DM, comentários), Google Business Profile, publicação com aprovação | 057 | v0.2 |
+| 061 | **Organizações por país e compliance** (BR, US, UE: identificação, LGPD/GDPR/CCPA, termos, região de dados) | 002 | MVP |
+| 062 | **Multimoeda e impostos** (preços por moeda, valor + ISO 4217, câmbio datado, NFS-e/sales tax/VAT) | 005 | MVP (impostos UE/EUA na v0.2) |
 
 ### Depois do MVP
 | # | Spec | Fase |

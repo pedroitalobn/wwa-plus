@@ -14,7 +14,7 @@
 | **Valor antes de integração** | Dá para testar com **dados de exemplo** e canal simulado antes de conectar qualquer coisa |
 | **Padrões seguros, consentimento uma vez** | Permissões explicadas uma vez com padrão seguro ("Perguntar antes"); nada de pedir confirmação técnica a cada passo |
 | **Instalação que se conserta** | `wwa doctor` diagnostica e corrige; atualização silenciosa com rollback; downloads verificados e binários assinados/notarizados |
-| **Erro com saída** | Toda mensagem de erro em pt-BR diz o que aconteceu e oferece o botão ou comando que resolve |
+| **Erro com saída** | Toda mensagem de erro, no idioma do usuário (pt-BR, en ou es), diz o que aconteceu e oferece o botão ou comando que resolve |
 
 ## Os fluxos e o orçamento de fricção de cada um
 

@@ -66,7 +66,7 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 
 ### P6 · Skills e integrações
 - **MCP como padrão**: consumir qualquer servidor MCP e expor o WWA+ como servidor MCP.
-- Conectores nativos prioritários (Brasil-first): Google Workspace, Microsoft 365, HubSpot, RD Station, Pipedrive,
+- Conectores nativos prioritários (Brasil primeiro, depois EUA e Europa, ver [14](14-global-idiomas-paises-moedas.md)): Google Workspace, Microsoft 365, HubSpot, RD Station, Pipedrive,
   Omie, Bling, Conta Azul, TOTVS (v1), Asaas/PIX, Mercado Pago, Stripe, NF-e, consulta CNPJ/CEP, Calendly/Google Calendar.
 - Skill HTTP genérica (OpenAPI import) e skill de código (TypeScript/Python em sandbox).
 - **Skill Registry verificado**: skills assinadas, permissões declaradas (rede, dados, ações), revisão antes de publicar.
@@ -194,6 +194,10 @@ entrando junto para que o usuário controle os agentes de qualquer lugar desde o
 **Transversal · Harness, local e credencial** (ver [12](12-harness-local-credencial.md))
 - Escolha de harness (WWA+ ou terceiros), local (desktop, servidor, WWA+ Cloud) e credencial (créditos, BYOK, assinatura) em desktop, web e celular
 - WWA+ Cloud com ambientes gerenciados e hibernação; cofre de chaves; matriz de termos configurável
+
+**Transversal · Conexões e global** (ver [13](13-conexoes-canais.md) e [14](14-global-idiomas-paises-moedas.md))
+- Hub de conexões: WhatsApp oficial (Embedded Signup + coexistência) e **não oficial por QR (whatsmeow, opt-in)**, webchat, plugin WordPress, site como conhecimento, e-mail, Telegram
+- Produto em **pt-BR, inglês e espanhol**; organizações por país (BR, US, UE); **multimoeda** (BRL, USD, EUR) no billing e nos dados
 
 **Superfícies no MVP:** desktop + web + **mobile** + CLI (`init/dev/deploy`) + SDK TS
 

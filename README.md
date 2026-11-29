@@ -33,6 +33,8 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 10. [WWA+ Harness](docs/10-harness-wwa.md): **o segundo diferencial**, harness autogerenciável com aprendizado efetivo (base Hermes)
 11. [Instalação plug and play e fricção mínima](docs/11-instalacao-e-friccao.md): fluxos de instalação por superfície, orçamentos de fricção e como garantimos com testes que bloqueiam release
 12. [Qualquer harness, em qualquer lugar](docs/12-harness-local-credencial.md): WWA+ ou terceiros, desktop ou WWA+ Cloud, créditos, chave de API ou assinatura própria
+13. [Hub de conexões](docs/13-conexoes-canais.md): WhatsApp (oficial e não oficial via whatsmeow), redes sociais e sites
+14. [Global desde o nascimento](docs/14-global-idiomas-paises-moedas.md): pt-BR, inglês e espanhol; Brasil, EUA e Europa; multimoeda
 
 ## Como construímos
 

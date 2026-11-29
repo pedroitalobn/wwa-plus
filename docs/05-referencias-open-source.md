@@ -62,7 +62,7 @@ e WhatsApp. Lança release quase todo dia (análise de 29/11/2026, ~10.500 arqui
 ### O que NÃO copiar
 - **Licença não comercial** (ver aviso acima).
 - **Agentes com `danger-full-access` e sem aprovação por padrão**: o oposto da constitution do WWA+ (art. VI).
-- **WhatsApp via Baileys** (biblioteca não oficial): risco de banimento do número e conflito com os termos do WhatsApp. O WWA+ usa a **Cloud API oficial**.
+- **WhatsApp via Baileys** como canal principal: o WWA+ usa a **Cloud API oficial** como padrão e oferece o não oficial só como opção explícita, via whatsmeow (ver [13](13-conexoes-canais.md)).
 - **Multi-tenant por usuário de macOS / um host por tenant**: funciona para "servidores de time", não para um SaaS B2B com
   Enterprise → Organização → Workspace, billing por créditos e backoffice.
 
@@ -185,7 +185,7 @@ Análise de 29/11/2026 (~27.800 arquivos, release contínua).
   dentro do workspace e das políticas do host.
 - **Python embutido** no desktop aumenta o instalador e a superfície de atualização (o Hermes resolve com `uv`); fixar versões e verificar integridade.
 - Projeto grande e muito ativo: fixar versão, testar antes de atualizar e manter o NOTICE com a atribuição.
-- O gateway dele também fala com WhatsApp não oficial: no WWA+ só a **Cloud API oficial** é permitida.
+- O gateway dele também fala com WhatsApp não oficial: no WWA+ o padrão é a **Cloud API oficial**, e o não oficial é opcional, desligado por padrão e com aceite de riscos (ver [13](13-conexoes-canais.md)).
 
 ## Rakazo ([elie222/rakazo](https://github.com/elie222/rakazo)) · Apache-2.0
 
