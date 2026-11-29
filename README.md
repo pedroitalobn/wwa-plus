@@ -49,6 +49,9 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 26. [Time base de agentes](docs/26-time-base-de-agentes.md): os agentes que nascem com o WWA+ (18 áreas + Assistente pessoal, Tarefas em massa e Comunicações)
 27. [Engenharia de contexto](docs/27-engenharia-de-contexto.md): como nós dois construímos o WWA+ entre sessões (três camadas, exemplos, portões) e como isso vale para os agentes dos clientes
 28. [Harness, loop e grafo](docs/28-harness-loop-grafo.md): as três camadas que decidem se um agente funciona, "concluído quando", evidência, portões pelo preço de desfazer e lições na camada dona
+29. [Servidor MCP do WWA+](docs/29-servidor-mcp.md): controlar agentes e a plataforma de qualquer cliente MCP desde o v0, com escrita governada
+
+**Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 

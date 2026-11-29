@@ -161,6 +161,12 @@ marco M2 as frentes andam juntas.
 | 114 | **Exportar agentes e skills para outros harnesses** (fonte única, adaptadores gerados, aliases de modelo, tradução de permissões, matriz de capacidades, ida e volta nos CLIs reais) | 071 | v0.2 |
 | 115 | **Selo Verificado e times por cenário** (juiz determinístico, casos públicos e ocultos, armadilha, parar e perguntar, intervalo de Wilson; times Completo/Sprint/Micro com roster e handoff padrão) | 094, 074, 102 | v0.2 |
 
+### Servidor MCP e fábrica de conhecimento · ver [docs/29](../docs/29-servidor-mcp.md) e [docs/24](../docs/24-cerebro-wiki-viva.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 116 | **Servidor MCP do WWA+** (endpoint e `wwa mcp`, OAuth com registro dinâmico, código de pareamento, chaves escopadas, consentimento com workspace/ambiente/escopo, conjuntos Manual, Agentes, Tarefas, Inbox e Emergência, escrita pelo preço de desfazer, guarda de resposta, tools geradas dos contratos e teste que executa todas) | 003, 007, 107 | MVP (E2) |
+| 117 | **Fábrica de conhecimento** (`sinalizar_conhecimento`, Curador noturno e sob demanda, guias de acesso a dados, régua de aprovação por tipo de mudança, métricas de lacunas) | 097, 045, 012 | MVP (E3) |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

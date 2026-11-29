@@ -58,7 +58,7 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 - Upload (PDF, DOCX, XLSX, CSV, imagens com OCR), URLs/sitemaps, Google Drive, Notion, SharePoint.
 - Sincronização incremental, busca híbrida (vetorial + texto), citações nas respostas.
 - Permissões por fonte (o agente de RH não lê o financeiro).
-- Detecção de lacunas: perguntas sem resposta viram sugestões de conteúdo.
+- Detecção de lacunas: perguntas sem resposta viram sugestões de conteúdo; agentes sinalizam conhecimento faltante ou errado e o **Curador** mantém skills, wiki e guias de acesso a dados (fábrica de conhecimento, doc [24](24-cerebro-wiki-viva.md)).
 
 ### P5 · Canais
 - **MVP:** WhatsApp Cloud API (oficial), webchat embutível, e-mail, Telegram, API/SDK.
@@ -160,8 +160,8 @@ Finanças, Administrativo, RH e os transversais. Ver [26](26-time-base-de-agente
 | Etapa | Entrega | Specs principais |
 |---|---|---|
 | **E1 · Fundação** | Monorepo, contratos, CI, i18n trilíngue, tenancy, auth, funções e roles | 001–004 |
-| **E2 · Plataforma** | Planos Free + USD, conexão da conta de modelo do cliente, model gateway, API + sandbox, backoffice básico | 005–008, 054, 092 |
-| **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro (wiki viva + motor de recuperação), contrato de conclusão | 010, 041–045, 097, 101 |
+| **E2 · Plataforma** | Planos Free + USD, conexão da conta de modelo do cliente, model gateway, API + sandbox, **servidor MCP do WWA+** (controlar agentes e a plataforma, doc [29](29-servidor-mcp.md)), backoffice básico | 005–008, 054, 092, 107, 116 |
+| **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro (wiki viva + motor de recuperação), contrato de conclusão e de tarefa, portões pelo preço de desfazer, fábrica de conhecimento (sinalizar + Curador) | 010, 041–045, 097, 101, 110, 111, 117 |
 | **E4 · Agentes de negócio** | Integração Uniq (WhatsApp e canais), inbox e aprovações, conexões e sites | 014, 015, 057, 059, 063 |
 | **E5 · Time base e Galeria** | Chefe + 7 áreas do MVP + transversais, Galeria com replicar, onboarding que sugere o time | 094, 102, 103, 105 |
 | **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa | 073, 100 |
@@ -254,7 +254,7 @@ e design system revisados pelo núcleo para que as três frentes não divirjam.
 - **Self-host** (Docker Compose / Helm) e nuvem dedicada
 - SSO/SCIM, auditoria avançada, chaves do cliente, residência de dados
 - Voz, Meta Business Agent, Packs 8–12, marketplace aberto a parceiros, white-label
-- SDK Python, servidor MCP do WWA+, compatibilidade com skills do formato OpenClaw (verificadas)
+- SDK Python, compatibilidade com skills do formato OpenClaw (verificadas); o servidor MCP do WWA+ foi antecipado para a etapa E2
 
 ## Métricas de sucesso
 

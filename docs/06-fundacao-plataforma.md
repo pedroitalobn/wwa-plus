@@ -157,7 +157,7 @@ assinaturas. PIX, **Pix Automático** (recorrência), boleto e cartão; faturame
 - **Idempotency-Key** em toda escrita; paginação por cursor; filtros e expansão consistentes; erros padronizados (RFC 9457).
 - Rate limit por plano e por chave, com headers de cota.
 - **Webhooks**: catálogo de eventos, assinatura HMAC, retries com backoff, replay manual, logs de entrega no painel.
-- **Streaming** (SSE) para respostas de agentes; **servidor MCP** do WWA+ para outros agentes operarem a plataforma.
+- **Streaming** (SSE) para respostas de agentes; **servidor MCP** do WWA+ desde o v0 para outros agentes controlarem agentes e a plataforma (doc [29](29-servidor-mcp.md)).
 - **API de tarefas de agente compatível com o UHP** (ADR 078): `POST /v1/responses` no formato da OpenAI Responses API, com o agente ou
   harness em `metadata` (`agent_id` ou `harness_id`), SSE, `previous_response_id` para continuar, arquivos de entrada e artefatos de saída,
   cancelamento e falhas tipadas; `GET /v1/harnesses` e `GET /v1/agents` para descoberta. SDKs e componentes que já falam Responses

@@ -124,6 +124,8 @@ Cada organização tem um **Cérebro** que alimenta todos os agentes, com cinco 
 **Wiki viva** ([24](24-cerebro-wiki-viva.md)): o Cérebro também é mantido como markdown (raw/wiki/projects), uma página por entidade com
 recibos de cada fato, legível por pessoas e exportável.
 
+**Guias de acesso a dados** ([24](24-cerebro-wiki-viva.md#fábrica-de-conhecimento-o-trabalho-revela-o-que-falta)): o Cérebro guarda onde cada dado mora e como consultá-lo; quando um agente percebe uma mudança de esquema, ele sinaliza e o Curador atualiza o guia.
+
 **Frescor por entidade:** consulta **ao vivo** para dados transacionais (status do pedido, saldo), **réplica/cache incremental** para
 análises (histórico de vendas), com o frescor exibido na resposta quando relevante ("dados de 5 minutos atrás").
 

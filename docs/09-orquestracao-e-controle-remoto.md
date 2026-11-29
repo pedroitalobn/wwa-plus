@@ -301,7 +301,7 @@ Um pacote único (`packages/client-runtime`) usado por mobile, web e desktop, co
 
 O ambiente expõe um **servidor MCP com OAuth** para que agentes externos (Claude Code no terminal, ChatGPT, outros clientes MCP)
 leiam agentes e conversas, criem tarefas e acompanhem eventos, com escopos (somente leitura × operar). Nunca expõe aprovações, credenciais
-nem exclusão (fronteira também adotada no OpenMausBot).
+nem exclusão (fronteira também adotada no OpenMausBot). O desenho completo, antecipado para a etapa E2, está no doc [29](29-servidor-mcp.md).
 
 ## Estratégia de reaproveitamento do t3code
 

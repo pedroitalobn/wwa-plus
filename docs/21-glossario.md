@@ -33,6 +33,8 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **Concluído quando** | Condição verificável que encerra uma tarefa, escrita antes do trabalho | critério de aceite |
 | **Preço de desfazer** | Quanto custa reverter uma ação (um clique, com limpeza, sem desfazer); define o portão | risco |
 | **Selo Verificado** | Taxa de aprovação medida por juiz determinístico em casos fixos e ocultos | certificado |
+| **Curador** | Agente em segundo plano que mantém skills, wiki e guias de acesso a dados a partir dos sinais e dos rastros | bibliotecário |
+| **Guia de acesso a dados** | Skill que diz onde um dado mora e como consultá-lo | — |
 | **UHP** (Unified Harness Protocol) | Padrão aberto de como um produto dirige um harness como tarefa (formato Responses, `harness_id`); a API pública de tarefas do WWA+ é compatível com ele | — |
 | **Execução gravada** | Execução real reproduzida na Galeria sem gastar tokens nem créditos | demo |
 | **Host** | Software que executa agentes e guarda os dados: desktop, headless ou gerenciado | servidor (ambíguo) |

@@ -74,6 +74,63 @@ O conhecimento de uma empresa não deveria ficar só em vetores opacos. O WWA+ m
 | Custo de contexto de cada skill e skills que nunca disparam | Diagnóstico de skills na Galeria e no Context Fabric |
 | Ajustar o **harness por tarefa**, guardando lições (Harness² do Google) | Níveis 1 e 2 do aprendizado (doc 10) |
 
+## Fábrica de conhecimento: o trabalho revela o que falta
+
+Ideia do artigo "How to build a knowledge factory" (LangChain, nov/2026). Contexto é o que o agente tem na mão durante uma tarefa;
+**conhecimento** é o entendimento reutilizável que mantemos para ele fazer a tarefa direito: o que uma métrica quer dizer, em que fonte
+confiar, como a empresa trata um caso. Os melhores funcionários têm isso na cabeça, espalhado e muitas vezes nunca escrito. O objetivo não
+é documentar tudo antes de os agentes começarem: é ter um sistema em que **fazer o trabalho revela o que falta** e fechar a lacuna melhora
+o próximo trabalho.
+
+### Três tipos de conhecimento
+
+| Tipo | O que é | Onde mora no WWA+ |
+|---|---|---|
+| **Como fazer o trabalho** | Procedimentos, instruções e scripts do jeito da empresa | Skills (`SKILL.md`, docs [17](17-contexto-compartilhado-entre-provedores.md) e [23](23-galeria-skills-e-agentes.md)) |
+| **Como o negócio funciona** | Definições, políticas e fatos sobre produtos, clientes, concorrentes e a organização; muda devagar | Wiki do Cérebro, modelo semântico e constituição ([07](07-contexto-empresarial.md), [18](18-harness-personalizavel.md)) |
+| **Onde buscar o dado atual** | Que dado mora onde, qual fonte vale e como consultar | **Guias de acesso a dados**: skills de consulta sobre o Modelo Canônico e o WWA Connector ([07](07-contexto-empresarial.md)) |
+
+Dado que muda rápido (status de pedido, saldo, receita do dia) **não é copiado** para o Cérebro: ele é lido ao vivo da fonte. O Cérebro
+guarda o "onde e como", não a cópia.
+
+### As peças da fábrica
+
+1. **Os agentes sinalizam, não editam.** Toda tarefa tem a tool `sinalizar_conhecimento` (também no MCP, doc [29](29-servidor-mcp.md)):
+   o que faltou ou estava errado, a evidência e, se possível, a correção sugerida. Pessoas sinalizam pelo mesmo caminho (corrigir uma
+   resposta, "isso está desatualizado"). Os agentes que usam o conhecimento são ótimos para achar o problema, mas, se cada um editasse
+   para resolver a própria tarefa, o acervo viraria contradição.
+2. **O Curador mantém.** Um agente em segundo plano (o papel Bibliotecário do doc 17, rodando como rotina noturna e sob demanda) lê os
+   sinais, as **fontes brutas** (Drive, Notion, e-mail, chats internos, esquemas do ERP) e os **rastros** das tarefas, inclusive as correções
+   que uma pessoa fez com o agente ao vivo, e transforma isso em skills, páginas e guias atualizados.
+3. **O formato importa menos.** Markdown e `SKILL.md` por baixo, exportação completa; o Curador sabe ler e escrever os formatos que a
+   empresa já usa.
+
+### Quem aprova o quê
+
+| Mudança | Caminho |
+|---|---|
+| Fato da wiki com fonte clara | O Curador aplica com recibo; a página mostra "atualizado pelo Curador" e a pessoa dona da área é avisada |
+| Guia de acesso a dados (ex.: coluna renomeada) | Aplica depois de uma consulta de teste passar na fonte |
+| Skill (procedimento) | Passa pela verificação do Learning Engine (replay, canary), doc [10](10-harness-wwa.md) |
+| Constituição e políticas | Só uma pessoa com permissão; o Curador propõe |
+
+O Curador é o braço do Learning Engine para o conhecimento: mesma régua de verificação, mesmo ledger ("o que a empresa aprendeu esta semana").
+
+### Exemplo de ponta a ponta
+
+O agente de Finanças monta o relatório de receita. O dado bruto vem ao vivo do ERP e do CRM; o "como calculamos a receita recorrente" vem
+da wiki; o "como montar o relatório do nosso jeito" vem de uma skill; o "onde está cada número" vem do guia de acesso. No meio da tarefa
+ele percebe que uma coluna do ERP foi renomeada, acha a certa na hora e **sinaliza** com a sugestão. Depois a gerente financeira ajusta
+com ele o cabeçalho que agora vale para todos os documentos. À noite, o Curador vê o sinal e o rastro da conversa e atualiza o guia de
+acesso (nova coluna) e a skill de relatórios (novo cabeçalho). No dia seguinte, ninguém precisa corrigir de novo.
+
+### Como começar e como medir
+
+- No onboarding, cada área começa por **um fluxo recorrente** (fechar o caixa, responder dúvidas de prazo): observar onde o agente trava e
+  fechar esse ciclo primeiro.
+- Métricas no painel: sinais abertos e resolvidos, tempo até resolver, sinais repetidos (o mesmo buraco duas vezes) e a queda das
+  correções humanas por tipo de tarefa.
+
 ## Memória escolhida pelo tipo de agente
 
 O Cérebro (wiki) é a fonte canônica do que a empresa sabe. Além dele, cada agente tem uma **memória de trabalho** cujo formato depende
