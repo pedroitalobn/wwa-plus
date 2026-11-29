@@ -316,6 +316,11 @@ wwa-plus/
 | 020 | Termos de provedores: Claude em organizações via chave de API/Bedrock/Vertex/Foundry; login por assinatura só individual, pelo fluxo oficial, nunca compartilhado; WWA+ nunca guarda credenciais de provedor | Proposta, validar com jurídico |
 | 021 | **Hermes Agent (MIT) como agente padrão do WWA+ Desktop**, empacotado e acionado via ACP, usando o model gateway do WWA+ (créditos); runtime próprio em TS segue para os agentes de negócio na cloud | Proposta |
 | 022 | **Tool Gateway** cobrado em créditos (busca web, imagem, TTS, navegador na nuvem) e regra de **cache de prompt intocável** no meio da conversa | Proposta |
+| 026 | **t3code (MIT) como base técnica** de orquestração, harness e controle remoto: reaproveitar pacotes de protocolo/provedor e `client-runtime` com atribuição e marca própria; seguir sua arquitetura (ver [09](09-orquestracao-e-controle-remoto.md)) | Proposta |
+| 027 | **Effect** como espinha dorsal dos serviços TypeScript (host e cloud), como no t3code e no OpenBot | Proposta |
+| 028 | **Orquestrador com event sourcing**: decisão pura, eventos + projeções + recibos + outbox numa transação, efeitos após o commit | Proposta |
+| 029 | **Harness**: orquestrar harnesses existentes (Claude Code, Codex, ACP, Hermes) no host; harness próprio enxuto em TS + Effect só na cloud multi-tenant | Proposta |
+| 030 | **Controle remoto**: ambiente executa e emite sessões com escopo; relay WWA como broker fora do caminho dos dados; DPoP, aprovação de dispositivo, push selado; `client-runtime` compartilhado; mobile no MVP | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -339,6 +344,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 ## Referências
 
 - WWA+ Desktop (workspace local-first de colegas de IA): [08-workspace-desktop.md](08-workspace-desktop.md)
+- Orquestração, harness e controle remoto (mobile): [09-orquestracao-e-controle-remoto.md](09-orquestracao-e-controle-remoto.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
 - Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)

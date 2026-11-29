@@ -67,6 +67,15 @@ marco M2 as frentes andam juntas.
 | 034 | **Navegador embutido**: perfil por agente, ferramentas CDP, takeover | 032 |
 | 035 | **Mensagens entre agentes**: servidor MCP `team`, delegação, proteção contra loops | 033 |
 
+### Frente D · Mobile e controle remoto (MVP) · ver [docs/09](../docs/09-orquestracao-e-controle-remoto.md)
+| # | Spec | Depende de |
+|---|---|---|
+| 036 | **Orquestrador do host com event sourcing** (decisão pura, EventSink, outbox, EffectWorker) | 030 |
+| 037 | **`client-runtime` compartilhado** (supervisor de conexão, registro de ambientes, outbox de comandos, sync por revisão) | 001 |
+| 038 | **Relay WWA e auth de ambiente** (túnel de saída, sessões com escopo, DPoP, pareamento QR/LAN, aprovação de dispositivo) | 003, 036 |
+| 039 | **App mobile MVP** (ambientes, roster, conversa, caixa de aprovações, parar agente) | 037, 038 |
+| 040 | **Push e notificações** (selado por dispositivo, termina/falha/pede aprovação) | 039 |
+
 ### Depois do MVP
 | # | Spec | Fase |
 |---|---|---|

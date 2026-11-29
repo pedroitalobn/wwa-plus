@@ -142,7 +142,8 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 
 ### MVP (v0.1): três frentes em paralelo sobre a mesma fundação
 
-Decisão de 29/11/2026: **Desktop, Web e agentes de negócio na nuvem avançam em paralelo**. Todas compartilham a fundação
+Decisão de 29/11/2026: **Desktop, Web e agentes de negócio na nuvem avançam em paralelo**, com a **Frente D (mobile e controle remoto)**
+entrando junto para que o usuário controle os agentes de qualquer lugar desde o MVP. Todas compartilham a fundação
 (tenancy, auth, funções e roles, billing, model gateway, contratos) e o mesmo design system em React.
 
 ```
@@ -181,7 +182,11 @@ Decisão de 29/11/2026: **Desktop, Web e agentes de negócio na nuvem avançam e
 - Wizard de onboarding + 3 Packs (Atendente, SDR, Agendamento)
 - Execuções duráveis na cloud (Postgres + NATS), handoff e aprovações
 
-**Superfícies no MVP:** desktop + web + CLI (`init/dev/deploy`) + SDK TS
+**Frente D · Mobile e controle remoto** (ver [09](09-orquestracao-e-controle-remoto.md))
+- `client-runtime` compartilhado, relay WWA, pareamento por QR/LAN, sessões com escopo e aprovação de dispositivo
+- App mobile (Expo): ambientes, roster de agentes, conversa, caixa de aprovações, parar agente, push
+
+**Superfícies no MVP:** desktop + web + **mobile** + CLI (`init/dev/deploy`) + SDK TS
 
 **Marcos sugeridos**
 | Marco | Entrega | Frentes |
@@ -189,7 +194,7 @@ Decisão de 29/11/2026: **Desktop, Web e agentes de negócio na nuvem avançam e
 | M0 | Monorepo, contratos, CI, tenancy, auth, funções/roles, design system | 0 |
 | M1 | Model gateway, runtime compartilhado, billing com créditos, API + sandbox | 0 |
 | M2 | Desktop com drivers e workspace por agente · Web com administração e Agent Studio · Cloud com WhatsApp/webchat e conhecimento | A, B, C |
-| M3 | Filas, arquivos, navegador e mensagens entre agentes · Inbox, aprovações e ROI · Contexto v1 e 3 Packs | A, B, C |
+| M3 | Filas, arquivos, navegador e mensagens entre agentes · Inbox, aprovações e ROI · Contexto v1 e 3 Packs · Mobile com roster, conversa, aprovações e push via relay | A, B, C, D |
 | M4 | Backoffice, white-label, pagamentos multi-provedor em produção, hardening e pentest · beta com clientes WWA | todas |
 
 **Organização do time (sugestão):** um núcleo de fundação (plataforma, auth, billing, gateway) e um responsável por frente; contratos

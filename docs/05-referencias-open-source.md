@@ -1,6 +1,6 @@
 # 05 · Referências open source
 
-Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal**; Hermes Agent, Rakazo, Open Dot,
+Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal de produto** e o **t3code é a base técnica de orquestração**; Hermes Agent, Rakazo, Open Dot,
 OpenMausBot, Codync, OpenClaw e OpenManus são referências complementares. Análise feita em nov/2026 sobre o branch principal de cada um.
 
 ## ⭐ OpenBot ([nightly-labs/openbot](https://github.com/nightly-labs/openbot)) · REFERÊNCIA PRINCIPAL
@@ -65,6 +65,71 @@ e WhatsApp. Lança release quase todo dia (análise de 29/11/2026, ~10.500 arqui
 - **WhatsApp via Baileys** (biblioteca não oficial): risco de banimento do número e conflito com os termos do WhatsApp. O WWA+ usa a **Cloud API oficial**.
 - **Multi-tenant por usuário de macOS / um host por tenant**: funciona para "servidores de time", não para um SaaS B2B com
   Enterprise → Organização → Workspace, billing por créditos e backoffice.
+
+## t3code ([pingdotgg/t3code](https://github.com/pingdotgg/t3code)) · MIT · BASE TÉCNICA DE ORQUESTRAÇÃO
+
+**O que é:** "o plano de controle open source para agentes de código". Executa os agentes na máquina onde está o workspace e oferece
+uma interface rápida em desktop, web e celular: começa uma tarefa na mesa e aprova o próximo passo pelo celular. Funciona com Claude Code,
+Codex, Cursor, OpenCode, Grok, Antigravity, Kiro, Pi, Muse e qualquer agente **ACP**. Análise de 29/11/2026 (~33.800 arquivos, release diária).
+
+> **Licença MIT** (só o código): pode ser reaproveitado comercialmente com atribuição. A marca, o nome e os ícones T3 Code **não** podem
+> ser usados; forks precisam de marca própria e deixar claro que não são oficiais.
+
+### Stack
+| Camada | Stack |
+|---|---|
+| Linguagem e arquitetura | **TypeScript** + **Effect** (serviços, erros tipados, concorrência), pnpm, oxlint com plugin próprio |
+| Servidor (`apps/server`) | Node + `@effect/platform-node`; dono dos processos de provedor, terminais (node-pty), Git, checkpoints, estado durável e arquivos |
+| Orquestração (`orchestration-v2`) | **Event sourcing**: `Orchestrator` decide eventos sem I/O; `EventSink` grava eventos, projeções, recibos e outbox numa transação; `EffectWorker` executa efeitos depois do commit |
+| Provedores | Pacotes `provider-*` atrás de `provider-core`; `effect-acp` e `provider-acp-registry` (ACP estrito); `effect-codex-app-server`; Claude Agent SDK; Cursor SDK |
+| Clientes | `packages/client-runtime` compartilhado (conexão, reconexão, registro de ambientes, cache) por web, desktop e mobile |
+| Web | React + TanStack Router + Base UI + Tiptap + Legend List |
+| Desktop | **Electron** (servidor embutido), keyring nativo, passkeys |
+| Mobile | **Expo** + React Navigation, Live Activity, widgets, push |
+| Remoto | **T3 Connect**: relay em Cloudflare como broker (fora do caminho dos dados), túneis gerenciados, bootstrap preso a DPoP, aprovação de dispositivos; também LAN/QR, Tailscale HTTPS e SSH gerenciado |
+| Auth | Clerk para identidade na nuvem; o **ambiente emite as próprias sessões com escopo** (DPoP, tickets de WebSocket, autorização por RPC) |
+| Extras | Git worktrees por tarefa, checkpoints em refs Git ocultas, segredos via 1Password, Jira/Linear, GitHub/GitLab/Bitbucket/Azure DevOps, servidor MCP com OAuth para agentes externos, **políticas gerenciadas** (MDM/GPO) |
+
+### Ideias para adotar (e código reaproveitável)
+1. **Orquestrador com event sourcing e outbox transacional** (ver [09](09-orquestracao-e-controle-remoto.md)).
+2. **Adaptadores por capacidade**, nunca por nome; **ACP estrito** no adaptador genérico; nunca emular modos de permissão.
+3. **`client-runtime` compartilhado** entre web, desktop e mobile: um dono de reconexão por ambiente.
+4. **Relay como broker** + sessões emitidas pelo ambiente com escopos que só estreitam + DPoP + aprovação de dispositivos.
+5. **Modos de permissão**: Supervisionado · Aceitar edições · Auto (revisão do provedor) · Acesso total; aprovações de sub-agentes na conversa do pai.
+6. **Políticas gerenciadas** por organização: modo máximo, provedores e clientes permitidos, acesso remoto (base para a camada empresarial do WWA+).
+7. **Balanceamento de tarefas entre máquinas** (Preferir / Normal / Menos / Só manual).
+8. **Servidor MCP com OAuth** para outros agentes operarem o ambiente.
+9. **Performance como feature**: frame perdido é bug; testes de regressão de performance.
+
+### O que não serve diretamente
+- O produto é centrado em **código** (threads, git, PRs); o WWA+ é centrado em **colegas de trabalho e agentes de negócio**.
+- Identidade via Clerk (o WWA+ terá auth próprio, ADR 023); não é multi-tenant B2B, não tem billing, créditos nem backoffice.
+
+## Hermes × OpenBot × t3code
+
+| Recurso | Hermes Agent | OpenBot | t3code |
+|---|---|---|---|
+| **Natureza** | **Um agente** (harness com loop próprio) | **Orquestrador/workspace** de vários agentes | **Plano de controle** de agentes |
+| Licença | MIT | **Não comercial** | MIT |
+| Linguagem | Python (shells TS) | TypeScript | TypeScript + Effect |
+| Loop de LLM próprio | ✅ | ❌ (usa agentes externos) | ❌ (usa agentes externos) |
+| Agentes externos (Claude Code, Codex, ACP) | É acionado via ACP | ✅ 12+ agentes | ✅ 10+ e qualquer ACP |
+| Qualquer modelo / endpoint OpenAI-compatible | ✅ | ✅ | via agentes |
+| Memória persistente e modelagem do usuário | ✅ curada + FTS5 + Honcho | ✅ por agente | ❌ (foco em threads) |
+| Skills que se auto-aprimoram | ✅ | Skills e marketplace | Skills |
+| Workspace e conversa por agente | Perfis | ✅ | Threads com worktree |
+| Filas FIFO com pausar/retomar | — | ✅ | Turnos enfileirados |
+| Mensagens entre agentes / delegação | Sub-agentes | ✅ + chats compartilhados | ✅ (Claude passa tarefa ao Codex) |
+| Navegador embutido / computer use | ✅ / ✅ | ✅ / ✅ | ✅ (navegador do ambiente) / — |
+| Rotinas e cron | ✅ com entrega em canal | ✅ + encadeamento | Tarefas agendadas |
+| Canais de mensagem | **25+** (inclui WhatsApp Cloud API) | Slack, Discord, Telegram, WhatsApp (não oficial) | — |
+| Desktop / Web / Mobile | ✅ / ✅ / Termux | ✅ / ✅ / ✅ | ✅ / ✅ / ✅ (iOS e Android) |
+| Controle remoto | Gateway de mensagens | WebRTC P2P + sinalização | Relay broker + LAN + Tailscale + SSH |
+| Segurança remota | — | Tickets ES256 | **Sessões com escopo, DPoP, aprovação de dispositivo** |
+| Políticas gerenciadas (empresa) | — | — | ✅ MDM/GPO |
+| Sandboxes de execução | 6 backends | Cloud computer | Ambientes SSH |
+| Multi-tenant B2B, billing, backoffice | ❌ | Billing por servidor | ❌ |
+| **Papel no WWA+** | **Agente padrão** empacotado | **Referência de produto/UX** | **Base técnica** de orquestração, harness e remoto |
 
 ## Hermes Agent ([NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)) · MIT
 
