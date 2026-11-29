@@ -207,6 +207,15 @@ Referência complementar para o Context Fabric ([17](17-contexto-compartilhado-e
 - Papel no WWA+: base dos **adaptadores de harness** por plataforma, Pack e empresa ([18](18-harness-personalizavel.md)).
 - Observação: o huggingface.co está bloqueado na rede desta sessão; o resumo veio de busca e de fontes secundárias, com números a conferir.
 
+## Polaris ([plrs.sh](https://plrs.sh/)) · modelo de multiplayer
+
+"A nova casa do seu time para agentes de código na nuvem". Lista de features usada como modelo para o doc 19: sessões compartilhadas
+(assistir/dirigir), passar a posse com as assinaturas e chaves do novo dono, autoria por mensagem, threads privadas, @menção, takeover do
+admin, bifurcar, quadro branco, consumo por pessoa; várias assinaturas com failover, sessões na nuvem a partir do notebook e de volta,
+conversas laterais, check-ins, vigiar PR, /recap com fontes, compactação antes do cache expirar; PR e diff ao lado da sessão, aba de
+artefatos; o agente opera o próprio app; máquina por trabalho que dorme quando ociosa; **chaves que nunca chegam à máquina** (marcador +
+inserção na saída); personalização completa da interface; celular.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

@@ -30,7 +30,20 @@ Três promessas:
 3. **Roda onde a empresa precisa**: nuvem WWA, nuvem dedicada, servidor do cliente ou desktop, com a
    mesma definição de agente (agents as code).
 
-## Os três diferenciais centrais
+## A visão de longo prazo: a base do jardim
+
+A camada de aplicação do futuro é uma só: um **sistema operacional agêntico** sobre o qual milhões de agentes trabalham, e os demais
+softwares (ERP, CRM, planilhas, sistemas setoriais) passam a funcionar como **bancos de dados** dessa camada. A plataforma que vence não
+é uma "fábrica de fábricas", e sim a **base de um jardim**: cada cliente planta suas próprias **sementes** (Packs, constituição, dados,
+processos, skills), que crescem geridas por **agentes, pessoas e sinais dos sensores do negócio** (eventos, resultados, métricas).
+
+O WWA+ é desenhado para ser essa base:
+- os sistemas da empresa viram fontes de dados e ações (Camada de Contexto, doc 07; Uniq, doc 16);
+- os sinais do negócio alimentam o aprendizado verificado (doc 10) e o ROI;
+- a conduta da empresa molda o comportamento de todos os agentes (doc 18);
+- pessoas e agentes trabalham juntos, no mesmo lugar, como um time (doc 19).
+
+## Os quatro diferenciais centrais
 
 1. **Contexto da empresa sem fricção** ([07](07-contexto-empresarial.md)): os agentes operam com os dados reais (ERPs, bancos, documentos),
    sem abrir firewall e sem os dados saírem da empresa.
@@ -38,6 +51,8 @@ Três promessas:
    o que aprendeu quando isso melhora resultados medidos; a **empresa** aprende, não só o agente.
 3. **Harness com a conduta da empresa** ([18](18-harness-personalizavel.md)): cada empresa define sua constituição (valores, políticas,
    alçadas, tom, risco) e todos os agentes, inclusive os de terceiros, passam a se comportar como ela, com testes antes de publicar.
+4. **O time trabalha junto com os agentes** ([19](19-multiplayer-e-compartilhamento.md)): sessões, agentes, skills, Runs e entregáveis
+   compartilhados por time e departamento; assistir, dirigir, passar a posse, bifurcar e ver o consumo por pessoa.
 
 ## Para quem
 

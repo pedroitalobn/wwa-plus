@@ -342,6 +342,10 @@ wwa-plus/
 | 047 | **Harness personalizável pela empresa**: constituição em camadas (plataforma → Enterprise → organização → time → agente → usuário, só aperta), compilada em instruções, regras determinísticas do Governor, juiz de política e suíte de testes; vale também para agentes de terceiros (ver [18](18-harness-personalizavel.md)) | Proposta |
 | 048 | **Laboratório de conduta**: cenários gerados da constituição (inclusive adversariais), comparação de versões, bloqueio de regressão, canary e monitoramento de adesão; piloto com 3–5 clientes para validar a hipótese | Proposta |
 | 049 | **Adaptadores de harness** (LoRA treinado com RL em tarefas verificáveis dentro do WWA+ Harness, padrão Hugging Face): níveis plataforma, Pack e empresa (opt-in), ambientes de RL a partir do Laboratório de conduta, serviço multi-LoRA por tenant, super-adaptador; aprendizado em três níveis (contexto, procedimento, pesos) | Proposta |
+| 050 | **Multiplayer e compartilhamento em equipe** (modelo Polaris): sessões compartilhadas (assistir/dirigir), passar a posse com troca de credenciais, autoria e identidade por mensagem, threads privadas, @menção, takeover do admin, bifurcar, consumo por pessoa; agentes, skills, Runs e constituições compartilhados por time/departamento (ver [19](19-multiplayer-e-compartilhamento.md)) | Proposta |
+| 051 | **Segredos inseridos na saída**: chaves nunca chegam ao ambiente (marcador + proxy de rede), chaves do time com escolha de quem usa, credenciais curtas e aprovação de colega para alterar produção, pool de contas com failover | Proposta |
+| 052 | **Entregáveis e artefatos**: entregável em aba ao lado da sessão, comentários por trecho que voltam ao agente, rastreabilidade, aba de artefatos, transcript visual (HTML clicável, gráficos, tabelas, diagramas) | Proposta |
+| 053 | **O agente opera o WWA+**: comandos de app em linguagem natural, cartões de confirmação para chaves/MCP/skills, scripts de preparação, relato de bug | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -373,6 +377,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Uniq.chat no fluxo (o que já existe e o que falta): [15-uniq-no-fluxo.md](15-uniq-no-fluxo.md)
 - Contexto compartilhado entre provedores (Context Fabric e papéis): [17-contexto-compartilhado-entre-provedores.md](17-contexto-compartilhado-entre-provedores.md)
 - Harness personalizável com a conduta da empresa: [18-harness-personalizavel.md](18-harness-personalizavel.md)
+- Multiplayer e compartilhamento em equipe: [19-multiplayer-e-compartilhamento.md](19-multiplayer-e-compartilhamento.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

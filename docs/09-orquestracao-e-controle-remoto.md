@@ -147,6 +147,13 @@ Em código, T3 Code e Orca isolam trabalhos paralelos com Git Worktree. Para tar
   aprova se a política da organização e a autonomia conquistada permitirem (doc 10).
 - **Coordenador não espera ocupado**: despacha, encerra o turno e é acordado por eventos; só consome créditos quando há algo a fazer.
 
+### Check-ins, vigilância e conversas laterais
+
+- **Check-ins** agendados pelo próprio agente ou pela pessoa ("confira em 2 horas se o cliente pagou").
+- **Vigiar eventos**: o agente e o ambiente dormem e acordam com o evento (pagamento, aprovação, resposta do cliente, ticket, relatório).
+- **Conversas laterais**: perguntar sobre o trabalho sem interromper o agente.
+- **/recap com fontes** para quem chega depois numa sessão compartilhada (doc 19).
+
 ### Coordenadores determinísticos, agênticos ou híbridos
 
 - **Fluxos como código** (TypeScript, como o workflow experimental do T3 Code) e o **Flow Builder** compilam para um **modelo de Run**

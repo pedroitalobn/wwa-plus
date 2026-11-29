@@ -99,6 +99,8 @@ Usuário ──tem──► Função(ões) ──agrupa──► Roles ──con
   visibilidade e permissões seguem a posse.
 - Filas de atendimento e distribuição por time; horários e SLAs por time; **orçamento de créditos** por departamento/time (F4).
 - Relatórios e ROI quebrados por organização, workspace, departamento, time e usuário.
+- **Compartilhamento em equipe** (doc 19): sessões, agentes, skills, Runs, constituições e entregáveis são compartilhados pelos mesmos escopos
+  de time e departamento; o padrão é o time ver o trabalho do time, e ir além disso é explícito.
 
 ## F4 · Cobrança e consumo (créditos dentro de assinaturas)
 

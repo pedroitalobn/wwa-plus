@@ -91,6 +91,16 @@ marco M2 as frentes andam juntas.
 | 074 | **Laboratório de conduta** (cenários adversariais, avaliação, comparação, bloqueio de regressão, canary, adesão) e piloto | 073, 046 | Piloto no MVP · completo v0.2 |
 | 075 | **Adaptadores de harness** (LoRA + RL em tarefas verificáveis; plataforma, Pack e empresa com consentimento; super-adaptador) | 073, 074 | v1 (adaptadores públicos para Hermes/OpenCode na v0.2) |
 | 076 | **Ambientes de RL e serviço multi-LoRA** (cenários do Laboratório e replays como ambientes com verificadores; vários adaptadores por modelo base, por tenant) | 074, 006 | v1 |
+
+### Multiplayer e compartilhamento (transversal) · ver [docs/19](../docs/19-multiplayer-e-compartilhamento.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 077 | **Sessões multiplayer** (assistir/dirigir, autoria e identidade por mensagem, @menção, esperando por quem, consumo por pessoa; depois passar a posse, bifurcar, threads privadas, takeover) | 004, 036 | MVP · v0.2 |
+| 078 | **Biblioteca do time** (agentes, skills, Runs, constituições compartilhados por time/departamento; fork, publicação com revisão) | 077, 045 | MVP · v0.2 |
+| 079 | **Check-ins, vigiar eventos, conversas laterais e /recap com fontes** | 036, 065 | MVP (check-ins) · v0.2 |
+| 080 | **Entregáveis e artefatos** (aba de artefatos, comentários por trecho, rastreabilidade, transcript visual, quadro branco) | 077 | MVP (artefatos) · v0.2 · v1 |
+| 081 | **Segredos na saída e chaves do time** (proxy com marcador, chaves do time, pool com failover, credenciais curtas com aprovação) | 054 | MVP · v0.2 · v1 |
+| 082 | **O agente opera o WWA+ e personalização da interface** (comandos de app, cartões de confirmação, Cmd+K, seções, status, atalhos) | 055 | v0.2 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

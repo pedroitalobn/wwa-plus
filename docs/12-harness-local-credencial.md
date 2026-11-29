@@ -56,6 +56,10 @@ consegue retomar a sessão original. O caminho inverso (trazer de volta ao deskt
 ### 1. Créditos WWA+ (padrão, zero fricção)
 O agente usa o model gateway e o Tool Gateway da WWA+; o consumo sai dos créditos do plano. Nenhuma chave necessária.
 
+> **Reforço (doc 19):** chaves de API **nunca chegam ao ambiente** do agente: ele recebe um marcador e a chave real é inserida na saída pelo
+> proxy de rede do WWA+. **Pool de contas com failover**: ao bater o limite de uma chave/conta, o turno continua em outra (assinaturas pessoais só
+> da mesma pessoa e se a matriz de termos permitir). **Passar a posse** de uma sessão troca para as credenciais do novo dono.
+
 ### 2. Chave de API própria (BYOK)
 - Suporta chaves de Anthropic, OpenAI, Google, Bedrock, Vertex, Azure/Foundry, OpenRouter, xAI, Mistral, DeepSeek e qualquer endpoint compatível.
 - Colada uma vez (desktop, web ou celular), guardada no **cofre** com envelope encryption; **nunca é mostrada de novo** nem enviada ao modelo.

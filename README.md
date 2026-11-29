@@ -39,6 +39,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 16. [Conta Uniq conectada](docs/16-conta-uniq-conectada.md): canais, contexto, ações, gatilhos, sinais de aprendizado, ROI e Packs que a conexão destrava
 17. [Contexto compartilhado entre provedores](docs/17-contexto-compartilhado-entre-provedores.md): uma fonte única de instruções, skills e memória para todos os agentes, e roteamento por papel
 18. [Harness personalizável](docs/18-harness-personalizavel.md): **terceiro diferencial**, a constituição da empresa dentro dos agentes, com Laboratório de conduta
+19. [Multiplayer e compartilhamento](docs/19-multiplayer-e-compartilhamento.md): **quarto diferencial**, o time compartilha sessões, agentes, skills e entregáveis (modelo Polaris)
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 
