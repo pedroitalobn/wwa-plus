@@ -25,6 +25,8 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 - **Fundação da plataforma** (multi-tenant Enterprise → Organização → Workspace, usuários/funções/roles, times e departamentos,
   cobrança e créditos, API com sandbox, backoffice, white-label, personalização de agentes, agnóstico de LLM):
   [06-fundacao-plataforma.md](06-fundacao-plataforma.md).
+- **WWA+ Desktop** (workspace local-first de colegas de IA: Claude Code, Codex e agentes ACP, workspace e conversa por agente,
+  filas locais, arquivos, navegador embutido, mensagens entre agentes): [08-workspace-desktop.md](08-workspace-desktop.md).
 - **Camada de Contexto da Empresa** (conexão com ERPs, bancos e dados internos com o mínimo de fricção, Modelo Canônico,
   WWA Connector): [07-contexto-empresarial.md](07-contexto-empresarial.md). **É o principal diferencial do produto.**
 
@@ -152,7 +154,9 @@ Objetivo: 10 clientes WWA rodando em produção na plataforma.
 - Inbox com takeover + aprovações simples
 - Traces, dashboard básico, custo por conversa
 - Região BR
-- Superfícies: **web + CLI (`init/dev/deploy`) + SDK TS**
+- **WWA+ Desktop MVP** (ver [08](08-workspace-desktop.md#ordem-de-construção)): drivers Claude, Codex e ACP, workspace e conversa por agente,
+  filas locais, arquivos, navegador embutido, mensagens entre agentes, login na organização
+- Superfícies: **desktop + web + CLI (`init/dev/deploy`) + SDK TS**
 
 ### v0.2: "operar e escalar"
 - **WWA Connector** (bancos on-prem sem abrir firewall), auto-descoberta, Context Packs Protheus e Sankhya

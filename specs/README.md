@@ -56,6 +56,16 @@ A ordem segue as dependências. As fundações (F1–F9, [docs/06](../docs/06-fu
 | 019 | **CLI `wwa` e SDK** (`init`, `dev`, `test`, `deploy`, `connect`) | 010, 017 |
 | 020 | **Observabilidade e ROI** | 010 |
 
+### WWA+ Desktop (MVP) · ver [docs/08](../docs/08-workspace-desktop.md)
+| # | Spec | Depende de |
+|---|---|---|
+| 030 | **Shell desktop e host local**: Electron, preload tipado, SQLite, projeções, login na organização e políticas básicas | 001, 002, 003 |
+| 031 | **Drivers de agente**: contrato, Claude (Agent SDK), Codex (App Server), ACP (registro, detecção, download verificado), runtime WWA+ | 030, 006 |
+| 032 | **Workspace e conversa por agente**: pasta, criação por prompt, memória, compactação, níveis de permissão, broker | 031 |
+| 033 | **Filas locais e transferência de arquivos** | 032 |
+| 034 | **Navegador embutido**: perfil por agente, ferramentas CDP, takeover | 032 |
+| 035 | **Mensagens entre agentes**: servidor MCP `team`, delegação, proteção contra loops | 033 |
+
 ### Depois do MVP
 | # | Spec | Fase |
 |---|---|---|
@@ -64,7 +74,7 @@ A ordem segue as dependências. As fundações (F1–F9, [docs/06](../docs/06-fu
 | 023 | **App mobile** (inbox, aprovações, push, chat) | v0.2 |
 | 024 | **Rotinas e Flow Builder visual** | v0.2 |
 | 025 | **Evals e regressão** | v0.2 |
-| 026 | **App desktop + runtime local** (+ Connector embutido, relay para mobile) | v1 |
+| 026 | **Desktop v0.2**: chats compartilhados, rotinas no host, host headless, relay para web/mobile, inventário e kill switch | v0.2 |
 | 027 | **Self-host e licenciamento** (Compose/Helm, chave de licença, entitlements) | v1 |
 | 028 | **SSO/SCIM e governança enterprise** | v1 |
 | 029 | **Escrita via API com aprovação, CDC, modo analista** | v1 |

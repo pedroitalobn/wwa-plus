@@ -289,20 +289,22 @@ wwa-plus/
 
 | # | Decisão | Status |
 |---|---|---|
-| 001 | TypeScript como linguagem principal em todas as superfícies e backend; Go avaliado para Connector/CLI. A referência principal (OpenBot) e quase todo o ecossistema usam TS | Proposta, depende da experiência do time |
+| 001 | TypeScript como linguagem principal. **No host/desktop é obrigatório** (Electron, Claude Agent SDK e SDK ACP são TypeScript); no backend cloud é o recomendado para compartilhar o runtime; Go avaliado só para o Connector | Host: decidida · Cloud: recomendada |
 | 002 | Monorepo pnpm + Turborepo | Proposta |
 | 003 | Web como SPA (Vite), não Next.js; site separado | Proposta |
-| 004 | Desktop com Electron hospedando a SPA e o runtime local; Tauri como alternativa (revisado após estudo do Rakazo/Open Dot) | Proposta |
+| 004 | Desktop com **Electron**: host local no processo principal e navegador embutido com Chromium + CDP (Tauri descartado: WebView do sistema não dá o mesmo controle) | **Decidida** |
 | 005 | Mobile com Expo, focado em operador/gestor | Proposta |
 | 006 | Runtime de agentes próprio e isomórfico; SDKs de fornecedores como providers | Proposta |
 | 007 | Execução durável no próprio Postgres (lease, fencing, heartbeat, recuperação) atrás da interface `RunExecutor`; Temporal só se fluxos complexos exigirem (revisado) | Proposta |
 | 011 | Código de fornecedor só em `packages/adapters/src/providers/<família>/<id>/`, com testes de conformidade offline | Proposta |
 | 012 | Integrações long-tail via provedores agregadores (Composio, Pipedream) + conectores nativos para sistemas BR | Proposta |
-| 013 | Agnóstico de agente: runtime próprio + runtimes externos via ACP e runtimes gerenciados como drivers | Proposta |
+| 013 | Agnóstico de agente: drivers Claude (Agent SDK), Codex (App Server) e ACP (Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, Copilot, Mistral Vibe, Hermes) + runtime próprio; ver [08](08-workspace-desktop.md) | Proposta |
 | 014 | Open-core: entitlements por plano na cloud e chave de licença no self-host; pasta `enterprise/` source-available (modelo OpenMausBot) | Proposta, decisão de negócio |
 | 015 | Hierarquia Enterprise → Organização → Workspace; Usuário → Funções → Roles → Permissões; plano pertence a um usuário titular | Proposta |
 | 016 | Camada de Contexto: Modelo Canônico + modelo semântico + WWA Connector com túnel só de saída; escrita só via API do sistema | Proposta |
 | 017 | Filas e tempo real: Postgres + River como fila durável na cloud, NATS para streaming/eventos, SQLite no host local; sem Redis/RabbitMQ como fila | Proposta |
+| 019 | WWA+ Desktop local-first com paridade funcional com o OpenBot (workspace e conversa por agente, filas locais, arquivos, navegador embutido, mensagens entre agentes) + camada empresarial | Proposta |
+| 020 | Termos de provedores: Claude em organizações via chave de API/Bedrock/Vertex/Foundry; login por assinatura só individual, pelo fluxo oficial, nunca compartilhado; WWA+ nunca guarda credenciais de provedor | Proposta, validar com jurídico |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -325,6 +327,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 
 ## Referências
 
+- WWA+ Desktop (workspace local-first de colegas de IA): [08-workspace-desktop.md](08-workspace-desktop.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
 - Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)
