@@ -132,6 +132,14 @@ marco M2 as frentes andam juntas.
 | 099 | **Modelos de decisão** (Jev e similares no gateway; filtros, juiz, roteamento, gates; LLM juiz em amostras) | 006, 092 | MVP |
 | 100 | **Mapa Vivo** (lentes de conhecimento e trabalho, modelos por setor, propostas com recibo, revisão em cartas, pergunte ao mapa, visão em lista; depois jardim, missões, simulação e replay) ([docs/25](../docs/25-grafos-faceis-e-ludicos.md)) | 097, 066 | MVP · v0.2 |
 | 101 | **Motor de recuperação do Cérebro** (ROUTER.md, index.md automático, nós de uma ideia, ligações com propósito, state.md, recuperação por lógica antes do modelo, linter e /health, benchmark acervo cru × grafo com medidor de economia) | 097 | MVP |
+
+### Time base · ver [docs/26](../docs/26-time-base-de-agentes.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 102 | **Time base MVP**: Chefe, Atendimento, Comercial, Vendas, Marketing, Finanças, Administrativo, RH (definição, constituição da área, skills, workflows, apps, listeners, métricas) | 094, 073 | MVP |
+| 103 | **Agentes transversais**: Assistente pessoal (lembretes, agenda, tarefas, triagem, resumo), Tarefas em massa (lotes com prévia, amostra e aprovação), Comunicações (interna e externa com aprovação) | 102, 086 | MVP |
+| 104 | **Áreas v0.2 e v1**: Sucesso do cliente, Inteligência, Contábil · Fiscal, Compras, Jurídico, TI, Projetos; depois Logística, Produção, Qualidade | 102 | v0.2 · v1 |
+| 105 | **Sugestão do time no onboarding** (áreas sugeridas pelo site, CNPJ e conexões; apresentação do time pelo Chefe) | 018, 102 | MVP |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

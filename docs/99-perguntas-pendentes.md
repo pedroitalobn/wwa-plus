@@ -17,6 +17,12 @@ incorporação de novas referências ao plano.
 | 3 | Preparar o **documento para o jurídico** com a matriz de termos dos provedores (login por assinatura de Claude, OpenAI, Google, Copilot, Cursor no desktop e na WWA+ Cloud)? | Sim, antes do beta | ADR 036, doc 12 |
 | 4 | **Merchant of record** quando parceiros white-label usam a própria conta de provedor de pagamento | Definir com o jurídico | ADR 024 |
 
+## Design
+
+| # | Pergunta | Recomendação | Origem |
+|---|---|---|---|
+| 8 | Os agentes transversais (**Assistente pessoal**, **Tarefas em massa**, **Comunicações**) precisam de forma e cor no design system da WWA (hoje são 18 áreas). Criar três novas silhuetas e tons, ou usar o Cristal do Chefe com variações? | Três novas silhuetas na mesma rampa de cor | Doc 26 |
+
 ## Referências que não consegui ler
 
 | # | Pergunta | Opções | Origem |

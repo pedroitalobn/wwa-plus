@@ -365,6 +365,7 @@ wwa-plus/
 | 070 | **Modelos de decisão** (Jev e similares) como tipo de provedor: perguntas tipadas para filtros de listeners, juiz de política, roteamento, triagem e gates; LLM juiz com justificativa em amostras | Proposta |
 | 071 | **Higiene de avaliação**: treino + conjunto separado, juiz sozinho não certifica upgrade, runtime decide a parada, compactação sem resumo de resumo, diagnóstico de memória em três falhas | Proposta |
 | 072 | **Mapa Vivo**: engenharia de grafos sem especialista, com lentes de conhecimento e de trabalho no mesmo canvas, modelos por setor, propostas de agentes com recibo, revisão em cartas, missões, modo jardim, simulação e replay; ontologia = Modelo Canônico; travessia sem LLM por salto; visão em lista equivalente; **motor**: ROUTER.md (< 500 tokens), index.md (uma linha por nó), nós de uma ideia, ligações só para dependências, state.md, recuperação como lógica antes do modelo, prova de economia (tokens, tempo, acerto) (ver [25](25-grafos-faceis-e-ludicos.md)) | Proposta |
+| 073 | **Time base de agentes**: 18 áreas do design system WWA (uma área, um agente, uma forma, uma cor) coordenadas pelo Chefe, cada uma com especialistas, constituição da área, skills, workflows, apps, listeners, conexões sugeridas e métricas; transversais Assistente pessoal, Tarefas em massa e Comunicações (ver [26](26-time-base-de-agentes.md)) | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -403,6 +404,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Galeria de skills e agentes prontos: [23-galeria-skills-e-agentes.md](23-galeria-skills-e-agentes.md)
 - Cérebro da Empresa como wiki viva: [24-cerebro-wiki-viva.md](24-cerebro-wiki-viva.md)
 - Mapa Vivo (engenharia de grafos fácil e lúdica): [25-grafos-faceis-e-ludicos.md](25-grafos-faceis-e-ludicos.md)
+- Time base de agentes: [26-time-base-de-agentes.md](26-time-base-de-agentes.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

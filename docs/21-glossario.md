@@ -73,6 +73,10 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 
 | Termo | Definição | Evitar |
 |---|---|---|
+| **Agente de área** | Agente que lidera uma das áreas do time base e aciona especialistas | agente de departamento |
+| **Especialista** | Agente focado acionado por um agente de área | sub-agente (reservado ao harness) |
+| **Chefe** | Agente coordenador do time base | orquestrador |
+| **Agente transversal** | Serve todas as áreas: Assistente pessoal, Tarefas em massa, Comunicações | — |
 | **Pack** | Bundle instalável: agentes, workflows, skills, apps, perguntas de setup | template |
 | **Galeria** | Lugar único de skills, agentes, Packs, workflows, apps, listeners e constituições prontos | marketplace (ok em marketing), loja |
 | **Replicar** | Copiar um item da Galeria para a organização, com setup, conexões, conduta e teste | instalar (ok em UI) |

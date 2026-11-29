@@ -46,6 +46,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 23. [Galeria](docs/23-galeria-skills-e-agentes.md): skills e agentes prontos para replicar (conteúdo, vídeos curtos, social media, prospecção, leads, vendas)
 24. [Cérebro da Empresa como wiki viva](docs/24-cerebro-wiki-viva.md): conhecimento em markdown mantido por agentes, com recibos, e um segundo cérebro para cada pessoa
 25. [Mapa Vivo](docs/25-grafos-faceis-e-ludicos.md): engenharia de grafos fácil e lúdica (jardim, revisão em cartas, missões, simulação)
+26. [Time base de agentes](docs/26-time-base-de-agentes.md): os agentes que nascem com o WWA+ (18 áreas + Assistente pessoal, Tarefas em massa e Comunicações)
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 

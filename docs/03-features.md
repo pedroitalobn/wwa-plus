@@ -120,6 +120,12 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 ### P12 · Multi-workspace para agências/parceiros
 - Um implantador gerencia vários clientes, clona packs customizados entre workspaces, faturamento consolidado ou white-label (v1).
 
+## Time base de agentes
+
+Toda empresa nasce com um **time de agentes por área** (18 áreas do design system da WWA, coordenadas pelo Chefe) e três agentes
+transversais (**Assistente pessoal**, **Tarefas em massa**, **Comunicações**). No MVP: Chefe, Atendimento, Comercial, Vendas, Marketing,
+Finanças, Administrativo, RH e os transversais. Ver [26](26-time-base-de-agentes.md).
+
 ## Catálogo inicial de Packs (fluxos prontos)
 
 > Tudo isto fica na **Galeria** ([23](23-galeria-skills-e-agentes.md)), junto com agentes prontos de conteúdo (vídeos curtos, posts,

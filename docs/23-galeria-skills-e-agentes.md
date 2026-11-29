@@ -50,6 +50,9 @@ Orçamento de fricção: **do clique ao agente rodando no sandbox em ≤ 5 minut
 - **Projetos open source viram skills ou plugins só com licença compatível** (MIT, Apache-2.0, BSD); licenças não comerciais (como a do
   OpenBot) ficam fora.
 
+> A Galeria é organizada pelas **áreas do time base** ([26](26-time-base-de-agentes.md)): cada agente de área agrupa seus especialistas
+> (ex.: Marketing → Criador de vídeos curtos, Social media, Agendador de conteúdo; Comercial → Prospector, Extrator de leads, SDR).
+
 ## Catálogo inicial: agentes prontos
 
 ### Conteúdo e social media
