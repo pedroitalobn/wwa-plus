@@ -1,0 +1,132 @@
+# 30 · Interface: design system, agentes animados e stack do front
+
+O WWA+ já nasce com UI moderna e **agentes animados como mascotes**. A base visual não precisa ser escolhida do zero: o **design system
+WWA** já existe (o mesmo da marca wwa.today) e define a linguagem, os tokens, os componentes e, principalmente, **os agentes do time**
+como personagens vivos. Bibliotecas como o 21st.dev e os componentes de IA entram como **fonte de estrutura**, sempre redesenhadas com os
+tokens WWA.
+
+## 1. O estilo: design system WWA
+
+| Item | Definição |
+|---|---|
+| Filosofia | **Clareza no meio do ruído.** Contenção de keynote da Apple + cinema editorial + retícula de impressão. A IA executa, a pessoa decide |
+| Modos | **Roxo** (escuro, violeta-preto, acento lilás `#B9A4FF`) e **Papel** (claro, creme quente, acento violeta `#5B2BD9`), os dois de primeira classe |
+| Tipografia | General Sans (400/500) para tudo; **uma palavra em Newsreader itálico** por título, que carrega o sentido; Geist Mono só para rótulos |
+| Formas | Cantos suaves (pílula para o que se aperta, 20 para cards, 28 para painéis); o **Ponto** (círculo com a base cortada) em avatares e status |
+| Padrões de marca | Losangos (nunca pixels redondos ou quadrados) no logo Órbita, nas retículas e nos corpos dos agentes; gradientes sempre com **grão** |
+| Vidro | Cápsula e barras flutuantes em vidro fosco com brilho interno, com moderação |
+| Movimento | Uma transição só: **foco** (desfoque de 14px a 0 com opacidade), curva exponencial; respeita `prefers-reduced-motion` |
+| Cor | Violeta + cores de status; cada área tem sua cor fixa (rampa OKLCH) usada só em avatar, tag e gráfico |
+| Ícones | Família de ícones de vidro WWA (24 ícones, um losango de vidro marca onde o agente age); Phosphor light só para glifos pequenos |
+| Pessoas × agentes | Violeta é o agente; laranja opcional (`--human`) só nos momentos em que a pessoa decide (Aprovar) |
+
+O que o design system **proíbe** e que afeta a escolha de componentes: transições de deslizar ou dar zoom, gradientes lisos, emojis na UI,
+agentes infantis (boca, braços), robôs e cérebros brilhantes como imagem de IA, mais de um elemento violeta preenchido por região e cores
+do espectro como fundo de UI.
+
+## 2. Os agentes animados (os mascotes)
+
+Os mascotes do WWA+ são os **próprios agentes do time**: cada área tem uma forma e uma cor (Chefe é o Cristal, Atendimento o Ponto,
+Vendas a Gema, Finanças o Prisma, Marketing a Flor, RH a Gota facetada, e assim por diante, doc [26](26-time-base-de-agentes.md)). O corpo é
+feito de milhares de losangos com luz, um visor escuro e **olhos de LED** com **12 expressões**. Isso dá personalidade sem cair no
+infantil, e cada agente é reconhecível na hora pela forma e pela cor.
+
+### As expressões contam o estado real
+
+A expressão nunca é enfeite: ela mostra o que o agente está fazendo, ligada ao vocabulário canônico de eventos (doc 09).
+
+| Estado do agente | Expressão | Onde aparece |
+|---|---|---|
+| Ocioso | Em pausa | Roster, estado vazio |
+| Recebendo um pedido | Ouvindo | Conversa, composer em foco |
+| Raciocinando | Pensando | Conversa, card da tarefa |
+| Chamando ferramenta ou trabalhando | Trabalhando | Card da tarefa, mapa do Run |
+| Pediu aprovação | Atento | Inbox, push, card de aprovação |
+| Aprovação concedida | Combinado | Card de aprovação |
+| Entregou com evidência | Feliz | Contrato de conclusão ENTREGUE |
+| Precisa conferir | Focado | PRECISA CONFERIR |
+| Bloqueado ou erro | Surpreso | BLOQUEADO, falha |
+| Aprendeu algo (ledger) | Inspirado | Ledger "o que aprendi" |
+| Agradecimento ou elogio recebido | Grato | Conversa |
+| Resultado excepcional (meta batida) | Uau | Painel de ROI |
+
+### Como renderizamos
+
+- Um pacote TypeScript (`@wwa/agents-render`) porta o renderer do design system (`botD`): geometria, luz, losangos, visor e matrizes de LED.
+- **Web e desktop:** Canvas 2D por padrão, com `OffscreenCanvas` em worker para não travar a UI; **WebGL** para cenas grandes (hero,
+  Mapa Vivo, time inteiro na tela), com o mesmo modelo de pontos. Densidade de pontos pelo tamanho (4200, 2800, 1500).
+- **Mobile:** a mesma geometria desenhada com **React Native Skia**, animada pelo Reanimated na thread de UI.
+- **Desempenho e acessibilidade:** pausa fora da tela, limite de quadros em listas, versão estática (um quadro) com `prefers-reduced-motion`
+  e em listas longas; o avatar sempre tem nome e estado em texto.
+- **White-label:** a forma e a cor por área continuam; a marca do parceiro troca logo, acento e fontes da interface.
+- Rive e Lottie ficam para peças de marketing; o produto usa o renderer procedural porque ele reage ao estado ao vivo e tem um só código.
+
+## 3. 21st.dev e componentes de IA
+
+### 21st.dev
+
+O [21st.dev](https://21st.dev) é um catálogo de componentes React sobre shadcn/ui, Tailwind e Radix, instaláveis pela CLI do shadcn, e tem
+um servidor MCP (21st MCP, antes Magic) para buscar componentes de dentro do editor. Como a nossa base já é Tailwind + shadcn (ADR 004), ele
+encaixa direto. Regras de uso:
+1. **Fonte de estrutura, não de estilo.** O componente entra no nosso código (`packages/ui`) e é redesenhado com os tokens WWA. Efeitos que
+   o design system proíbe (brilhos correndo, letreiros, auroras lisas, cards que inclinam, transições que deslizam) são removidos.
+2. **Licença por componente.** Cada componente tem autor próprio: só entra com licença explícita compatível (MIT, Apache-2.0, BSD),
+   registrada em `THIRD_PARTY.md` com a origem.
+3. **Bom para:** paleta de comandos, tabelas de dados, árvores de arquivos, menus, sidebars, quadros kanban, seletores de data, uploads,
+   linhas do tempo, onboarding em passos.
+4. **21st MCP só no desenvolvimento.** Ele chama um serviço hospedado com chave de API; serve para nós dois acharmos componentes ao
+   construir, nunca no runtime do produto.
+
+### Componentes de IA
+
+| Biblioteca | O que traz | Licença | Uso no WWA+ |
+|---|---|---|---|
+| **AI Elements** (Vercel) | Conversa, mensagem, composer, raciocínio, chamada de ferramenta, fontes, tarefa, artefato, bloco de código; código copiado para o projeto (modelo shadcn) | Apache-2.0 (conferir o `LICENSE` ao adotar) | **Base das superfícies de conversa**, redesenhada com os tokens WWA |
+| **assistant-ui** | Runtime de chat + componentes headless | MIT | Alternativa se precisarmos de um runtime de thread pronto |
+| **shadcn/ui** | Primitivos (Radix) e componentes base | MIT | Base de todo o `packages/ui` |
+
+Componentes **próprios do WWA+**, que nenhuma biblioteca tem: card de aprovação (pedido em frase, preço de desfazer, Aprovar e desfazer),
+contrato de conclusão (ENTREGUE · PRECISA CONFERIR · BLOQUEADO com a evidência), presença do agente (avatar animado + estado), roster do
+time, mapa do Run (DAG com nós congelados e o que falhou), ledger de aprendizado, sinal de conhecimento, card de consumo e custo, seletor de
+harness, local e credencial.
+
+### UI gerada pelos agentes
+
+Quando um agente mostra algo além de texto (tabela, formulário, gráfico, aprovação, app), ele escolhe de um **catálogo tipado** desses
+componentes, validado por Zod; nunca HTML livre. Os apps forkáveis (doc 20) usam o mesmo catálogo.
+
+## 4. Stack do front
+
+| Camada | Escolha | Observação |
+|---|---|---|
+| Web e desktop | **React 19 + Vite** (SPA), a mesma SPA dentro do Electron | ADR 004; sem SSR no app autenticado |
+| Rotas e dados | **TanStack Router** (rotas tipadas) + **TanStack Query** | Cliente gerado dos contratos oRPC |
+| Tabelas e listas | **TanStack Table** + **TanStack Virtual** | Inbox, logs e tabelas grandes |
+| Formulários | **TanStack Form** com os esquemas **Zod** dos contratos | Mesma validação no front e no back |
+| Estilo | **Tailwind CSS v4** com os tokens WWA em variáveis CSS (`data-theme` Roxo/Papel + camada white-label) | Um preset em `packages/config` |
+| Componentes | **shadcn/ui** (Radix) no `packages/ui`, + 21st.dev curado, + **AI Elements** | Código nosso, não dependência opaca |
+| Movimento | **Motion** (motion.dev) para o foco e transições de layout; CSS para micro-interações | Só a transição de foco |
+| Agentes animados | `@wwa/agents-render`: Canvas 2D / OffscreenCanvas, WebGL em cenas grandes | Mesmo modelo no mobile com Skia |
+| Grafos e fluxos | **React Flow** (xyflow) | Visualizador de workflows, mapa do Run, Mapa Vivo |
+| Gráficos | Componente de gráfico do shadcn (Recharts) com as cores por área | Painéis de ROI e consumo |
+| Ícones | Ícones de vidro WWA + Phosphor light | Substitui o Lucide padrão do shadcn |
+| Fontes | General Sans, Newsreader e Geist Mono **auto-hospedadas** (woff2) | Funciona offline no desktop; licenças conferidas |
+| i18n | Mensagens em pt-BR, en e es desde a spec 001 | Moeda, data e número pelo locale do workspace |
+| Mobile | **Expo** + **NativeWind** (mesmos tokens) + **Reanimated** + **React Native Skia** | Componentes no estilo shadcn para RN (ex.: react-native-reusables, MIT) |
+| Qualidade | **Storybook** com cada componente nos dois modos, regressão visual com Playwright, verificação de acessibilidade (axe) no CI | Portões da spec 001 |
+
+## 5. Regras de produto para a interface
+
+- **Denso no produto, arejado no marketing**: grade de 8px; o app usa espaçamentos de 16 e 24, o site 48 e 96.
+- **Teste do olhar apertado**: em cada tela, primeiro o título, depois o agente, depois **uma** coisa violeta para apertar.
+- **A pessoa decide**: tudo o que o agente quer fazer acima do limite aparece como aprovação com contexto, "Aprovar" e caminho de desfazer.
+- **Erro técnico nunca vai para a tela** e todo texto passa pelo i18n.
+- **Os dois modos são testados** em toda tela, com palavras longas em português, estados vazios, 100 linhas e movimento reduzido.
+
+## Ordem de construção
+
+| Spec | O quê | Etapa |
+|---|---|---|
+| 118 | **Design system WWA no código** (`packages/ui` com tokens Roxo/Papel e camada white-label, shadcn redesenhado, AI Elements, ícones de vidro, fontes auto-hospedadas, Storybook e regressão visual) | E1 (base) · E6 (completo) |
+| 119 | **Agentes animados** (`@wwa/agents-render` web e mobile, 18 formas, 12 expressões ligadas aos estados reais, versão estática e de movimento reduzido) | E5 |
+| 120 | **Componentes próprios e UI gerada** (aprovação, contrato de conclusão, presença, roster, mapa do Run, ledger, consumo; catálogo tipado para UI gerada pelos agentes) | E4–E6 |

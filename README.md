@@ -50,6 +50,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 27. [Engenharia de contexto](docs/27-engenharia-de-contexto.md): como nós dois construímos o WWA+ entre sessões (três camadas, exemplos, portões) e como isso vale para os agentes dos clientes
 28. [Harness, loop e grafo](docs/28-harness-loop-grafo.md): as três camadas que decidem se um agente funciona, "concluído quando", evidência, portões pelo preço de desfazer e lições na camada dona
 29. [Servidor MCP do WWA+](docs/29-servidor-mcp.md): controlar agentes e a plataforma de qualquer cliente MCP desde o v0, com escrita governada
+30. [Interface e design](docs/30-interface-e-design.md): design system WWA, agentes animados como mascotes, 21st.dev e componentes de IA, e a stack do front
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

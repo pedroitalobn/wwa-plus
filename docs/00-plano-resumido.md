@@ -47,7 +47,8 @@ confiança do modelo.
 | API | Hono + oRPC + Zod; OpenAPI 3.1; versão por data; API de tarefas compatível com o UHP; **servidor MCP gerado dos mesmos contratos** |
 | Dados | Postgres (RLS, pgvector) + NATS JetStream na nuvem; SQLite no host local |
 | Orquestração | Event sourcing no estilo t3code (decisão pura, transação com outbox, worker); modelo Orca (Run, DAG de Tasks, Dispatch, Mailbox) |
-| Apps | React + Vite (web), Electron (desktop), Expo (mobile), CLI em binário único |
+| Apps | React 19 + Vite + TanStack (web), Electron (desktop), Expo (mobile), CLI em binário único |
+| Interface | Design system WWA (Roxo e Papel) sobre Tailwind v4 + shadcn/ui; 21st.dev curado e AI Elements redesenhados; agentes animados com 12 expressões ligadas ao estado real ([30](30-interface-e-design.md)) |
 | Auth e cobrança | Auth próprio sobre Better Auth; vários provedores de pagamento (Stripe, Asaas e outros, Pix Automático) |
 | Execução | Runtime multi-tenant para agentes de negócio; ambientes gerenciados na WWA+ Cloud para harnesses de terceiros; segredos injetados na saída |
 
@@ -88,7 +89,7 @@ Spec-Driven Development com o Spec Kit (constituição v0.8.0, 14 artigos) e eng
 
 ## O que falta para começar
 
-- Aprovar as **ADRs 078 a 083** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
+- Aprovar as **ADRs 078 a 084** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
 - Três referências que não consegui ler (post do ethanlinai, memcontext.in, Inspector do Zenox): opcionais.
 - Revisão jurídica do rascunho de termos dos provedores ([juridico/01](juridico/01-termos-dos-provedores.md)).
 - **O comando para construir**: começa na E1 (spec 001 → plano → tarefas → código).

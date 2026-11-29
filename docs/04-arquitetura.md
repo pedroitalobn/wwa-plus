@@ -39,7 +39,7 @@
 | **Site/marketing/docs** | Astro (ou Next.js) separado | SEO e conteúdo, ciclo de deploy separado do app | |
 | **Desktop** | **Electron** hospedando a mesma SPA + runtime local em Node no processo principal | O runtime de agentes é TypeScript/Node: no Electron ele roda nativo, sem sidecar; controle de browser (Playwright/CDP) e sistema de arquivos sem atrito; é a escolha das duas referências estudadas (Rakazo e Open Dot); publica em Mac App Store, Microsoft Store e Linux; auto-update com electron-updater | Tauri 2: binário bem menor, mas exigiria empacotar o Node como sidecar, o que complica a sandbox da Mac App Store e o controle de browser. Reavaliar se o tamanho do app virar problema |
 | **Mobile** | **Expo (React Native)** | UX nativa, push, biometria, OTA updates, EAS Build para lojas; reaproveita lógica TS | Tauri mobile: ainda mais novo que o desktop, com menos plugins; WebView piora a UX de inbox/push |
-| **Design system** | Tailwind + shadcn/ui (web/desktop), NativeWind (mobile), tokens compartilhados | Mesmo visual e mesmos tokens em todas as superfícies | |
+| **Design system** | **Design system WWA** (modos Roxo e Papel) sobre Tailwind v4 + shadcn/ui (web/desktop) e NativeWind (mobile), tokens compartilhados; 21st.dev curado e AI Elements como fonte de estrutura; agentes animados com renderer próprio (ver [30](30-interface-e-design.md)) | Mesmo visual e mesmos tokens em todas as superfícies | Adotar o visual padrão do shadcn ou de um kit pronto |
 | **Flow builder** | React Flow (xyflow) | Padrão de mercado para canvas de nós | |
 
 > O mobile não precisa replicar o Studio. Ele é o app do **operador e do gestor**: inbox, aprovações,
@@ -286,9 +286,9 @@ wwa-plus/
 | IA | Abstração própria sobre Vercel AI SDK + MCP SDK; providers Anthropic/OpenAI/Google/locais |
 | Sandbox | E2B / Firecracker / gVisor |
 | Observabilidade | OpenTelemetry, Langfuse, Grafana |
-| Web | React 19, Vite, TanStack, Tailwind, shadcn/ui, React Flow |
+| Web | React 19, Vite, TanStack (Router, Query, Table, Virtual, Form), Tailwind v4, shadcn/ui, AI Elements, Motion, React Flow, `@wwa/agents-render` |
 | Desktop | Electron (+ electron-updater) |
-| Mobile | Expo (React Native), NativeWind |
+| Mobile | Expo (React Native), NativeWind, Reanimated, React Native Skia |
 | CLI | TypeScript + Bun compile |
 | Billing | Motor de billing próprio + **orquestrador multi-provedor** (Stripe, Asaas, Pagar.me, Mercado Pago, Efí…), Pix Automático |
 | Testes | Vitest, Playwright, evals próprios |
@@ -376,6 +376,7 @@ wwa-plus/
 | 081 | **Selo Verificado com juiz determinístico** (casos públicos e ocultos, armadilha, parar e perguntar, várias rodadas por harness × modelo, intervalo de Wilson, falha do harness à parte). Alternativa descartada: certificar com juiz por modelo ou com lint estático (ver [23](23-galeria-skills-e-agentes.md)) | Proposta |
 | 082 | **Servidor MCP do WWA+ desde o v0 (etapa E2)**: tools geradas dos mesmos contratos da API (paridade testada no CI), OAuth com registro dinâmico, código de pareamento e chaves escopadas, conjuntos de tools com padrão pequeno e busca, escrita pelo preço de desfazer com pedido de aprovação, **o MCP nunca aprova nem toca credenciais**, guarda de resposta; os agentes internos usam as mesmas tools. Alternativa descartada: deixar o MCP para a v1, depois da API (ver [29](29-servidor-mcp.md)) | Proposta |
 | 083 | **Fábrica de conhecimento**: agentes e pessoas sinalizam conhecimento faltante ou errado; um **Curador** em segundo plano mantém skills, wiki e guias de acesso a dados a partir de sinais, fontes brutas e rastros, com a régua de aprovação por tipo de mudança; dado que muda rápido é lido ao vivo, não copiado. Alternativas descartadas: manutenção manual e agentes editando o conhecimento que usam (ver [24](24-cerebro-wiki-viva.md)) | Proposta |
+| 084 | **Interface**: o design system WWA (Roxo e Papel, uma palavra em itálico por título, losangos, grão, transição de foco) é a única fonte visual; componentes do shadcn, do 21st.dev (só com licença compatível, registrada) e do AI Elements entram como código nosso redesenhado com os tokens; os mascotes são os agentes do time, desenhados por um renderer procedural próprio (web: Canvas/WebGL; mobile: Skia) com expressões ligadas aos estados reais; UI gerada por agentes só a partir de um catálogo tipado. Alternativas descartadas: visual padrão de um kit pronto e mascotes em Rive/Lottie no produto (ver [30](30-interface-e-design.md)) | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | **Aprovada (29/11/2026)** |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | **Aprovada (29/11/2026)** |
 | 009 | MCP como padrão de skills e integrações | **Aprovada (29/11/2026)** |

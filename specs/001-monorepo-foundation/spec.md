@@ -206,7 +206,7 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 
 **Apps de exemplo (ponta a ponta)**
 - **FR-019**: A API de exemplo MUST expor um endpoint de status (nome, versão, ambiente e saúde do banco e da mensageria) definido por contrato.
-- **FR-020**: Os apps web e desktop de exemplo MUST exibir o status vindo da API, usando o cliente derivado dos contratos e o design system compartilhado.
+- **FR-020**: Os apps web e desktop de exemplo MUST exibir o status vindo da API, usando o cliente derivado dos contratos e o design system compartilhado (tokens WWA nos modos Roxo e Papel, doc 30).
 - **FR-021**: A CLI de exemplo MUST exibir o mesmo status no terminal, com saída legível e opção de saída estruturada para scripts.
 - **FR-022**: O app desktop de exemplo MUST separar interface, ponte e host conforme a constitution, mesmo sem funcionalidade de produto.
 

@@ -167,6 +167,13 @@ marco M2 as frentes andam juntas.
 | 116 | **Servidor MCP do WWA+** (endpoint e `wwa mcp`, OAuth com registro dinâmico, código de pareamento, chaves escopadas, consentimento com workspace/ambiente/escopo, conjuntos Manual, Agentes, Tarefas, Inbox e Emergência, escrita pelo preço de desfazer, guarda de resposta, tools geradas dos contratos e teste que executa todas) | 003, 007, 107 | MVP (E2) |
 | 117 | **Fábrica de conhecimento** (`sinalizar_conhecimento`, Curador noturno e sob demanda, guias de acesso a dados, régua de aprovação por tipo de mudança, métricas de lacunas) | 097, 045, 012 | MVP (E3) |
 
+### Interface · ver [docs/30](../docs/30-interface-e-design.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 118 | **Design system WWA no código** (`packages/ui`, tokens Roxo/Papel + camada white-label, shadcn redesenhado, AI Elements, ícones de vidro, fontes auto-hospedadas, Storybook, regressão visual e acessibilidade) | 001 | MVP (E1 base · E6 completo) |
+| 119 | **Agentes animados** (`@wwa/agents-render` web e mobile, 18 formas, 12 expressões ligadas aos estados reais, versão estática e de movimento reduzido) | 118, 091 | MVP (E5) |
+| 120 | **Componentes próprios e UI gerada** (aprovação, contrato de conclusão, presença, roster, mapa do Run, ledger, consumo; catálogo tipado para UI gerada pelos agentes) | 118 | MVP (E4–E6) |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
