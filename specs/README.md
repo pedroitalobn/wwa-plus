@@ -81,7 +81,10 @@ marco M2 as frentes andam juntas.
 | 038 | **Relay WWA e auth de ambiente** (túnel de saída, sessões com escopo, DPoP, pareamento QR/LAN, aprovação de dispositivo) | 003, 036 |
 | 039 | **App mobile MVP** (ambientes, roster, conversa, caixa de aprovações, parar agente) | 037, 038 |
 | 040 | **Push e notificações** (selado por dispositivo, termina/falha/pede aprovação) | 039 |
-| 066 | **Orquestração multiagente** (Run, Task com DAG, Dispatch, mailbox, decision gates, crew ao vivo em web/desktop/celular) | 036 | v0.2 (núcleo no MVP) |
+| 066 | **Colaboração entre agentes**: coordenador × orquestrador, ferramentas MCP (`delegate_task`, `ask`, `reply`, `report_done`) e CLI + skill, Run/Task (DAG)/Dispatch (fencing)/Worker, mailbox que acorda, decision gates, crew | 036 | Núcleo no MVP · completo v0.2 |
+| 068 | **Transferência de contexto** (AppThread × ProviderThread com cursor, retomada de sessão nativa com delta, handoff portátil) | 036, 031 | MVP |
+| 069 | **Isolamento de tarefas de negócio** (rascunho transacional, travas por recurso, revisor obrigatório, execução comparativa) | 066 | v0.2 |
+| 070 | **Runs como modelo** (fluxos em TS e Flow Builder compilando para DAG de Tasks; Runs determinísticos, agênticos e híbridos nos Packs) | 066, 024 | v0.2 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

@@ -5,7 +5,8 @@
 | Termo | O que é | No WWA+ |
 |---|---|---|
 | **Harness** | O programa que *executa um agente*: loop de turnos, chamadas ao modelo, ferramentas, permissões, contexto | Claude Code, Codex, agentes ACP, **Hermes** (padrão) e o harness próprio da cloud |
-| **Orquestrador** | O que *coordena vários agentes e conversas*: filas, delegação, eventos, aprovações, efeitos colaterais, recuperação | O host do WWA+ (desktop, headless ou gerenciado) e o runtime da cloud |
+| **Coordenador** | Agente (ou fluxo) que *divide o trabalho*, escolhe quem executa e valida o resultado | Agente coordenador, fluxo do Flow Builder ou Run de um Pack |
+| **Orquestrador** | Infraestrutura que *executa as decisões*: inicia agentes, entrega mensagens, mantém estado, resolve dependências, tenta de novo, recupera | O host do WWA+ (desktop, headless ou gerenciado) e o runtime da cloud |
 | **Plano de controle** | Identidade, organizações, funções, registro de ambientes e dispositivos, políticas, relay, push, auditoria | Cloud WWA+ |
 | **Cliente** | Interface que controla ambientes remotamente | Desktop, web, mobile, CLI, outros agentes via MCP |
 
@@ -57,28 +58,112 @@ Regras que adotamos:
   o orquestrador degrada pela capacidade, **nunca pelo nome do provedor**, e nunca finge um modo de permissão respondendo aprovações sozinho.
 - **ACP estrito** para agentes de terceiros: sem exceções por agente no adaptador genérico.
 
-## Modelo multiagente: Run → Task → Dispatch
+## Colaboração entre agentes: o sistema operacional de agentes da empresa
 
-Para tarefas que envolvem vários agentes, o orquestrador adota o **modelo do Orca** (MIT), sobre a base de event sourcing do t3code:
+Iniciar vários agentes ao mesmo tempo é fácil. O difícil é fazer com que eles **deleguem, se comuniquem, transfiram contexto e se
+recuperem de erros** de forma confiável, sendo que Claude Code, Codex, Hermes, agentes ACP e o WWA+ Harness têm cada um sua própria
+sessão, contexto e ferramentas. O WWA+ combina os dois caminhos estudados: **T3 Code** (delegação por MCP, eventos, transferência de
+contexto) e **Orca** (Run/Task/Dispatch, caixa de entrada, DAG).
 
-| Conceito | No WWA+ |
+### Duas camadas que não se misturam
+
+| Camada | Quem é | Responsabilidade |
+|---|---|---|
+| **Coordenador** | Um agente (ou um fluxo determinístico, ou os dois) | Entender o pedido, dividir em tarefas, escolher quem executa, **validar o resultado** contra os critérios de aceite |
+| **Orquestrador** | Infraestrutura do WWA+ (não é um LLM) | Iniciar agentes, entregar mensagens, manter estado, resolver dependências, aplicar políticas e créditos, tentar de novo e recuperar após falha |
+
+Exemplo de negócio: o coordenador pede ao **agente analista** que levante os títulos vencidos, ao **agente de cobrança** que negocie e ao
+**agente revisor** que confira propostas de desconto antes da aprovação humana. O coordenador decide a divisão; o orquestrador garante
+que isso aconteça de forma estável.
+
+### Dois jeitos de delegar, o mesmo motor
+
+| Entrada | Como o agente usa | Inspiração |
+|---|---|---|
+| **Ferramentas MCP do orquestrador** (padrão) | Todo agente (Claude Code, Codex, ACP, Hermes, WWA+ Harness) recebe um servidor MCP com `delegate_task`, `ask`, `reply`, `report_done`, `task_status`, `list_agents`. Em `delegate_task` informa: agente de destino (ou "o melhor para o papel"), descrição, **papel**, modo de isolamento do workspace e **modo de execução** (assíncrono, esperar resultado, ou repassar sem retorno) | T3 Code (`delegate_task` no Orchestrator MCP Server) |
+| **CLI + skill** | `wwa orchestration task-create / worker-start / send / check`, ensinada por uma skill versionada junto com o binário | Orca (protocolo de CLI + skill de orquestração) |
+
+As duas entradas viram os **mesmos comandos** no orquestrador; nenhum agente precisa saber como os outros são iniciados.
+
+### Modelo de dados da colaboração
+
+| Entidade | O que é | Detalhes |
+|---|---|---|
+| **Run** | O processo completo (ex.: "Fechar o mês de novembro") | Caixa de entrada do coordenador, orçamento total, prazo |
+| **Task** | Uma tarefa com especificação, critérios de aceite, **dependências (DAG)**, escopo de permissões e orçamento | Estados: pendente → pronta → despachada → concluída / falhou / bloqueada |
+| **Dispatch** | **Uma tentativa** de executar a Task por um Worker específico | Tem ID próprio e é a única autoridade sobre a conclusão daquela tentativa |
+| **Worker** | O agente que executa (harness + modelo + esforço + local) | WWA+ Harness, Claude Code, Codex, ACP; desktop, servidor ou WWA+ Cloud |
+| **Thread filha** | A conversa do Worker, ligada à **árvore de execução** da conversa do coordenador | Visível em "conversa completa"; aprovações dela aparecem na conversa do pai |
+| **Mensagem** | Correio tipado: `status`, `ask`, `reply`, `escalation`, `heartbeat`, `report_done` | Persistida como evento; o orquestrador entrega e **acorda** o destinatário |
+| **Decision gate** | Pergunta que bloqueia uma Task até alguém decidir | Pode ser respondida por um humano no celular |
+| **Crew** | Painel ao vivo da equipe de agentes | Web, desktop e celular |
+
+**Por que separar Task e Dispatch:** se um Worker demora demais e a Task é redistribuída para outro, um aviso de conclusão atrasado do
+Worker antigo chega com um Dispatch ID **obsoleto** e é **rejeitado** (fencing), sem alterar o estado atual da tarefa.
+
+**DAG automático:** quando todas as dependências de uma Task terminam, o orquestrador a marca como **pronta** e acorda o coordenador
+para escolher o Worker (ou despacha sozinho, se a Task já tiver um papel com agente padrão).
+
+### Transferência de contexto entre agentes
+
+O WWA+ separa a **conversa da aplicação** (`AppThread`, do WWA+) das **sessões nativas de cada provedor** (`ProviderThread`, do Claude
+Code, do Codex etc.), como o T3 Code:
+- Cada sessão nativa guarda um **cursor** de até onde ela já viu a conversa.
+- Ao voltar para um agente que já participou (Codex → Claude → Codex), o WWA+ **retoma a sessão nativa original** e envia **só o trecho
+  que faltou**, sem reenviar tudo a cada troca (menos tokens, menos créditos).
+- Quando a sessão nativa não pode ser retomada (expirou, outra máquina), entra o **handoff portátil**: um resumo estruturado (objetivo,
+  decisões, estado, pendências, arquivos/registros tocados) gerado dentro de um orçamento de tokens.
+- Limite conhecido: estado de raciocínio interno e cache de cada modelo não são compartilháveis entre agentes diferentes.
+
+### Isolamento: o "worktree" das tarefas de negócio
+
+Em código, T3 Code e Orca isolam trabalhos paralelos com Git Worktree. Para tarefas de negócio, o WWA+ usa o equivalente:
+
+| Mecanismo | O que evita |
 |---|---|
-| **Run** | Objetivo com caixa de entrada do coordenador (ex.: "Fechar o mês de novembro") |
-| **Task** | Item com especificação, **dependências (DAG)**, escopo de permissões e orçamento de créditos; estados pendente → pronta → despachada → concluída / falhou / bloqueada |
-| **Dispatch** | Uma tentativa da Task num agente específico (WWA+ Harness, Claude Code, Codex, ACP), num local (desktop, servidor, WWA+ Cloud) e com modelo/esforço próprios; é a autoridade sobre a conclusão |
-| **Mailbox** | Mensagens tipadas entre coordenador e trabalhadores (status, pergunta, escalonamento, conclusão, heartbeat), FIFO com confirmação, persistidas como eventos |
-| **Decision gate** | Pergunta que bloqueia uma Task até alguém decidir; pode ser respondida por um **humano no celular** |
-| **Crew** | Painel ao vivo da equipe de agentes: quem faz o quê, progresso, última mensagem, aprovações pendentes (web, desktop e celular) |
+| **Workspace isolado por Worker** (pasta e sandbox próprios no desktop ou na WWA+ Cloud) | Arquivos e execuções se atropelando |
+| **Rascunho transacional** (propostas, mensagens, lançamentos e alterações ficam como rascunho até a Task ser aceita e aprovada) | Ação externa feita por um Worker que depois é descartado |
+| **Trava por recurso** (conversa, contato, negócio, título) com dono e prazo | Dois agentes respondendo o mesmo cliente ou mexendo no mesmo registro |
+| **Revisor obrigatório** (maker-checker) para Tasks sensíveis | Um agente valida o trabalho de outro antes da aprovação humana |
+| **Execução comparativa** (a mesma Task em dois agentes) | Escolher o melhor resultado em tarefas críticas |
 
-Regras adotadas:
-- **Coordenador não fica bloqueado esperando**: despacha, encerra o turno e é acordado por eventos (consumo de créditos só quando há algo a fazer).
-- **Conclusão honesta**: "concluída" significa que o trabalho foi feito mesmo com achados ruins (listados); "falhou" é só quando não conseguiu executar.
-- **Aprovações não sobem de autoridade**: pedido de permissão de um trabalhador vai para um humano; o coordenador pode negar com motivo,
-  e só aprova se a política da organização permitir (e dentro da autonomia conquistada, doc 10).
-- **Retentativas explícitas e idempotentes**, com ID de requisição reaproveitado.
-- **Paralelismo isolado**: cada trabalhador no seu workspace; a mesma Task pode rodar em dois agentes para comparar e escolher.
-- Exemplos de negócio: "fechar o mês" (cobrança, conciliação, relatório), "lançar campanha" (segmentação, criativos, revisão jurídica,
-  agendamento), "onboarding de cliente" (cadastro, contrato, kickoff).
+### Estado e recuperação
+
+- **Tudo é evento**: delegação, mensagens, chamadas de ferramenta, resultados e checkpoints, gravados com projeções e outbox **na mesma
+  transação**; efeitos externos só depois do commit (base do t3code).
+- **Heartbeat e prazo por Dispatch**: sem sinal no prazo, o orquestrador marca a tentativa como perdida e redistribui (com fencing).
+- **Efeitos de um processo de provedor perdido são aposentados**, nunca repetidos.
+- **Retentativas explícitas e idempotentes** (ID de requisição reaproveitado; retentativa não herda posição implicitamente).
+- **Clientes assinam mudanças** (web, desktop, celular) e retomam do ponto certo ao reconectar.
+- **Conclusão honesta**: "concluída" mesmo com achados ruins (listados); "falhou" só quando não conseguiu executar.
+- **Aprovações não sobem de autoridade**: pedidos de permissão de Workers vão para humanos; o coordenador pode negar com motivo e só
+  aprova se a política da organização e a autonomia conquistada permitirem (doc 10).
+- **Coordenador não espera ocupado**: despacha, encerra o turno e é acordado por eventos; só consome créditos quando há algo a fazer.
+
+### Coordenadores determinísticos, agênticos ou híbridos
+
+- **Fluxos como código** (TypeScript, como o workflow experimental do T3 Code) e o **Flow Builder** compilam para um **modelo de Run**
+  (DAG de Tasks com papéis). Packs trazem Runs prontos (ex.: "fechamento mensal", "onboarding de cliente", "lançamento de campanha").
+- Um Run pode ser **determinístico** (o fluxo decide a ordem), **agêntico** (um agente coordenador decide) ou **híbrido** (o fluxo fixa
+  as etapas obrigatórias e o agente decide dentro delas).
+- O Learning Engine (doc 10) aprende **qual agente e modelo funcionam melhor para cada papel** a partir dos resultados dos Runs.
+
+### A analogia com um sistema operacional
+
+| Sistema operacional | WWA+ |
+|---|---|
+| Processo | Agente (Worker) |
+| Escalonador | Orquestrador |
+| Comunicação entre processos (IPC) | Caixa de entrada (Mailbox) |
+| Migração de contexto | Transferência de contexto (AppThread ↔ ProviderThread, handoff portátil) |
+| Persistência e recuperação | Event store, projeções, outbox |
+| Isolamento de memória/espaço | Workspace isolado, rascunho transacional, travas por recurso |
+| Gestão de dependências | DAG de Tasks |
+| Permissões | Funções, roles, políticas, autonomia conquistada |
+| Cotas | Créditos e orçamentos |
+
+É exatamente a proposta do produto: **o sistema operacional de agentes da empresa**. O desafio nunca foi rodar muitos agentes ao mesmo
+tempo, e sim dividir o trabalho, comunicar, esperar, transferir contexto e tolerar falhas até que resultados dispersos virem uma entrega.
 
 ## Decisão 2 · Qual harness
 

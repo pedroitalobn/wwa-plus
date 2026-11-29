@@ -100,7 +100,7 @@
 | **Skill / playbook** | Procedimento de segunda via de boleto com as exceções reais | Agente → organização |
 | **Regra / preferência** | "Nunca oferecer desconto acima de 5% na última semana do mês" | Time · organização |
 | **Exemplos de ouro** | Respostas aprovadas sem edição viram exemplos para casos parecidos | Agente · pack |
-| **Conhecimento de roteamento** | Qual modelo e ferramenta funcionam melhor para cada tipo de tarefa | Organização · plataforma |
+| **Conhecimento de roteamento** | Qual modelo, ferramenta e **agente funcionam melhor para cada papel** em Runs multiagente | Organização · plataforma |
 | **Contexto da empresa** | Termo novo do glossário, definição de métrica, mapeamento corrigido | Organização (doc 07) |
 
 ### De onde vêm os sinais

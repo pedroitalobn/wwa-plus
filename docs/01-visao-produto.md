@@ -18,7 +18,8 @@ plataformas de mensageria (Blip, Zenvia) focam só em atendimento; o OpenClaw é
 ## A proposta
 
 **WWA+ é o sistema operacional de agentes da empresa**: o setup vira configuração, e os casos de uso
-mais comuns já vêm prontos.
+mais comuns já vêm prontos. Como num sistema operacional, agentes são processos, o orquestrador é o escalonador, a caixa de entrada é
+a comunicação entre eles, e créditos, permissões e isolamento garantem que trabalhem juntos sem atrito ([09](09-orquestracao-e-controle-remoto.md)).
 
 Três promessas:
 
