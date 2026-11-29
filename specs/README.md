@@ -151,6 +151,16 @@ marco M2 as frentes andam juntas.
 | 108 | **Matriz de verificação de harness** (5 cenários × 4 regras em código) que libera harness e modelo no catálogo, e **benchmark por tarefa de negócio** que alimenta o roteamento | 031, 091, 092 | MVP |
 | 109 | **Memória por tipo de agente** (fatos por pessoa, grafo temporal, lições, notas, nenhuma; motivo exibido; adaptadores para motores externos) e **execuções gravadas** na Galeria | 097, 094 | MVP · v0.2 |
 
+### Harness, loop e grafo · ver [docs/28](../docs/28-harness-loop-grafo.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 110 | **Contrato de tarefa e evidência** ("concluído quando", força da evidência no contrato de conclusão, verificação escrita antes e que falha no estado atual, feedback esperado × visto, cerca e becos, tetos e escalada no resultado repetido) | 043, 093 | MVP |
+| 111 | **Portões pelo preço de desfazer e recibos assinados** (preço declarado por ferramenta e ação de conector, desconhecido = sem desfazer, pessoa assina a regra ou a ação, recibo assinado por ação com efeito) | 015, 043, 073 | MVP |
+| 112 | **Linter de grafos** (aresta exige dependência de dados, nós aprovados congelados e reexecução só do nó que falhou, nós determinísticos, contexto próprio por trabalhador, sugestão de colapsar em loop; anatomia obrigatória de listeners e rotinas) | 070, 086, 087 | v0.2 |
+| 113 | **Diagnóstico por camada e lições na camada dona** (classificador de falhas, lição só em prompt marcada como fraca) | 044, 046 | v0.2 |
+| 114 | **Exportar agentes e skills para outros harnesses** (fonte única, adaptadores gerados, aliases de modelo, tradução de permissões, matriz de capacidades, ida e volta nos CLIs reais) | 071 | v0.2 |
+| 115 | **Selo Verificado e times por cenário** (juiz determinístico, casos públicos e ocultos, armadilha, parar e perguntar, intervalo de Wilson; times Completo/Sprint/Micro com roster e handoff padrão) | 094, 074, 102 | v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

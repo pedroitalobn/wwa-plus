@@ -7,7 +7,7 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 | # | Pergunta | Explicação | Origem |
 |---|---|---|---|
 | 4 | **Merchant of record** dos parceiros white-label | Quem aparece como **vendedor oficial** na fatura do cliente final e responde por impostos, estornos e chargebacks quando um parceiro revende o WWA+: (a) a **WWA** vende e repassa comissão ao parceiro, ou (b) o **parceiro** vende com a própria conta de pagamento e paga a WWA no atacado. Recomendação: (a) no início, por ser mais simples e seguro | ADR 024 |
-| 8 | **Aprovar a ADR 078** (compatibilidade com o UHP) | A API pública de tarefas do WWA+ segue o padrão aberto do HarnessRouter (formato da Responses API), então qualquer sistema que já fala esse formato liga num agente WWA+ sem integração nova, e servidores UHP de clientes viram mais um harness. Recomendação: aprovar | HarnessRouter (doc 05) |
+| 8 | **Aprovar as ADRs 078 a 081** | 078: a API pública de tarefas segue o padrão aberto UHP (formato da Responses API), então sistemas que já falam esse formato ligam num agente WWA+ sem integração nova. 079: toda tarefa tem "concluído quando" e as ações são liberadas pelo **preço de desfazer**, nunca por nota de confiança do modelo; para mensagens a clientes, pagamentos e notas fiscais, a pessoa assina a regra da classe de ação, não cada ação. 080: agentes e skills escritos uma vez e exportados para qualquer harness. 081: selo **Verificado** da Galeria medido por juiz determinístico. Recomendação: aprovar as quatro | HarnessRouter (doc 05) |
 
 ## Referências que não consegui ler
 

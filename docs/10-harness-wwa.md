@@ -94,6 +94,11 @@
 - **Sobe** quando o histórico prova qualidade (ex.: 50 aprovações seguidas sem edição relevante naquele tipo); **desce sozinha** quando
   a taxa de correção ou reclamação passa de um limite.
 - O teto é sempre a **política da organização** e o nível de permissão do agente: o harness nunca se promove acima disso.
+- Para ações **sem desfazer** (mensagem a cliente, pagamento, emissão fiscal), a autonomia vem de uma **regra assinada por uma pessoa** para
+  aquela classe de ação mais o histórico verificado, nunca de uma nota de confiança do modelo; fora da classe assinada, cada ação pede
+  assinatura (portões pelo preço de desfazer, doc [28](28-harness-loop-grafo.md)).
+- O Supervisor devolve feedback como **esperado × visto, cerca e becos** e escala para a pessoa quando **o mesmo resultado aparece duas
+  vezes**; o Learning Engine arquiva cada lição na **camada dona** (harness, loop ou grafo), e lição que só vira texto de prompt conta como fraca.
 - Toda promoção e rebaixamento fica no ledger e pode ser revertido pelo gestor.
 
 ## 2. Aprendizado efetivo

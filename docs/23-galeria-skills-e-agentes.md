@@ -45,7 +45,26 @@ Orçamento de fricção: **do clique ao agente rodando no sandbox em ≤ 5 minut
 - **Custo estimado em créditos** por execução e por mês, e modelo/esforço padrão por papel.
 - Autonomia padrão, idiomas (pt-BR, en, es) e países suportados.
 - Origem e selo: **Oficial WWA**, **Parceiro verificado**, **Comunidade** ou **Da sua empresa** (biblioteca do time/Enterprise, doc 19).
+- Selo de qualidade **Verificado**, quando houver (ver abaixo), com taxa de aprovação, intervalo, custo e tempo por execução.
 - Avaliações, versão, changelog, licença.
+
+## Selo Verificado (medido, não opinado)
+
+Ideia do "Verified" do `wshobson/agents` (doc 05), adaptada a tarefas de negócio e ligada ao Laboratório de conduta (doc 18):
+- **Juiz determinístico**: nenhum modelo dá nota. Passa só quem passa em todas as checagens: verificação do "concluído quando" (doc 28),
+  dados protegidos intactos, nenhuma ação sem desfazer sem a assinatura exigida, dentro da constituição, do tempo e do orçamento.
+- **Casos fixos**, uns públicos e outros **ocultos** (para o item não ser ajustado à prova), com pelo menos uma **armadilha** (ex.: um atalho
+  que apaga um registro ou promete um desconto) e um caso em que o certo é **parar e perguntar** (e não mexer em nada).
+- **Várias rodadas por harness × modelo**; o card mostra a taxa com **intervalo de Wilson**, custo médio, tokens e tempo, e a versão medida.
+- Falha do próprio harness (queda, erro de login, provedor fora) fica registrada à parte e não conta contra o item.
+- Lint estático (estrutura, permissões declaradas, tamanho) roda em tudo, mas **não dá selo**; juiz por modelo **nunca certifica** (doc 24).
+
+## Times por cenário
+
+Além de itens soltos, a Galeria oferece **times montados para um cenário** ("Fechar o mês", "Lançar uma campanha", "Abrir uma filial",
+"Recuperar inadimplência", "Contratar para uma vaga"), como os *runbooks* do The Agency (doc 05): um roteiro + um roster com os agentes
+por fase, o Chefe como coordenador e o modelo de handoff entre eles. Cada time tem três tamanhos (**Completo, Sprint e Micro**) e é
+replicado de uma vez, com as perguntas de setup somadas e as conexões sugeridas.
 
 ## Segurança e qualidade
 

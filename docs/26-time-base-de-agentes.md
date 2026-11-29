@@ -65,6 +65,16 @@ Os tons ocupam faixas livres do círculo de cores das 18 áreas; a validação f
 | **Produção** | Planejar e acompanhar a produção | Ordens de produção, estoque de insumos, gargalos | v1 |
 | **Qualidade** | Garantir padrão | Checklists, não conformidades, auditorias internas, reclamações recorrentes | v1 |
 
+### Especialistas: de onde vêm e como são escritos
+- **Ponto de partida**: o catálogo MIT do The Agency (doc 05) tem especialistas para quase todas as áreas (controller, FP&A, tributário,
+  contas a pagar, descoberta de vendas, pipeline, propostas, outbound, atendimento, resumo executivo, onboarding de RH, triagem jurídica,
+  revisão de documentos, sucesso do cliente, operações, encarregado de dados, tradutor, treinamento). Usamos a estrutura e os entregáveis,
+  **localizados por país** (doc 14) e sem as personas.
+- **Formato fixo de todo especialista**: missão, regras críticas (cada uma escrita duas vezes, guia e verificação, doc 28), entregáveis com
+  "concluído quando", fluxo, métricas de sucesso e estilo; nome, voz e avatar vêm da personalização (doc 06 F8).
+- **Handoff padrão** entre áreas e especialistas (contexto, entregável pedido, expectativa de qualidade) e veredito do Revisor como
+  **PASSOU/FALHOU com evidência e próxima ação**.
+
 ## O que todo agente base traz pronto
 
 | Item | Conteúdo |

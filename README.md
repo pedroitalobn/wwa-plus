@@ -25,7 +25,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 2. [Benchmark de mercado](docs/02-benchmark.md): concorrentes, lacunas e diferenciais
 3. [Features e roadmap](docs/03-features.md): MVP, v0.2, v1 e catálogo de fluxos prontos
 4. [Arquitetura](docs/04-arquitetura.md): stack, monorepo, runtime de agentes, multi-tenant e decisões (ADRs)
-5. [Referências open source](docs/05-referencias-open-source.md): **OpenBot** (referência de produto, licença não comercial: só ideias), **t3code** (MIT, base técnica de orquestração), **Orca** (MIT, modelo multiagente), **Agent of Empires** (MIT, plugins e contrato de drivers), **Hermes Agent** (MIT), **HarnessRouter** (Apache-2.0, protocolo UHP), Rakazo, Open Dot, OpenMausBot, Codync, OpenClaw e OpenManus
+5. [Referências open source](docs/05-referencias-open-source.md): **OpenBot** (referência de produto, licença não comercial: só ideias), **t3code** (MIT, base técnica de orquestração), **Orca** (MIT, modelo multiagente), **Agent of Empires** (MIT, plugins e contrato de drivers), **Hermes Agent** (MIT), **HarnessRouter** (Apache-2.0, protocolo UHP), **The Agency** e **wshobson/agents** (MIT, especialistas e plugins), Rakazo, Open Dot, OpenMausBot, Codync, OpenClaw e OpenManus
 6. [Fundação da plataforma](docs/06-fundacao-plataforma.md): obrigatório no dia 1 (multi-tenant, funções e roles, créditos, API/sandbox, backoffice, white-label, agnóstico de LLM)
 7. [Camada de Contexto da Empresa](docs/07-contexto-empresarial.md): **o diferencial**, conexão com ERPs e bancos com o mínimo de fricção
 8. [WWA+ Desktop](docs/08-workspace-desktop.md): workspace local-first de colegas de IA (Claude Code, Codex, agentes ACP, filas, arquivos, navegador, mensagens entre agentes)
@@ -48,6 +48,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 25. [Mapa Vivo](docs/25-grafos-faceis-e-ludicos.md): engenharia de grafos fácil e lúdica (jardim, revisão em cartas, missões, simulação)
 26. [Time base de agentes](docs/26-time-base-de-agentes.md): os agentes que nascem com o WWA+ (18 áreas + Assistente pessoal, Tarefas em massa e Comunicações)
 27. [Engenharia de contexto](docs/27-engenharia-de-contexto.md): como nós dois construímos o WWA+ entre sessões (três camadas, exemplos, portões) e como isso vale para os agentes dos clientes
+28. [Harness, loop e grafo](docs/28-harness-loop-grafo.md): as três camadas que decidem se um agente funciona, "concluído quando", evidência, portões pelo preço de desfazer e lições na camada dona
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 

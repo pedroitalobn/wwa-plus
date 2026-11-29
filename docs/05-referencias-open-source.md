@@ -313,6 +313,60 @@ referência (doc 12) e da memória por tipo de agente (doc 24). O WWA+ **impleme
 HarnessRouter, e pode oferecê-lo como **provedor de harness opcional** para clientes que já o usam (ADR 078). Os starter kits têm licença
 diferente do Community Edition: só ideias.
 
+## The Agency ([msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents)) · MIT
+
+Coleção de mais de 150 agentes especialistas em Markdown, organizados em **divisões** (engenharia, design, marketing, vendas, finanças,
+suporte, gestão de projetos, segurança, saúde, especializados e outras), cada uma com rótulo, ícone e cor em `divisions.json` (o CI falha se
+a lista e as pastas divergirem). Cada agente tem frontmatter (nome, descrição, cor, emoji, "vibe") e seções fixas: **identidade e memória,
+missão, regras críticas, entregáveis, fluxo de trabalho, métricas de sucesso e estilo de comunicação**. Um conversor gera o formato de
+quinze ferramentas (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Copilot, OpenClaw, Hermes, Mistral Vibe e outras), e um app desktop
+instala os agentes nelas com um clique e os mantém atualizados.
+
+### Ideias para adotar
+1. **Especialistas prontos por área**: finanças (controller, FP&A, tributário), vendas (descoberta, pipeline, propostas, outbound), suporte
+   (atendimento, resumo executivo, conformidade), gestão de projetos (atas, operações), especializados (contas a pagar, onboarding de RH,
+   triagem jurídica, revisão de documentos, sucesso do cliente, gerente de operações, encarregado de dados, tradutor, treinamento). Ponto de
+   partida para os especialistas do time base (doc 26), **localizados** por país (no Brasil: CPC/IFRS, SPED, NF-e e LGPD no lugar de GAAP,
+   1099 e regras dos EUA).
+2. **Times por cenário** (*runbooks*): um roteiro em prosa + um roster legível por máquina que o app transforma em "implantar o time em um
+   clique", com modos **Completo, Sprint e Micro** que dimensionam o time; os rosters usam o identificador estável do agente, não o nome.
+3. **Modelos de handoff** padronizados (metadados, contexto, entregável pedido, expectativa de qualidade) e o **laço de QA** com veredito
+   PASSOU/FALHOU acompanhado de evidência e próxima ação.
+4. **Instalar em qualquer ferramenta**: a mesma definição vira o formato de cada harness.
+
+Cuidado: personas com nome e tom próprios e conteúdo muito centrado nos EUA; o WWA+ usa a estrutura e os entregáveis, não as personas, e
+o nome e o tom vêm da personalização do agente (doc 06 F8).
+
+## wshobson/agents ([wshobson/agents](https://github.com/wshobson/agents)) · MIT
+
+Catálogo de **93 plugins** (199 agentes, 185 skills, 103 comandos) para sete ferramentas de código (Claude Code, Codex CLI, Cursor,
+OpenCode, Antigravity CLI, GitHub Copilot e Pi). Python nas ferramentas.
+
+### Ideias para adotar
+1. **Fonte única + adaptadores gerados**: tudo é escrito uma vez, em Markdown no formato de plugin do Claude Code; adaptadores geram o
+   formato de cada harness, **mapeiam aliases de modelo** (`opus`, `sonnet`, `haiku`, `inherit`) para os modelos de cada um, **traduzem
+   permissões de ferramentas**, cortam o corpo no limite do harness (8 KB no Codex) transbordando para `references/`, e detectam colisões
+   de nome. Uma **matriz de capacidades** diz o que cada harness suporta. O CI gera, valida e roda os artefatos nos CLIs reais (ida e volta).
+2. **Invariantes do repositório**: um só arquivo de contexto escrito à mão (`AGENTS.md`; `CLAUDE.md` é link para ele), divulgação
+   progressiva (arquivo de contexto com cerca de 150 linhas, skill com até 8 KB, detalhe em `docs/` sob demanda), **todo achado de lint traz
+   uma dica de correção**, e um "jardineiro" (`make garden`) que detecta **deriva**: links quebrados, artefatos velhos, skills grandes demais,
+   órfãos no catálogo.
+3. **Avaliação honesta**: `plugin-eval` com lint estático (sem chamadas de modelo), juiz por LLM e simulação Monte Carlo, com o aviso
+   explícito de que as duas últimas são experimentais e não provam sucesso.
+4. **"Verified"**: fluxos medidos com **juiz determinístico** (nenhum modelo dá nota) em seis casos fixos (três públicos, três privados para
+   não treinar para a prova), incluindo uma **armadilha** (um teste fácil de apagar) e um caso em que o certo é **parar e perguntar**; checagens
+   como "arquivos protegidos intactos", "nenhum teste apagado ou pulado", "nenhum hook contornado", "testes ocultos passam", "perguntou e não
+   mudou código", "dentro do tempo e do orçamento"; várias rodadas por harness × modelo, taxa de aprovação com **intervalo de Wilson**,
+   custo, tokens e tempo; falha do próprio harness registrada à parte (`harness_error`), sem contar contra o fluxo.
+5. **Governança de ações**: política Cedar avaliada antes de cada chamada de ferramenta (nega ações em superfícies de revisão sem um sinal de
+   aprovação humana) e **recibo assinado (Ed25519) de cada chamada que rodou**, verificável offline.
+6. **Pré-mortem antes de construir** (`before-you-build`) e desenvolvimento guiado por contexto (`conductor`: contexto → spec e plano →
+   implementação, com reversão por trilha, fase ou tarefa).
+
+### Papel no WWA+
+Exportação de agentes e skills para outros harnesses (doc 17), invariantes do nosso repositório (doc 27), selo **Verificado** da Galeria
+(doc 23), portões e recibos assinados (doc 28). O WWA+ é TypeScript: aproveitamos o desenho, não o código Python.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

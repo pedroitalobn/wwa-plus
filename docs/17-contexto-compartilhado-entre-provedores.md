@@ -47,6 +47,15 @@
 - Inclui skills da organização, dos Packs e as **aprendidas e aprovadas** pelo Learning Engine (doc 10).
 - Limite de tamanho por sessão e só skills permitidas pela política do agente.
 
+### 2a. Exportar para qualquer harness
+- Agentes, skills e comandos têm **uma fonte só** no WWA+; **adaptadores gerados** escrevem o formato de cada harness (Claude Code, Codex,
+  Cursor, OpenCode, Copilot, Gemini, Hermes, agentes ACP), como no `wshobson/agents` e no conversor do The Agency (doc 05).
+- Cada adaptador **mapeia aliases de modelo** (`rápido`, `equilibrado`, `máximo`, `herdar`) para os modelos daquele harness, **traduz as
+  permissões de ferramentas** quando o harness permite (e recusa exportar quando a permissão não tem equivalente), corta o corpo no limite
+  do harness transbordando para `references/` e detecta colisão de nomes.
+- Uma **matriz de capacidades** por harness (agentes, skills, comandos, hooks, permissões, MCP) decide o que exporta e mostra o que se perde.
+- O CI gera os artefatos e roda **ida e volta nos CLIs reais**; ninguém edita um arquivo gerado.
+
 ### 2b. Router e índice
 - Cada agente recebe o `ROUTER.md` e o `index.md` do seu escopo (doc 25) junto com as instruções, para encontrar o que precisa **sem ler o acervo
   inteiro**, seja qual for o harness (Claude Code, Codex, Hermes ou o WWA+ Harness).

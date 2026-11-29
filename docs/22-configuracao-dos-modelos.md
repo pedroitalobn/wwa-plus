@@ -74,7 +74,7 @@ da constituição (doc 18), que toda empresa herda e pode ajustar, entregue a qu
 | **Limites** | Se pular uma parte, terminar o resto e nomear a lacuna em uma linha |
 | **Verificar** | Antes de entregar: executar, testar, reconferir números e links |
 | **Fatos** | Marcar suposições como suposição; usar dados ao vivo para o que muda |
-| **Conclusão** | Trabalhos grandes terminam com **ENTREGUE · PRECISA CONFERIR · BLOQUEADO: \<o que você precisa fazer\>** |
+| **Conclusão** | Trabalhos grandes terminam com **ENTREGUE · PRECISA CONFERIR · BLOQUEADO: \<o que você precisa fazer\>**; ENTREGUE exige evidência determinística ou observável, nunca autodeclaração (doc [28](28-harness-loop-grafo.md)) |
 | **Voz** | Simples, direta, no idioma da pessoa |
 
 ### Contrato de conclusão

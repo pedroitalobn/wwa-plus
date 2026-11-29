@@ -224,6 +224,8 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 - **FR-028**: MUST existir um comando único de validação que executa todos os portões (formatação, lint, tipos, testes, fronteiras, i18n) e
   comandos para carregar o contexto de cada subsistema.
 - **FR-029**: Cada spec MUST ter um registro de progresso atualizado ao fim de cada sessão de trabalho (o que foi feito, o que falta, decisões).
+- **FR-030**: Toda regra importante do repositório MUST existir duas vezes: como orientação no `AGENTS.md` ou nas regras por caminho e como verificação automática (lint, teste de fronteira ou passo de CI); `CLAUDE.md` MUST ser um link para o `AGENTS.md`.
+- **FR-031**: Todo achado dos verificadores MUST trazer uma dica de correção concreta, e um verificador de deriva MUST apontar links quebrados, documentação desatualizada em relação ao código e arquivos de contexto acima do limite.
 
 ### Key Entities
 

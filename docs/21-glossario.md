@@ -30,6 +30,9 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **Sessão nativa** (`ProviderThread`) | A conversa interna do harness (Claude Code, Codex…), com cursor de sincronização | sessão do Claude |
 | **Harness** | Programa que executa um agente (WWA+ Harness, Claude Code, Codex, ACP, Hermes) | runtime (ambíguo) |
 | **Driver** | Adaptador que liga um harness ao host pelo contrato canônico | integração |
+| **Concluído quando** | Condição verificável que encerra uma tarefa, escrita antes do trabalho | critério de aceite |
+| **Preço de desfazer** | Quanto custa reverter uma ação (um clique, com limpeza, sem desfazer); define o portão | risco |
+| **Selo Verificado** | Taxa de aprovação medida por juiz determinístico em casos fixos e ocultos | certificado |
 | **UHP** (Unified Harness Protocol) | Padrão aberto de como um produto dirige um harness como tarefa (formato Responses, `harness_id`); a API pública de tarefas do WWA+ é compatível com ele | — |
 | **Execução gravada** | Execução real reproduzida na Galeria sem gastar tokens nem créditos | demo |
 | **Host** | Software que executa agentes e guarda os dados: desktop, headless ou gerenciado | servidor (ambíguo) |

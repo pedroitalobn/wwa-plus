@@ -19,13 +19,21 @@ O time é o dono do produto e o Claude (ADR 075). O contexto se perde entre sess
 | **2 · Regras por área** | `.claude/rules/*.md` com `paths:` | Automaticamente quando o trabalho toca aqueles arquivos | Ex.: `contracts.md` (`packages/contracts/**`), `adapters.md` (`packages/adapters/**`), `db-rls.md` (`packages/db/**`), `desktop-host.md` (`apps/desktop/**`), `i18n.md`, `testing.md` (`**/*.test.ts`) |
 | **3 · Referência pesada** | `.claude/docs/` e `ai_docs/` | Só quando um sub-agente de pesquisa decide que é relevante | Arquitetura detalhada, internals do t3code, especificações ACP e MCP, padrões do Effect, docs da Uniq usadas como referência |
 
+**Invariantes** (ideias do `wshobson/agents`, doc 05):
+- `AGENTS.md` é o único arquivo de contexto escrito à mão; `CLAUDE.md` é um link para ele. Alvo de cerca de 150 linhas; o resto é mapa
+  para as regras por caminho e a referência.
+- Toda regra importante existe **duas vezes**: como orientação e como verificação automática (lint, teste de fronteira, CI) (doc 28).
+- Todo achado de verificador traz uma **dica de correção concreta**.
+- Um **verificador de deriva** (`pnpm garden`) aponta links quebrados, docs desatualizados em relação ao código e arquivos de contexto acima
+  do limite.
+
 ### Exemplos são obrigatórios
 - Pasta `examples/` com **um exemplo canônico por padrão** do projeto: um contrato oRPC, um adaptador de provedor, uma migration com RLS,
   um serviço Effect, um teste, um texto i18n. Novo código copia o padrão do exemplo, não inventa.
 
 ### Spec Kit + o melhor do PRP
 O fluxo continua sendo o Spec Kit (spec → plan → tasks → implement), com três acréscimos do PRP no `plan.md` de cada spec:
-1. **Portões de validação executáveis**: os comandos exatos que provam que a etapa funciona (lint, tipos, testes, fronteiras, i18n, caminho
+1. **Portões de validação executáveis** e **"concluído quando" por tarefa** (doc 28): os comandos exatos, que falham antes e passam depois, que provam que a etapa funciona (lint, tipos, testes, fronteiras, i18n, caminho
    de ouro), que o agente roda e corrige até passar.
 2. **Documentação e armadilhas**: links da documentação certa (`ai_docs/`) e os erros comuns daquela área.
 3. **Nota de confiança (1 a 10)** de implementar em uma passada; abaixo de 7, o plano volta para pesquisa antes de codar.
