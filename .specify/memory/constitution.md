@@ -3,7 +3,7 @@
 Princípios que toda spec, plano, tarefa e linha de código do WWA+ devem respeitar.
 Uma spec ou PR que viole um artigo precisa justificar a exceção explicitamente no `plan.md`.
 
-**Versão:** 0.7.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
+**Versão:** 0.8.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
 
 ---
 
@@ -54,7 +54,9 @@ Toda execução de agente ou fluxo é persistida, retomável após falha ou depl
 vez (lease + fencing). Eventos externos (webhooks de canais, pagamentos) são deduplicados por chave
 de idempotência.
 
-## VIII. Spec antes de código; teste antes de merge
+## VIII. Spec antes de código; teste antes de merge; etapa a etapa
+O WWA+ é construído em **etapas pequenas**: cada uma termina utilizável, testada, revisada e documentada, com padrão de código de empresa
+de grande porte (segurança, observabilidade, testes e revisão em todo PR). Nenhuma etapa começa com a anterior pela metade.
 Toda feature começa em `specs/NNN-nome/spec.md` (o quê e por quê), depois `plan.md` (como) e
 `tasks.md`. Contratos têm testes; adaptadores têm testes de conformidade offline e determinísticos;
 agentes e packs têm evals que rodam antes de publicar.

@@ -7,7 +7,7 @@
 
 | Princípio | Na prática |
 |---|---|
-| **Zero configuração** | Tudo funciona com o padrão. O model gateway e o Tool Gateway do WWA+ (cobrados em créditos) eliminam a coleta de chaves; BYOK é opcional e fica para depois |
+| **Conta de modelo em 1 passo** | O custo de modelo é do cliente (ADR 074): o onboarding pede **uma** conexão de modelo pelo caminho mais curto (login OAuth quando o provedor oferece, inclusive gateways como OpenRouter; senão, colar uma chave com validação imediata); no desktop, modelos locais (Ollama/LM Studio) funcionam sem conta. Tudo o mais funciona com o padrão |
 | **Detectar em vez de perguntar** | SO e arquitetura; agentes já instalados (lendo o PATH do shell de login, Homebrew, nvm, pnpm…); Ollama/LM Studio locais; proxy e certificados corporativos (repositório de certificados do SO); idioma, fuso e moeda pelo locale; dados da empresa pelo site e CNPJ; ERP pela impressão digital do banco |
 | **Perguntar só o necessário, na hora certa** | Divulgação progressiva: nenhuma pergunta antes do primeiro valor que possa esperar |
 | **Uma identidade, em todo lugar** | Login uma vez (passkey, link mágico, Google/Microsoft, SSO); entrada automática na organização pelo domínio do e-mail ou convite; pareamento de dispositivos por QR |

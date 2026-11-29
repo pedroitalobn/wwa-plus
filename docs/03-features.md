@@ -151,7 +151,23 @@ Finanças, Administrativo, RH e os transversais. Ver [26](26-time-base-de-agente
 
 ## Roadmap
 
-### MVP (v0.1): três frentes em paralelo sobre a mesma fundação
+### Como vamos construir (decidido em 29/11/2026)
+
+- **Time:** o dono do produto e o Claude. Sem data fixa: **evolução etapa a etapa**, cada etapa termina **utilizável, testada e revisada**,
+  com padrão de código de empresa de grande porte (ADR 075).
+- **MVP núcleo primeiro**, depois o MVP completo.
+
+| Etapa | Entrega | Specs principais |
+|---|---|---|
+| **E1 · Fundação** | Monorepo, contratos, CI, i18n trilíngue, tenancy, auth, funções e roles | 001–004 |
+| **E2 · Plataforma** | Planos Free + USD, conexão da conta de modelo do cliente, model gateway, API + sandbox, backoffice básico | 005–008, 054, 092 |
+| **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro (wiki viva + motor de recuperação), contrato de conclusão | 010, 041–045, 097, 101 |
+| **E4 · Agentes de negócio** | Integração Uniq (WhatsApp e canais), inbox e aprovações, conexões e sites | 014, 015, 057, 059, 063 |
+| **E5 · Time base e Galeria** | Chefe + 7 áreas do MVP + transversais, Galeria com replicar, onboarding que sugere o time | 094, 102, 103, 105 |
+| **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa | 073, 100 |
+| *Depois do núcleo* | Desktop (frente A), celular e controle remoto (frente D), multiplayer, adaptadores | 030–040, 077–082 |
+
+### MVP completo (referência): três frentes em paralelo sobre a mesma fundação
 
 Decisão de 29/11/2026: **Desktop, Web e agentes de negócio na nuvem avançam em paralelo**, com a **Frente D (mobile e controle remoto)**
 entrando junto para que o usuário controle os agentes de qualquer lugar desde o MVP. Todas compartilham a fundação

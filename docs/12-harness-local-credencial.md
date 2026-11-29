@@ -56,7 +56,9 @@ consegue retomar a sessão original. O caminho inverso (trazer de volta ao deskt
 
 ## Credenciais
 
-### 1. Créditos WWA+ (padrão, zero fricção)
+> **Decisão de 29/11/2026:** o padrão passa a ser a **conta do próprio cliente** (BYOK ou assinatura); créditos WWA+ para modelos viram opção.
+
+### 1. Créditos WWA+ (opcional)
 O agente usa o model gateway e o Tool Gateway da WWA+; o consumo sai dos créditos do plano. Nenhuma chave necessária.
 
 > **Reforço (doc 19):** chaves de API **nunca chegam ao ambiente** do agente: ele recebe um marcador e a chave real é inserida na saída pelo

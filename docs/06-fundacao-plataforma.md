@@ -104,6 +104,9 @@ Usuário ──tem──► Função(ões) ──agrupa──► Roles ──con
 
 ## F4 · Cobrança e consumo (créditos dentro de assinaturas)
 
+> **Decisão de 29/11/2026:** planos **Free + pagos em USD**; o custo de modelo é do cliente (conta própria); créditos cobrem consumo da
+> plataforma (WWA+ Cloud, Tool Gateway) e o gateway de modelos com créditos é opcional.
+
 **O plano sempre pertence a um usuário**
 - Toda assinatura tem um **usuário titular** (dono do plano), responsável legal e financeiro. O plano do titular cobre as Enterprises,
   organizações e workspaces que ele possui; não existe assinatura "órfã".

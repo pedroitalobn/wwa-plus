@@ -54,6 +54,8 @@ legais de cobrança e privacidade seguem a lei local.
 ## Multimoeda
 
 ### No billing do WWA+
+> **Decisão de 29/11/2026:** os planos são lançados **em dólar** (Free + pagos). A estrutura multimoeda fica pronta no modelo de dados e no
+> billing para ligar BRL e EUR depois, sem mudança de schema.
 - **Créditos são uma unidade neutra**; cada plano e pacote de créditos tem **preço próprio por moeda** (BRL, USD, EUR no início),
   definido no backoffice, não uma conversão automática.
 - A conta de cobrança tem uma moeda; Enterprises podem ter organizações faturadas em moedas diferentes ou consolidadas numa só.

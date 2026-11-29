@@ -1,44 +1,34 @@
 # 99 · Perguntas pendentes (para o final)
 
-Lista única das decisões e informações que dependem do dono do produto. Atualizada a cada nova referência; nada aqui bloqueia a
-incorporação de novas referências ao plano.
+Lista única das decisões e informações que dependem do dono do produto. Atualizada a cada nova referência.
 
-## Decisões de produto e arquitetura
+## Abertas
 
-| # | Pergunta | Recomendação | Origem |
+| # | Pergunta | Explicação | Origem |
 |---|---|---|---|
-| 1 | Reaproveitamento do **t3code**: trazer só os pacotes (protocolo/provedor, `client-runtime`) e seguir a arquitetura, ou **fork** do app inteiro? | Só os pacotes | ADR 026, doc 09 |
-| 2 | Quando começar a construção: rodar o **`/speckit-plan` da spec 001** (fundação do monorepo)? | Assim que terminarem as referências | specs/README |
-| 9 | **Escopo do MVP**: com as referências, o MVP ficou grande (fundação, Desktop, Web, agentes de negócio, mobile, harness, Galeria, time base, Cérebro). Cortar em um **MVP núcleo** (lançável em meses) e um **MVP completo**? | Sim: núcleo = fundação + Web + agentes de negócio (WhatsApp via Uniq) + time base MVP + harness básico + Cérebro; Desktop e mobile logo depois | docs 03, 26 |
-| 10 | **Aprovar em bloco as ADRs propostas** (cerca de 60), deixando só as que você quiser discutir como pendentes? | Aprovar em bloco; reabrir pontualmente | doc 04 |
-| 11 | **Preço e planos**: valores dos planos e dos créditos em BRL, USD e EUR, e o que entra em cada plano | Definir antes do beta, com base em custo de modelo + margem | docs 01, 06, 14 |
-| 12 | **Time e prazo**: quantas pessoas e qual data-alvo para o MVP núcleo (define o corte da pergunta 9) | Informar para eu montar o cronograma por frente | doc 03 |
-
-## Jurídico
-
-| # | Pergunta | Recomendação | Origem |
-|---|---|---|---|
-| 3 | Preparar o **documento para o jurídico** com a matriz de termos dos provedores (login por assinatura de Claude, OpenAI, Google, Copilot, Cursor no desktop e na WWA+ Cloud)? | Sim, antes do beta | ADR 036, doc 12 |
-| 4 | **Merchant of record** quando parceiros white-label usam a própria conta de provedor de pagamento | Definir com o jurídico | ADR 024 |
-
-## Design
-
-| # | Pergunta | Recomendação | Origem |
-|---|---|---|---|
-| 8 | Os agentes transversais (**Assistente pessoal**, **Tarefas em massa**, **Comunicações**) precisam de forma e cor no design system da WWA (hoje são 18 áreas). Criar três novas silhuetas e tons, ou usar o Cristal do Chefe com variações? | Três novas silhuetas na mesma rampa de cor | Doc 26 |
+| 4 | **Merchant of record** dos parceiros white-label | Quem aparece como **vendedor oficial** na fatura do cliente final e responde por impostos, estornos e chargebacks quando um parceiro revende o WWA+: (a) a **WWA** vende e repassa comissão ao parceiro, ou (b) o **parceiro** vende com a própria conta de pagamento e paga a WWA no atacado. Recomendação: (a) no início, por ser mais simples e seguro | ADR 024 |
 
 ## Referências que não consegui ler
 
-| # | Pergunta | Opções | Origem |
-|---|---|---|---|
-| 5 | Post do X `ethanlinai/status/2126982898209481103`: o `x.com` está bloqueado pela rede desta sessão | Colar o texto/print aqui **ou** autorizar `api.fxtwitter.com` na rede do ambiente | Conversa |
-| 5c | Blog do Hugging Face `harness-adapters-at-scale`: `huggingface.co` bloqueado nesta sessão; incorporado por busca no doc 18, com números a conferir | Autorizar `huggingface.co` na rede do ambiente para leitura completa (opcional) | Doc 18 |
-| 6 | **memcontext.in**: não encontrado nas buscas | Enviar o link do produto ou repositório | Doc 17 |
-| 7 | **"Inspector"** no Zenox: os papéis publicados são Explorer, Librarian, Oracle e UI Planner | Confirmar se era outro plugin/agente (no plano virou o papel Revisor) | Doc 17 |
+| # | Referência | O que fazer |
+|---|---|---|
+| 5 | Post do X: https://x.com/ethanlinai/status/2126982898209481103 | Colar o texto ou um print |
+| 5c | Blog do Hugging Face: https://huggingface.co/blog/harness-adapters-at-scale (já incorporado por busca no doc 18) | Opcional: colar o texto ou liberar `huggingface.co` na rede do ambiente |
+| 6 | memcontext.in (sem link; não encontrado nas buscas) | Enviar o link do site ou do repositório |
+| 7 | "Inspector" do Zenox (sem link; o Zenox publica Explorer, Librarian, Oracle e UI Planner) | Dizer de onde veio ou mandar o link |
 
-## Já resolvidas (histórico)
+## Para fazer quando você der o comando
 
-Post sobre graph engineering (texto recebido e incorporado no doc 25) · "Suportar jev" = suportar o **Jev** (modelo de decisão da TypeSafe) e modelos de decisão em geral (doc 22, ADR 070) · Post do Clement Delangue (recebido por print e incorporado no doc 18) · 
-TypeScript em tudo (ADR 001) · MVP em frentes paralelas (ADR 025) · t3code como base técnica (ADR 026) · harness próprio a partir do
-Hermes (ADRs 021 e 029) · WhatsApp não oficial via Uniq (ADR 037) · produto global (ADR 038) · Uniq integrada, nunca fundida, como
-produto separado (ADR 040).
+- Construção: começa pela etapa **E1** (spec 001 → `/speckit-plan` → `/speckit-tasks` → código), quando você encerrar as referências.
+- Jurídico: rascunho em [juridico/01-termos-dos-provedores.md](juridico/01-termos-dos-provedores.md) (aprovado preparar; falta revisão de advogado).
+
+## Resolvidas em 29/11/2026
+
+1. MVP núcleo primeiro (etapas E1–E6 no doc 03) · 2. Time: dono do produto + Claude, etapa a etapa, padrão enterprise (ADR 075) ·
+3. Modelo por conta do cliente; planos Free + pagos em USD (ADR 074) · 4. ADRs propostas aprovadas em bloco · 5. t3code: só os pacotes ·
+6. Construção começa ao comando, após as referências · 7. Documento jurídico: preparar (rascunho criado) · 9. Transversais: três novas
+silhuetas (doc 26).
+
+Antes: post sobre graph engineering (doc 25) · "suportar jev" = Jev e modelos de decisão (doc 22) · post do Clement Delangue (doc 18) ·
+TypeScript em tudo · MVP em frentes · t3code como base · harness a partir do Hermes · WhatsApp não oficial via Uniq · produto global ·
+Uniq integrada, nunca fundida.

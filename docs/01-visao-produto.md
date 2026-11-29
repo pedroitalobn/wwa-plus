@@ -81,7 +81,14 @@ entra via self-host e dedicado na v1.
 > Diferente de builders genéricos, o WWA+ já vem com os fluxos; diferente das suítes de big tech,
 > não prende você a um ecossistema nem a um modelo.
 
-## Modelo de negócio (hipótese inicial)
+## Modelo de negócio (decidido em 29/11/2026)
+
+- **O custo de modelo é do cliente**: cada empresa usa a própria conta (chave de API ou login na assinatura do provedor, doc 12).
+- **Planos em dólar**: um plano **Free** e planos pagos em USD, cobrando a plataforma (agentes, conexões, assentos, recursos).
+- **Créditos WWA+** cobrem só o que a plataforma executa por conta dela (WWA+ Cloud, Tool Gateway); o gateway de modelos com créditos fica
+  como opção para quem não quiser trazer conta própria.
+
+### Hipótese original (histórico)
 
 - **Assinatura por workspace** (planos Starter / Pro / Business / Enterprise) + **créditos de uso**
   (mensagens/execuções/tokens) com margem sobre o custo do modelo; **BYOK** (traga sua chave) com taxa de plataforma.

@@ -30,6 +30,18 @@
 | **Tarefas em massa** | Todas as áreas | Trabalho repetitivo e volumoso: conferir e atualizar centenas de cadastros, preencher planilhas, gerar e enviar documentos em lote, conciliar listas, copiar dados entre sistemas, renomear e organizar arquivos; roda em lotes com prévia, amostra para conferência e aprovação antes de aplicar |
 | **Comunicações** | Empresa inteira | Comunicados internos (avisos, políticas, mudanças), newsletter interna, mensagens oficiais para clientes e parceiros (mudança de preço, feriado, manutenção), rascunhos com o tom da marca, envio segmentado com aprovação e confirmação de leitura |
 
+### Forma e cor dos transversais (decidido: três novas silhuetas)
+
+Proposta para o design system, seguindo as regras da WWA (facetado ou frontal, nunca pontiagudo; nova cor na mesma rampa de luminosidade):
+
+| Agente | Silhueta proposta | Cor proposta (OKLCH h · croma ×) |
+|---|---|---|
+| **Assistente pessoal** | **Seixo** (seixo liso e achatado, companheiro discreto) | 118 · .95 (lima) |
+| **Tarefas em massa** | **Pilha** (três lâminas arredondadas empilhadas, frontal) | 158 · .9 (jade) |
+| **Comunicações** | **Balão** (balão de fala arredondado, frontal, sem ponta) | 186 · .6 (turquesa suave) |
+
+Os tons ocupam faixas livres do círculo de cores das 18 áreas; a validação final de contraste e distinção fica com o design.
+
 ## As 18 áreas
 
 | Área | Missão do agente | Faz no dia 1 (exemplos) | Fase |
