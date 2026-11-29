@@ -23,6 +23,11 @@ uvx --from git+https://github.com/github/spec-kit.git specify init --here --forc
 
 (A flag antiga `--ai` foi renomeada para `--integration`.) A reinstalação não sobrescreve a `constitution.md`, mas confira o diff.
 
+## Regra de fricção (constitution, art. I)
+
+Toda `spec.md` deve ter uma seção **Fricção** (modelo em [docs/11](../docs/11-instalacao-e-friccao.md#modelo-de-checklist-de-fricção-para-cada-spec))
+com o orçamento de passos, campos, decisões, tempo e ações fora do produto, e indicar o caminho de ouro testado em máquina limpa.
+
 ## Backlog de specs (ordem de construção)
 
 A ordem segue as dependências. O MVP tem **três frentes em paralelo** (ADR 025): **A · Desktop** (030–035), **B · Web** e
@@ -87,6 +92,14 @@ marco M2 as frentes andam juntas.
 | 046 | **Verificação do aprendizado** (replay, evals, modo sombra, canary, rollback automático) | 045 | v0.2 |
 | 047 | **Autonomia conquistada** (N0–N3 por tipo de tarefa) | 043, 046 | v0.2 |
 | 048 | **Aprendizado organizacional** (subir de escopo, servidor MCP de memória para agentes externos) | 046 | v0.2 |
+
+### Plug and play (transversal) · ver [docs/11](../docs/11-instalacao-e-friccao.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 049 | **Distribuição e instalação**: instaladores por SO, brew/winget, `get.wwa.plus`, assinatura e notarização, atualização silenciosa com rollback, `wwa doctor` | 001, 030 | MVP |
+| 050 | **Caminhos de ouro e funil**: testes em máquinas limpas no CI bloqueando release, telemetria de instalação e onboarding | 001 | MVP |
+| 051 | **Detecção automática**: agentes instalados, modelos locais, proxy/certificados, locale, dados por CNPJ/site | 031 | MVP |
+| 052 | **Implantação corporativa**: pacote MDM/GPO, política gerenciada assinada, SCIM | 028 | v1 |
 
 ### Depois do MVP
 | # | Spec | Fase |

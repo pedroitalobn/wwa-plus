@@ -31,6 +31,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 8. [WWA+ Desktop](docs/08-workspace-desktop.md): workspace local-first de colegas de IA (Claude Code, Codex, agentes ACP, filas, arquivos, navegador, mensagens entre agentes)
 9. [Orquestração, harness e controle remoto](docs/09-orquestracao-e-controle-remoto.md): t3code como base técnica, harnesses, relay, mobile para controlar agentes remotamente
 10. [WWA+ Harness](docs/10-harness-wwa.md): **o segundo diferencial**, harness autogerenciável com aprendizado efetivo (base Hermes)
+11. [Instalação plug and play e fricção mínima](docs/11-instalacao-e-friccao.md): fluxos de instalação por superfície, orçamentos de fricção e como garantimos com testes que bloqueiam release
 
 ## Como construímos
 

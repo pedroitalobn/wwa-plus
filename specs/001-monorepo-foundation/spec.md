@@ -155,6 +155,17 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 - Dependência externa com vulnerabilidade conhecida ou versão não fixada: as checagens do PR apontam.
 - Segredo (chave, token) adicionado por engano a um commit: as checagens do PR bloqueiam.
 
+## Fricção
+
+- **Persona e fluxo**: pessoa desenvolvedora (ou agente de código) do clone até o ambiente rodando e o primeiro PR verde.
+- **Passos até o primeiro valor**: 3 (instalar pré-requisitos documentados → clonar → executar o comando de desenvolvimento). Orçamento: ≤ 30 min.
+- **Campos digitados**: 0 · **Decisões pedidas**: 0 (portas, credenciais e dados locais têm padrão).
+- **Ações fora do produto**: instalar runtime e serviço de containers → minimizar com verificação automática dos pré-requisitos e instruções por SO.
+- **Padrão zero-configuração**: variáveis de ambiente de desenvolvimento geradas na primeira execução; nenhum segredo real necessário.
+- **Detectado automaticamente**: SO, pré-requisitos ausentes, portas ocupadas, ambiente sem interface gráfica (pula o desktop).
+- **Mensagens de erro com solução**: FR-018.
+- **Caminho de ouro em máquina limpa**: sim, no CI (SC-001 e SC-007), em macOS, Windows e Linux.
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements

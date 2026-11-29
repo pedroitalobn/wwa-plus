@@ -3,14 +3,19 @@
 Princípios que toda spec, plano, tarefa e linha de código do WWA+ devem respeitar.
 Uma spec ou PR que viole um artigo precisa justificar a exceção explicitamente no `plan.md`.
 
-**Versão:** 0.3.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
+**Versão:** 0.4.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
 
 ---
 
-## I. Pronto antes de configurável
+## I. Pronto antes de configurável (plug and play)
 Toda capacidade nasce com um padrão que funciona sem configuração. Configuração avançada aparece
 de forma progressiva, só quando é relevante. Uma feature que exige setup técnico para entregar o
 primeiro valor não está pronta.
+- Ninguém precisa de chave de API, configuração técnica ou TI para chegar ao primeiro valor, salvo exigência de segurança da própria empresa.
+- Toda spec declara um **orçamento de fricção** (passos, campos, decisões, tempo, ações fora do produto) e o caminho zero-configuração.
+- Detectar antes de perguntar; erro sempre com solução em pt-BR.
+- Os **caminhos de ouro** de instalação e onboarding rodam em máquinas limpas no CI; release com caminho de ouro falhando ou fora do orçamento é bloqueada.
+  Ver [docs/11](../../docs/11-instalacao-e-friccao.md).
 
 ## II. Um produto, todas as superfícies
 Web, desktop, mobile, CLI e SDK expõem os mesmos agentes e o mesmo estado através de **contratos

@@ -323,6 +323,7 @@ wwa-plus/
 | 031 | **Learning Engine**: ciclo observar → refletir → propor → verificar → aprovar → canary → medir → manter/reverter; ledger de aprendizado; aprendizado agnóstico de harness (SKILL.md + servidor MCP de memória) | Proposta |
 | 032 | **Autonomia conquistada** por tipo de tarefa (N0–N3), limitada pela política da organização | Proposta |
 | 030 | **Controle remoto**: ambiente executa e emite sessões com escopo; relay WWA como broker fora do caminho dos dados; DPoP, aprovação de dispositivo, push selado; `client-runtime` compartilhado; mobile no MVP | Proposta |
+| 033 | **Plug and play como requisito verificável**: orçamento de fricção por spec, detecção automática, `wwa doctor`, downloads assinados e verificados, atualização silenciosa com rollback, caminhos de ouro em máquinas limpas bloqueando release (ver [11](11-instalacao-e-friccao.md)) | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
