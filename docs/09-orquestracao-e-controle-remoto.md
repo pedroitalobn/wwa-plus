@@ -13,7 +13,7 @@
 
 **Base técnica: [t3code](https://github.com/pingdotgg/t3code) (MIT).** É o "plano de controle open source para agentes": um servidor
 que executa os agentes onde o workspace está e clientes desktop, web e mobile que o controlam remotamente. Usa exatamente a nossa stack
-(TypeScript, **Effect**, Electron, React, Expo, pnpm). Análise completa em [05](05-referencias-open-source.md#t3code-pingdotggt3code--mit).
+(TypeScript, **Effect**, Electron, React, Expo, pnpm). Análise completa em [05](05-referencias-open-source.md).
 
 | Papel | Referência | Por quê |
 |---|---|---|
