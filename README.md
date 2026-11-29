@@ -35,6 +35,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 12. [Qualquer harness, em qualquer lugar](docs/12-harness-local-credencial.md): WWA+ ou terceiros, desktop ou WWA+ Cloud, créditos, chave de API ou assinatura própria
 13. [Hub de conexões](docs/13-conexoes-canais.md): WhatsApp (oficial e não oficial via whatsmeow), redes sociais e sites
 14. [Global desde o nascimento](docs/14-global-idiomas-paises-moedas.md): pt-BR, inglês e espanhol; Brasil, EUA e Europa; multimoeda
+15. [Uniq.chat no fluxo](docs/15-uniq-no-fluxo.md): o que a Uniq já tem (canais, fundação, billing, white-label) e como encaixá-la no WWA+
 
 ## Como construímos
 

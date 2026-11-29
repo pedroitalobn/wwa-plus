@@ -331,6 +331,7 @@ wwa-plus/
 | 037 | **WhatsApp não oficial opcional** via sidecar baseado em whatsmeow (Go, MPL-2.0), isolado na família de adaptadores de canal; desligado por padrão, ligado pelo admin com aceite de riscos, uso conversacional, migração para a API oficial em 1 clique; única exceção ao TypeScript (ADR 001) | **Decidida (29/11/2026)** |
 | 038 | **Global desde o nascimento**: pt-BR, en e es no dia 1; organizações por país (BR, US, UE) com regras fiscais, de privacidade e pagamento em adaptadores; multimoeda (valor + ISO 4217, câmbio datado); créditos com preço por moeda; regiões de dados BR, US e UE (ver [14](14-global-idiomas-paises-moedas.md)) | **Decidida (29/11/2026)** |
 | 039 | **Hub de conexões**: WhatsApp (oficial e não oficial), Meta, outras redes, e-mail, sites e plugins de CMS/lojas, com modos atender/publicar/ouvir/aprender (ver [13](13-conexoes-canais.md)) | Proposta |
+| 040 | **Uniq.chat no fluxo**: opção B recomendada, com a Uniq como plataforma de negócio e camada de canais (contas, RBAC, planos/Uniq Tokens, pagamentos, multimoeda, parceiros, white-label, backoffice, canais, CRM, inbox, jornadas, API, MCP) e o WWA+ construindo só as camadas novas em TS (ver [15](15-uniq-no-fluxo.md)) | **Pendente de decisão** |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -359,6 +360,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Qualquer harness, em qualquer lugar, com a credencial do usuário: [12-harness-local-credencial.md](12-harness-local-credencial.md)
 - Hub de conexões (WhatsApp, redes sociais, sites): [13-conexoes-canais.md](13-conexoes-canais.md)
 - Global: idiomas, países e moedas: [14-global-idiomas-paises-moedas.md](14-global-idiomas-paises-moedas.md)
+- Uniq.chat no fluxo (o que já existe e o que falta): [15-uniq-no-fluxo.md](15-uniq-no-fluxo.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
 - Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)

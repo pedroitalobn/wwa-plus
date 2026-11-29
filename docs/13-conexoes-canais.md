@@ -3,6 +3,10 @@
 > No fluxo de onboarding e a qualquer momento depois, o usuário **conecta suas contas e seus sites em poucos cliques** e escolhe quais
 > agentes atendem, publicam ou aprendem com cada conexão. Funciona em desktop, web e celular.
 
+> **Infraestrutura existente:** a Uniq.chat já implementa quase todo este hub (WhatsApp oficial com coexistência, canal híbrido,
+> whatsmeow, Instagram, Facebook, Telegram, LinkedIn, Kwai, webchat, e-mail, proxies e fila anti-ban por canal). Ver [15](15-uniq-no-fluxo.md):
+> se a opção B for aprovada, o hub do WWA+ usa a Uniq em vez de reimplementar canais.
+
 ## O que dá para conectar
 
 | Tipo | Conexões | Para quê |
