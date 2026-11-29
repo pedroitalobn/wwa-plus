@@ -258,6 +258,12 @@ markdown mantido por agente (padrão LLM wiki: `raw/` → `wiki/`, uma página p
 comandos, 6 sub-agentes) e 114 recursos verificados (memória, grafos, compactação, avaliação, modelos de decisão como o **Jev**).
 Base do doc [24](24-cerebro-wiki-viva.md) e das lições de avaliação e compactação no doc 10.
 
+## Context-Engineering-Intro ([coleam00/Context-Engineering-Intro](https://github.com/coleam00/Context-Engineering-Intro)) · MIT
+
+Template de engenharia de contexto para assistentes de código: `CLAUDE.md` global, `INITIAL.md` (pedido), PRP (blueprint com contexto,
+portões de validação executáveis e nota de confiança), `examples/`; framework **WISC** (Write, Isolate, Select, Compress) com contexto em
+três camadas (regras globais, regras por caminho, referência sob demanda); fluxo Planejar → Implementar → Validar. Base do doc [27](27-engenharia-de-contexto.md).
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

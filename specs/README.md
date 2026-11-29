@@ -38,7 +38,7 @@ marco M2 as frentes andam juntas.
 ### Fundação (MVP)
 | # | Spec | Depende de |
 |---|---|---|
-| 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n (pt-BR, en, es), CI, Docker Compose de dev | — |
+| 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n (pt-BR, en, es), CI, Docker Compose de dev, **contexto do repositório em três camadas** (doc 27) | — |
 | 002 | **Tenancy**: Parceiro → Enterprise → Organização → Workspace → ambientes live/test, RLS, auditoria | 001 |
 | 003 | **Identidade e acesso (auth próprio)**: usuários, convites, login, sessões, passkeys, 2FA, Funções → Roles → Permissões customizáveis, escopos, `authz.can()` | 002 |
 | 004 | **Times e departamentos**: árvore, visibilidade time/departamento, acesso a workspaces, posse de recursos | 003 |
@@ -140,6 +140,7 @@ marco M2 as frentes andam juntas.
 | 103 | **Agentes transversais**: Assistente pessoal (lembretes, agenda, tarefas, triagem, resumo), Tarefas em massa (lotes com prévia, amostra e aprovação), Comunicações (interna e externa com aprovação) | 102, 086 | MVP |
 | 104 | **Áreas v0.2 e v1**: Sucesso do cliente, Inteligência, Contábil · Fiscal, Compras, Jurídico, TI, Projetos; depois Logística, Produção, Qualidade | 102 | v0.2 · v1 |
 | 105 | **Sugestão do time no onboarding** (áreas sugeridas pelo site, CNPJ e conexões; apresentação do time pelo Chefe) | 018, 102 | MVP |
+| 106 | **Brief do agente e regras sob demanda** (brief em quatro seções com nota de prontidão; políticas da área carregadas quando o agente toca a área) ([docs/27](../docs/27-engenharia-de-contexto.md)) | 102, 071 | MVP |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

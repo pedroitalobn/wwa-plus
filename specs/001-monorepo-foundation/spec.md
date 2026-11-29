@@ -217,7 +217,13 @@ e verificar que o resultado passa em todas as checagens sem correção manual.
 
 **Convenções**
 - **FR-025**: A raiz MUST conter instruções para pessoas e agentes de código: estrutura, regras da constitution, comandos e fluxo de specs.
-- **FR-026**: Áreas com regras próprias (adaptadores, desktop, contratos) MUST conter instruções locais.
+- **FR-026**: Áreas com regras próprias (adaptadores, desktop, contratos) MUST conter instruções locais, carregadas automaticamente quando o
+  trabalho toca aqueles caminhos (regras por área).
+- **FR-027**: O repositório MUST ter instruções globais enxutas (até 500 linhas), uma pasta de **exemplos canônicos** (um por padrão do
+  projeto) e uma área de **documentação de referência** consultada sob demanda.
+- **FR-028**: MUST existir um comando único de validação que executa todos os portões (formatação, lint, tipos, testes, fronteiras, i18n) e
+  comandos para carregar o contexto de cada subsistema.
+- **FR-029**: Cada spec MUST ter um registro de progresso atualizado ao fim de cada sessão de trabalho (o que foi feito, o que falta, decisões).
 
 ### Key Entities
 

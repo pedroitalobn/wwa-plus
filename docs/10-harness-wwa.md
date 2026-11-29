@@ -55,6 +55,8 @@
         ▲ fala ACP (pode ser acionado pelo orquestrador como qualquer outro agente, e por editores/clientes ACP)
 ```
 
+- **Engenharia de contexto em três camadas** ([27](27-engenharia-de-contexto.md)): constituição base + router sempre; regras da área sob
+  demanda quando o agente toca aquela área; referências pesadas só pelo Bibliotecário (WISC: Write, Isolate, Select, Compress).
 - **Constituição da empresa** ([18](18-harness-personalizavel.md)): valores, políticas, alçadas e tom da empresa compilados em instruções,
   regras do Governor e juiz de política; testados no Laboratório de conduta antes de publicar.
 - **Context Fabric** ([17](17-contexto-compartilhado-entre-provedores.md)): instruções, skills e memória do harness também chegam aos outros

@@ -1,0 +1,80 @@
+# 27 · Engenharia de contexto: para construir o WWA+ e para os agentes dos clientes
+
+> Referência: **Context-Engineering-Intro** ([coleam00/Context-Engineering-Intro](https://github.com/coleam00/Context-Engineering-Intro),
+> MIT): template de engenharia de contexto para assistentes de código (regras globais, pedido inicial, PRP com validação, exemplos),
+> o framework **WISC** (Write, Isolate, Select, Compress, baseado nas quatro estratégias de contexto da Anthropic) com um **sistema de
+> contexto em três camadas**, e um fluxo Planejar → Implementar → Validar.
+>
+> Tese: **a maioria das falhas de agentes não é do modelo, é de contexto.**
+
+## Parte 1 · Como nós dois vamos construir o WWA+
+
+O time é o dono do produto e o Claude (ADR 075). O contexto se perde entre sessões; o repositório precisa carregar o que importa.
+
+### Contexto do repositório em três camadas
+
+| Camada | Onde | Carrega quando | Regra |
+|---|---|---|---|
+| **1 · Regras globais** | `AGENTS.md` e `CLAUDE.md` na raiz | Sempre | Enxuto (< 500 linhas): estrutura, comandos essenciais, visão da arquitetura, convenções universais. "Se tirar a linha não causa erro, tire" |
+| **2 · Regras por área** | `.claude/rules/*.md` com `paths:` | Automaticamente quando o trabalho toca aqueles arquivos | Ex.: `contracts.md` (`packages/contracts/**`), `adapters.md` (`packages/adapters/**`), `db-rls.md` (`packages/db/**`), `desktop-host.md` (`apps/desktop/**`), `i18n.md`, `testing.md` (`**/*.test.ts`) |
+| **3 · Referência pesada** | `.claude/docs/` e `ai_docs/` | Só quando um sub-agente de pesquisa decide que é relevante | Arquitetura detalhada, internals do t3code, especificações ACP e MCP, padrões do Effect, docs da Uniq usadas como referência |
+
+### Exemplos são obrigatórios
+- Pasta `examples/` com **um exemplo canônico por padrão** do projeto: um contrato oRPC, um adaptador de provedor, uma migration com RLS,
+  um serviço Effect, um teste, um texto i18n. Novo código copia o padrão do exemplo, não inventa.
+
+### Spec Kit + o melhor do PRP
+O fluxo continua sendo o Spec Kit (spec → plan → tasks → implement), com três acréscimos do PRP no `plan.md` de cada spec:
+1. **Portões de validação executáveis**: os comandos exatos que provam que a etapa funciona (lint, tipos, testes, fronteiras, i18n, caminho
+   de ouro), que o agente roda e corrige até passar.
+2. **Documentação e armadilhas**: links da documentação certa (`ai_docs/`) e os erros comuns daquela área.
+3. **Nota de confiança (1 a 10)** de implementar em uma passada; abaixo de 7, o plano volta para pesquisa antes de codar.
+
+### WISC no dia a dia
+| Estratégia | Como aplicamos |
+|---|---|
+| **Write** | Cada spec tem `progress.md` (o que foi feito, o que falta, decisões) atualizado ao fim de cada sessão; nada importante fica só na conversa |
+| **Isolate** | Pesquisa ampla (código de referência, docs externas) vai para sub-agentes; a sessão principal recebe só a conclusão |
+| **Select** | Comandos de *prime* por subsistema (`/prime-backend`, `/prime-web`, `/prime-desktop`, `/prime-harness`) carregam só o necessário |
+| **Compress** | Sessão longa: compactar com foco ou passar para uma sessão nova com um resumo de handoff |
+
+### Comandos do repositório
+- `/prime-*` (carregar contexto de um subsistema), `/validate` (roda todos os portões, como o "ultimate validate"), e os do Spec Kit.
+- Sub-agentes de projeto: **analista do código** (entende padrões antes de mudar) e **validador** (confere a etapa contra a spec e os portões).
+
+## Parte 2 · Engenharia de contexto nos agentes dos clientes
+
+As mesmas ideias, aplicadas ao WWA+ Harness (doc 10) e ao Context Fabric (doc 17):
+
+| No projeto | Nos agentes do cliente |
+|---|---|
+| Regras globais enxutas | **Constituição base + ROUTER.md** (< 500 tokens), sempre carregados (docs 22 e 25) |
+| Regras por área ativadas pelo caminho | **Regras sob demanda**: quando o agente toca uma entidade ou área (ex.: um título financeiro), as políticas daquela área entram no contexto; se não toca, não entram |
+| Referência pesada lida por sub-agente | O papel **Bibliotecário** consulta manuais, contratos e políticas longas e devolve só o trecho útil |
+| Exemplos | **Exemplos de ouro** (respostas aprovadas sem edição) por tipo de tarefa (doc 10) |
+| Write | `state.md`, ledger e memória com escopo (docs 10 e 25) |
+| Isolate | Workers e especialistas em sessões próprias (docs 09 e 26) |
+| Select | Recuperação por lógica: índice → nó → seção → uma ligação (doc 25) |
+| Compress | Compactação que só corta ou descarta; handoff portátil (docs 09 e 24) |
+| Portões de validação | Contrato de conclusão e verificadores do Laboratório (docs 18 e 22) |
+
+### Brief do agente
+Para criar um agente (por prompt ou no Agent Studio), o WWA+ usa um **brief** no formato do `INITIAL.md`, preenchido em conversa:
+
+| Seção | Pergunta |
+|---|---|
+| **Função** | O que o agente faz, para quem, e o que é sucesso |
+| **Exemplos** | Bons exemplos do trabalho (respostas, documentos, casos reais) |
+| **Documentos** | Onde está o conhecimento (políticas, manuais, sistemas conectados) |
+| **Cuidados** | O que costuma dar errado, o que nunca fazer, quando chamar uma pessoa |
+
+O brief gera a definição do agente, as regras da área, os exemplos de ouro e os primeiros cenários do Laboratório; antes de publicar, o
+WWA+ mostra uma **nota de prontidão** (contexto suficiente? exemplos? cenários passando?).
+
+## Ordem de construção
+
+| Fase | Entrega |
+|---|---|
+| **E1 (agora)** | Contexto do repositório em três camadas, `examples/`, portões de validação e nota de confiança nos planos, `progress.md`, comandos `/prime-*` e `/validate` (incorporados à spec 001) |
+| **MVP** | Brief do agente com nota de prontidão; regras sob demanda por área |
+| **v0.2** | Bibliotecário consultando referências pesadas sob demanda em todas as áreas |

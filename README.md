@@ -47,6 +47,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 24. [Cérebro da Empresa como wiki viva](docs/24-cerebro-wiki-viva.md): conhecimento em markdown mantido por agentes, com recibos, e um segundo cérebro para cada pessoa
 25. [Mapa Vivo](docs/25-grafos-faceis-e-ludicos.md): engenharia de grafos fácil e lúdica (jardim, revisão em cartas, missões, simulação)
 26. [Time base de agentes](docs/26-time-base-de-agentes.md): os agentes que nascem com o WWA+ (18 áreas + Assistente pessoal, Tarefas em massa e Comunicações)
+27. [Engenharia de contexto](docs/27-engenharia-de-contexto.md): como nós dois construímos o WWA+ entre sessões (três camadas, exemplos, portões) e como isso vale para os agentes dos clientes
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 

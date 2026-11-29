@@ -368,6 +368,8 @@ wwa-plus/
 | 073 | **Time base de agentes**: 18 áreas do design system WWA (uma área, um agente, uma forma, uma cor) coordenadas pelo Chefe, cada uma com especialistas, constituição da área, skills, workflows, apps, listeners, conexões sugeridas e métricas; transversais Assistente pessoal, Tarefas em massa e Comunicações (ver [26](26-time-base-de-agentes.md)) | **Aprovada (29/11/2026)** |
 | 074 | **Modelo comercial**: o custo de modelo é do cliente (conta própria: chave de API ou login na assinatura do provedor); o WWA+ cobra a plataforma em **planos em dólar** (Free + pagos); créditos WWA+ ficam para consumo da plataforma (WWA+ Cloud, Tool Gateway) e o gateway de modelos com créditos vira opcional (ver [01](01-visao-produto.md) e [12](12-harness-local-credencial.md)) | **Decidida (29/11/2026)** |
 | 075 | **Processo de construção**: time de duas partes (o dono do produto e o Claude), evolução etapa a etapa, cada etapa termina utilizável, testada e revisada, com padrão de código de empresa de grande porte | **Decidida (29/11/2026)** |
+| 076 | **Engenharia de contexto do repositório** (três camadas: regras globais enxutas, regras por caminho, referência sob demanda; `examples/`; portões de validação e nota de confiança nos planos; `progress.md`; `/prime-*` e `/validate`) para o time de duas partes trabalhar entre sessões (ver [27](27-engenharia-de-contexto.md)) | **Decidida (29/11/2026)** |
+| 077 | **Contexto em três camadas nos agentes dos clientes** (constituição base + router sempre, regras da área sob demanda, referências pelo Bibliotecário) e **brief do agente** com nota de prontidão antes de publicar | **Aprovada (29/11/2026)** |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | **Aprovada (29/11/2026)** |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | **Aprovada (29/11/2026)** |
 | 009 | MCP como padrão de skills e integrações | **Aprovada (29/11/2026)** |
@@ -407,6 +409,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Cérebro da Empresa como wiki viva: [24-cerebro-wiki-viva.md](24-cerebro-wiki-viva.md)
 - Mapa Vivo (engenharia de grafos fácil e lúdica): [25-grafos-faceis-e-ludicos.md](25-grafos-faceis-e-ludicos.md)
 - Time base de agentes: [26-time-base-de-agentes.md](26-time-base-de-agentes.md)
+- Engenharia de contexto (projeto e agentes): [27-engenharia-de-contexto.md](27-engenharia-de-contexto.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
