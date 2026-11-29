@@ -58,6 +58,68 @@ Coerente com a visão da "base do jardim" (doc 01), o mapa pode ser exibido em *
   aprovações no mapa, antes de ligar em produção.
 - **Replay**: assistir a um Run como o replay de uma partida, com cada agente, mensagem e decisão.
 
+## O motor por baixo do mapa (o que realmente deixa rápido)
+
+Referência: post sobre graph engineering em segundos cérebros (Obsidian). Tese: **"o grafo bonito é para você; o índice é para o modelo.
+Só um deles deixa mais rápido."** Sem estrutura, cada pergunta faz o modelo ler o acervo inteiro (milhares de notas, centenas de milhares
+de tokens); com o motor certo, ele lê **2 ou 3 arquivos** e responde em menos de um segundo, mais barato e acertando mais.
+
+### As quatro peças, num único diretório por escopo
+
+```
+cerebro/<organização ou workspace ou agente>/
+├─ ROUTER.md     # lido em toda sessão; mapa curto (< 500 tokens): "cobrança fica aqui, o cliente X ali"
+├─ index.md      # uma linha por nó: nome | link | uma frase do que contém
+├─ nodes/        # uma ideia por arquivo (cliente-acme.md, regras-de-cobranca.md…)
+├─ routines/     # como salvar e como encontrar
+└─ state.md      # o que sobrevive entre sessões: o que foi tentado, o que funcionou, o que não
+```
+
+| Peça | Regra | Como o WWA+ garante |
+|---|---|---|
+| **Router** | Mapa, não manual; **menos de 500 tokens**; só fatos e direções | Gerado e mantido pelos agentes; fica no prefixo estável do prompt (cache, doc 10); o linter avisa quando incha |
+| **Índice** | **Uma linha por nó**, atualizada desde o primeiro dia; é a peça mais importante | Toda criação ou mudança de nó atualiza o índice automaticamente; o `/health` aponta deriva |
+| **Nós** | Uma ideia por arquivo, título que diz o conteúdo; inimiga: a **mega-nota** | O linter propõe dividir mega-notas (vira carta na revisão) |
+| **Ligações** | Link dentro do nó para o que ele **realmente depende**; dez ligações certeiras valem mais que cinquenta | Propostas de ligação com recibo; o linter marca excesso como ruído |
+
+### Recuperação como lógica, não como chamada de modelo
+
+Encontrar é um problema de correspondência, não de inteligência. O pipeline de recuperação do WWA+ roda **sem chamar modelo** até ter a evidência:
+
+1. Reduzir a pergunta a palavras-chave (sem o "enchimento").
+2. Pontuar os nós **só pelo índice**, sem abrir nada (BM25/palavras-chave; vetores como desempate opcional).
+3. Abrir **só o melhor** nó, não três "por garantia".
+4. Ler **só a seção** que responde, não a nota inteira.
+5. Seguir **uma ligação** se a seção apontar para outro nó.
+6. Só então o modelo roda, **uma vez**, com a evidência em mãos.
+
+As etapas 1 a 5 não custam tokens; o modelo fica para pensar.
+
+### Provar, não acreditar
+
+- O Laboratório (doc 18) roda **as mesmas perguntas** contra o acervo cru e contra o grafo e mostra uma tabela: **tokens, tempo e acerto**.
+- No Mapa Vivo, isso aparece como um medidor de economia: "esta pergunta custou 3 arquivos em vez de 2.000" e "o grafo economizou X
+  créditos este mês". A economia é a parte mais lúdica de todas.
+
+### Memória que acumula
+
+- O `state.md` de cada escopo (e o ledger de aprendizado, doc 10) registra o que foi tentado e o resultado: toda execução **começa lendo e
+  termina escrevendo**.
+- O valor fica no **router, no índice, nas ligações e nas regras**, em markdown que a empresa possui: trocar o modelo no ano que vem não
+  perde nada.
+
+### Erros comuns viram checagens automáticas
+
+| Erro | Checagem no `/health` e carta de correção |
+|---|---|
+| Acervo cru, sem router nem índice | Bloqueia o modo "ler tudo" em acervos grandes e propõe gerar router e índice |
+| Router inchado | Avisa acima de 500 tokens e propõe enxugar |
+| Índice ausente ou desatualizado | Aponta nós sem linha e linhas sem nó |
+| Mega-notas | Propõe dividir por ideia |
+| Modelo fazendo a busca | Mostra quanto custou e liga a recuperação por lógica |
+| Sem memória entre sessões | Cria o `state.md` do escopo |
+| Estrutura antes de conteúdo | Missões só aparecem quando há material: **escrever primeiro, depois estruturar** |
+
 ## Cuidado de engenharia por baixo
 
 - Tipos de entidade e relação seguem o **Modelo Canônico** (a ontologia); toda ligação tem **recibo** e versão.

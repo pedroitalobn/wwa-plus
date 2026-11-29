@@ -15,6 +15,10 @@ O conhecimento de uma empresa não deveria ficar só em vetores opacos. O WWA+ m
 | `wiki/` (conhecimento) | **Uma página por entidade** (cliente, produto, fornecedor, processo, política, pessoa-chave), ligadas entre si, com **recibos** (a fonte de cada fato) | Mantida pelos agentes; revisada por pessoas |
 | `projects/` (trabalho) | O que está em andamento: projetos, negociações, campanhas | Ligado aos Runs e sessões (doc 09) |
 
+> **Motor de recuperação** ([25](25-grafos-faceis-e-ludicos.md#o-motor-por-baixo-do-mapa-o-que-realmente-deixa-rápido)): cada escopo tem
+> `ROUTER.md` (< 500 tokens), `index.md` (uma linha por nó), `nodes/` (uma ideia por arquivo), ligações só para dependências reais e
+> `state.md`; a recuperação é lógica (índice → melhor nó → seção → uma ligação) antes de qualquer chamada ao modelo.
+
 ## Por que wiki e não só RAG vetorial
 
 - **Uma página por entidade**, ligada a todos os documentos que a mencionam, dá **mais evidência com menos tokens** (pesquisa "Follow the

@@ -47,6 +47,10 @@
 - Inclui skills da organização, dos Packs e as **aprendidas e aprovadas** pelo Learning Engine (doc 10).
 - Limite de tamanho por sessão e só skills permitidas pela política do agente.
 
+### 2b. Router e índice
+- Cada agente recebe o `ROUTER.md` e o `index.md` do seu escopo (doc 25) junto com as instruções, para encontrar o que precisa **sem ler o acervo
+  inteiro**, seja qual for o harness (Claude Code, Codex, Hermes ou o WWA+ Harness).
+
 ### 3. Servidor MCP de memória
 - Ferramentas `recall`, `remember`, `search_memory`, `forget` com **escopo** (contato, agente, time, organização, Enterprise).
 - **`recall` automático no início da sessão** com orçamento de tokens; o agente chama mais quando precisa.
