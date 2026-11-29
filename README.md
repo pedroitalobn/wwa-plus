@@ -52,6 +52,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 29. [Servidor MCP do WWA+](docs/29-servidor-mcp.md): controlar agentes e a plataforma de qualquer cliente MCP desde o v0, com escrita governada
 30. [Interface e design](docs/30-interface-e-design.md): design system WWA, agentes animados como mascotes, 21st.dev e componentes de IA, e a stack do front
 31. [Artefatos e mini apps](docs/31-artefatos-e-mini-apps.md): **sexto diferencial**, agentes entregam documentos, apresentações, planilhas, painéis e mini apps com dados ao vivo e capacidades aprovadas
+32. [Time ao vivo](docs/32-time-ao-vivo.md): ver os agentes ativos e como se relacionam (Órbita, Escritório isométrico, Lista, modo TV e replay), só com eventos reais
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

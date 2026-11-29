@@ -90,6 +90,7 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **App** | Interface customizável e forkável (telas padrão, revisões, painéis) | artefato (reservado ao que o agente produz) |
 | **Artefato** | Saída produzida por um agente numa sessão (documento, página, imagem) | — |
 | **Artefato de tipo** | Artefato feito a partir de um tipo pronto (documento, apresentação, planilha, painel): o tipo cuida do visual, o agente escreve os dados | template |
+| **Time ao vivo** | Tela que mostra os agentes ativos e como se relacionam, nas visões Órbita, Escritório e Lista, só com eventos reais | grafo de agentes |
 | **Mini app** | Ferramenta interativa escrita por um agente, que roda isolada e só faz o que suas capacidades aprovadas permitem | widget |
 | **Capacidade** | Permissão declarada no manifesto de um mini app (dados, banco, sala, agente, ações, arquivos, agenda) | — |
 | **Entregável** | Artefato que exige revisão/aprovação antes de valer | — |

@@ -12,6 +12,8 @@
 | **Conhecimento** | Entidades da empresa (clientes, produtos, contratos, processos, pessoas-chave) e como se ligam, com o recibo de cada ligação | Wiki viva e Modelo Canônico (docs 07 e 24) |
 | **Trabalho** | Agentes, Runs, tarefas e dependências, listeners, workflows e o fluxo de eventos ao vivo | Orquestração e plataforma 2027 (docs 09 e 20) |
 
+A lente Trabalho também tem uma tela própria, o **Time ao vivo** (Órbita, Escritório isométrico e Lista), descrita no doc [32](32-time-ao-vivo.md).
+
 As duas lentes ficam no mesmo canvas: clicar num cliente mostra o que se sabe dele **e** que agentes estão trabalhando nele agora.
 
 ## Construir sem esforço

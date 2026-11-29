@@ -182,6 +182,12 @@ marco M2 as frentes andam juntas.
 | 123 | **Publicação externa** (links com validade, login por link mágico, domínio white-label, envio pela Uniq, checagem de dados sensíveis, aprovação) | 122, 009, 063 | MVP (E6) |
 | 124 | **Promoção a app da empresa e Galeria de mini apps** (fork, mescla de atualizações, modelos por área) | 122, 094 | v0.2 |
 
+### Time ao vivo · ver [docs/32](../docs/32-time-ao-vivo.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 125 | **Projeção do time ao vivo + Órbita + Lista** (nós, arestas, filas e gargalos, painel lateral compartilhado com a tela de controle, modo TV) | 091, 119 | MVP (E6) |
+| 126 | **Escritório isométrico e replay** (salas por área, deslocamento com sentido, balões, visitas das pessoas, dia e noite, replay do dia e de Runs) | 125 | v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
