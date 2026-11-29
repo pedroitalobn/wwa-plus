@@ -68,6 +68,8 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | Termo | Definição | Evitar |
 |---|---|---|
 | **Pack** | Bundle instalável: agentes, workflows, skills, apps, perguntas de setup | template |
+| **Galeria** | Lugar único de skills, agentes, Packs, workflows, apps, listeners e constituições prontos | marketplace (ok em marketing), loja |
+| **Replicar** | Copiar um item da Galeria para a organização, com setup, conexões, conduta e teste | instalar (ok em UI) |
 | **App** | Interface customizável e forkável (telas padrão, revisões, painéis) | artefato (reservado ao que o agente produz) |
 | **Artefato** | Saída produzida por um agente numa sessão (documento, página, imagem) | — |
 | **Entregável** | Artefato que exige revisão/aprovação antes de valer | — |

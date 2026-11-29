@@ -243,6 +243,14 @@ persistente (tmux ou worker estruturado), com worktree e sandbox opcionais (Dock
 Contrato de drivers e conformidade ([08](08-workspace-desktop.md)), sistema de plugins, Principal tipado e elevação ([09](09-orquestracao-e-controle-remoto.md)),
 organização de sessões ([19](19-multiplayer-e-compartilhamento.md)) e o glossário de domínio ([21](21-glossario.md)).
 
+## MoneyPrinterTurbo ([harry0703/MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)) · MIT
+
+Gerador de vídeos curtos de ponta a ponta (Python): tema → roteiro multilíngue por LLM → palavras-chave → vídeos de banco (Pexels, Pixabay,
+Coverr) ou gerados por IA → narração (Edge TTS e outros) → legendas (timestamps do TTS ou Whisper) → trilha → render 9:16/16:9/1:1 com
+MoviePy → títulos, legendas e hashtags → publicação em TikTok, Instagram e YouTube Shorts; WebUI, API, CLI e lotes. Modelo para o agente
+**Criador de vídeos curtos** da Galeria ([23](23-galeria-skills-e-agentes.md)), integrável como skill em sandbox; atenção aos termos de
+uso de assinaturas que ele aceita (matriz de termos, doc 12) e às licenças de mídia.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

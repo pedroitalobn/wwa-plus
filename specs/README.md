@@ -116,6 +116,13 @@ marco M2 as frentes andam juntas.
 | 091 | **Vocabulário canônico e conformidade dos drivers** (tradutores fora do núcleo, falha fechada, verificador no CI, status em três níveis) | 031 | MVP |
 | 092 | **Esforço e interruptores do provedor** (roteamento por modelo + esforço, catálogo de padrões, modelo que respondeu, política de fallback por papel) ([docs/22](../docs/22-configuracao-dos-modelos.md)) | 006, 072 | MVP |
 | 093 | **Constituição base, contrato de conclusão e linter da constituição** | 073, 074 | MVP (base e contrato) · v0.2 (linter) |
+
+### Galeria · ver [docs/23](../docs/23-galeria-skills-e-agentes.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 094 | **Galeria e replicar** (catálogo, cards, teste no sandbox, fork para a organização, setup, conexões, selos, segurança, mescla de atualizações) | 017, 084, 078 | MVP · v0.2 |
+| 095 | **Agentes de conteúdo e social media** (vídeos curtos no modelo MoneyPrinterTurbo, social media manager, agendador de conteúdo; depois posts, carrosséis, blog e newsletter) | 094, 057 | MVP · v0.2 |
+| 096 | **Agentes de prospecção e vendas** (Prospector, SDR; depois extrator de leads na web, vendedor assistente, higienizador de CRM) com regras de conduta embutidas | 094, 064 | MVP · v0.2 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

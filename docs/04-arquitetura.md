@@ -359,6 +359,8 @@ wwa-plus/
 | 064 | **Esforço e interruptores do provedor como configuração gerenciada**: roteamento por (modelo, esforço); catálogo de padrões por provedor; registro do modelo que respondeu; política de fallback por papel para conteúdo não confiável (ver [22](22-configuracao-dos-modelos.md)) | Proposta |
 | 065 | **Constituição base da plataforma** (diretivas de qualidade: resultado primeiro, intenção legítima explícita, verificar antes de entregar, marcar suposições, voz simples) e **contrato de conclusão** ENTREGUE · PRECISA CONFERIR · BLOQUEADO | Proposta |
 | 066 | **Linter da constituição** no Laboratório de conduta: aponta padrões que pioram o modelo (personas sem regras, mensagens de sistema falsas, texto codificado, pressão, extração de raciocínio, regras antigas) | Proposta |
+| 067 | **Galeria** de skills, agentes, Packs, workflows, apps, listeners, constituições e Context Packs; **replicar** = fork para o filesystem da organização + setup + conexões + constituição + sandbox + canary; selos Oficial/Parceiro/Comunidade/Da sua empresa (ver [23](23-galeria-skills-e-agentes.md)) | Proposta |
+| 068 | **Open source como skill/plugin só com licença compatível** (MIT, Apache-2.0, BSD), em sandbox, com versão fixada e revisão de segurança | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -394,6 +396,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Plataforma de agentes 2027 (atores, filesystem, conversas, listeners, workflows, apps): [20-plataforma-2027.md](20-plataforma-2027.md)
 - Glossário de domínio: [21-glossario.md](21-glossario.md)
 - Configuração dos modelos (esforço, interruptores, constituição base): [22-configuracao-dos-modelos.md](22-configuracao-dos-modelos.md)
+- Galeria de skills e agentes prontos: [23-galeria-skills-e-agentes.md](23-galeria-skills-e-agentes.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

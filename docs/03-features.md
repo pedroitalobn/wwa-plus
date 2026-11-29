@@ -122,6 +122,9 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 
 ## Catálogo inicial de Packs (fluxos prontos)
 
+> Tudo isto fica na **Galeria** ([23](23-galeria-skills-e-agentes.md)), junto com agentes prontos de conteúdo (vídeos curtos, posts,
+> blog), social media, agendamento de conteúdo, prospecção, extração de leads na web, SDR e vendas, para a empresa testar e **replicar**.
+
 | # | Pack | Área | Canais | Integrações-chave | Fase |
 |---|---|---|---|---|---|
 | 1 | **Atendente 24/7** (FAQ + base de conhecimento + handoff) | Atendimento | WhatsApp, webchat, e-mail | Base de conhecimento, inbox | MVP |

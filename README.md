@@ -43,6 +43,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 20. [Plataforma de agentes 2027](docs/20-plataforma-2027.md): agentes como atores, filesystem com RBAC, conversa separada da sessão, listeners, workflows como código e apps forkáveis
 21. [Glossário](docs/21-glossario.md): termos canônicos do WWA+ para pessoas e agentes de código
 22. [Configuração dos modelos](docs/22-configuracao-dos-modelos.md): esforço, interruptores do provedor, constituição base e contrato de conclusão ("modo deus" legítimo)
+23. [Galeria](docs/23-galeria-skills-e-agentes.md): skills e agentes prontos para replicar (conteúdo, vídeos curtos, social media, prospecção, leads, vendas)
 
 **Perguntas pendentes:** [docs/99-perguntas-pendentes.md](docs/99-perguntas-pendentes.md) (todas reunidas para o final)
 
