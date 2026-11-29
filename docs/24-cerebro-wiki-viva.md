@@ -25,6 +25,8 @@ O conhecimento de uma empresa não deveria ficar só em vetores opacos. O WWA+ m
   WWA+ remove o que dependia dela **sem precisar de chamadas a modelos** (pesquisa "Keep Your Receipts").
 - **Markdown sobrevive**: o cliente pode abrir o cérebro da empresa em qualquer editor (inclusive Obsidian) e exportá-lo; não há lock-in.
 
+> O grafo da wiki é visto e editado de forma visual e lúdica no **Mapa Vivo** ([25](25-grafos-faceis-e-ludicos.md)).
+
 ## Ingestão
 
 | Fonte | Como entra |

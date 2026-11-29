@@ -130,6 +130,7 @@ marco M2 as frentes andam juntas.
 | 097 | **Wiki viva da empresa** (raw/wiki/projects, página por entidade, recibos, ingestão, busca texto + links, /health) | 084, 012 | MVP |
 | 098 | **Segundo cérebro pessoal** (privado, promoção para o time, exportação compatível com Obsidian, diagnóstico de memória) | 097 | v0.2 |
 | 099 | **Modelos de decisão** (Jev e similares no gateway; filtros, juiz, roteamento, gates; LLM juiz em amostras) | 006, 092 | MVP |
+| 100 | **Mapa Vivo** (lentes de conhecimento e trabalho, modelos por setor, propostas com recibo, revisão em cartas, pergunte ao mapa, visão em lista; depois jardim, missões, simulação e replay) ([docs/25](../docs/25-grafos-faceis-e-ludicos.md)) | 097, 066 | MVP · v0.2 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

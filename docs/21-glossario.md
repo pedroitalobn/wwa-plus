@@ -62,6 +62,9 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **Wiki viva** | Forma markdown do Cérebro: raw/wiki/projects, uma página por entidade, com recibos | base vetorial |
 | **Recibo** | Fonte que sustenta um fato ou ligação da wiki | citação (ok em UI) |
 | **Modelo de decisão** | Modelo que responde perguntas tipadas com probabilidade (ex.: Jev) | classificador (ambíguo) |
+| **Mapa Vivo** | Canvas com as lentes de conhecimento e de trabalho | grafo (ok em contexto técnico) |
+| **Revisão em cartas** | Propostas de fatos e ligações aceitas, recusadas ou corrigidas com um gesto | — |
+| **Missão** | Meta pequena que completa o contexto da empresa | tarefa (reservado a Runs) |
 | **Modelo Canônico** | Vocabulário de entidades de negócio independente de ERP | — |
 | **Context Pack** | Mapeamento de um sistema (ERP, Uniq) para o Modelo Canônico | conector |
 | **WWA Connector** | Componente on-premise com túnel só de saída | agente local |
