@@ -57,6 +57,29 @@ Regras que adotamos:
   o orquestrador degrada pela capacidade, **nunca pelo nome do provedor**, e nunca finge um modo de permissão respondendo aprovações sozinho.
 - **ACP estrito** para agentes de terceiros: sem exceções por agente no adaptador genérico.
 
+## Modelo multiagente: Run → Task → Dispatch
+
+Para tarefas que envolvem vários agentes, o orquestrador adota o **modelo do Orca** (MIT), sobre a base de event sourcing do t3code:
+
+| Conceito | No WWA+ |
+|---|---|
+| **Run** | Objetivo com caixa de entrada do coordenador (ex.: "Fechar o mês de novembro") |
+| **Task** | Item com especificação, **dependências (DAG)**, escopo de permissões e orçamento de créditos; estados pendente → pronta → despachada → concluída / falhou / bloqueada |
+| **Dispatch** | Uma tentativa da Task num agente específico (WWA+ Harness, Claude Code, Codex, ACP), num local (desktop, servidor, WWA+ Cloud) e com modelo/esforço próprios; é a autoridade sobre a conclusão |
+| **Mailbox** | Mensagens tipadas entre coordenador e trabalhadores (status, pergunta, escalonamento, conclusão, heartbeat), FIFO com confirmação, persistidas como eventos |
+| **Decision gate** | Pergunta que bloqueia uma Task até alguém decidir; pode ser respondida por um **humano no celular** |
+| **Crew** | Painel ao vivo da equipe de agentes: quem faz o quê, progresso, última mensagem, aprovações pendentes (web, desktop e celular) |
+
+Regras adotadas:
+- **Coordenador não fica bloqueado esperando**: despacha, encerra o turno e é acordado por eventos (consumo de créditos só quando há algo a fazer).
+- **Conclusão honesta**: "concluída" significa que o trabalho foi feito mesmo com achados ruins (listados); "falhou" é só quando não conseguiu executar.
+- **Aprovações não sobem de autoridade**: pedido de permissão de um trabalhador vai para um humano; o coordenador pode negar com motivo,
+  e só aprova se a política da organização permitir (e dentro da autonomia conquistada, doc 10).
+- **Retentativas explícitas e idempotentes**, com ID de requisição reaproveitado.
+- **Paralelismo isolado**: cada trabalhador no seu workspace; a mesma Task pode rodar em dois agentes para comparar e escolher.
+- Exemplos de negócio: "fechar o mês" (cobrança, conciliação, relatório), "lançar campanha" (segmentação, criativos, revisão jurídica,
+  agendamento), "onboarding de cliente" (cadastro, contrato, kickoff).
+
 ## Decisão 2 · Qual harness
 
 Não vamos escrever um harness novo para o desktop: **orquestramos harnesses existentes** e mantemos um harness próprio enxuto só onde nenhum serve.

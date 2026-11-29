@@ -1,6 +1,7 @@
 # 05 · Referências open source
 
-Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal de produto** e o **t3code é a base técnica de orquestração**; Hermes Agent, Rakazo, Open Dot,
+Repositórios estudados para não reinventar o que já foi resolvido. **O OpenBot é a referência principal de produto**, o **t3code é a base técnica de orquestração** e o **Orca é o modelo de orquestração
+multiagente**; Hermes Agent, Rakazo, Open Dot,
 OpenMausBot, Codync, OpenClaw e OpenManus são referências complementares. Análise feita em nov/2026 sobre o branch principal de cada um.
 
 ## ⭐ OpenBot ([nightly-labs/openbot](https://github.com/nightly-labs/openbot)) · REFERÊNCIA PRINCIPAL
@@ -104,6 +105,63 @@ Codex, Cursor, OpenCode, Grok, Antigravity, Kiro, Pi, Muse e qualquer agente **A
 ### O que não serve diretamente
 - O produto é centrado em **código** (threads, git, PRs); o WWA+ é centrado em **colegas de trabalho e agentes de negócio**.
 - Identidade via Clerk (o WWA+ terá auth próprio, ADR 023); não é multi-tenant B2B, não tem billing, créditos nem backoffice.
+
+## Orca ([stablyai/orca](https://github.com/stablyai/orca)) · MIT · MODELO DE ORQUESTRAÇÃO MULTIAGENTE
+
+**O que é:** IDE desktop open source para rodar vários agentes em paralelo ("bots dentro do seu IDE de agentes"), com Claude Code,
+Codex, Cursor, OpenCode, Pi, Hermes e qualquer agente de terminal. Tem **orquestração estruturada** (um agente coordenador divide a
+tarefa e supervisiona trabalhadores), **Bots** acionados pelo Slack, Linear e GitHub, app mobile, relay e execução local, SSH, servidor
+remoto ou VM por workspace. Análise de 29/11/2026 (~37.000 arquivos, release diária).
+
+> **Licença MIT**: código reaproveitável com atribuição (copyright Lovecast Inc.).
+
+### Stack
+| Camada | Stack |
+|---|---|
+| App | **TypeScript**, **Electron** (electron-vite), React, pnpm, oxlint/oxfmt, i18next |
+| Agentes | Claude Agent SDK, `node-pty` (agentes de terminal), chat nativo ou CLI cru com troca sem perder contexto |
+| Orquestração | Módulo `orchestration` com contratos RPC tipados (zod): Run, Task, Dispatch, Mailbox, aprovações, crew, fleet, federação entre máquinas |
+| Remoto | `ssh2`, servidor Orca (`orca serve`), VM por workspace (provedor do cliente) |
+| Cloud (MIT) | **Relay** com diretor e células (celular e desktop abrem WebSocket de saída e o relay emenda as sessões), **gateway de push** (APNs/FCM) com sessão por chave X25519, contrato do **conector** de eventos (Slack, Linear, GitHub) |
+| Integrações | Linear SDK, GitHub (`gh`), Slack |
+
+### O modelo de orquestração do Orca
+
+| Conceito | O que é |
+|---|---|
+| **Run** | Namespace durável com a caixa de entrada do coordenador; não agenda nem posiciona trabalhadores |
+| **Task** | Item de trabalho com especificação, dependências (DAG) e estado: pendente, pronta, despachada, concluída, falhou, bloqueada |
+| **Dispatch** | Uma tentativa de executar a Task num terminal/agente; é a autoridade sobre a conclusão (`worker_done` exige `taskId` + `dispatchId`) |
+| **Message (mailbox)** | Correio entre partes: status, despacho, conclusão, escalonamento, pergunta, heartbeat; leitura FIFO com confirmação |
+| **Decision gate** | Pergunta do coordenador que **bloqueia** uma Task até ser resolvida |
+| **Crew** | Visão ao vivo de quem participa (gestor, trabalhadores, pares), estado, progresso, última mensagem e aprovações pendentes |
+| **Fleet / federação** | Trabalhadores em outras máquinas (servidores pareados, SSH), com escolha explícita de onde rodar |
+
+Ciclo supervisionado: criar Run → criar Tasks → iniciar trabalhadores (agente, modelo e esforço por trabalhador; workspace atual ou
+novo) → **o coordenador encerra o turno e é acordado** quando um trabalhador reporta, pergunta ou para → lê a caixa de entrada → resolve
+gates, aprova ou nega permissões, reaproveita ou libera o trabalhador. Regras notáveis:
+- `worker_done` com resultado `succeeded` mesmo quando o trabalho encontrou problemas (eles vão no corpo); `failed` só quando não conseguiu executar.
+- Permissões pedidas pelo trabalhador sobem como escalonamento; por padrão **só uma pessoa aprova**; o coordenador pode negar com motivo
+  (o trabalhador segue por outro caminho) e só aprova se o usuário ligar essa opção. A primeira resposta vale.
+- Retentativa explícita (`--retry-of`), sem herdar posição implicitamente; IDs de requisição reutilizados para não duplicar efeitos.
+- Liberar o trabalhador arquiva a saída para inspeção e fecha só o terminal do coordenador.
+
+### Outras ideias para adotar
+1. **Bots acionados por onde o trabalho já acontece** (Slack, Linear, GitHub): o bot trabalha com a identidade do dono para executar
+   e responde como bot no fio onde foi chamado; conteúdo lido de e-mails, eventos e arquivos é **dado, nunca instrução**.
+2. **Paralelismo isolado**: cada trabalhador em seu workspace (worktree), sem interferência; a mesma tarefa pode rodar em vários agentes para comparar.
+3. **Hibernação de agentes ociosos** com retomada da mesma sessão (só quando o agente terminou, não está visível e é retomável).
+4. **Hooks de status** dos agentes (trabalhando, esperando, pronto) reportados para a UI e o celular.
+5. **Chat ou terminal** para o mesmo agente, trocando sem perder contexto.
+6. **Relay com diretor e células** e **gateway de push** separado, ambos MIT, com contratos versionados.
+7. **Modos de execução**: local, SSH, servidor remoto e VM por workspace (traga seu provedor de nuvem).
+
+### Papel no WWA+
+- **Modelo de orquestração multiagente** do WWA+ (ver [09](09-orquestracao-e-controle-remoto.md#modelo-multiagente-run--task--dispatch)):
+  Run/Task/Dispatch/Mailbox/Gate/Crew, adaptado de "worktrees de código" para **tarefas de negócio** (ex.: "fechar o mês" dividido entre
+  agentes de cobrança, conciliação e relatório).
+- **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) como canais internos dos colegas de IA.
+- Relay e push como referência adicional ao t3code para o controle remoto.
 
 ## Hermes × OpenBot × t3code
 

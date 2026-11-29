@@ -81,6 +81,8 @@ marco M2 as frentes andam juntas.
 | 038 | **Relay WWA e auth de ambiente** (túnel de saída, sessões com escopo, DPoP, pareamento QR/LAN, aprovação de dispositivo) | 003, 036 |
 | 039 | **App mobile MVP** (ambientes, roster, conversa, caixa de aprovações, parar agente) | 037, 038 |
 | 040 | **Push e notificações** (selado por dispositivo, termina/falha/pede aprovação) | 039 |
+| 066 | **Orquestração multiagente** (Run, Task com DAG, Dispatch, mailbox, decision gates, crew ao vivo em web/desktop/celular) | 036 | v0.2 (núcleo no MVP) |
+| 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
