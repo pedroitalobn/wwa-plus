@@ -339,6 +339,8 @@ wwa-plus/
 | 044 | **Context Fabric**: fonte única de contexto entregue a qualquer provedor (ponte de instruções AGENTS.md/CLAUDE.md/GEMINI.md, ponte de skills SKILL.md, servidor MCP de memória com escopos, MCP de contexto da empresa) (ver [17](17-contexto-compartilhado-entre-provedores.md)) | Proposta |
 | 045 | **Roteamento por papel** (Explorador, Bibliotecário, Oráculo, Planejador, Executor, Revisor) com modelo, ferramentas e orçamento por papel, em paralelo, aprendido pelo Learning Engine | Proposta |
 | 046 | **Robustez do host**: observar → atualizar fatos → derivar status; host destacado por sessão; ciclo de feedback para o agente dono; revisor antes da pessoa | Proposta |
+| 047 | **Harness personalizável pela empresa**: constituição em camadas (plataforma → Enterprise → organização → time → agente → usuário, só aperta), compilada em instruções, regras determinísticas do Governor, juiz de política e suíte de testes; vale também para agentes de terceiros (ver [18](18-harness-personalizavel.md)) | Proposta |
+| 048 | **Laboratório de conduta**: cenários gerados da constituição (inclusive adversariais), comparação de versões, bloqueio de regressão, canary e monitoramento de adesão; piloto com 3–5 clientes para validar a hipótese | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -369,6 +371,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Global: idiomas, países e moedas: [14-global-idiomas-paises-moedas.md](14-global-idiomas-paises-moedas.md)
 - Uniq.chat no fluxo (o que já existe e o que falta): [15-uniq-no-fluxo.md](15-uniq-no-fluxo.md)
 - Contexto compartilhado entre provedores (Context Fabric e papéis): [17-contexto-compartilhado-entre-provedores.md](17-contexto-compartilhado-entre-provedores.md)
+- Harness personalizável com a conduta da empresa: [18-harness-personalizavel.md](18-harness-personalizavel.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

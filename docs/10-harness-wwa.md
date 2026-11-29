@@ -55,6 +55,8 @@
         ▲ fala ACP (pode ser acionado pelo orquestrador como qualquer outro agente, e por editores/clientes ACP)
 ```
 
+- **Constituição da empresa** ([18](18-harness-personalizavel.md)): valores, políticas, alçadas e tom da empresa compilados em instruções,
+  regras do Governor e juiz de política; testados no Laboratório de conduta antes de publicar.
 - **Context Fabric** ([17](17-contexto-compartilhado-entre-provedores.md)): instruções, skills e memória do harness também chegam aos outros
   provedores (AGENTS.md/CLAUDE.md, SKILL.md, MCP de memória), e o **roteamento por papel** escolhe o modelo por tipo de subtarefa.
 - **Um pacote, dois mundos**: o mesmo harness roda na cloud multi-tenant (agentes de negócio) e no host desktop (colegas de IA).
