@@ -54,6 +54,7 @@ operar, administrar) e os **conjuntos de tools**. Toda conexão aparece no app c
 | **Conexões** | status e saúde; iniciar uma conexão devolve o link para a pessoa concluir | Opcional |
 | **Consumo** | créditos, custo por agente e por tarefa, uso do plano | Opcional |
 | **Time e workspace** | membros, times e constituição (leitura); propor mudança de constituição | Opcional |
+| **Artefatos** | listar, criar, atualizar, versionar, exportar e pedir publicação de artefatos e mini apps (doc [31](31-artefatos-e-mini-apps.md)); publicar fora da empresa sempre vira pedido de aprovação | Opcional |
 
 **Resources** (`wwa://guia/visao-geral`, `wwa://guia/modulos/<chave>`, `wwa://dev/<seção>`) entregam o mesmo manual como documento, e
 **prompts** viram atalhos no cliente (`tour`, `montar_time`, `resolver_demanda`, `criar_agente`), no idioma da conta. O `initialize` manda

@@ -47,7 +47,7 @@ O WWA+ é desenhado para ser essa base:
 - pessoas e agentes trabalham juntos, no mesmo lugar, como um time (doc 19);
 - todas as telas são apps que cada empresa adapta com agentes, sobre um filesystem com permissões (doc 20).
 
-## Os quatro diferenciais centrais
+## Os diferenciais centrais
 
 1. **Contexto da empresa sem fricção** ([07](07-contexto-empresarial.md)): os agentes operam com os dados reais (ERPs, bancos, documentos),
    sem abrir firewall e sem os dados saírem da empresa.
@@ -57,6 +57,8 @@ O WWA+ é desenhado para ser essa base:
    alçadas, tom, risco) e todos os agentes, inclusive os de terceiros, passam a se comportar como ela, com testes antes de publicar.
 4. **O time trabalha junto com os agentes** ([19](19-multiplayer-e-compartilhamento.md)): sessões, agentes, skills, Runs e entregáveis
    compartilhados por time e departamento; assistir, dirigir, passar a posse, bifurcar e ver o consumo por pessoa.
+5. **Fábrica de conhecimento** ([24](24-cerebro-wiki-viva.md)): os agentes sinalizam o que falta e um Curador mantém skills, wiki e guias de acesso a dados.
+6. **Artefatos e mini apps** ([31](31-artefatos-e-mini-apps.md)): os agentes entregam documentos, apresentações, planilhas, painéis e mini apps prontos para usar, compartilhar e enviar ao cliente, com dados ao vivo e capacidades aprovadas.
 
 ## Para quem
 

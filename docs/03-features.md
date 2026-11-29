@@ -163,8 +163,8 @@ Finanças, Administrativo, RH e os transversais. Ver [26](26-time-base-de-agente
 | **E2 · Plataforma** | Planos Free + USD, conexão da conta de modelo do cliente, model gateway, API + sandbox, **servidor MCP do WWA+** (controlar agentes e a plataforma, doc [29](29-servidor-mcp.md)), backoffice básico | 005–008, 054, 092, 107, 116 |
 | **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro (wiki viva + motor de recuperação), contrato de conclusão e de tarefa, portões pelo preço de desfazer, fábrica de conhecimento (sinalizar + Curador) | 010, 041–045, 097, 101, 110, 111, 117 |
 | **E4 · Agentes de negócio** | Integração Uniq (WhatsApp e canais), inbox e aprovações, conexões e sites | 014, 015, 057, 059, 063 |
-| **E5 · Time base e Galeria** | Chefe + 7 áreas do MVP + transversais, Galeria com replicar, onboarding que sugere o time | 094, 102, 103, 105 |
-| **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa | 073, 100 |
+| **E5 · Time base e Galeria** | Chefe + 7 áreas do MVP + transversais, Galeria com replicar, onboarding que sugere o time, **artefatos de tipo** (documento, apresentação, planilha, painel) | 094, 102, 103, 105, 121 |
+| **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa, **mini apps** com capacidades e publicação externa com aprovação | 073, 100, 122, 123 |
 | *Depois do núcleo* | Desktop (frente A), celular e controle remoto (frente D), multiplayer, adaptadores | 030–040, 077–082 |
 
 ### MVP completo (referência): três frentes em paralelo sobre a mesma fundação

@@ -92,8 +92,9 @@ harness, local e credencial.
 
 ### UI gerada pelos agentes
 
-Quando um agente mostra algo além de texto (tabela, formulário, gráfico, aprovação, app), ele escolhe de um **catálogo tipado** desses
-componentes, validado por Zod; nunca HTML livre. Os apps forkáveis (doc 20) usam o mesmo catálogo.
+Quando um agente mostra algo além de texto **dentro da conversa** (tabela, formulário, gráfico, aprovação), ele escolhe de um **catálogo
+tipado** desses componentes, validado por Zod; nunca HTML livre. Artefatos de tipo e mini apps escritos pelo agente são os níveis 2 e 3 do
+doc [31](31-artefatos-e-mini-apps.md): o código do agente só roda no runtime isolado, com capacidades declaradas.
 
 ## 4. Stack do front
 

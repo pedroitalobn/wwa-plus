@@ -20,6 +20,7 @@ código (SDK e agents as code), por API e por **MCP** ([01](01-visao-produto.md)
 | 3 | **A conduta da empresa dentro dos agentes** | Constituição em camadas, compilador de política, Laboratório de conduta e, depois, adaptadores treinados com tarefas de negócio | [18](18-harness-personalizavel.md), [22](22-configuracao-dos-modelos.md) |
 | 4 | **O time trabalha junto com os agentes** | Sessões, agentes, skills e entregáveis compartilhados por time e departamento | [19](19-multiplayer-e-compartilhamento.md) |
 | 5 | **Fábrica de conhecimento** | Os agentes sinalizam o que falta; um Curador mantém skills, wiki e guias de acesso a dados | [24](24-cerebro-wiki-viva.md) |
+| 6 | **Artefatos e mini apps** | Os agentes entregam documentos, apresentações, planilhas, painéis e mini apps prontos para usar e enviar ao cliente, com dados ao vivo e capacidades aprovadas | [31](31-artefatos-e-mini-apps.md) |
 
 Por baixo de todos, a doutrina **harness, loop e grafo** ([28](28-harness-loop-grafo.md)): toda tarefa tem "concluído quando", ENTREGUE
 exige evidência, o mesmo resultado duas vezes escala para uma pessoa, e as ações são liberadas pelo **preço de desfazer**, nunca pela
@@ -83,13 +84,13 @@ Spec-Driven Development com o Spec Kit (constituição v0.8.0, 14 artigos) e eng
 | **E2 · Plataforma** | Planos Free + USD, conta de modelo do cliente, model gateway, API + sandbox, API de tarefas UHP, **servidor MCP**, backoffice básico |
 | **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro, contratos de tarefa e de conclusão, portões pelo preço de desfazer, fábrica de conhecimento |
 | **E4 · Agentes de negócio** | Uniq (WhatsApp e canais), inbox e aprovações, conexões e sites |
-| **E5 · Time base e Galeria** | Chefe + 7 áreas + transversais, Galeria com replicar, onboarding que sugere o time |
-| **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa |
+| **E5 · Time base e Galeria** | Chefe + 7 áreas + transversais, Galeria com replicar, onboarding que sugere o time, artefatos de tipo |
+| **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa, mini apps e publicação externa |
 | *Depois do núcleo* | Desktop, celular e controle remoto, multiplayer, adaptadores de harness, exportação para outros harnesses |
 
 ## O que falta para começar
 
-- Aprovar as **ADRs 078 a 084** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
+- Aprovar as **ADRs 078 a 085** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
 - Três referências que não consegui ler (post do ethanlinai, memcontext.in, Inspector do Zenox): opcionais.
 - Revisão jurídica do rascunho de termos dos provedores ([juridico/01](juridico/01-termos-dos-provedores.md)).
 - **O comando para construir**: começa na E1 (spec 001 → plano → tarefas → código).

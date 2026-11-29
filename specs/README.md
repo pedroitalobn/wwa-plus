@@ -174,6 +174,14 @@ marco M2 as frentes andam juntas.
 | 119 | **Agentes animados** (`@wwa/agents-render` web e mobile, 18 formas, 12 expressões ligadas aos estados reais, versão estática e de movimento reduzido) | 118, 091 | MVP (E5) |
 | 120 | **Componentes próprios e UI gerada** (aprovação, contrato de conclusão, presença, roster, mapa do Run, ledger, consumo; catálogo tipado para UI gerada pelos agentes) | 118 | MVP (E4–E6) |
 
+### Artefatos e mini apps · ver [docs/31](../docs/31-artefatos-e-mini-apps.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 121 | **Artefatos de tipo** (documento, apresentação, planilha, relatório, painel, página), aba de artefatos, versões, comentários por trecho, exportação para formatos de escritório | 118, 097 | MVP (E5) |
+| 122 | **Runtime de mini apps** (origem própria, sandbox, ponte, capacidades declaradas e aprovadas, verificações antes de entregar) | 121, 111 | MVP (E6) |
+| 123 | **Publicação externa** (links com validade, login por link mágico, domínio white-label, envio pela Uniq, checagem de dados sensíveis, aprovação) | 122, 009, 063 | MVP (E6) |
+| 124 | **Promoção a app da empresa e Galeria de mini apps** (fork, mescla de atualizações, modelos por área) | 122, 094 | v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
