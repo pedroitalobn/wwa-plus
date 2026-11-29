@@ -45,7 +45,7 @@ marco M2 as frentes andam juntas.
 ### Frente C · Agentes de negócio na nuvem (MVP) · e telas correspondentes da Frente B · Web
 | # | Spec | Depende de |
 |---|---|---|
-| 010 | **Agent runtime e execuções duráveis**: loop, skills, lease/fencing, traces, drivers de agente | 006 |
+| 010 | **Execuções duráveis na cloud**: lease/fencing, filas, traces, integração com o WWA+ Harness (041+) | 006 |
 | 011 | **Personalização de agentes**: identidade, avatar, estilo, comportamento | 010 |
 | 012 | **Contexto da empresa v1**: perfil (site + CNPJ), Modelo Canônico v1, planilhas, conectores nuvem, skills geradas de leitura | 010 |
 | 013 | **Conhecimento (RAG)**: upload, URL/sitemap, Drive, busca híbrida, citações | 010 |
@@ -75,6 +75,18 @@ marco M2 as frentes andam juntas.
 | 038 | **Relay WWA e auth de ambiente** (túnel de saída, sessões com escopo, DPoP, pareamento QR/LAN, aprovação de dispositivo) | 003, 036 |
 | 039 | **App mobile MVP** (ambientes, roster, conversa, caixa de aprovações, parar agente) | 037, 038 |
 | 040 | **Push e notificações** (selado por dispositivo, termina/falha/pede aprovação) | 039 |
+
+### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 041 | **Kernel do harness** (loop portado do desenho do Hermes, ferramentas, MCP, sub-agentes, servidor ACP) | 006 | MVP |
+| 042 | **Context Manager** (orçamento, compactação, cache preservado, recuperação de memórias/skills/contexto) | 041 | MVP |
+| 043 | **Governor e Supervisor** (créditos, políticas, aprovações, detecção de loop, fallback, escalonamento) | 041, 005 | MVP |
+| 044 | **Memória com escopo e ledger de aprendizado** | 041 | MVP |
+| 045 | **Registro de skills** (SKILL.md versionado, agentskills.io) e candidatos com revisão humana | 044 | MVP |
+| 046 | **Verificação do aprendizado** (replay, evals, modo sombra, canary, rollback automático) | 045 | v0.2 |
+| 047 | **Autonomia conquistada** (N0–N3 por tipo de tarefa) | 043, 046 | v0.2 |
+| 048 | **Aprendizado organizacional** (subir de escopo, servidor MCP de memória para agentes externos) | 046 | v0.2 |
 
 ### Depois do MVP
 | # | Spec | Fase |

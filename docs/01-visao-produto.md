@@ -29,6 +29,13 @@ Três promessas:
 3. **Roda onde a empresa precisa**: nuvem WWA, nuvem dedicada, servidor do cliente ou desktop, com a
    mesma definição de agente (agents as code).
 
+## Os dois diferenciais centrais
+
+1. **Contexto da empresa sem fricção** ([07](07-contexto-empresarial.md)): os agentes operam com os dados reais (ERPs, bancos, documentos),
+   sem abrir firewall e sem os dados saírem da empresa.
+2. **WWA+ Harness que aprende de verdade** ([10](10-harness-wwa.md)): se administra sozinho (custo, contexto, falhas, autonomia) e só mantém
+   o que aprendeu quando isso melhora resultados medidos; a **empresa** aprende, não só o agente.
+
 ## Para quem
 
 | Persona | O que quer | Superfície principal |

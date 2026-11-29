@@ -67,7 +67,7 @@ Não vamos escrever um harness novo para o desktop: **orquestramos harnesses exi
 | Desktop / host | **Codex** (Codex App Server) | |
 | Desktop / host | **Agentes ACP** (Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, Copilot, Mistral Vibe, Hermes…) | Adaptador ACP genérico e estrito |
 | Desktop / host (padrão) | **Hermes Agent** empacotado (MIT), via ACP, apontado para o model gateway do WWA+ | Agente pronto para quem não tem assinatura; cobrado em créditos (ADR 021) |
-| Cloud (agentes de negócio) | **Harness próprio em TypeScript + Effect**, enxuto, sobre o model gateway agnóstico | Precisa ser multi-tenant, agnóstico de LLM, governado (créditos, políticas, contexto da empresa). Base do loop: spike entre `pi-agent-core` e Vercel AI SDK (checar licenças) |
+| Cloud e host | **WWA+ Harness** (TS + Effect, portado do desenho do Hermes), autogerenciável e com aprendizado efetivo | Multi-tenant, agnóstico de LLM, governado; fala ACP; ver [10](10-harness-wwa.md) (ADR 029 decidida) |
 | Cloud (agentes autônomos longos) | Hermes ou Claude Code em **sandbox** por tarefa | Opcional, v0.2+ |
 
 O contrato de **driver** (detect, install, auth, session, turn, events, permissions, compact, models, usage) é o mesmo nos dois mundos,

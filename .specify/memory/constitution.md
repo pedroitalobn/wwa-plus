@@ -3,7 +3,7 @@
 Princípios que toda spec, plano, tarefa e linha de código do WWA+ devem respeitar.
 Uma spec ou PR que viole um artigo precisa justificar a exceção explicitamente no `plan.md`.
 
-**Versão:** 0.2.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
+**Versão:** 0.3.0 · **Ratificada em:** 2026-11-28 · **Última alteração:** 2026-11-28
 
 ---
 
@@ -70,7 +70,13 @@ semântico, com mascaramento e filtro por linha; **escrita nunca é feita direto
 Nenhuma feature depende de um modelo, provedor, gateway ou runtime de agente específico. O runtime escolhe por capacidade declarada
 no catálogo; qualquer endpoint compatível com OpenAI/Anthropic, gateways, modelos self-hosted e agentes via ACP são suportados por adaptadores.
 
-## XIII. Simplicidade com motivo
+## XIII. Aprendizado verificado, com escopo e reversível
+Todo aprendizado do harness (memória, skill, regra, exemplo, roteamento) tem origem rastreável, escopo explícito (contato, agente, time,
+organização, Enterprise) e passa pelo ciclo propor → verificar → aprovar → medir. Só permanece o que melhora uma métrica definida; o resto é
+revertido automaticamente. Aprendizado **nunca amplia permissões, orçamento ou autonomia** além da política, fontes não confiáveis só geram
+candidatos para revisão humana, e todo item aprendido pode ser inspecionado, editado e revertido no ledger.
+
+## XIV. Simplicidade com motivo
 Complexidade só é aceitável quando protege uma fronteira real (segurança, tenant, durabilidade) ou
 torna a experiência do usuário mais simples e confiável. Cada texto na tela é UI: comece removendo.
 

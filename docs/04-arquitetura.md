@@ -314,12 +314,14 @@ wwa-plus/
 | 025 | **MVP em três frentes paralelas** sobre a mesma fundação: Desktop, Web e agentes de negócio na nuvem (ver [03](03-features.md#roadmap)) | **Decidida (29/11/2026)** |
 | 019 | WWA+ Desktop local-first com paridade funcional com o OpenBot (workspace e conversa por agente, filas locais, arquivos, navegador embutido, mensagens entre agentes) + camada empresarial | Proposta |
 | 020 | Termos de provedores: Claude em organizações via chave de API/Bedrock/Vertex/Foundry; login por assinatura só individual, pelo fluxo oficial, nunca compartilhado; WWA+ nunca guarda credenciais de provedor | Proposta, validar com jurídico |
-| 021 | **Hermes Agent (MIT) como agente padrão do WWA+ Desktop**, empacotado e acionado via ACP, usando o model gateway do WWA+ (créditos); runtime próprio em TS segue para os agentes de negócio na cloud | Proposta |
+| 021 | **Hermes Agent (MIT)**: base do desenho do WWA+ Harness; empacotado como agente padrão do Desktop **só no MVP**, até o WWA+ Harness assumir na v0.2 | **Decidida (29/11/2026)** |
 | 022 | **Tool Gateway** cobrado em créditos (busca web, imagem, TTS, navegador na nuvem) e regra de **cache de prompt intocável** no meio da conversa | Proposta |
-| 026 | **t3code (MIT) como base técnica** de orquestração, harness e controle remoto: reaproveitar pacotes de protocolo/provedor e `client-runtime` com atribuição e marca própria; seguir sua arquitetura (ver [09](09-orquestracao-e-controle-remoto.md)) | Proposta |
+| 026 | **t3code (MIT) como base técnica** de orquestração e controle remoto: reaproveitar pacotes de protocolo/provedor e `client-runtime` com atribuição e marca própria; seguir sua arquitetura (ver [09](09-orquestracao-e-controle-remoto.md)) | **Decidida (29/11/2026)** · forma (pacotes × fork) a fechar na spec |
 | 027 | **Effect** como espinha dorsal dos serviços TypeScript (host e cloud), como no t3code e no OpenBot | Proposta |
 | 028 | **Orquestrador com event sourcing**: decisão pura, eventos + projeções + recibos + outbox numa transação, efeitos após o commit | Proposta |
-| 029 | **Harness**: orquestrar harnesses existentes (Claude Code, Codex, ACP, Hermes) no host; harness próprio enxuto em TS + Effect só na cloud multi-tenant | Proposta |
+| 029 | **WWA+ Harness próprio**, autogerenciável e com aprendizado efetivo, em TS + Effect, **portado do desenho do Hermes** (MIT, com atribuição), rodando na cloud e no host e falando ACP; Claude Code, Codex e agentes ACP seguem como harnesses orquestrados (ver [10](10-harness-wwa.md)) | **Decidida (29/11/2026)** |
+| 031 | **Learning Engine**: ciclo observar → refletir → propor → verificar → aprovar → canary → medir → manter/reverter; ledger de aprendizado; aprendizado agnóstico de harness (SKILL.md + servidor MCP de memória) | Proposta |
+| 032 | **Autonomia conquistada** por tipo de tarefa (N0–N3), limitada pela política da organização | Proposta |
 | 030 | **Controle remoto**: ambiente executa e emite sessões com escopo; relay WWA como broker fora do caminho dos dados; DPoP, aprovação de dispositivo, push selado; `client-runtime` compartilhado; mobile no MVP | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
@@ -345,6 +347,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 
 - WWA+ Desktop (workspace local-first de colegas de IA): [08-workspace-desktop.md](08-workspace-desktop.md)
 - Orquestração, harness e controle remoto (mobile): [09-orquestracao-e-controle-remoto.md](09-orquestracao-e-controle-remoto.md)
+- WWA+ Harness autogerenciável com aprendizado efetivo: [10-harness-wwa.md](10-harness-wwa.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 
 - Multi-tenancy em Postgres: [ClickHouse: multi-tenant SaaS on Postgres](https://clickhouse.com/resources/engineering/multi-tenant-saas-postgres-architecture), [RLS camada a camada](https://dev.to/bilelsalemdev/multi-tenancy-layer-by-layer-from-row-level-security-to-whole-cluster-isolation-4650), [API multi-tenant em Node com RLS](https://dev.to/1xapi/how-to-build-a-multi-tenant-api-in-nodejs-with-postgresql-rls-2026-guide-3253), [Multi-tenant SaaS 2026: isolamento e billing](https://dev.to/buildbyravirai/multi-tenant-saas-architecture-in-2026-data-isolation-per-tenant-billing-and-scaling-a-2ak9)

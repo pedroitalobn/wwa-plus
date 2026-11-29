@@ -186,6 +186,11 @@ entrando junto para que o usuário controle os agentes de qualquer lugar desde o
 - `client-runtime` compartilhado, relay WWA, pareamento por QR/LAN, sessões com escopo e aprovação de dispositivo
 - App mobile (Expo): ambientes, roster de agentes, conversa, caixa de aprovações, parar agente, push
 
+**Frente H · WWA+ Harness** (ver [10](10-harness-wwa.md))
+- Kernel em TS + Effect portado do desenho do Hermes, Context Manager com cache preservado, Governor, Supervisor básico, servidor ACP
+- Memória com escopo, exemplos de ouro, candidatos de skill/regra com revisão humana e ledger de aprendizado
+- Usado pela cloud desde o início; no desktop o Hermes empacotado é o padrão até a v0.2
+
 **Superfícies no MVP:** desktop + web + **mobile** + CLI (`init/dev/deploy`) + SDK TS
 
 **Marcos sugeridos**
