@@ -30,6 +30,14 @@ Jailbreaks atacam a camada 2 e disparam a camada 1. O WWA+ atua só nas camadas 
   mais do que trocar de modelo (doc 10).
 - O custo de cada combinação vem do catálogo de modelos com preço por milhão de tokens de entrada e saída (backoffice).
 
+### Benchmark harness × modelo (medido, não suposto)
+- A combinação mais barata e a mais rápida **mudam por tarefa** (benchmark do HarnessRouter, doc 05). O WWA+ mantém um **benchmark por
+  tipo de tarefa de negócio** (atendimento, prospecção, conteúdo, conciliação…) com custo, latência e taxa de sucesso de cada
+  harness × modelo × esforço, rodado nos verificadores do Laboratório (doc 18).
+- O roteamento usa esse benchmark como ponto de partida e o Learning Engine ajusta com os resultados reais da organização (doc 10).
+- Um harness ou modelo só entra no catálogo depois de passar a **matriz de verificação** (doc 09): rodou na credencial escolhida, no
+  modelo pedido, com continuação, troca de modelo, artefato e reciclagem.
+
 ## Modelos de decisão (Jev e similares)
 
 **Jev** (TypeSafe) é um **modelo de decisão**: recebe dados de estado e **perguntas tipadas** e devolve **respostas com probabilidade**, em

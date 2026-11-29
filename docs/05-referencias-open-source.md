@@ -265,6 +265,54 @@ Template de engenharia de contexto para assistentes de código: `CLAUDE.md` glob
 portões de validação executáveis e nota de confiança), `examples/`; framework **WISC** (Write, Isolate, Select, Compress) com contexto em
 três camadas (regras globais, regras por caminho, referência sob demanda); fluxo Planejar → Implementar → Validar. Base do doc [27](27-engenharia-de-contexto.md).
 
+## HarnessRouter ([HarnessRouter/harnessrouter](https://github.com/HarnessRouter/harnessrouter)) · Apache-2.0
+
+"A interface unificada para harnesses": transforma harnesses prontos (Codex, Claude Code, Hermes e mais 28, como OpenCode, Gemini CLI,
+Cline, goose, Aider, OpenHands, Kimi e Mistral Vibe) em **backends plugáveis** atrás de uma API só. Python (gateway e runner) + TS/TSX
+(console). Implementa o **Unified Harness Protocol (UHP)**, um padrão aberto (Apache-2.0, versionado por data, `2026-10-19`) com
+OpenAPI 3.1 + JSON Schema e **suíte de conformidade executável** que define o que é "conformante".
+
+**O que o UHP padroniza** (a unidade é uma *tarefa*, não um turno de modelo): descoberta de harnesses (`GET /v1/harnesses`), tarefas em
+`POST /v1/responses` no formato da **OpenAI Responses API** com `metadata.harness_id`, streaming SSE (o último evento traz a resposta com
+os arquivos), continuação por `previous_response_id`, cancelamento, arquivos de entrada e artefatos de saída, taxonomia de falhas,
+**plugins** (ferramentas + skills como uma unidade), **ambientes** (arquivos e dependências do projeto construídos uma vez e montados só
+leitura em toda sessão que os nomeia), **memórias** (árvore com acesso por nó, registros, recall e provedores) e segurança. Ele se
+posiciona ao lado de MCP, A2A, ACP e AG-UI, sem substituí-los.
+
+### Ideias para adotar
+1. **API de tarefas compatível com a Responses API**: SDKs, parsers de streaming e componentes que já falam Responses funcionam sem mudança;
+   o harness é escolhido por um campo, não por uma integração nova.
+2. **Idempotência de tarefa**: mesma `Idempotency-Key` devolve o resultado da primeira execução (espera se ainda está rodando); mesma chave
+   com corpo diferente dá `409`; mudar só `stream` conta como o mesmo pedido.
+3. **Trace W3C** (`traceparent`/`tracestate`) propagado até as chamadas de modelo; valor inválido é **descartado, nunca recusado**
+   (header de trace quebrado não derruba tarefa); `baggage` nunca é lido.
+4. **Valores exatos não vão no prompt**: token, id ou hash entram como arquivo ou variável de ambiente, porque o modelo troca caracteres ao
+   redigitar. O harness recebe um mapa `env` com referências (`$headers.X-Name`, `vault:nome`), e o valor que chegou por referência é
+   **mascarado em tudo que sai do sandbox** (resposta, stream, trace, registro), mesmo se o agente imprimir.
+5. **Verificação de harness com regras em código** (matriz de suporte): cinco cenários por harness × modelo (primeiro turno, continuação,
+   troca de modelo no meio, artefato, reciclagem do sandbox com memória do primeiro turno) e quatro regras: rodou **na conexão** escolhida,
+   rodou **o modelo pedido** (substituição é achado, salvo alias do mesmo modelo), **o que a pessoa vê é o que foi gravado** (cards de
+   arquivo = arquivos do turno) e **o catálogo não promete** o que o harness não faz.
+6. **Benchmark harness × modelo**: a configuração mais barata e a mais rápida mudam de tarefa para tarefa.
+7. **Setup a partir de uma frase**: a pessoa diz o que o agente faz; o sistema escreve as instruções e escolhe harness, modelo, skills,
+   plugins e ferramentas (modo Auto), e deixa um pedido de exemplo pronto.
+8. **Execuções gravadas**: exemplos que reproduzem uma execução real **sem gastar tokens**; a pessoa continua a partir dali com o próprio modelo.
+9. **Memória escolhida pelo tipo de agente**, com o motivo exibido: fatos por pessoa (atendimento, vendas), grafo temporal (pesquisa,
+   contas, projetos), memória que melhora o próprio trabalho (operações, automação), notas em markdown editáveis (base de conhecimento) ou
+   nenhuma (tradução, formatação). Se o motor ideal não está disponível, o próximo assume e o motivo diz isso; trocar de motor guarda a
+   memória antiga desanexada. Motores usados como serviços externos (Mem0, Graphiti, Hindsight, ReMe), sem copiar código deles.
+10. **Um usuário do sistema operacional por sessão** no runner: o agente roda como o usuário da sessão, nunca como root.
+11. **Starter kits**: Slides, Planilhas (uma tarefa por linha, resultado escrito de volta), Dashboards (conta de banco **somente leitura**,
+    SQL escrito pelo agente) e Vídeos; e um "Harness Bot" recrutador que entrevista a pessoa e instala cada colega como um harness.
+12. **Upload local → cloud** copia a configuração do harness, nunca chaves, sessões ou arquivos gerados.
+
+### Papel no WWA+
+Referência do **contrato público de tarefas** (doc 06 F5), do contrato de drivers e da matriz de verificação (docs 08 e 09, ADR 061),
+do roteamento por benchmark (doc 22), das execuções gravadas e do setup em uma frase (docs 23 e 27), dos ambientes e segredos por
+referência (doc 12) e da memória por tipo de agente (doc 24). O WWA+ **implementa compatibilidade com o UHP** em vez de depender do
+HarnessRouter, e pode oferecê-lo como **provedor de harness opcional** para clientes que já o usam (ADR 078). Os starter kits têm licença
+diferente do Community Edition: só ideias.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

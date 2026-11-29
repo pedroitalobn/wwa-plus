@@ -7,6 +7,7 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 | # | Pergunta | Explicação | Origem |
 |---|---|---|---|
 | 4 | **Merchant of record** dos parceiros white-label | Quem aparece como **vendedor oficial** na fatura do cliente final e responde por impostos, estornos e chargebacks quando um parceiro revende o WWA+: (a) a **WWA** vende e repassa comissão ao parceiro, ou (b) o **parceiro** vende com a própria conta de pagamento e paga a WWA no atacado. Recomendação: (a) no início, por ser mais simples e seguro | ADR 024 |
+| 8 | **Aprovar a ADR 078** (compatibilidade com o UHP) | A API pública de tarefas do WWA+ segue o padrão aberto do HarnessRouter (formato da Responses API), então qualquer sistema que já fala esse formato liga num agente WWA+ sem integração nova, e servidores UHP de clientes viram mais um harness. Recomendação: aprovar | HarnessRouter (doc 05) |
 
 ## Referências que não consegui ler
 

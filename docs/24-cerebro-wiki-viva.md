@@ -74,6 +74,24 @@ O conhecimento de uma empresa não deveria ficar só em vetores opacos. O WWA+ m
 | Custo de contexto de cada skill e skills que nunca disparam | Diagnóstico de skills na Galeria e no Context Fabric |
 | Ajustar o **harness por tarefa**, guardando lições (Harness² do Google) | Níveis 1 e 2 do aprendizado (doc 10) |
 
+## Memória escolhida pelo tipo de agente
+
+O Cérebro (wiki) é a fonte canônica do que a empresa sabe. Além dele, cada agente tem uma **memória de trabalho** cujo formato depende
+do que ele faz (ideia do HarnessRouter, doc 05). O WWA+ escolhe o tipo na criação e **mostra o motivo**:
+
+| O agente | Memória | Guardada |
+|---|---|---|
+| Atende pessoas e deve conhecê-las (Atendimento, Vendas, Assistente pessoal) | Fatos curtos extraídos das conversas | Por pessoa ou contato |
+| Acompanha coisas que mudam e se relacionam (Inteligência, contas, projetos, monitoramento) | Grafo temporal de entidades e relações (alimenta o Mapa Vivo, doc 25) | Compartilhada pelo agente |
+| Deve melhorar no próprio trabalho (operações, Tarefas em massa, automação) | Lições consolidadas em segundo plano (casa com o ledger do Learning Engine, doc 10) | Compartilhada pelo agente |
+| Escreve notas que pessoas leem e editam (manuais, base de conhecimento) | Páginas markdown com links (o próprio Cérebro) | Compartilhada pelo agente |
+| Trabalha só com o que recebe (tradução, formatação, revisão) | Nenhuma | — |
+
+No MVP todos os tipos rodam sobre Postgres + pgvector e a wiki, atrás da interface de memória (MCP de memória, doc 17). Motores externos
+(Mem0, Graphiti, Hindsight, ReMe, todos open source) entram depois como **adaptadores opcionais**, sem copiar código. Se o motor ideal
+não está ligado, o próximo assume e o motivo diz isso; trocar de motor guarda a memória antiga desanexada; toda memória respeita o RBAC
+do filesystem da organização (doc 20) e o "esquecer" do titular.
+
 ## Academia WWA+ (opcional)
 
 O formato do Second Brain OS (curso em módulos, handbooks por camada, projetos práticos, recursos verificados) inspira uma **Academia

@@ -158,6 +158,14 @@ assinaturas. PIX, **Pix Automático** (recorrência), boleto e cartão; faturame
 - Rate limit por plano e por chave, com headers de cota.
 - **Webhooks**: catálogo de eventos, assinatura HMAC, retries com backoff, replay manual, logs de entrega no painel.
 - **Streaming** (SSE) para respostas de agentes; **servidor MCP** do WWA+ para outros agentes operarem a plataforma.
+- **API de tarefas de agente compatível com o UHP** (ADR 078): `POST /v1/responses` no formato da OpenAI Responses API, com o agente ou
+  harness em `metadata` (`agent_id` ou `harness_id`), SSE, `previous_response_id` para continuar, arquivos de entrada e artefatos de saída,
+  cancelamento e falhas tipadas; `GET /v1/harnesses` e `GET /v1/agents` para descoberta. SDKs e componentes que já falam Responses
+  funcionam sem mudança. Idempotência de tarefa: mesma chave devolve a primeira execução (espera se estiver rodando), corpo diferente dá `409`.
+- **Trace W3C** (`traceparent`, `tracestate`) propagado até as chamadas de modelo e ferramentas; valor inválido é descartado, nunca recusado.
+- **Valores exatos fora do prompt**: tokens, ids e hashes entram como arquivo ou referência de ambiente (`$headers.X-Nome`, `cofre:nome`);
+  o que chega por referência é mascarado em tudo que sai do sandbox (resposta, stream, trace, logs). O token entregue ao agente é de
+  escopo mínimo e curta duração, porque mascarar protege o registro, não impede o agente de usar o valor.
 - SDKs gerados (TypeScript, Python), coleção Postman, docs interativas, logs de requisição por chave no painel.
 
 **Modo sandbox (ambiente `test`)**

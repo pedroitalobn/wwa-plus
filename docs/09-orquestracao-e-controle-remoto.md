@@ -198,6 +198,32 @@ Não vamos escrever um harness novo para o desktop: **orquestramos harnesses exi
 O contrato de **driver** (detect, install, auth, session, turn, events, permissions, compact, models, usage) é o mesmo nos dois mundos,
 então um agente pode migrar do desktop para a cloud mudando só o driver.
 
+### Harnesses como backends plugáveis (compatível com UHP)
+
+O [Unified Harness Protocol](05-referencias-open-source.md#harnessrouter-harnessrouterharnessrouter--apache-20) padroniza o lado de **fora**
+do harness (como um produto dirige uma tarefa), enquanto o contrato de driver padroniza o lado de **dentro** (como o host fala com cada CLI).
+O WWA+ adota os dois:
+
+| Camada | Contrato | No WWA+ |
+|---|---|---|
+| Produto → plataforma | **UHP** (tarefa no formato Responses, `harness_id`, SSE, `previous_response_id`, arquivos, cancelamento, falhas) | API pública de tarefas (doc 06 F5); qualquer cliente que fala Responses dirige um agente WWA+ |
+| Plataforma → harness | Contrato de driver + vocabulário canônico (ADR 061) | Drivers de Claude Code, Codex, ACP, Hermes e WWA+ Harness |
+| Plataforma → outro servidor UHP | Driver **UHP genérico** | Um servidor UHP do cliente (ex.: HarnessRouter self-hosted) vira mais um harness disponível |
+
+**Matriz de verificação de harness** (spec 108), rodada no CI e antes de liberar um harness ou modelo no catálogo:
+
+| Cenário | Prova |
+|---|---|
+| Primeiro turno | O harness sobe no modelo pedido e responde |
+| Continuação | A sessão continua, não recomeça |
+| Troca de modelo | Trocar de modelo no meio roda no novo e mantém o fio; voltar também |
+| Artefato | O arquivo que a tarefa deve produzir está no registro do turno e aparece para a pessoa |
+| Reciclagem | O sandbox é descartado de propósito e a continuação ainda lembra o primeiro turno (handoff de contexto, ver acima) |
+
+Quatro regras decidem cada linha, em código: rodou **na credencial/conexão** escolhida; rodou **o modelo pedido** (substituição é achado,
+alias do mesmo modelo não é; casa com o registro do modelo servido no doc 22); **o que aparece é o que foi gravado**; e o **catálogo não
+oferece** modelo que o harness não consegue usar (sem opção no seletor que falha ao enviar).
+
 ## Decisão 3 · Controle remoto e mobile
 
 ### Topologia

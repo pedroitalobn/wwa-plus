@@ -44,6 +44,12 @@ oferece **ambientes gerenciados**: o mesmo software do host desktop, rodando num
 | Região | Brasil por padrão; segue a política de residência da organização |
 | Cobrança | Tempo de computação e armazenamento em créditos; o uso de modelo só é cobrado quando a credencial é a dos créditos WWA+ |
 
+**Ambientes de projeto** (contrato do UHP): arquivos e dependências de um projeto (scripts, templates, modelos de documento, pacotes)
+**construídos uma vez** e montados **somente leitura** em toda sessão que os nomeia, em vez de cada sessão subir e reinstalar tudo; a área
+de trabalho da sessão continua própria e com checkpoint por turno. No runner, **cada sessão roda como um usuário próprio do sistema
+operacional**, nunca como root. Ao mover um agente para outro local (desktop → cloud, ou para um servidor UHP do cliente) vai só a
+configuração: chaves, sessões e arquivos gerados não são copiados.
+
 **N agentes × M ambientes (doc 20):** snapshot e clone de ambientes, um agente usando vários sandboxes para comparar configurações, enxames
 de agentes em várias VMs, tudo configurável pelo próprio agente dentro de orçamento e política.
 

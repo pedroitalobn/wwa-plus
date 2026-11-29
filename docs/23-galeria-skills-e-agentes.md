@@ -31,6 +31,11 @@ Galeria ──► card do item (o que faz, resultado esperado, conexões, permis
    ──► atualizações do original chegam como proposta de mescla (com ajuda de um agente)
 ```
 
+**Ver antes de testar:** cada item da Galeria traz uma ou mais **execuções gravadas** (uma execução real reproduzida, com os passos e os
+entregáveis) que tocam **sem gastar tokens nem créditos**; a pessoa continua a partir dali com o próprio modelo. **Criar em uma frase:**
+quando nada na Galeria serve, a pessoa diz o que o agente deve fazer e o WWA+ monta o brief (doc 27) e escolhe harness, modelo, skills,
+conexões e ferramentas no modo Auto, deixando um pedido de exemplo pronto para rodar no sandbox.
+
 Orçamento de fricção: **do clique ao agente rodando no sandbox em ≤ 5 minutos**; em produção em ≤ 15 minutos quando as conexões já existem.
 
 ## O card de cada item
