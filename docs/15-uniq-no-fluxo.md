@@ -75,6 +75,9 @@ de terceiros e a camada Enterprise**.
 └─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+> O que uma conta Uniq conectada destrava além dos canais (contexto, ações, gatilhos, sinais de aprendizado, ROI, Packs) está em
+> [16](16-conta-uniq-conectada.md).
+
 ### O que o WWA+ usa da Uniq
 
 | Capacidade | Uso no WWA+ |

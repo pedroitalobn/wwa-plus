@@ -120,6 +120,8 @@ marco M2 as frentes andam juntas.
 | 061 | **Organizações por país e compliance** (BR, US, UE: identificação, LGPD/GDPR/CCPA, termos, região de dados) | 002 | MVP |
 | 062 | **Multimoeda e impostos** (preços por moeda, valor + ISO 4217, câmbio datado, NFS-e/sales tax/VAT) | 005 | MVP (impostos UE/EUA na v0.2) |
 | 063 | **Integração Uniq** (provedor de canais): `uniq-client`, modos gerenciado e "traga sua conta", mapeamento de tenancy, webhooks, consumo, saúde e outbox ([docs/15](../docs/15-uniq-no-fluxo.md)) | 057 | MVP |
+| 064 | **Context Pack Uniq** (contatos, negócios, produtos, pedidos, cobranças, tickets, agenda, conversas → Modelo Canônico) ([docs/16](../docs/16-conta-uniq-conectada.md)) | 063, 012 | MVP básico · v0.2 completo |
+| 065 | **Ações, gatilhos e resultados da Uniq** (skills do MCP com grupos de permissão, webhooks como gatilhos, resultados como sinais de aprendizado e ROI, regra de dono da conversa) | 063, 044 | MVP · v0.2 |
 
 ### Depois do MVP
 | # | Spec | Fase |

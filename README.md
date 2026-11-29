@@ -36,6 +36,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 13. [Hub de conexões](docs/13-conexoes-canais.md): WhatsApp (oficial e não oficial via whatsmeow), redes sociais e sites
 14. [Global desde o nascimento](docs/14-global-idiomas-paises-moedas.md): pt-BR, inglês e espanhol; Brasil, EUA e Europa; multimoeda
 15. [Uniq.chat no fluxo](docs/15-uniq-no-fluxo.md): Uniq como **provedor de canais integrado, nunca fundido**, e seus docs como referência para replicar features
+16. [Conta Uniq conectada](docs/16-conta-uniq-conectada.md): canais, contexto, ações, gatilhos, sinais de aprendizado, ROI e Packs que a conexão destrava
 
 ## Como construímos
 

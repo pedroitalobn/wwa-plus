@@ -72,6 +72,9 @@ Um binário pequeno (ou container) que roda **dentro da rede do cliente** e faz 
 - Alta disponibilidade (2+ instâncias), auto-update assinado, telemetria de saúde no painel e no backoffice.
 - Inspirado nos padrões de gateway on-prem (Power BI Gateway, Cloudflare Tunnel) e no relay criptografado do Codync.
 
+> **Atalho para quem usa a Uniq:** com a conta Uniq conectada, o **Context Pack Uniq** já traz contatos, negócios, produtos, pedidos,
+> cobranças, tickets, agenda e conversas mapeados para o Modelo Canônico, sem conectar ERP ([16](16-conta-uniq-conectada.md)).
+
 ## Camada 2 · Entendimento: de `SA1010` para "Clientes" em minutos
 
 Conectar não basta: o agente precisa **entender** os dados. Isso costuma levar semanas de consultoria; o WWA+ automatiza:

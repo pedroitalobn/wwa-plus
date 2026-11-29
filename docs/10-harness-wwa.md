@@ -110,7 +110,7 @@
 | Edição humana de um rascunho | Alto | A diferença entre rascunho e versão enviada é a lição |
 | Aprovação negada com motivo | Alto | |
 | Takeover no inbox | Alto | O que o humano fez depois de assumir |
-| **Resultado de negócio** | Muito alto | Venda fechada, boleto pago, ticket resolvido sem reabrir, CSAT, NPS |
+| **Resultado de negócio** | Muito alto | Venda fechada, boleto pago, ticket resolvido sem reabrir, CSAT, NPS (prontos com a conta Uniq conectada, [16](16-conta-uniq-conectada.md)) |
 | Avaliação explícita (👍/👎, comentário) | Médio | |
 | Erro de ferramenta, retry, custo, latência | Médio | Alimenta roteamento e autogestão |
 | Mensagem de cliente final | Baixo e **não confiável** | Só gera proposta para revisão, nunca regra automática (anti-envenenamento) |
