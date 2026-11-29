@@ -32,7 +32,7 @@ Plataforma WWA+  ── piso não negociável: lei, segurança, termos dos prove
 | **Processos (SOPs)** | Passo a passo de troca, devolução, cobrança | Skills e Runs (docs 09 e 17) |
 | **Compliance setorial** | LGPD, CDC, regras do BACEN, ANS, CFM, GDPR, HIPAA | **Packs de conduta** prontos por setor e país |
 | **Componentes do harness** | Critérios do revisor, ferramentas permitidas, papéis e modelos por papel | Configuração versionada do harness |
-| **Modelo próprio** (avançado) | Modelo aberto ajustado com os exemplos aprovados da empresa | Roteamento para o modelo da empresa (abaixo) |
+| **Modelo próprio** (avançado) | **Adaptador de harness** treinado com RL nas tarefas e na conduta da empresa | Roteamento por papel para o adaptador da empresa (abaixo) |
 
 ## Como a constituição vira comportamento (compilador de política)
 
@@ -63,12 +63,47 @@ Constituição da empresa (linguagem natural + campos estruturados, versionada)
 | **Publicar** | Canary em parte das conversas, com rollback automático se a adesão cair (mesmo ciclo do Learning Engine, doc 10) |
 | **Monitorar** | Adesão em produção, violações, **casos ambíguos** (onde a constituição não decide) viram sugestões de esclarecimento |
 
-## Modelo próprio da empresa (avançado, v1)
+## Adaptadores de harness: a conduta da empresa também nos pesos
 
-- Com consentimento, os **exemplos de ouro**, correções e decisões aprovadas (ledger de aprendizado) podem treinar um **adaptador** (ex.:
-  LoRA) sobre um modelo aberto, hospedado na WWA+ Cloud, num endpoint dedicado ou no ambiente do cliente.
-- O roteamento por papel (doc 17) decide quando usar o modelo da empresa (ex.: Executor e Redator) e quando usar modelos de fronteira (Oráculo).
-- O modelo e os dados de treino pertencem ao cliente; nunca são usados para outros clientes.
+**Referência:** Hugging Face, "Introducing harness adapters" (nov/2026) e "Harness adapters: Safe RL for efficient agentic development".
+- **O que são:** adaptadores **LoRA** (rank 32, em todas as camadas lineares) sobre um modelo aberto (no post, Qwen3.8-27B), **um por
+  combinação modelo × harness**, treinados com **RL em tarefas verificáveis** (TRL `AsyncGRPOTrainer`) **dentro do harness sem modificação**
+  (pi, opencode, hermes).
+- **Tese:** RL na sua própria distribuição de tarefas, dentro do seu próprio harness, gera um modelo **mais preciso e mais eficiente**.
+- **Resultados citados** (fontes secundárias, números divergem; conferir no post): em tarefas difíceis do SWE-bench Pro no pi, de ~40% para
+  ~64% com cerca de metade dos tokens; um **super-adaptador** (concatenação de todos os LoRAs) elevou a média de pass@1 em seis pares
+  runtime × benchmark e superou o modelo com raciocínio ligado.
+
+### Como o WWA+ usa
+
+| Nível | Adaptador | Treinado com | Para quê |
+|---|---|---|---|
+| **Plataforma** | Adaptador do **WWA+ Harness** sobre um modelo aberto | Tarefas verificáveis genéricas de negócio (uso de ferramentas, CRM, cobrança, atendimento) | Papéis Executor e Explorador muito mais baratos que modelos de fronteira, com a mesma qualidade |
+| **Pack / setor** | Um adaptador por Pack (atendimento, cobrança, SDR…) ou setor | Cenários do Pack + verificadores | Especialista pronto para cada processo |
+| **Empresa** (opt-in) | Adaptador próprio do cliente | **Cenários do Laboratório de conduta** + tarefas reais em replay, com verificadores da constituição | A conduta da empresa no modelo, não só no prompt |
+| **Super-adaptador** | Fusão de adaptadores compatíveis | — | Um único adaptador que cobre vários papéis |
+
+- **Ambientes de RL vêm de graça**: o Laboratório de conduta já gera cenários (inclusive adversariais) e verificadores (alçada respeitada,
+  proibições, uso correto de ferramentas, formato); somados aos **resultados de negócio** (doc 16) e ao ledger de aprendizado (doc 10), viram
+  as recompensas.
+- **Harness importa**: o adaptador é treinado para o harness específico; por isso o WWA+ treina para o **WWA+ Harness** e pode usar
+  adaptadores públicos já treinados para **Hermes** e **OpenCode** nos drivers correspondentes.
+- **Servindo em escala, multi-tenant**: um modelo base com **vários LoRAs carregados ao mesmo tempo** (servidores com suporte a multi-LoRA,
+  como vLLM), um adaptador por cliente/Pack escolhido por requisição; custo de infraestrutura compartilhado, comportamento individual.
+- **Roteamento por papel** (doc 17): Executor, Explorador e Redator usam o adaptador; Oráculo continua em modelo de fronteira quando a
+  dificuldade justifica.
+- **Governança**: treino só com consentimento; dados e adaptador do cliente **nunca** usados para outro cliente; cada adaptador passa por
+  avaliação no Laboratório, canary e rollback como qualquer aprendizado (constitution, art. XIII); o cliente pode exportar o próprio adaptador.
+
+### O aprendizado em três níveis
+
+| Nível | O que muda | Velocidade | Doc |
+|---|---|---|---|
+| 1 · Contexto | Memória, exemplos de ouro, instruções | Minutos | 10, 17 |
+| 2 · Procedimento | Skills e regras da constituição | Horas a dias | 10, 18 |
+| 3 · Pesos | Adaptadores de harness (RL em tarefas verificáveis) | Semanas, em lotes | Este doc |
+
+O que se prova estável nos níveis 1 e 2 "gradua" para o nível 3, reduzindo prompt, tokens e custo.
 
 ## Hipótese a testar (piloto)
 
@@ -85,5 +120,5 @@ Constituição da empresa (linguagem natural + campos estruturados, versionada)
 | Fase | Entrega |
 |---|---|
 | **MVP** | Constituição da organização (valores, tom, proibições, alçadas), compilador para instruções + regras do Governor + juiz, aplicação também a agentes externos via Context Fabric, piloto da hipótese |
-| **v0.2** | Laboratório de conduta completo (cenários adversariais, comparação, bloqueio de regressão, canary), camadas Enterprise/time/agente, Packs de conduta por setor |
-| **v1** | Modelo próprio da empresa (adaptadores sobre modelos abertos), compliance setorial avançado (BACEN, ANS, HIPAA) |
+| **v0.2** | Adaptadores públicos para os drivers Hermes/OpenCode; Laboratório de conduta completo (cenários adversariais, comparação, bloqueio de regressão, canary), camadas Enterprise/time/agente, Packs de conduta por setor |
+| **v1** | Adaptadores de harness da plataforma, por Pack e por empresa (RL com cenários do Laboratório), serviço multi-LoRA, super-adaptador, compliance setorial avançado (BACEN, ANS, HIPAA) |

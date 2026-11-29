@@ -139,7 +139,8 @@
 7. **Medir**: compara com o controle na métrica alvo (taxa de aprovação sem edição, resolução, custo, CSAT…).
 8. **Manter ou reverter**: piorou ou não melhorou com significância → rollback automático e registro do motivo.
 
-> **"Efetivo" = só fica o que melhora um número.** Aprendizado que não se prova é descartado, e isso aparece no ledger.
+> **"Efetivo" = só fica o que melhora um número.** O que se prova estável em memória, skills e regras pode **graduar para os pesos**
+> via adaptadores de harness treinados com RL em tarefas verificáveis ([18](18-harness-personalizavel.md#adaptadores-de-harness-a-conduta-da-empresa-também-nos-pesos)). Aprendizado que não se prova é descartado, e isso aparece no ledger.
 
 ### Aprendizado organizacional
 
