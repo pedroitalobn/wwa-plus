@@ -37,6 +37,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 14. [Global desde o nascimento](docs/14-global-idiomas-paises-moedas.md): pt-BR, inglês e espanhol; Brasil, EUA e Europa; multimoeda
 15. [Uniq.chat no fluxo](docs/15-uniq-no-fluxo.md): Uniq como **provedor de canais integrado, nunca fundido**, e seus docs como referência para replicar features
 16. [Conta Uniq conectada](docs/16-conta-uniq-conectada.md): canais, contexto, ações, gatilhos, sinais de aprendizado, ROI e Packs que a conexão destrava
+17. [Contexto compartilhado entre provedores](docs/17-contexto-compartilhado-entre-provedores.md): uma fonte única de instruções, skills e memória para todos os agentes, e roteamento por papel
 
 ## Como construímos
 

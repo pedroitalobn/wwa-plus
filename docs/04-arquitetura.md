@@ -336,6 +336,9 @@ wwa-plus/
 | 041 | **Conta Uniq conectada como multiplicador**: provedor `uniq` em várias famílias de adaptador (canais, contexto, ferramentas, eventos, resultados); conexão por OAuth ou código; regra de um dono por conversa (ver [16](16-conta-uniq-conectada.md)) | Proposta |
 | 042 | **Camada de colaboração entre agentes**: coordenador × orquestrador separados; delegação por **ferramentas MCP** (`delegate_task`, `ask`, `reply`, `report_done`, estilo T3 Code) e por **CLI + skill** (estilo Orca) sobre o mesmo motor; Run → Task (DAG) → Dispatch (fencing de tentativas obsoletas) → Worker; mailbox persistida que acorda o destinatário; **AppThread × ProviderThread** com cursor e handoff portátil; isolamento de negócio (workspace, rascunho transacional, travas por recurso, revisor obrigatório); Runs determinísticos, agênticos ou híbridos (ver [09](09-orquestracao-e-controle-remoto.md)) | Proposta |
 | 043 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) como canais internos dos colegas de IA, executando com a identidade do dono e respondendo como bot; conteúdo lido é dado, nunca instrução | Proposta |
+| 044 | **Context Fabric**: fonte única de contexto entregue a qualquer provedor (ponte de instruções AGENTS.md/CLAUDE.md/GEMINI.md, ponte de skills SKILL.md, servidor MCP de memória com escopos, MCP de contexto da empresa) (ver [17](17-contexto-compartilhado-entre-provedores.md)) | Proposta |
+| 045 | **Roteamento por papel** (Explorador, Bibliotecário, Oráculo, Planejador, Executor, Revisor) com modelo, ferramentas e orçamento por papel, em paralelo, aprendido pelo Learning Engine | Proposta |
+| 046 | **Robustez do host**: observar → atualizar fatos → derivar status; host destacado por sessão; ciclo de feedback para o agente dono; revisor antes da pessoa | Proposta |
 | 018 | Separação plano de controle (cloud WWA: contas, organizações, billing, sinalização) × plano de dados (host da organização: agentes, conversas, filas, contexto), com o host no pool compartilhado, dedicado ou on-premise (inspirado no OpenBot) | Proposta |
 | 008 | Postgres compartilhado + RLS como padrão; dedicado/self-host para enterprise | Proposta |
 | 009 | MCP como padrão de skills e integrações | Proposta |
@@ -365,6 +368,7 @@ Ordem sugerida das primeiras specs: veja [`specs/README.md`](../specs/README.md)
 - Hub de conexões (WhatsApp, redes sociais, sites): [13-conexoes-canais.md](13-conexoes-canais.md)
 - Global: idiomas, países e moedas: [14-global-idiomas-paises-moedas.md](14-global-idiomas-paises-moedas.md)
 - Uniq.chat no fluxo (o que já existe e o que falta): [15-uniq-no-fluxo.md](15-uniq-no-fluxo.md)
+- Contexto compartilhado entre provedores (Context Fabric e papéis): [17-contexto-compartilhado-entre-provedores.md](17-contexto-compartilhado-entre-provedores.md)
 - Conta Uniq conectada (o que destrava): [16-conta-uniq-conectada.md](16-conta-uniq-conectada.md)
 - Repositórios open source estudados (OpenBot é a referência principal, com licença não comercial): [docs/05-referencias-open-source.md](05-referencias-open-source.md)
 

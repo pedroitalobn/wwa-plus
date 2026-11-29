@@ -163,6 +163,42 @@ gates, aprova ou nega permissões, reaproveita ou libera o trabalhador. Regras n
 - **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) como canais internos dos colegas de IA.
 - Relay e push como referência adicional ao t3code para o controle remoto.
 
+## Agent Orchestrator ([OrchestratorInc/agent-orchestrator](https://github.com/OrchestratorInc/agent-orchestrator)) · Apache-2.0
+
+**O que é:** workspace desktop para rodar uma frota de agentes de código: o agente principal planeja, inicia um trabalhador por parte
+do trabalho (cada um com branch e worktree próprios) e só volta quando algo precisa da pessoa. Quadro único de sessões, falhas de CI e
+comentários de revisão devolvidos ao trabalhador dono da branch, agente revisor antes da pessoa, app mobile, agentes na nuvem e hosts
+remotos. Análise de 29/11/2026 (~8.800 arquivos).
+
+### Stack
+Daemon em **Go** (biblioteca padrão primeiro, SQL explícito com sqlc, adaptadores estreitos), frontend em TypeScript/React, app desktop e
+mobile, suporte a muitos harnesses (Claude, Codex, ACP, Pi, OpenHands, DeepSeek, Mastra e outros).
+
+### Ideias para adotar
+1. **Observar → Atualizar fatos duráveis → Derivar**: o status exibido (trabalhando, precisa de você, falhou) **nunca é gravado**; é
+   calculado na leitura a partir de fatos duráveis. Evita estado inconsistente.
+2. **Hosts destacados por sessão**: o processo de cada conversa de agente roda separado do daemon, então atualizar ou reiniciar o app não
+   interrompe um turno em andamento; o host preserva correlação de mensagens, interações pendentes e reenvio confirmado de prompts.
+3. **Ciclo de feedback para o dono**: falhas e comentários voltam para o agente que é dono do trabalho até ficar aprovado. No WWA+:
+   aprovação negada, reclamação de cliente, pagamento recusado ou erro de lançamento voltam para o agente dono da tarefa.
+4. **Revisor antes da pessoa**: um agente revisor lê cada entrega antes do humano.
+5. **Quadro com raias derivadas dos fatos**: o que precisa de você sempre no topo.
+6. **Tabela de segurança da hibernação**: só hiberna quando o turno terminou, não há aprovação pendente, ninguém está olhando e a sessão é retomável.
+7. **Pareamento mobile v2**: QR com identidade do host e todos os endereços (o celular testa e fica com o que responde), senha rotativa,
+   bloqueio por tentativas, e **endpoint de rede separado do de controle local** (desligar e ciclo de vida só pela interface local).
+8. **Ponte de skills** (`skillbridge`): copia as skills do usuário para cada sessão de agente que não as carrega, por clone copy-on-write.
+
+### Papel no WWA+
+Referência complementar para o Context Fabric ([17](17-contexto-compartilhado-entre-provedores.md)), a robustez do host e o controle remoto ([09](09-orquestracao-e-controle-remoto.md)).
+
+## Zenox, OpenChamber e memória via MCP (resumo)
+
+- **Zenox** (plugin do OpenCode): sub-agentes especializados (Explorer, Librarian, Oracle, UI Planner) em paralelo, com modelo por agente
+  configurável. Inspira o **roteamento por papel** do WWA+.
+- **OpenChamber** (MIT): interface desktop/web sobre um servidor OpenCode existente; mesmo padrão interface × servidor de agentes.
+- **Memória persistente via MCP** (memcontext e projetos como memcp e Promem): memória entre sessões e entre agentes por MCP, com `recall`
+  no início. Inspira o **servidor MCP de memória** do WWA+.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |

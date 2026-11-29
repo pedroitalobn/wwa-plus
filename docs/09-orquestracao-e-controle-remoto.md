@@ -129,6 +129,13 @@ Em código, T3 Code e Orca isolam trabalhos paralelos com Git Worktree. Para tar
 
 ### Estado e recuperação
 
+- **Observar → Atualizar fatos → Derivar** (Agent Orchestrator): status exibido (trabalhando, precisa de você, falhou) é **calculado na
+  leitura** a partir de fatos duráveis, nunca gravado.
+- **Host destacado por sessão de agente**: reiniciar ou atualizar o app/daemon não interrompe turnos em andamento; correlação de mensagens,
+  interações pendentes e reenvio confirmado de prompts sobrevivem à troca.
+- **Ciclo de feedback para o dono**: aprovação negada, reclamação, pagamento recusado ou erro de lançamento voltam para o agente dono da
+  tarefa até ficar resolvido; um **revisor** lê antes da pessoa.
+
 - **Tudo é evento**: delegação, mensagens, chamadas de ferramenta, resultados e checkpoints, gravados com projeções e outbox **na mesma
   transação**; efeitos externos só depois do commit (base do t3code).
 - **Heartbeat e prazo por Dispatch**: sem sinal no prazo, o orquestrador marca a tentativa como perdida e redistribui (com fencing).

@@ -85,6 +85,8 @@ marco M2 as frentes andam juntas.
 | 068 | **Transferência de contexto** (AppThread × ProviderThread com cursor, retomada de sessão nativa com delta, handoff portátil) | 036, 031 | MVP |
 | 069 | **Isolamento de tarefas de negócio** (rascunho transacional, travas por recurso, revisor obrigatório, execução comparativa) | 066 | v0.2 |
 | 070 | **Runs como modelo** (fluxos em TS e Flow Builder compilando para DAG de Tasks; Runs determinísticos, agênticos e híbridos nos Packs) | 066, 024 | v0.2 |
+| 071 | **Context Fabric**: ponte de instruções (AGENTS.md, CLAUDE.md, GEMINI.md), ponte de skills, servidor MCP de memória com escopos e recall no início, MCP de contexto ([docs/17](../docs/17-contexto-compartilhado-entre-provedores.md)) | 044, 031 | MVP |
+| 072 | **Roteamento por papel** (papéis, modelo e orçamento por papel, paralelo em segundo plano) | 066, 043 | MVP básico · v0.2 |
 | 067 | **Bots em ferramentas de trabalho** (Slack, Teams, Linear, GitHub, Google Chat) | 036, 057 | v0.2 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)

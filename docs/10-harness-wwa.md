@@ -55,6 +55,8 @@
         ▲ fala ACP (pode ser acionado pelo orquestrador como qualquer outro agente, e por editores/clientes ACP)
 ```
 
+- **Context Fabric** ([17](17-contexto-compartilhado-entre-provedores.md)): instruções, skills e memória do harness também chegam aos outros
+  provedores (AGENTS.md/CLAUDE.md, SKILL.md, MCP de memória), e o **roteamento por papel** escolhe o modelo por tipo de subtarefa.
 - **Um pacote, dois mundos**: o mesmo harness roda na cloud multi-tenant (agentes de negócio) e no host desktop (colegas de IA).
 - **Servidor ACP**: o orquestrador (base t3code) aciona o WWA+ Harness pelo mesmo contrato usado para Claude Code, Codex e Hermes.
 - **Núcleo estreito** (lição do Hermes): toda ferramenta do núcleo vai em toda chamada; capacidade nova entra como skill, ferramenta
