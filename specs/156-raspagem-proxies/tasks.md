@@ -30,5 +30,5 @@
 
 ## Phase 5: Polish
 
-- [ ] T015 `pnpm dev` sobe o worker quando há `uv`; CI com job do worker e e2e com worker
+- [x] T015 `pnpm dev` sobe o worker quando há `uv`; CI com job do worker e e2e com worker
 - [ ] T016 Quickstart verificado, `progress.md` da spec, `features.json` (E2-009) só com verificação real

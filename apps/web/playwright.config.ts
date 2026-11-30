@@ -3,6 +3,17 @@ import { defineConfig } from "@playwright/test";
 const apiPort = 4311;
 const webPort = 5311;
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+// Worker de raspagem (spec 156) só quando pedido: precisa de uv e do Chromium do Playwright do Python.
+const withScraper = process.env.WWA_E2E_SCRAPER === "1";
+const scraperPort = 4321;
+const scraperToken = "token-e2e-0123456789abcdef";
+const scraperEnv = withScraper
+  ? {
+      WWA_SCRAPER_URL: `http://127.0.0.1:${scraperPort}`,
+      WWA_SCRAPER_TOKEN: scraperToken,
+      WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
+    }
+  : {};
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,10 +27,22 @@ export default defineConfig({
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },
   webServer: [
+    ...(withScraper
+      ? [
+          {
+            command: "uv run --frozen python main.py",
+            cwd: "../scraper",
+            url: `http://127.0.0.1:${scraperPort}/health`,
+            env: { WWA_SCRAPER_PORT: String(scraperPort), WWA_SCRAPER_TOKEN: scraperToken, WWA_ENV: "test" },
+            reuseExistingServer: !process.env.CI,
+            timeout: 120_000,
+          },
+        ]
+      : []),
     {
       command: "node ../api/src/main.ts",
       url: `http://localhost:${apiPort}/health`,
-      env: { WWA_API_PORT: String(apiPort), WWA_ENV: "test" },
+      env: { WWA_API_PORT: String(apiPort), WWA_ENV: "test", ...scraperEnv },
       reuseExistingServer: !process.env.CI,
     },
     {
