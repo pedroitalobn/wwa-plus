@@ -22,3 +22,9 @@ out/
 # Playwright
 test-results/
 playwright-report/
+
+# Python (apps/scraper)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

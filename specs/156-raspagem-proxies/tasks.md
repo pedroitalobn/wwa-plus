@@ -4,13 +4,13 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 `apps/scraper` com `pyproject.toml` (uv, Crawl4AI 0.9.6, pytest), `package.json` com propósito, dono e scripts, `.python-version`
+- [x] T001 `apps/scraper` com `pyproject.toml` (uv, Crawl4AI 0.9.6, pytest), `package.json` com propósito, dono e scripts, `.python-version`
 - [ ] T002 Variáveis `WWA_SCRAPER_URL`, `WWA_SCRAPER_TOKEN`, `WWA_SECRETS_KEY` no `.env` de desenvolvimento (`tools/dev/src/env.ts`)
 
 ## Phase 2: Foundational
 
-- [ ] T003 Worker: guarda SSRF em `apps/scraper/src/wwa_scraper/ssrf.py` com testes
-- [ ] T004 Worker: servidor aiohttp (`/health`, `/scrape`, `/proxy-test`), token, validação e cache de crawler por proxy em `server.py` e `crawl.py`, com testes reais (página local, proxy de teste)
+- [x] T003 Worker: guarda SSRF em `apps/scraper/src/wwa_scraper/ssrf.py` com testes
+- [x] T004 Worker: servidor aiohttp (`/health`, `/scrape`, `/proxy-test`), token, validação e cache de crawler por proxy em `server.py` e `crawl.py`, com testes reais (página local, proxy de teste)
 - [ ] T005 Core `packages/core/src/web/`: tipos, portas `WebScraper` e `SecretBox`, validação de URL, erros
 - [ ] T006 Provedores `scraping/crawl4ai` e `secrets/local` com testes
 

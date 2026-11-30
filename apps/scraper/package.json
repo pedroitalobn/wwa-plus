@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-scraper",
+  "private": true,
+  "description": "Worker de raspagem: Crawl4AI (Python) com proxy por pedido, token interno e guarda SSRF (spec 156, ADR 099)",
+  "wwa": {
+    "owner": "frente-cloud",
+    "kind": "app"
+  },
+  "scripts": {
+    "dev": "uv run --frozen python -m wwa_scraper.server",
+    "py:test": "uv run --frozen pytest",
+    "py:lint": "uv run --frozen ruff check . && uv run --frozen ruff format --check ."
+  }
+}
