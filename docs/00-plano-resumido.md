@@ -90,7 +90,7 @@ Spec-Driven Development com o Spec Kit (constituição v0.8.0, 14 artigos) e eng
 
 ## O que falta para começar
 
-- Decidir o **merchant of record** dos parceiros e aprovar a ADR 098 (motor de fala) ([99](99-perguntas-pendentes.md)); as ADRs 001 a 097 estão aprovadas.
+- Decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)); as ADRs 001 a 098 estão aprovadas.
 - Três referências que não consegui ler (post do ethanlinai, memcontext.in, Inspector do Zenox): opcionais.
 - Revisão jurídica do rascunho de termos dos provedores ([juridico/01](juridico/01-termos-dos-provedores.md)).
 - **O comando para construir**: começa na E1 (spec 001 → plano → tarefas → código).

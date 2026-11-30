@@ -41,7 +41,7 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **O que ainda é desconhecido**
 - O plano técnico da spec 001 (estrutura exata de apps e pacotes, Effect, oRPC, Hono, banco local para desenvolvimento, Playwright) ainda vai
   ser feito com `/speckit-plan`; o esqueleto atual pode mudar nesse plano.
-- Pendências do dono do produto (doc 99): merchant of record dos parceiros e a ADR 098 (motor de fala).
+- Pendência do dono do produto (doc 99): merchant of record dos parceiros (a ADR 098 foi aprovada em 30/11/2026).
 - A ordem fina dentro de cada etapa e as dependências entre features: seguir o `specs/README.md`.
 - O CI no GitHub, segredos de ambiente e serviços externos (Postgres, NATS, provedores) não estão configurados.
 
