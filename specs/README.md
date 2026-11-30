@@ -208,6 +208,12 @@ marco M2 as frentes andam juntas.
 | 133 | **Diretório de membros com agentes** (modelo de dados, responsável obrigatório, função pelo mesmo sistema de roles, times e departamentos, "trabalha para", interseção de permissões, atribuição de quem fez o quê, ciclo de vida e passagem quando o responsável sai) | 002, 004 | MVP (E1 modelo · E5 telas) |
 | 134 | **Visões de convivência** (Feito para mim, Meus agentes, página do time com pessoas e agentes, organograma, relatório semanal do agente com avaliação) | 133, 102 | MVP (E5–E6) |
 
+### Ilha e fila de atenção · ver [docs/35](../docs/35-ilha-e-fila-de-atencao.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 135 | **Fila de atenção** (projeção por pessoa, prioridade, resolver em um lugar e sumir de todos; alimenta inbox, push, Live Activity e Android) | 015, 040, 134 | MVP (E4) |
+| 136 | **Ilha do desktop** (estados, ações rápidas com portões, Touch ID e Windows Hello, proteção contra captura de tela, ajustes, cuidados por sistema; pílula na web) | 135, 030, 119 | Com o desktop, depois do núcleo |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

@@ -90,6 +90,8 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **App** | Interface customizável e forkável (telas padrão, revisões, painéis) | artefato (reservado ao que o agente produz) |
 | **Artefato** | Saída produzida por um agente numa sessão (documento, página, imagem) | — |
 | **Artefato de tipo** | Artefato feito a partir de um tipo pronto (documento, apresentação, planilha, painel): o tipo cuida do visual, o agente escreve os dados | template |
+| **Fila de atenção** | Tudo o que precisa de uma pessoa agora (aprovar, responder, assumir, ver), igual em todas as telas | pendências |
+| **Ilha** | Pílula flutuante do desktop (no notch do MacBook) que mostra a fila de atenção e os agentes trabalhando | dynamic island |
 | **Membro** | Quem faz parte da empresa no WWA+: uma pessoa ou um agente, no mesmo diretório, times e departamentos | integrante |
 | **Responsável** (de um agente) | A pessoa que responde por um agente: configura, acompanha e recebe o relatório semanal; obrigatória | dono do agente |
 | **Feito para mim** | Visão de tudo o que agentes fizeram a pedido ou em nome de uma pessoa, com evidência e recibo | — |

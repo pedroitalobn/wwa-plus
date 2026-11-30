@@ -83,14 +83,14 @@ Spec-Driven Development com o Spec Kit (constituição v0.8.0, 14 artigos) e eng
 | **E1 · Fundação** | Monorepo, contratos, CI, i18n trilíngue, tenancy, auth, funções e roles, diretório de membros com pessoas e agentes (specs 001–004 e o modelo da 133) |
 | **E2 · Plataforma** | Planos Free + USD, conta de modelo do cliente, model gateway, API + sandbox, API de tarefas UHP, **servidor MCP**, backoffice básico |
 | **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro, contratos de tarefa e de conclusão, portões pelo preço de desfazer, fábrica de conhecimento, times de modelos e revisão cruzada |
-| **E4 · Agentes de negócio** | Uniq (WhatsApp e canais), inbox e aprovações, conexões e sites, Gateway MCP com Composio e MCP plug and play |
+| **E4 · Agentes de negócio** | Uniq (WhatsApp e canais), inbox e aprovações, fila de atenção, conexões e sites, Gateway MCP com Composio e MCP plug and play |
 | **E5 · Time base e Galeria** | Chefe + 7 áreas + transversais, Galeria com replicar, onboarding que sugere o time, artefatos de tipo, agentes como membros (Feito para mim, página do time) |
 | **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa, mini apps e publicação externa, Time ao vivo (Órbita, Lista e modo TV) |
 | *Depois do núcleo* | Desktop, celular e controle remoto, multiplayer, adaptadores de harness, exportação para outros harnesses |
 
 ## O que falta para começar
 
-- Aprovar as **ADRs 078 a 089** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
+- Aprovar as **ADRs 078 a 090** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
 - Três referências que não consegui ler (post do ethanlinai, memcontext.in, Inspector do Zenox): opcionais.
 - Revisão jurídica do rascunho de termos dos provedores ([juridico/01](juridico/01-termos-dos-provedores.md)).
 - **O comando para construir**: começa na E1 (spec 001 → plano → tarefas → código).

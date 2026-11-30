@@ -179,6 +179,11 @@ O WWA+ é um produto comercial; os termos de cada provedor valem para o uso dos 
 
 *Não é parecer jurídico: validar com o jurídico antes do lançamento.*
 
+## Ilha do desktop
+
+Uma pílula de vidro no alto da tela (no MacBook, no notch) mostra o que os agentes fazem e o que precisa da pessoa, com aprovar, responder e
+assumir o navegador sem abrir o app. Alimentada pela fila de atenção, a mesma do push e do Live Activity: ver o doc [35](35-ilha-e-fila-de-atencao.md).
+
 ## Superfícies
 
 | Superfície | Papel |

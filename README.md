@@ -55,6 +55,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 32. [Time ao vivo](docs/32-time-ao-vivo.md): ver os agentes ativos e como se relacionam (Órbita, Escritório isométrico, Lista, modo TV e replay), só com eventos reais
 33. [Integrações e conectores MCP](docs/33-integracoes-e-mcp.md): Gateway MCP, conectores nativos, Composio e Pipedream, MCP remoto com OAuth plug and play, MCP local e catálogo
 34. [Agentes como membros](docs/34-agentes-como-membros.md): agentes no mesmo diretório, times e departamentos das pessoas, com função, responsável humano e a visão "Feito para mim"
+35. [Ilha do desktop e fila de atenção](docs/35-ilha-e-fila-de-atencao.md): pílula no alto da tela (notch do MacBook) para aprovar, responder e acompanhar os agentes sem abrir o app, com a mesma fila no celular e na web
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 
