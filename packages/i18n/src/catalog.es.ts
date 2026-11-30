@@ -52,4 +52,14 @@ export const es: Catalog = {
   "dev.info.pronto": "Listo: API en {api} y web en {web}.",
   "dev.info.parado": "Entorno detenido. Los datos se conservan; para borrar todo, ejecuta pnpm dev:reset.",
   "dev.info.zerado": "Entorno reiniciado: se borraron los datos locales de la base de datos y la mensajería.",
+  "db.migrado": "Migraciones aplicadas: {aplicadas}. Ya estaban aplicadas: {puladas}.",
+  "db.semeado":
+    "Semilla de desarrollo aplicada: Grupo Alfa (Alfa Varejo y Alfa Logística) y Beta, con Ana Alfa y Bruno Beta.",
+  "db.loginApp": "Login de la aplicación {usuario} listo (miembro de wwa_app, sin acceso que ignore el RLS).",
+  "db.erro.conexao":
+    "No pude conectar a la base de datos. Verifica que esté en marcha (pnpm dev levanta una con Docker) y el DATABASE_URL en .env.",
+  "db.erro.producao": "La semilla de desarrollo no se ejecuta en producción.",
+  "db.erro.migracaoAlterada":
+    "La migración {migracao} ya se aplicó y el archivo cambió. Crea una migración nueva en lugar de editar la antigua.",
+  "db.erro.uso": "Uso: node src/db.ts migrate | seed",
 };

@@ -8,24 +8,24 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Variáveis `DATABASE_URL` (dono) e `APP_DATABASE_URL` (aplicação) em `tools/dev/src/env.ts` e `.env` gerado, com padrões de desenvolvimento
-- [ ] T002 Scripts `db:migrate` e `db:seed` na raiz e em `apps/api/package.json`
+- [x] T001 Variáveis `DATABASE_URL` (dono) e `APP_DATABASE_URL` (aplicação) em `tools/dev/src/env.ts` e `.env` gerado, com padrões de desenvolvimento
+- [x] T002 Scripts `db:migrate` e `db:seed` na raiz e em `apps/api/package.json`
 
 ## Phase 2: Foundational (bloqueia todas as histórias)
 
-- [ ] T003 Migração `packages/db/migrations/0001_tenancy.sql`: tipo `environment`; tabelas de data-model.md (Partner, Enterprise, Organization, Workspace, Person, OrganizationMember, Note, AuditEntry) com as restrições de cada campo e FKs compostas (data-model.md Organization.slug, Workspace.slug, Note.title, Note.body, AuditEntry.actor_kind); papel `wwa_app`; funções de contexto; RLS `FORCE` e políticas; privilégios (contracts/database.md)
-- [ ] T004 [P] `packages/db/src/index.ts`: lista das migrações e semente (caminho, versão, nome, checksum) e `checkMigrationsRls(sql)` (regras de contracts/database.md) com testes em `packages/db/src/rls.test.ts`
-- [ ] T005 [P] Executor `packages/adapters/src/providers/database/postgres/migrate.ts` (tabela `schema_migrations`, trava, transação por arquivo, checksum congelado, papel de login da aplicação fora de produção)
-- [ ] T006 Semente `packages/db/seed/dev.sql` idempotente (contracts/dev-identity.md)
-- [ ] T007 `apps/api/src/db.ts` com `db:migrate` e `db:seed` (mensagens pelo i18n)
-- [ ] T008 Core `packages/core/src/tenancy/`: `TenantContext`, `Reach`, portas `TenancyStore` e `IdentityResolver`, erros etiquetados e `resolveTenant`
-- [ ] T009 Provedor `packages/adapters/src/providers/database/postgres/tenancy.ts`: `TenancyStore` com `set_config(..., true)` por transação
+- [x] T003 Migração `packages/db/migrations/0001_tenancy.sql`: tipo `environment`; tabelas de data-model.md (Partner, Enterprise, Organization, Workspace, Person, OrganizationMember, Note, AuditEntry) com as restrições de cada campo e FKs compostas (data-model.md Organization.slug, Workspace.slug, Note.title, Note.body, AuditEntry.actor_kind); papel `wwa_app`; funções de contexto; RLS `FORCE` e políticas; privilégios (contracts/database.md)
+- [x] T004 [P] `packages/db/src/index.ts`: lista das migrações e semente (caminho, versão, nome, checksum) e `checkMigrationsRls(sql)` (regras de contracts/database.md) com testes em `packages/db/src/rls.test.ts`
+- [x] T005 [P] Executor `packages/adapters/src/providers/database/postgres/migrate.ts` (tabela `schema_migrations`, trava, transação por arquivo, checksum congelado, papel de login da aplicação fora de produção)
+- [x] T006 Semente `packages/db/seed/dev.sql` idempotente (contracts/dev-identity.md)
+- [x] T007 `apps/api/src/db.ts` com `db:migrate` e `db:seed` (mensagens pelo i18n)
+- [x] T008 Core `packages/core/src/tenancy/`: `TenantContext`, `Reach`, portas `TenancyStore` e `IdentityResolver`, erros etiquetados e `resolveTenant`
+- [x] T009 Provedor `packages/adapters/src/providers/database/postgres/tenancy.ts`: `TenancyStore` com `set_config(..., true)` por transação
 
 ## Phase 3: User Story 1 - Organizações isoladas (P1) 🎯 MVP
 
 **Independent Test**: testes de banco provam que A não vê nem altera B; API devolve `NOT_FOUND` igual para id alheio e inexistente.
 
-- [ ] T010 [P] [US1] Testes de banco em `packages/adapters/src/providers/database/postgres/tenancy.db.test.ts` (lista, leitura, alteração, remoção, consulta direta sem filtro, sem contexto, contexto não vaza entre transações, FK composta recusa hierarquia errada)
+- [x] T010 [P] [US1] Testes de banco em `packages/adapters/src/providers/database/postgres/tenancy.db.test.ts` (lista, leitura, alteração, remoção, consulta direta sem filtro, sem contexto, contexto não vaza entre transações, FK composta recusa hierarquia errada)
 - [ ] T011 [P] [US1] Contrato `packages/contracts/src/tenancy.ts` (contracts/tenancy-api.md) e formatos em `contract-usage.test-d.ts`
 - [ ] T012 [US1] Programas Effect de anotações em `packages/core/src/tenancy/notes.ts` (listar, criar, alterar, remover, com auditoria)
 - [ ] T013 [US1] API: contexto do pedido (identidade de dev, workspace, ambiente) e handlers em `apps/api/src/app.ts`; testes de contrato em `apps/api/src/tenancy.test.ts` com portas falsas
@@ -50,7 +50,7 @@
 
 ## Phase 7: User Story 5 - Ferramenta de quem constrói (P3)
 
-- [ ] T023 [US5] Cobertura de RLS com banco real (toda tabela com `organization_id`) no teste de banco e estática no `packages/db` (dentro do `validate`)
+- [x] T023 [US5] Cobertura de RLS com banco real (toda tabela com `organization_id`) no teste de banco e estática no `packages/db` (dentro do `validate`)
 - [ ] T024 [US5] `pnpm dev` aplica migração e semente quando o banco sobe (`tools/dev/src/dev.ts`); `packages/db/AGENTS.md` com o molde de tabela de negócio e regra `.claude/rules/db.md`
 
 ## Phase 8: Polish

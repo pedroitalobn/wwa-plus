@@ -1,0 +1,82 @@
+export type EnvironmentName = "live" | "test";
+
+/** Quem faz o pedido. Nesta spec vem da identidade de desenvolvimento; na 003, da sessão. */
+export interface Identity {
+  readonly userId: string;
+  readonly via: "dev" | "session";
+}
+
+/** Onde o pedido opera, resolvido no servidor depois de conferir a membresia (spec 002, data-model.md). */
+export interface TenantContext {
+  readonly userId: string;
+  readonly partnerId: string;
+  readonly enterpriseId: string;
+  readonly organizationId: string;
+  readonly workspaceId: string;
+  readonly environment: EnvironmentName;
+}
+
+export type WorkspacePlacement = Pick<TenantContext, "partnerId" | "enterpriseId" | "organizationId" | "workspaceId">;
+
+export interface Reach {
+  readonly user: { readonly id: string; readonly name: string; readonly email: string };
+  readonly organizations: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly enterprise: { readonly id: string; readonly name: string };
+    readonly workspaces: readonly { readonly id: string; readonly name: string; readonly slug: string }[];
+  }[];
+}
+
+export interface NoteRecord {
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  readonly environment: EnvironmentName;
+  readonly createdBy: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface AuditRecord {
+  readonly id: string;
+  readonly actorId: string;
+  readonly actorKind: "person" | "agent";
+  readonly action: string;
+  readonly targetType: string;
+  readonly targetId: string;
+  readonly at: Date;
+  readonly environment: EnvironmentName;
+}
+
+export interface NewAudit {
+  readonly action: string;
+  readonly targetType: string;
+  readonly targetId: string;
+  readonly data?: Readonly<Record<string, unknown>>;
+}
+
+/** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
+export interface TenantTx {
+  listNotes(limit: number): Promise<NoteRecord[]>;
+  insertNote(input: { title: string; body: string }): Promise<NoteRecord>;
+  updateNote(id: string, patch: { title?: string; body?: string }): Promise<NoteRecord | null>;
+  deleteNote(id: string): Promise<boolean>;
+  appendAudit(entry: NewAudit): Promise<void>;
+  listAudit(limit: number): Promise<AuditRecord[]>;
+}
+
+/** Porta do armazenamento de tenancy (implementada em packages/adapters/src/providers/database/<id>). */
+export interface TenancyStore {
+  /** O que a pessoa alcança; `null` se a pessoa não existe. */
+  reach(userId: string): Promise<Reach | null>;
+  /** Posição do workspace na hierarquia, se a pessoa é membro da organização dele e ele está ativo. */
+  placement(userId: string, workspaceId: string): Promise<WorkspacePlacement | null>;
+  /** Roda `work` numa transação com o contexto de tenant aplicado; desfaz tudo se `work` falhar. */
+  inTenant<A>(context: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A>;
+}
+
+/** Porta da identidade: transforma o que veio no pedido numa pessoa conhecida. */
+export interface IdentityResolver {
+  resolve(hint: string | undefined): Promise<Identity | null>;
+}

@@ -17,6 +17,7 @@
   "dependencies": {
     "@nats-io/transport-node": "^3.5.0",
     "@wwa/core": "workspace:*",
+    "@wwa/db": "workspace:*",
     "pg": "^8.23.1"
   },
   "devDependencies": {

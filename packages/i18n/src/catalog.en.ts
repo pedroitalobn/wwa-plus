@@ -50,4 +50,14 @@ export const en: Catalog = {
   "dev.info.pronto": "Ready: API at {api} and web at {web}.",
   "dev.info.parado": "Environment stopped. The data is kept; to erase everything, run pnpm dev:reset.",
   "dev.info.zerado": "Environment reset: the local database and messaging data were erased.",
+  "db.migrado": "Migrations applied: {aplicadas}. Already applied: {puladas}.",
+  "db.semeado":
+    "Development seed applied: Grupo Alfa (Alfa Varejo and Alfa Logística) and Beta, with Ana Alfa and Bruno Beta.",
+  "db.loginApp": "Application login {usuario} ready (member of wwa_app, with no access that bypasses RLS).",
+  "db.erro.conexao":
+    "Could not connect to the database. Check that it is running (pnpm dev starts one with Docker) and DATABASE_URL in .env.",
+  "db.erro.producao": "The development seed does not run in production.",
+  "db.erro.migracaoAlterada":
+    "Migration {migracao} was already applied and the file changed. Create a new migration instead of editing the old one.",
+  "db.erro.uso": "Usage: node src/db.ts migrate | seed",
 };

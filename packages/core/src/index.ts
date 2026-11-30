@@ -8,3 +8,4 @@ export {
   runSystemStatus,
   type StatusConfig,
 } from "./status.ts";
+export * from "./tenancy/index.ts";

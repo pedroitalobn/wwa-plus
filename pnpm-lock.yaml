@@ -43,6 +43,12 @@ importers:
       '@wwa/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@wwa/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@wwa/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -133,6 +139,9 @@ importers:
       '@wwa/core':
         specifier: workspace:*
         version: link:../core
+      '@wwa/db':
+        specifier: workspace:*
+        version: link:../db
       pg:
         specifier: ^8.23.1
         version: 8.23.1

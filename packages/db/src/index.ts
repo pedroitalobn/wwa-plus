@@ -1,2 +1,2 @@
-// Esquema, migrações e acesso ao Postgres com RLS (esqueleto; spec 002)
-export {};
+export { loadDevSeed, loadMigrations, type SqlFile } from "./files.ts";
+export { checkMigrationsRls, type RlsFinding } from "./rls.ts";

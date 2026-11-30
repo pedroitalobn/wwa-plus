@@ -1,0 +1,108 @@
+import { Effect } from "effect";
+import { NotFound, Unauthenticated, Unavailable } from "./errors.ts";
+import type {
+  AuditRecord,
+  EnvironmentName,
+  Identity,
+  IdentityResolver,
+  NoteRecord,
+  Reach,
+  TenancyStore,
+  TenantContext,
+  TenantTx,
+} from "./types.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (value: string | undefined): value is string => value !== undefined && UUID.test(value);
+
+const attempt = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({ try: run, catch: (cause) => new Unavailable({ cause }) });
+
+/** Identidade do pedido; sem ela, `Unauthenticated`. */
+export const identify = (resolver: IdentityResolver, hint: string | undefined) =>
+  Effect.gen(function* () {
+    const identity = yield* attempt(() => resolver.resolve(hint));
+    if (identity === null) return yield* Effect.fail(new Unauthenticated());
+    return identity;
+  });
+
+/** Organizações e workspaces ao alcance da pessoa. */
+export const getReach = (store: TenancyStore, identity: Identity) =>
+  Effect.gen(function* () {
+    const reach: Reach | null = yield* attempt(() => store.reach(identity.userId));
+    if (reach === null) return yield* Effect.fail(new Unauthenticated());
+    return reach;
+  });
+
+/**
+ * Único ponto que decide se a pessoa opera no workspace pedido (a spec 003/004 troca a regra por `authz.can()`).
+ * Workspace inválido, de outra organização ou arquivado dá `NotFound`, igual a um inexistente.
+ */
+export const resolveTenant = (
+  store: TenancyStore,
+  identity: Identity,
+  workspaceId: string | undefined,
+  environment: EnvironmentName,
+) =>
+  Effect.gen(function* () {
+    if (!isUuid(workspaceId)) return yield* Effect.fail(new NotFound());
+    const placement = yield* attempt(() => store.placement(identity.userId, workspaceId));
+    if (placement === null) return yield* Effect.fail(new NotFound());
+    const context: TenantContext = { userId: identity.userId, environment, ...placement };
+    return context;
+  });
+
+const inTenant = <A>(store: TenancyStore, context: TenantContext, work: (tx: TenantTx) => Promise<A>) =>
+  attempt(() => store.inTenant(context, work));
+
+/** Marca usada para desfazer a transação quando o alvo não existe no tenant. */
+const MISSING = Symbol("missing");
+
+const orNotFound = <A>(effect: Effect.Effect<A | typeof MISSING, Unavailable>) =>
+  Effect.flatMap(effect, (value) => (value === MISSING ? Effect.fail(new NotFound()) : Effect.succeed(value)));
+
+export const listNotes = (store: TenancyStore, context: TenantContext, limit = 100) =>
+  inTenant(store, context, (tx): Promise<NoteRecord[]> => tx.listNotes(limit));
+
+export const createNote = (store: TenancyStore, context: TenantContext, input: { title: string; body: string }) =>
+  inTenant(store, context, async (tx) => {
+    const note = await tx.insertNote(input);
+    await tx.appendAudit({ action: "note.created", targetType: "note", targetId: note.id });
+    return note;
+  });
+
+export const updateNote = (
+  store: TenancyStore,
+  context: TenantContext,
+  id: string,
+  patch: { title?: string; body?: string },
+) =>
+  isUuid(id)
+    ? orNotFound(
+        inTenant(store, context, async (tx) => {
+          const note = await tx.updateNote(id, patch);
+          if (note === null) return MISSING;
+          await tx.appendAudit({
+            action: "note.updated",
+            targetType: "note",
+            targetId: id,
+            data: { fields: Object.keys(patch).sort() },
+          });
+          return note;
+        }),
+      )
+    : Effect.fail(new NotFound());
+
+export const removeNote = (store: TenancyStore, context: TenantContext, id: string) =>
+  isUuid(id)
+    ? orNotFound(
+        inTenant(store, context, async (tx) => {
+          if (!(await tx.deleteNote(id))) return MISSING;
+          await tx.appendAudit({ action: "note.deleted", targetType: "note", targetId: id });
+          return { id };
+        }),
+      )
+    : Effect.fail(new NotFound());
+
+export const listAudit = (store: TenancyStore, context: TenantContext, limit = 50) =>
+  inTenant(store, context, (tx): Promise<AuditRecord[]> => tx.listAudit(limit));

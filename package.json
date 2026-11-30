@@ -20,6 +20,8 @@
     "check:deps": "node tools/harness/src/check-deps.ts",
     "check:context": "node tools/harness/src/check-context.ts",
     "wwa": "node apps/cli/src/main.ts",
+    "db:migrate": "pnpm --filter @wwa/app-api db:migrate",
+    "db:seed": "pnpm --filter @wwa/app-api db:seed",
     "dev": "node tools/dev/src/dev.ts",
     "dev:stop": "node tools/dev/src/stop.ts",
     "dev:reset": "node tools/dev/src/reset.ts",

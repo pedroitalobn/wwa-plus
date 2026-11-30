@@ -11,7 +11,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "dev": "node --watch src/main.ts",
-    "start": "node src/main.ts"
+    "start": "node src/main.ts",
+    "db:migrate": "node src/db.ts migrate",
+    "db:seed": "node src/db.ts seed"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -19,6 +21,8 @@
     "@wwa/adapters": "workspace:*",
     "@wwa/contracts": "workspace:*",
     "@wwa/core": "workspace:*",
+    "@wwa/db": "workspace:*",
+    "@wwa/i18n": "workspace:*",
     "hono": "^4.13.23"
   },
   "devDependencies": {

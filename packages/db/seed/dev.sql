@@ -1,0 +1,53 @@
+-- Semente de desenvolvimento (spec 002, contracts/dev-identity.md). Idempotente: ids fixos e "on conflict do nothing".
+-- Roda com o papel dono (ignora RLS); nunca em produção.
+
+insert into partners (id, slug, name) values
+  ('00000000-0000-4000-8000-000000000001', 'wwa', 'WWA')
+on conflict do nothing;
+
+insert into enterprises (id, partner_id, name) values
+  ('00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001', 'Grupo Alfa'),
+  ('00000000-0000-4000-8000-0000000000b0', '00000000-0000-4000-8000-000000000001', 'Beta')
+on conflict do nothing;
+
+insert into organizations (id, enterprise_id, partner_id, slug, name, country) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001',
+   'alfa-varejo', 'Alfa Varejo', 'BR'),
+  ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001',
+   'alfa-logistica', 'Alfa Logística', 'BR'),
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b0', '00000000-0000-4000-8000-000000000001',
+   'beta-servicos', 'Beta Serviços', 'MX')
+on conflict do nothing;
+
+insert into workspaces (id, organization_id, enterprise_id, partner_id, slug, name) values
+  ('00000000-0000-4000-8000-00000000a101', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a0',
+   '00000000-0000-4000-8000-000000000001', 'atendimento', 'Atendimento'),
+  ('00000000-0000-4000-8000-00000000a102', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a0',
+   '00000000-0000-4000-8000-000000000001', 'e-commerce', 'E-commerce'),
+  ('00000000-0000-4000-8000-00000000a201', '00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000a0',
+   '00000000-0000-4000-8000-000000000001', 'operacoes', 'Operações'),
+  ('00000000-0000-4000-8000-00000000b101', '00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b0',
+   '00000000-0000-4000-8000-000000000001', 'suporte', 'Suporte')
+on conflict do nothing;
+
+insert into users (id, email, name) values
+  ('00000000-0000-4000-8000-00000000aaaa', 'ana@alfa.example', 'Ana Alfa'),
+  ('00000000-0000-4000-8000-00000000bbbb', 'bruno@beta.example', 'Bruno Beta')
+on conflict do nothing;
+
+insert into organization_members (organization_id, user_id) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-00000000aaaa'),
+  ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-00000000aaaa'),
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-00000000bbbb')
+on conflict do nothing;
+
+-- Uma anotação em live e uma em test por workspace (só se o workspace ainda não tem nenhuma).
+insert into notes (partner_id, enterprise_id, organization_id, workspace_id, environment, title, body, created_by)
+select w.partner_id, w.enterprise_id, w.organization_id, w.id, e.env, w.name || ' · ' || e.env, '',
+       m.user_id
+from workspaces w
+cross join (values ('live'::environment), ('test'::environment)) as e (env)
+join lateral (
+  select user_id from organization_members where organization_id = w.organization_id order by user_id limit 1
+) m on true
+where not exists (select 1 from notes n where n.workspace_id = w.id);

@@ -52,6 +52,16 @@ export const ptBR = {
   "dev.info.pronto": "Pronto: API em {api} e web em {web}.",
   "dev.info.parado": "Ambiente parado. Os dados continuam guardados; para apagar tudo, rode pnpm dev:reset.",
   "dev.info.zerado": "Ambiente zerado: os dados locais do banco e da mensageria foram apagados.",
+  "db.migrado": "Migrações aplicadas: {aplicadas}. Já estavam aplicadas: {puladas}.",
+  "db.semeado":
+    "Semente de desenvolvimento aplicada: Grupo Alfa (Alfa Varejo e Alfa Logística) e Beta, com Ana Alfa e Bruno Beta.",
+  "db.loginApp": "Login da aplicação {usuario} pronto (membro de wwa_app, sem acesso que ignore o RLS).",
+  "db.erro.conexao":
+    "Não consegui conectar ao banco. Confira se ele está rodando (pnpm dev sobe um com Docker) e o DATABASE_URL no .env.",
+  "db.erro.producao": "A semente de desenvolvimento não roda em produção.",
+  "db.erro.migracaoAlterada":
+    "A migração {migracao} já foi aplicada e o arquivo mudou. Crie uma migração nova em vez de editar a antiga.",
+  "db.erro.uso": "Uso: node src/db.ts migrate | seed",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

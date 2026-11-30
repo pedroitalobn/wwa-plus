@@ -6,6 +6,7 @@ export const DEFAULT_ENV: Readonly<Record<string, string>> = {
   POSTGRES_PORT: "5433",
   NATS_PORT: "4223",
   DATABASE_URL: "postgres://wwa:wwa@localhost:5433/wwa",
+  APP_DATABASE_URL: "postgres://wwa_api:wwa_api@localhost:5433/wwa",
   NATS_URL: "nats://localhost:4223",
 };
 
