@@ -151,9 +151,9 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T046 [P] `specs/001-monorepo-foundation/progress.md` com o que foi feito, o que falta e decisões (FR-029)
-- [ ] T047 Rodar o `quickstart.md` inteiro e registrar o que foi verificado aqui e o que só o CI ou uma máquina com Docker e tela verificam
-- [ ] T048 Atualizar `features.json` (E1-001, E1-002, E1-003) só com verificação real e o `progress.md` da raiz
+- [x] T046 [P] `specs/001-monorepo-foundation/progress.md` com o que foi feito, o que falta e decisões (FR-029)
+- [x] T047 Rodar o `quickstart.md` inteiro e registrar o que foi verificado aqui e o que só o CI ou uma máquina com Docker e tela verificam
+- [x] T048 Atualizar `features.json` (E1-001, E1-002, E1-003) só com verificação real e o `progress.md` da raiz
 
 ---
 

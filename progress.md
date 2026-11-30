@@ -71,3 +71,22 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Próximo**
 - Spec 001, histórias 2 a 6 (T026–T048): contrato `system.echo` e testes de contrato, verificador de fronteiras, CI, verificador de i18n,
   convenções por área.
+
+## 2026-11-30 · Sessão de código 2 (spec 001 concluída)
+
+**Feito**
+- T026–T048: `system.echo` e testes de contrato e de tipos; verificadores `check:boundaries`, `check:deps`, `check:i18n`, `check:context`
+  (todos no `validate`); Turborepo com dependências e cache; CI em Linux, macOS e Windows com Gitleaks, audit e Playwright; AGENTS.md por
+  área, `.claude/rules/`, `examples/`, comandos `/prime-*` e `/validate`; `specs/001-monorepo-foundation/progress.md`.
+
+**Verificado aqui**
+- Quickstart inteiro num clone limpo, sem Docker (detalhes em `specs/001-monorepo-foundation/progress.md`): `./init.sh` verde,
+  `pnpm dev --sem-servicos`, web e desktop (Xvfb) e CLI mostram o mesmo status da API com Postgres 16 real; cada verificador recusa o
+  exemplo que viola com arquivo, regra e correção; `pnpm e2e` verde.
+- **E1-001 marcada como passando.** O caminho com Docker (`pnpm dev` com containers) segue sem verificação nesta sessão.
+
+**Não verificado**
+- CI no GitHub (três sistemas) e a recusa de uma violação pelo CI: E1-002 e E1-003 continuam `false` até o primeiro PR rodar.
+
+**Próximo**
+- Ver o CI do PR; depois a spec 002 (tenancy, E1-004).

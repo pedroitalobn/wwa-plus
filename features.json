@@ -9,7 +9,7 @@
       "Abrir o web e o desktop e ver o status do sistema vindo da API",
       "Rodar `wwa status` na CLI e ver o mesmo status"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E1-002",
