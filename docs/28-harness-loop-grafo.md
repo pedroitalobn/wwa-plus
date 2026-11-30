@@ -83,7 +83,7 @@ Todo listener, rotina, Run e tarefa longa declara as sete partes, e o esquema re
 |---|---|---|---|
 | Mais forte | **Determinística** | Soma bate, esquema valida, NF autorizada (status da SEFAZ), baixa no banco, registro lido de volta do CRM | Pode fechar como **ENTREGUE** |
 | | **Observável** | O rastro mostra que a verificação rodou de fato; status de entrega do provedor | Pode fechar como **ENTREGUE** |
-| | **Independente** | Revisor ou juiz de política em **outro contexto** | **PRECISA CONFERIR** quando não há evidência mais forte |
+| | **Independente** | Revisor ou juiz de política em **outro contexto**; mais forte quando são **dois revisores de fornecedores diferentes** que concordam (revisão cruzada, doc [22](22-configuracao-dos-modelos.md)) | **PRECISA CONFERIR** quando não há evidência mais forte ou quando os revisores discordam |
 | Mais fraca | **Autodeclaração** | "Parece bom", "tenho certeza", "deve passar" | Nunca fecha como ENTREGUE |
 
 Uma verificação vale o que vale a coisa mais fraca que ela aceita como prova. Loop que aceita "o modelo disse que terminou" é loop de

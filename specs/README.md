@@ -196,6 +196,12 @@ marco M2 as frentes andam juntas.
 | 129 | **Catálogo e tela de conexões** (espelho do registro de MCP, cartões, selos, revisão de tools, saúde, alertas, saída de pessoas) | 127, 057 | MVP (E4) |
 | 130 | **Servidores MCP locais** em sandbox na WWA+ Cloud e no desktop | 127, 053 | v0.2 · depois do núcleo |
 
+### Times de modelos · ver [docs/22](../docs/22-configuracao-dos-modelos.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) | 092, 108 | MVP (E3) |
+| 132 | **Revisão cruzada entre fornecedores** (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

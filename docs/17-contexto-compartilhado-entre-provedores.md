@@ -88,6 +88,7 @@ O coordenador (ou o próprio harness) roteia cada subtarefa para um **papel**, e
 | **Designer / redator** | Peças visuais, textos, apresentações | Especializado |
 
 - Papéis rodam **em paralelo em segundo plano** quando independentes (como no Zenox).
+- Os papéis são agrupados em **times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade) e a revisão pode ser **cruzada entre fornecedores** com regra de consenso (doc [22](22-configuracao-dos-modelos.md)).
 - Cada papel escolhe **modelo + esforço** (doc 22): esforço baixo para explorar, alto/máximo para Oráculo e Revisor.
 - O mapa papel → modelo é configurável por organização e **aprendido** pelo Learning Engine a partir dos resultados.
 - O Governor aplica orçamento por papel (o Oráculo é caro: só quando a dificuldade justifica).

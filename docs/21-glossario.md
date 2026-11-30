@@ -90,6 +90,8 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **App** | Interface customizável e forkável (telas padrão, revisões, painéis) | artefato (reservado ao que o agente produz) |
 | **Artefato** | Saída produzida por um agente numa sessão (documento, página, imagem) | — |
 | **Artefato de tipo** | Artefato feito a partir de um tipo pronto (documento, apresentação, planilha, painel): o tipo cuida do visual, o agente escreve os dados | template |
+| **Time de modelos** | Preset que define modelo e esforço de cada papel (coordenador, conselheiro, executores, revisão) | configuração de modelos |
+| **Revisão cruzada** | Revisão por dois modelos de fornecedores diferentes, em contextos separados, que precisam concordar | dupla revisão |
 | **Gateway MCP** | Camada por onde passa toda chamada de ferramenta: guarda credenciais, aplica permissões e portões, fixa definições e registra | proxy de tools |
 | **Conexão** | Uma conta ligada a um sistema (nativo, Composio, MCP, OpenAPI), com dono, escopos e agentes autorizados | integração |
 | **Time ao vivo** | Tela que mostra os agentes ativos e como se relacionam, nas visões Órbita, Escritório e Lista, só com eventos reais | grafo de agentes |

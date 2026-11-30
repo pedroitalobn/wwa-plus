@@ -30,6 +30,41 @@ Jailbreaks atacam a camada 2 e disparam a camada 1. O WWA+ atua só nas camadas 
   mais do que trocar de modelo (doc 10).
 - O custo de cada combinação vem do catálogo de modelos com preço por milhão de tokens de entrada e saída (backoffice).
 
+### Times de modelos prontos
+Em vez de escolher modelo papel por papel, a pessoa escolhe um **time de modelos** para um agente, um Run ou o workspace. O time diz qual
+modelo e qual esforço cada papel usa, seguindo a lógica de colocar o modelo caro onde ele roda pouco e o erro custa caro, e o barato onde
+roda muito:
+
+| Papel no time | Papéis do doc 17 | Econômico | Equilibrado (padrão) | Máxima qualidade |
+|---|---|---|---|---|
+| **Coordenador** | Planejador, Chefe | Modelo médio rápido, esforço médio | Modelo médio rápido, esforço alto | Modelo forte, esforço xhigh |
+| **Conselheiro** | Oráculo (só nas decisões difíceis) | Sem conselheiro; escala para a pessoa | Modelo forte, esforço alto | O mais forte disponível, esforço máximo |
+| **Executores** | Executor, Explorador, Bibliotecário | Modelo leve e barato | Modelo leve e barato | Modelo médio |
+| **Revisão** | Revisor | Um revisor de outro fornecedor | **Dois revisores de fornecedores diferentes** quando a ação não tem desfazer; um nos demais casos | Dois revisores de fornecedores diferentes sempre |
+
+- A tabela fala em **classes de modelo** (leve, médio, forte, o mais forte), não em nomes: o catálogo do model gateway resolve cada classe
+  para os modelos que a organização tem conectados, com a conta do cliente (ADR 074). Times personalizados podem fixar nomes exatos.
+- Cada time mostra **custo estimado por tarefa** e a **taxa de sucesso medida** no benchmark por tipo de tarefa (abaixo), para a pessoa
+  escolher com número e não com intuição; o Learning Engine sugere trocar de time quando outro entrega o mesmo resultado mais barato.
+- Times podem ser definidos por agente (Finanças em "Máxima qualidade", Atendimento em "Equilibrado"), por Run e como padrão do workspace;
+  a política da organização pode impor um mínimo (ex.: revisão cruzada obrigatória em tudo que envolve dinheiro).
+- O modelo que de fato respondeu é sempre registrado (acima); se o fallback do provedor trocar o modelo de um papel, isso aparece no rastro.
+
+### Revisão cruzada entre fornecedores
+Modelos diferentes erram de jeitos diferentes; dois revisores do mesmo fornecedor tendem a ter os mesmos pontos cegos. Por isso:
+- **Fornecedores distintos**: os revisores de uma revisão cruzada são de fornecedores diferentes entre si e diferentes do executor; cada um
+  roda em **contexto separado**, sem ver a opinião do outro antes de dar a sua.
+- **Regra de consenso**: a entrega só segue como **ENTREGUE** quando houver evidência determinística (doc 28) e os revisores aprovarem; se
+  só houver revisão, **os dois precisam aprovar** para a entrega ser considerada revisada. Se discordarem, a tarefa vira **PRECISA CONFERIR**
+  e a pessoa vê lado a lado o que cada revisor apontou. Nunca há desempate por um terceiro modelo nem por voto da maioria em ação sem desfazer.
+- **Quando usar**: obrigatória para ações sem desfazer e para o que a política marcar (dinheiro, dados pessoais, publicação externa);
+  opcional nos outros casos, conforme o time escolhido. A revisão cruzada não substitui o portão humano das ações sem desfazer: ela chega
+  antes, para a pessoa assinar com mais informação.
+- **Custo sob controle**: os revisores recebem só a entrega, o "concluído quando" e a evidência, não a conversa inteira; o custo da revisão
+  aparece separado no consumo.
+- **Medida**: o painel mostra quantas vezes cada revisor pegou um problema que o outro deixou passar, para a organização ver se a revisão
+  cruzada está pagando o próprio custo.
+
 ### Benchmark harness × modelo (medido, não suposto)
 - A combinação mais barata e a mais rápida **mudam por tarefa** (benchmark do HarnessRouter, doc 05). O WWA+ mantém um **benchmark por
   tipo de tarefa de negócio** (atendimento, prospecção, conteúdo, conciliação…) com custo, latência e taxa de sucesso de cada

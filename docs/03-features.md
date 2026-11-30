@@ -162,7 +162,7 @@ Finanças, Administrativo, RH e os transversais. Ver [26](26-time-base-de-agente
 |---|---|---|
 | **E1 · Fundação** | Monorepo, contratos, CI, i18n trilíngue, tenancy, auth, funções e roles | 001–004 |
 | **E2 · Plataforma** | Planos Free + USD, conexão da conta de modelo do cliente, model gateway, API + sandbox, **servidor MCP do WWA+** (controlar agentes e a plataforma, doc [29](29-servidor-mcp.md)), backoffice básico | 005–008, 054, 092, 107, 116 |
-| **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro (wiki viva + motor de recuperação), contrato de conclusão e de tarefa, portões pelo preço de desfazer, fábrica de conhecimento (sinalizar + Curador) | 010, 041–045, 097, 101, 110, 111, 117 |
+| **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro (wiki viva + motor de recuperação), contrato de conclusão e de tarefa, portões pelo preço de desfazer, fábrica de conhecimento (sinalizar + Curador), **times de modelos e revisão cruzada** | 010, 041–045, 097, 101, 110, 111, 117, 131, 132 |
 | **E4 · Agentes de negócio** | Integração Uniq (WhatsApp e canais), inbox e aprovações, conexões e sites, **Gateway MCP, Composio e MCP com OAuth plug and play** | 014, 015, 057, 059, 063, 127–129 |
 | **E5 · Time base e Galeria** | Chefe + 7 áreas do MVP + transversais, Galeria com replicar, onboarding que sugere o time, **artefatos de tipo** (documento, apresentação, planilha, painel) | 094, 102, 103, 105, 121 |
 | **E6 · Web completa** | Agent Studio, painéis de ROI e consumo, Mapa Vivo básico, constituição da empresa, **mini apps** com capacidades e publicação externa com aprovação, **Time ao vivo** (Órbita, Lista e modo TV) | 073, 100, 122, 123, 125 |
