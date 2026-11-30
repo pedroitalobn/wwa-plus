@@ -1,5 +1,6 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { Rich, usePreferences } from "@wwa/ui";
+import { auth, useRefreshIdentity, useSession } from "./auth.ts";
 import { ContextBar } from "./context-bar.tsx";
 import { Preferences } from "./routes/preferences.tsx";
 
@@ -9,6 +10,14 @@ const active = "bg-[var(--surface2)] text-[var(--text1)]";
 /** Moldura comum: marca, navegação, barra de contexto (organização, workspace, ambiente) e preferências. */
 export function Shell() {
   const { t } = usePreferences();
+  const session = useSession();
+  const refresh = useRefreshIdentity();
+  const navigate = useNavigate();
+  const signOut = async () => {
+    await auth.signOut();
+    await refresh();
+    await navigate({ to: "/entrar" });
+  };
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-8 px-4 py-10 sm:px-8">
       <header className="flex flex-col gap-4">
@@ -21,12 +30,36 @@ export function Shell() {
               <Link to="/" className={link} activeProps={{ className: active }} activeOptions={{ exact: true }}>
                 {t("nav.workspace")}
               </Link>
+              <Link to="/web" className={link} activeProps={{ className: active }}>
+                {t("nav.web")}
+              </Link>
               <Link to="/status" className={link} activeProps={{ className: active }}>
                 {t("nav.status")}
               </Link>
             </nav>
           </div>
-          <Preferences />
+          <div className="flex flex-wrap items-center gap-3">
+            {session.data ? (
+              <>
+                <Link to="/seguranca" data-testid="nav-user" className={link} activeProps={{ className: active }}>
+                  {session.data.user.name}
+                </Link>
+                <button
+                  type="button"
+                  data-testid="nav-sair"
+                  onClick={signOut}
+                  className={`${link} cursor-pointer border-0 bg-transparent`}
+                >
+                  {t("nav.sair")}
+                </button>
+              </>
+            ) : (
+              <Link to="/entrar" data-testid="nav-entrar" className={link} activeProps={{ className: active }}>
+                {t("nav.entrar")}
+              </Link>
+            )}
+            <Preferences />
+          </div>
         </div>
         <ContextBar />
       </header>

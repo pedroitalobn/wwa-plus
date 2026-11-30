@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { hasDisplay, MIN_NODE, nodeIsSupported } from "./env.ts";
-import { compose, dockerIsRunning, loadEnv, portIsFree, t } from "./shared.ts";
+import { commandExists, compose, dockerIsRunning, loadEnv, portIsFree, t } from "./shared.ts";
 
 const semServicos = process.argv.includes("--sem-servicos");
 
@@ -39,6 +39,17 @@ if (semServicos) {
 }
 
 const filters = ["--filter=@wwa/app-api", "--filter=@wwa/app-web"];
+// Worker de raspagem (Python + Crawl4AI, spec 156): sobe quando há uv; prepara o ambiente e o navegador na primeira vez.
+if (commandExists("uv")) {
+  const scraper = { cwd: "apps/scraper", stdio: "inherit" as const, env: process.env };
+  const ready =
+    spawnSync("uv", ["sync", "--frozen"], scraper).status === 0 &&
+    spawnSync("uv", ["run", "--frozen", "python", "-m", "playwright", "install", "chromium"], scraper).status === 0;
+  if (ready) {
+    console.log(t("dev.info.raspagem", { url: env.WWA_SCRAPER_URL ?? "" }));
+    filters.push("--filter=@wwa/app-scraper");
+  } else console.log(t("dev.aviso.raspagemFalhou"));
+} else console.log(t("dev.aviso.semUv"));
 if (hasDisplay(process.platform, process.env)) filters.push("--filter=@wwa/app-desktop");
 else console.log(t("dev.info.semTela"));
 

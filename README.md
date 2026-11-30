@@ -61,6 +61,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 38. [Buscar, adicionar e o Batedor](docs/38-buscar-adicionar-e-batedor.md): busca única de agentes e skills, adicionar skill em segundos e o agente que garimpa o mercado
 39. [OpenBot mapeado](docs/39-openbot-mapeado.md): arquitetura do OpenBot em sala limpa, como replicar cada módulo no WWA+ e a cobertura de tudo o que ele já lançou
 40. [Voz e motor de fala](docs/40-voz-e-motor-de-fala.md): Whisper próprio para áudios de WhatsApp, ditado e respostas em áudio, com opção de usar a conta conectada ao agente ou o próprio computador
+41. [Raspagem, navegação e proxies](docs/41-raspagem-navegacao-e-proxies.md): Crawl4AI num worker próprio para ler páginas como Markdown, perfis de proxy por workspace com credenciais no cofre, regras de uso e CloakBrowser opcional
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

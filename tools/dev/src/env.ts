@@ -7,8 +7,27 @@ export const DEFAULT_ENV: Readonly<Record<string, string>> = {
   NATS_PORT: "4223",
   DATABASE_URL: "postgres://wwa:wwa@localhost:5433/wwa",
   APP_DATABASE_URL: "postgres://wwa_api:wwa_api@localhost:5433/wwa",
+  AUTH_DATABASE_URL: "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa",
+  WWA_PUBLIC_URL: "http://localhost:5310",
+  WWA_SCRAPER_PORT: "4320",
+  WWA_SCRAPER_URL: "http://127.0.0.1:4320",
   NATS_URL: "nats://localhost:4223",
 };
+
+/** Segredos de desenvolvimento gerados uma vez por máquina (nunca valores fixos no repositório). */
+export const GENERATED_KEYS = ["WWA_SCRAPER_TOKEN", "WWA_SECRETS_KEY", "WWA_AUTH_SECRET"] as const;
+
+/** Acrescenta ao texto do .env os segredos gerados que ainda faltam; devolve o texto novo e as chaves criadas. */
+export function withGeneratedSecrets(
+  text: string,
+  generate: (key: (typeof GENERATED_KEYS)[number]) => string,
+): { text: string; added: string[] } {
+  const current = parseEnv(text);
+  const added = GENERATED_KEYS.filter((key) => !current[key]);
+  if (added.length === 0) return { text, added: [] };
+  const lines = added.map((key) => `${key}=${generate(key)}`).join("\n");
+  return { text: `${text.replace(/\n*$/, "\n")}${lines}\n`, added };
+}
 
 export function serializeEnv(values: Readonly<Record<string, string>>): string {
   const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`);

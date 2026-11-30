@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { devEmailsContract } from "./auth.ts";
 
 /** Cabeçalhos com que as superfícies dizem onde operam (spec 002, contracts/tenancy-api.md). */
 export const tenantHeaders = {
@@ -14,11 +15,13 @@ const id = z.uuid();
 const isoDate = z.iso.datetime({ offset: true });
 
 export const reach = z.object({
-  user: z.object({ id, name: z.string(), email: z.string() }),
+  user: z.object({ id, name: z.string(), email: z.string(), twoFactorEnabled: z.boolean() }),
   organizations: z.array(
     z.object({
       id,
       name: z.string(),
+      role: z.enum(["owner", "member"]),
+      requireTwoFactor: z.boolean(),
       enterprise: z.object({ id, name: z.string() }),
       workspaces: z.array(z.object({ id, name: z.string(), slug: z.string() })),
     }),
@@ -66,6 +69,13 @@ export const tenancyContract = {
   context: oc.output(reach),
 };
 
+/** Política da organização (spec 003): só a dona muda; `FORBIDDEN` para membro, `NOT_FOUND` para quem não é membro. */
+export const organizationsContract = {
+  setRequireTwoFactor: oc
+    .input(z.object({ organizationId: z.string(), required: z.boolean() }))
+    .output(z.object({ organizationId: z.string(), requireTwoFactor: z.boolean() })),
+};
+
 export const notesContract = {
   list: oc.output(z.array(note)),
   create: oc.input(z.object({ title: noteTitle, body: noteBody.default("") })).output(note),
@@ -88,4 +98,5 @@ export const auditContract = {
 /** Só fora de produção, até a spec 003 (contracts/dev-identity.md). */
 export const devContract = {
   identities: oc.output(z.array(devIdentity)),
+  emails: devEmailsContract,
 };

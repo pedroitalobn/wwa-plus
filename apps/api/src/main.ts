@@ -1,8 +1,19 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
-import { createNatsHealth, createPostgresHealth, createPostgresTenancy, listDevIdentities } from "@wwa/adapters";
-import type { Environment } from "@wwa/contracts";
+import {
+  createBetterAuth,
+  createCrawl4aiScraper,
+  createDevOutbox,
+  createLocalSecretBox,
+  createNatsHealth,
+  createPostgresHealth,
+  createPostgresTenancy,
+  listDevIdentities,
+} from "@wwa/adapters";
+import { type Environment, tenantHeaders } from "@wwa/contracts";
+import { firstIdentity } from "@wwa/core";
 import { createApp } from "./app.ts";
+import { verificationEmail } from "./emails.ts";
 
 const env = process.env;
 const port = Number(env.WWA_API_PORT ?? 4310);
@@ -18,12 +29,52 @@ const ownerUrl = env.DATABASE_URL ?? "postgres://wwa:wwa@localhost:5433/wwa";
 const appUrl = env.APP_DATABASE_URL ?? "postgres://wwa_api:wwa_api@localhost:5433/wwa";
 const production = environment === "production";
 // A API só usa o papel da aplicação (sem BYPASSRLS); o dono das tabelas só lista identidades de desenvolvimento, fora de produção.
-const tenancy = createPostgresTenancy(appUrl);
+const tenancy = createPostgresTenancy(appUrl, { devUserHeader: tenantHeaders.devUser });
+
+// Cofre: chave mestra obrigatória em produção; em desenvolvimento, o `pnpm dev` gera uma no .env.
+const secretsKey = env.WWA_SECRETS_KEY;
+if (production && (secretsKey === undefined || secretsKey === ""))
+  throw new Error("WWA_SECRETS_KEY é obrigatória em produção");
+const web =
+  secretsKey && env.WWA_SCRAPER_TOKEN
+    ? {
+        scraper: createCrawl4aiScraper({
+          url: env.WWA_SCRAPER_URL ?? "http://127.0.0.1:4320",
+          token: env.WWA_SCRAPER_TOKEN,
+        }),
+        box: createLocalSecretBox(secretsKey),
+      }
+    : undefined;
+
+// Auth (spec 003): login próprio do serviço de auth, segredo obrigatório em produção, e-mails pela caixa de saída de desenvolvimento
+// até o provedor de produção ser escolhido (docs/99 #12).
+const authSecret = env.WWA_AUTH_SECRET ?? (production ? "" : "segredo-de-desenvolvimento-troque-no-.env-0000");
+if (authSecret.length < 32) throw new Error("WWA_AUTH_SECRET precisa ter 32 caracteres ou mais");
+if (production) throw new Error("provedor de e-mail de produção ainda não escolhido (docs/99 #12)");
+const outbox = createDevOutbox({ log });
+const oauth = (prefix: "GOOGLE" | "MICROSOFT") =>
+  env[`${prefix}_CLIENT_ID`] && env[`${prefix}_CLIENT_SECRET`]
+    ? { clientId: env[`${prefix}_CLIENT_ID`] ?? "", clientSecret: env[`${prefix}_CLIENT_SECRET`] ?? "" }
+    : undefined;
+const auth = createBetterAuth({
+  connectionString: env.AUTH_DATABASE_URL ?? "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa",
+  publicUrl: env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`,
+  secret: authSecret,
+  production,
+  email: outbox.sender,
+  verificationEmail,
+  google: oauth("GOOGLE"),
+  microsoft: oauth("MICROSOFT"),
+  clientIpHeader: env.WWA_CLIENT_IP_HEADER ?? "x-forwarded-for",
+});
 
 const app = createApp({
+  auth,
+  devOutbox: outbox,
+  ...(web ? { web } : {}),
   tenancy: {
     store: tenancy.store,
-    identities: production ? null : tenancy.devIdentities,
+    identities: production ? auth.sessions : firstIdentity(auth.sessions, tenancy.devIdentities),
     devIdentities: production ? null : () => listDevIdentities(ownerUrl),
   },
   ports: [createPostgresHealth(appUrl), createNatsHealth(env.NATS_URL ?? "nats://localhost:4223")],

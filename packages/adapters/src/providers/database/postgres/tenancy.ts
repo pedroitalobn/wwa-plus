@@ -1,14 +1,16 @@
-import type {
-  AuditRecord,
-  EnvironmentName,
-  Identity,
-  IdentityResolver,
-  NoteRecord,
-  Reach,
-  TenancyStore,
-  TenantContext,
-  TenantTx,
-  WorkspacePlacement,
+import {
+  type AuditRecord,
+  type EnvironmentName,
+  type Identity,
+  type IdentityResolver,
+  type NoteRecord,
+  ProxyNameTaken,
+  type ProxyProfileRecord,
+  type Reach,
+  type TenancyStore,
+  type TenantContext,
+  type TenantTx,
+  type WorkspacePlacement,
 } from "@wwa/core";
 import pg from "pg";
 
@@ -34,6 +36,33 @@ interface AuditRow {
   at: Date;
   environment: EnvironmentName;
 }
+
+interface ProxyRow {
+  id: string;
+  name: string;
+  kind: ProxyProfileRecord["kind"];
+  host: string;
+  port: number;
+  credentials_sealed: string | null;
+  is_default: boolean;
+  created_at: Date;
+}
+
+const PROXY_COLUMNS = "id, name, kind, host, port, credentials_sealed, is_default, created_at";
+
+const toProxy = (r: ProxyRow): ProxyProfileRecord => ({
+  id: r.id,
+  name: r.name,
+  kind: r.kind,
+  host: r.host,
+  port: r.port,
+  hasCredentials: r.credentials_sealed !== null,
+  isDefault: r.is_default,
+  createdAt: r.created_at,
+});
+
+const withSecret = (r: ProxyRow | undefined) =>
+  r === undefined ? null : { profile: toProxy(r), credentialsSealed: r.credentials_sealed };
 
 const NOTE_COLUMNS = "id, title, body, environment, created_by, created_at, updated_at";
 
@@ -68,7 +97,11 @@ export interface PostgresTenancy {
  * Tenancy sobre Postgres com o papel da aplicação (sem BYPASSRLS). Todo acesso abre uma transação e grava o contexto com
  * `set_config(..., true)`, que some no fim dela: conexões do pool nunca carregam o contexto de outro pedido.
  */
-export function createPostgresTenancy(appConnectionString: string, options: { max?: number } = {}): PostgresTenancy {
+export function createPostgresTenancy(
+  appConnectionString: string,
+  options: { max?: number; devUserHeader?: string } = {},
+): PostgresTenancy {
+  const devUserHeader = options.devUserHeader ?? "x-wwa-dev-user";
   const pool = new pg.Pool({ connectionString: appConnectionString, max: options.max ?? 10 });
   // Conexão ociosa derrubada pelo servidor: o pool descarta e abre outra no próximo pedido (sem isso o processo cai).
   pool.on("error", () => undefined);
@@ -103,22 +136,29 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
     reach(userId) {
       if (!UUID.test(userId)) return Promise.resolve(null);
       return transaction({ user_id: userId }, async (c): Promise<Reach | null> => {
-        const user = (await c.query<{ id: string; name: string; email: string }>("select id, name, email from users"))
-          .rows[0];
-        if (user === undefined) return null;
+        const row = (
+          await c.query<{ id: string; name: string; email: string; two_factor_enabled: boolean }>(
+            "select id, name, email, two_factor_enabled from users",
+          )
+        ).rows[0];
+        if (row === undefined) return null;
+        const user = { id: row.id, name: row.name, email: row.email, twoFactorEnabled: row.two_factor_enabled };
         const rows = (
           await c.query<{
             org_id: string;
             org_name: string;
+            role: "owner" | "member";
+            require_two_factor: boolean;
             ent_id: string;
             ent_name: string;
             ws_id: string | null;
             ws_name: string | null;
             ws_slug: string | null;
           }>(
-            `select o.id as org_id, o.name as org_name, e.id as ent_id, e.name as ent_name,
+            `select o.id as org_id, o.name as org_name, m.role, o.require_two_factor, e.id as ent_id, e.name as ent_name,
                     w.id as ws_id, w.name as ws_name, w.slug as ws_slug
                from organizations o
+               join organization_members m on m.organization_id = o.id
                join enterprises e on e.id = o.enterprise_id
                left join workspaces w on w.organization_id = o.id and w.archived_at is null
               order by o.name, o.id, w.name, w.id`,
@@ -131,7 +171,14 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
         for (const r of rows) {
           let org = organizations.get(r.org_id);
           if (org === undefined) {
-            org = { id: r.org_id, name: r.org_name, enterprise: { id: r.ent_id, name: r.ent_name }, workspaces: [] };
+            org = {
+              id: r.org_id,
+              name: r.org_name,
+              role: r.role,
+              requireTwoFactor: r.require_two_factor,
+              enterprise: { id: r.ent_id, name: r.ent_name },
+              workspaces: [],
+            };
             organizations.set(r.org_id, org);
           }
           if (r.ws_id !== null && r.ws_name !== null && r.ws_slug !== null) {
@@ -144,10 +191,20 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
 
     placement(userId, workspaceId) {
       if (!UUID.test(userId) || !UUID.test(workspaceId)) return Promise.resolve(null);
-      return transaction({ user_id: userId }, async (c): Promise<WorkspacePlacement | null> => {
+      return transaction({ user_id: userId }, async (c) => {
         const row = (
-          await c.query<{ partner_id: string; enterprise_id: string; organization_id: string; id: string }>(
-            "select partner_id, enterprise_id, organization_id, id from workspaces where id = $1 and archived_at is null",
+          await c.query<{
+            partner_id: string;
+            enterprise_id: string;
+            organization_id: string;
+            id: string;
+            require_two_factor: boolean;
+            two_factor_enabled: boolean;
+          }>(
+            `select w.partner_id, w.enterprise_id, w.organization_id, w.id, o.require_two_factor,
+                    (select u.two_factor_enabled from users u) as two_factor_enabled
+               from workspaces w join organizations o on o.id = w.organization_id
+              where w.id = $1 and w.archived_at is null`,
             [workspaceId],
           )
         ).rows[0];
@@ -158,7 +215,42 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
               enterpriseId: row.enterprise_id,
               organizationId: row.organization_id,
               workspaceId: row.id,
+              requireTwoFactor: row.require_two_factor,
+              twoFactorEnabled: row.two_factor_enabled === true,
             };
+      });
+    },
+
+    setRequireTwoFactor(userId, organizationId, required) {
+      if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
+      return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
+        const member = (
+          await c.query<{ role: string }>("select role from organization_members where organization_id = $1", [
+            organizationId,
+          ])
+        ).rows[0];
+        if (member === undefined) return null;
+        if (member.role !== "owner") return "forbidden" as const;
+        const org = (
+          await c.query<{ partner_id: string; enterprise_id: string }>(
+            "update organizations set require_two_factor = $2 where id = $1 returning partner_id, enterprise_id",
+            [organizationId, required],
+          )
+        ).rows[0];
+        if (org === undefined) return "forbidden" as const;
+        await c.query(
+          `insert into organization_audit_log (partner_id, enterprise_id, organization_id, actor_id, action, target_type, target_id, data)
+           values ($1, $2, $3, $4, $5, 'organization', $3, $6)`,
+          [
+            org.partner_id,
+            org.enterprise_id,
+            organizationId,
+            userId,
+            required ? "organization.two_factor_required" : "organization.two_factor_optional",
+            JSON.stringify({ requireTwoFactor: required }),
+          ],
+        );
+        return "ok" as const;
       });
     },
 
@@ -174,6 +266,74 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
       const scopeArgs = [ctx.organizationId, ctx.workspaceId, ctx.environment];
       return transaction(settings, (c) =>
         work({
+          async listProxyProfiles() {
+            const r = await c.query<ProxyRow>(
+              `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} order by name, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toProxy);
+          },
+          async getProxyProfile(id) {
+            const r = await c.query<ProxyRow>(
+              `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            return withSecret(r.rows[0]);
+          },
+          async getDefaultProxyProfile() {
+            const r = await c.query<ProxyRow>(
+              `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} and is_default`,
+              scopeArgs,
+            );
+            return withSecret(r.rows[0]);
+          },
+          async insertProxyProfile(input) {
+            if (input.isDefault) {
+              await c.query(
+                `update proxy_profiles set is_default = false, updated_at = now() where ${scope} and is_default`,
+                scopeArgs,
+              );
+            }
+            await c.query("savepoint proxy_insert");
+            try {
+              const r = await c.query<ProxyRow>(
+                `insert into proxy_profiles (partner_id, enterprise_id, organization_id, workspace_id, environment,
+                                             name, kind, host, port, credentials_sealed, is_default, created_by)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${PROXY_COLUMNS}`,
+                [
+                  ctx.partnerId,
+                  ctx.enterpriseId,
+                  ctx.organizationId,
+                  ctx.workspaceId,
+                  ctx.environment,
+                  input.name,
+                  input.kind,
+                  input.host,
+                  input.port,
+                  input.credentialsSealed,
+                  input.isDefault,
+                  ctx.userId,
+                ],
+              );
+              const row = r.rows[0];
+              if (row === undefined) throw new Error("insert sem retorno");
+              return toProxy(row);
+            } catch (error) {
+              await c.query("rollback to savepoint proxy_insert");
+              const pgError = error as { code?: string; constraint?: string };
+              if (
+                pgError.code === "23505" &&
+                pgError.constraint === "proxy_profiles_workspace_id_environment_name_key"
+              ) {
+                throw new ProxyNameTaken();
+              }
+              throw error;
+            }
+          },
+          async deleteProxyProfile(id) {
+            const r = await c.query(`delete from proxy_profiles where ${scope} and id = $4`, [...scopeArgs, id]);
+            return r.rowCount === 1;
+          },
           async listNotes(limit) {
             const r = await c.query<NoteRow>(
               `select ${NOTE_COLUMNS} from notes where ${scope} order by created_at desc, id limit $4`,
@@ -247,7 +407,8 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
 
   /** Identidade de desenvolvimento: a pessoa existe? (o RLS de users só mostra a própria linha) */
   const devIdentities: IdentityResolver = {
-    resolve(hint) {
+    resolve(headers) {
+      const hint = headers.get(devUserHeader) ?? undefined;
       if (hint === undefined || !UUID.test(hint)) return Promise.resolve(null);
       return transaction({ user_id: hint }, async (c): Promise<Identity | null> => {
         const found = (await c.query("select 1 from users")).rowCount === 1;

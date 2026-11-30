@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { NotFound, Unauthenticated, Unavailable } from "./errors.ts";
+import { Forbidden, NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
 import type {
   AuditRecord,
   EnvironmentName,
@@ -19,9 +19,9 @@ const attempt = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new Unavailable({ cause }) });
 
 /** Identidade do pedido; sem ela, `Unauthenticated`. */
-export const identify = (resolver: IdentityResolver, hint: string | undefined) =>
+export const identify = (resolver: IdentityResolver, headers: Headers) =>
   Effect.gen(function* () {
-    const identity = yield* attempt(() => resolver.resolve(hint));
+    const identity = yield* attempt(() => resolver.resolve(headers));
     if (identity === null) return yield* Effect.fail(new Unauthenticated());
     return identity;
   });
@@ -48,7 +48,15 @@ export const resolveTenant = (
     if (!isUuid(workspaceId)) return yield* Effect.fail(new NotFound());
     const placement = yield* attempt(() => store.placement(identity.userId, workspaceId));
     if (placement === null) return yield* Effect.fail(new NotFound());
-    const context: TenantContext = { userId: identity.userId, environment, ...placement };
+    if (placement.requireTwoFactor && !placement.twoFactorEnabled) return yield* Effect.fail(new TwoFactorRequired());
+    const context: TenantContext = {
+      userId: identity.userId,
+      environment,
+      partnerId: placement.partnerId,
+      enterpriseId: placement.enterpriseId,
+      organizationId: placement.organizationId,
+      workspaceId: placement.workspaceId,
+    };
     return context;
   });
 
@@ -106,3 +114,18 @@ export const removeNote = (store: TenancyStore, context: TenantContext, id: stri
 
 export const listAudit = (store: TenancyStore, context: TenantContext, limit = 50) =>
   inTenant(store, context, (tx): Promise<AuditRecord[]> => tx.listAudit(limit));
+
+/** Liga ou desliga o 2FA obrigatório da organização (só quem é dona; spec 003, FR-007). */
+export const setRequireTwoFactor = (
+  store: TenancyStore,
+  identity: Identity,
+  organizationId: string,
+  required: boolean,
+) =>
+  Effect.gen(function* () {
+    if (!isUuid(organizationId)) return yield* Effect.fail(new NotFound());
+    const outcome = yield* attempt(() => store.setRequireTwoFactor(identity.userId, organizationId, required));
+    if (outcome === null) return yield* Effect.fail(new NotFound());
+    if (outcome === "forbidden") return yield* Effect.fail(new Forbidden());
+    return { organizationId, requireTwoFactor: required };
+  });

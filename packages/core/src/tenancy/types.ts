@@ -1,3 +1,5 @@
+import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
+
 export type EnvironmentName = "live" | "test";
 
 /** Quem faz o pedido. Nesta spec vem da identidade de desenvolvimento; na 003, da sessão. */
@@ -19,10 +21,17 @@ export interface TenantContext {
 export type WorkspacePlacement = Pick<TenantContext, "partnerId" | "enterpriseId" | "organizationId" | "workspaceId">;
 
 export interface Reach {
-  readonly user: { readonly id: string; readonly name: string; readonly email: string };
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly twoFactorEnabled: boolean;
+  };
   readonly organizations: readonly {
     readonly id: string;
     readonly name: string;
+    readonly role: "owner" | "member";
+    readonly requireTwoFactor: boolean;
     readonly enterprise: { readonly id: string; readonly name: string };
     readonly workspaces: readonly { readonly id: string; readonly name: string; readonly slug: string }[];
   }[];
@@ -58,6 +67,13 @@ export interface NewAudit {
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
 export interface TenantTx {
+  listProxyProfiles(): Promise<ProxyProfileRecord[]>;
+  /** Perfil e as credenciais cifradas; `null` se não existe no tenant. */
+  getProxyProfile(id: string): Promise<{ profile: ProxyProfileRecord; credentialsSealed: string | null } | null>;
+  getDefaultProxyProfile(): Promise<{ profile: ProxyProfileRecord; credentialsSealed: string | null } | null>;
+  /** Cria o perfil; se for padrão, desmarca o padrão anterior. Lança `ProxyNameTaken` se o nome já existe. */
+  insertProxyProfile(input: NewProxyProfile): Promise<ProxyProfileRecord>;
+  deleteProxyProfile(id: string): Promise<boolean>;
   listNotes(limit: number): Promise<NoteRecord[]>;
   insertNote(input: { title: string; body: string }): Promise<NoteRecord>;
   updateNote(id: string, patch: { title?: string; body?: string }): Promise<NoteRecord | null>;
@@ -70,13 +86,37 @@ export interface TenantTx {
 export interface TenancyStore {
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
-  /** Posição do workspace na hierarquia, se a pessoa é membro da organização dele e ele está ativo. */
-  placement(userId: string, workspaceId: string): Promise<WorkspacePlacement | null>;
+  /**
+   * Posição do workspace na hierarquia, se a pessoa é membro da organização dele e ele está ativo, com a política de 2FA da
+   * organização e se a pessoa tem 2FA.
+   */
+  placement(
+    userId: string,
+    workspaceId: string,
+  ): Promise<(WorkspacePlacement & { requireTwoFactor: boolean; twoFactorEnabled: boolean }) | null>;
+  /**
+   * Muda a política de 2FA da organização. `forbidden` se a pessoa é membro sem ser dona; `null` se não é membro (ou não existe).
+   * Audita na mesma transação.
+   */
+  setRequireTwoFactor(userId: string, organizationId: string, required: boolean): Promise<"ok" | "forbidden" | null>;
   /** Roda `work` numa transação com o contexto de tenant aplicado; desfaz tudo se `work` falhar. */
   inTenant<A>(context: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A>;
 }
 
-/** Porta da identidade: transforma o que veio no pedido numa pessoa conhecida. */
+/** Porta da identidade: transforma os cabeçalhos do pedido (cookie de sessão, identidade de desenvolvimento) numa pessoa. */
 export interface IdentityResolver {
-  resolve(hint: string | undefined): Promise<Identity | null>;
+  resolve(headers: Headers): Promise<Identity | null>;
+}
+
+/** O primeiro resolvedor que reconhecer a pessoa vence (sessão antes da identidade de desenvolvimento). */
+export function firstIdentity(...resolvers: readonly IdentityResolver[]): IdentityResolver {
+  return {
+    async resolve(headers) {
+      for (const resolver of resolvers) {
+        const identity = await resolver.resolve(headers);
+        if (identity !== null) return identity;
+      }
+      return null;
+    },
+  };
 }

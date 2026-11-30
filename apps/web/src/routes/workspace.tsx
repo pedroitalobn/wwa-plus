@@ -4,6 +4,7 @@ import type { AuditEntry } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
+import { useSession } from "../auth.ts";
 import { useReach, workspacesOf } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { useSelection } from "../selection.ts";
@@ -22,11 +23,12 @@ export function WorkspacePage() {
   const { t } = usePreferences();
   const selection = useSelection();
   const reach = useReach();
+  const session = useSession();
   const [tab, setTab] = useState<Tab>("notes");
   const workspace = workspacesOf(reach.data).find((w) => w.id === selection.workspaceId);
 
   let body: React.ReactNode;
-  if (selection.devUserId === undefined) body = <Notice text={t("workspace.semIdentidade")} />;
+  if (selection.devUserId === undefined && session.data === null) body = <Notice text={t("workspace.semIdentidade")} />;
   else if (reach.isError) body = <Notice text={t(errorKey(reach.error))} tone="error" />;
   else if (reach.data !== undefined && workspacesOf(reach.data).length === 0)
     body = <Notice text={t("workspace.semWorkspace")} />;

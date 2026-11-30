@@ -27,9 +27,27 @@ export const DEV_SEED: MemorySeed = {
     { id: DEV_IDS.beta, partnerId: DEV_IDS.partner, name: "Beta" },
   ],
   organizations: [
-    { id: DEV_IDS.alfaVarejo, enterpriseId: DEV_IDS.grupoAlfa, name: "Alfa Varejo", members: [DEV_IDS.ana] },
-    { id: DEV_IDS.alfaLogistica, enterpriseId: DEV_IDS.grupoAlfa, name: "Alfa Logística", members: [DEV_IDS.ana] },
-    { id: DEV_IDS.betaServicos, enterpriseId: DEV_IDS.beta, name: "Beta Serviços", members: [DEV_IDS.bruno] },
+    {
+      id: DEV_IDS.alfaVarejo,
+      enterpriseId: DEV_IDS.grupoAlfa,
+      name: "Alfa Varejo",
+      members: [DEV_IDS.ana],
+      owners: [DEV_IDS.ana],
+    },
+    {
+      id: DEV_IDS.alfaLogistica,
+      enterpriseId: DEV_IDS.grupoAlfa,
+      name: "Alfa Logística",
+      members: [DEV_IDS.ana],
+      owners: [DEV_IDS.ana],
+    },
+    {
+      id: DEV_IDS.betaServicos,
+      enterpriseId: DEV_IDS.beta,
+      name: "Beta Serviços",
+      members: [DEV_IDS.bruno],
+      owners: [DEV_IDS.bruno],
+    },
   ],
   workspaces: [
     { id: DEV_IDS.atendimento, organizationId: DEV_IDS.alfaVarejo, name: "Atendimento", slug: "atendimento" },

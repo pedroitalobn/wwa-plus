@@ -95,6 +95,9 @@ export const VENDOR_PACKAGES: readonly string[] = [
   "firebase-admin",
   // conectores
   "@composio/",
+  // identidade
+  "better-auth",
+  "@better-auth/",
 ];
 
 const BUILTINS = new Set(builtinModules);

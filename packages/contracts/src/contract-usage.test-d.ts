@@ -3,7 +3,17 @@
  * Se o formato público do contrato mudar, este arquivo deixa de compilar: atualize os consumidores
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
-import type { AuditEntry, EchoInput, EchoOutput, Note, Reach, RuntimeInfo, SystemStatus } from "./index.ts";
+import type {
+  AuditEntry,
+  EchoInput,
+  EchoOutput,
+  Note,
+  ProxyProfile,
+  Reach,
+  RuntimeInfo,
+  ScrapeResult,
+  SystemStatus,
+} from "./index.ts";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Expect<T extends true> = T;
@@ -45,13 +55,38 @@ type ExpectedAuditEntry = {
 };
 
 type ExpectedReach = {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   organizations: {
     id: string;
     name: string;
+    role: "owner" | "member";
+    requireTwoFactor: boolean;
     enterprise: { id: string; name: string };
     workspaces: { id: string; name: string; slug: string }[];
   }[];
+};
+
+type ExpectedProxyProfile = {
+  id: string;
+  name: string;
+  kind: "http" | "https" | "socks5";
+  host: string;
+  port: number;
+  hasCredentials: boolean;
+  isDefault: boolean;
+  createdAt: string;
+};
+
+type ExpectedScrapeResult = {
+  url: string;
+  finalUrl: string;
+  status: number;
+  title: string;
+  markdown: string;
+  truncated: boolean;
+  links: { internal: string[]; external: string[] };
+  durationMs: number;
+  proxyProfileId: string | null;
 };
 
 export type ContractShapes = [
@@ -62,4 +97,6 @@ export type ContractShapes = [
   Expect<Equal<Note, ExpectedNote>>,
   Expect<Equal<AuditEntry, ExpectedAuditEntry>>,
   Expect<Equal<Reach, ExpectedReach>>,
+  Expect<Equal<ProxyProfile, ExpectedProxyProfile>>,
+  Expect<Equal<ScrapeResult, ExpectedScrapeResult>>,
 ];

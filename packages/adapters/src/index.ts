@@ -1,3 +1,9 @@
+export {
+  type BetterAuthOptions,
+  type BetterAuthService,
+  createBetterAuth,
+  type OAuthClient,
+} from "./providers/auth/better-auth/index.ts";
 export { createPostgresHealth } from "./providers/database/postgres/index.ts";
 export {
   ensureAppLogin,
@@ -12,4 +18,8 @@ export {
   listDevIdentities,
   type PostgresTenancy,
 } from "./providers/database/postgres/tenancy.ts";
+export { createTestDatabase, type TestDatabase } from "./providers/database/postgres/testing.ts";
+export { createDevOutbox, type DevOutbox, type OutboxEntry } from "./providers/email/dev-outbox/index.ts";
 export { createNatsHealth } from "./providers/messaging/nats/index.ts";
+export { type Crawl4aiOptions, createCrawl4aiScraper } from "./providers/scraping/crawl4ai/index.ts";
+export { createLocalSecretBox, generateMasterKey } from "./providers/secrets/local/index.ts";

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { DEV_IDS, type TenancyStore, type TenantContext } from "@wwa/core";
+import { DEV_IDS, ProxyNameTaken, type TenancyStore, type TenantContext } from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -126,7 +126,14 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         )
       ).rows[0];
       await admin.end();
-      expect(tables.map((t) => t.table)).toEqual(["audit_log", "notes", "organization_members", "workspaces"]);
+      expect(tables.map((t) => t.table)).toEqual([
+        "audit_log",
+        "notes",
+        "organization_audit_log",
+        "organization_members",
+        "proxy_profiles",
+        "workspaces",
+      ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
       expect(broken, "como corrigir: enable + force row level security e uma política (packages/db/AGENTS.md)").toEqual(
         [],
@@ -226,9 +233,11 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       });
     });
     it("identidade de desenvolvimento só para pessoas cadastradas", async () => {
-      expect(await tenancy.devIdentities.resolve(DEV_IDS.ana)).toEqual({ userId: DEV_IDS.ana, via: "dev" });
-      expect(await tenancy.devIdentities.resolve("00000000-0000-4000-8000-00000000ffff")).toBeNull();
-      expect(await tenancy.devIdentities.resolve("nao-uuid")).toBeNull();
+      const dev = (id: string) => new Headers({ "x-wwa-dev-user": id });
+      expect(await tenancy.devIdentities.resolve(dev(DEV_IDS.ana))).toEqual({ userId: DEV_IDS.ana, via: "dev" });
+      expect(await tenancy.devIdentities.resolve(dev("00000000-0000-4000-8000-00000000ffff"))).toBeNull();
+      expect(await tenancy.devIdentities.resolve(dev("nao-uuid"))).toBeNull();
+      expect(await tenancy.devIdentities.resolve(new Headers())).toBeNull();
       const people = await listDevIdentities(ownerUrl);
       expect(people.map((p) => [p.name, p.organizations])).toEqual([
         ["Ana Alfa", ["Alfa Logística", "Alfa Varejo"]],
@@ -261,6 +270,120 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await expect(asApp("update audit_log set action = 'x.y'", settings)).rejects.toThrow(/permission denied/);
       await expect(asApp("delete from audit_log", settings)).rejects.toThrow(/permission denied/);
       expect(await store.inTenant(brunoSuporte, (tx) => tx.listAudit(100))).toEqual([]);
+    });
+  });
+
+  describe("perfis de proxy (spec 156)", () => {
+    // Cofre falso (a cifra real tem teste próprio em providers/secrets/local): aqui importa só que o banco não guarda em claro.
+    const box = {
+      seal: async (plain: string) => `v1.${Buffer.from(plain).toString("base64url")}`,
+      open: async (sealed: string) => Buffer.from(sealed.slice(3), "base64url").toString(),
+    };
+    const profile = (name: string, isDefault: boolean, credentialsSealed: string | null = null) => ({
+      name,
+      kind: "http" as const,
+      host: "proxy.exemplo.com",
+      port: 3128,
+      credentialsSealed,
+      isDefault,
+    });
+
+    it("credenciais ficam cifradas no banco e o perfil é isolado por tenant", async () => {
+      const sealed = await box.seal(JSON.stringify({ username: "cliente", password: "senha-do-proxy" }));
+      const created = await store.inTenant(anaAtendimento, (tx) =>
+        tx.insertProxyProfile(profile("SP fixo", true, sealed)),
+      );
+      expect(created.hasCredentials).toBe(true);
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const raw = (
+        await admin.query("select credentials_sealed::text as c from proxy_profiles where id = $1", [created.id])
+      ).rows[0];
+      await admin.end();
+      expect(raw?.c).toMatch(/^v1\./);
+      expect(raw?.c).not.toContain("senha-do-proxy");
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.getProxyProfile(created.id))).toBeNull();
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.listProxyProfiles())).toEqual([]);
+      const found = await store.inTenant(anaAtendimento, (tx) => tx.getDefaultProxyProfile());
+      expect(await box.open(found?.credentialsSealed ?? "")).toContain("senha-do-proxy");
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.deleteProxyProfile(created.id))).toBe(false);
+    });
+
+    it("um só padrão por workspace e ambiente, e nome repetido é recusado", async () => {
+      const ctx = { ...anaAtendimento, environment: "test" as const };
+      await store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("A", true)));
+      await store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("B", true)));
+      const listed = await store.inTenant(ctx, (tx) => tx.listProxyProfiles());
+      expect(listed.map((p) => [p.name, p.isDefault])).toEqual([
+        ["A", false],
+        ["B", true],
+      ]);
+      await expect(store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("A", false)))).rejects.toBeInstanceOf(
+        ProxyNameTaken,
+      );
+    });
+
+    it("o banco recusa SOCKS5 com credenciais e credencial fora do formato cifrado", async () => {
+      const ctx = { ...anaAtendimento, environment: "test" as const };
+      await expect(
+        store.inTenant(ctx, (tx) => tx.insertProxyProfile({ ...profile("S", false, "v1.a.b"), kind: "socks5" })),
+      ).rejects.toThrow();
+      await expect(
+        store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("Claro", false, "usuario:senha"))),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe("2FA obrigatório (spec 003)", () => {
+    it("só a dona muda a política, fica auditado, e quem não tem 2FA perde o acesso ao workspace", async () => {
+      expect(await store.setRequireTwoFactor(DEV_IDS.bruno, DEV_IDS.alfaVarejo, true)).toBeNull();
+      expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaLogistica, true)).toBe("ok");
+      const blocked = await store.placement(DEV_IDS.ana, DEV_IDS.operacoes);
+      expect(blocked).toMatchObject({ requireTwoFactor: true, twoFactorEnabled: false });
+      const reach = await store.reach(DEV_IDS.ana);
+      expect(reach?.organizations.find((o) => o.id === DEV_IDS.alfaLogistica)).toMatchObject({
+        role: "owner",
+        requireTwoFactor: true,
+      });
+      const audit = await asApp<{ action: string }>("select action from organization_audit_log", {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaLogistica,
+      });
+      expect(audit.map((a) => a.action)).toEqual(["organization.two_factor_required"]);
+      expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaLogistica, false)).toBe("ok");
+    });
+
+    it("membro que não é dono não consegue mudar a política nem pelo banco", async () => {
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      await admin.query("update organization_members set role = 'member' where user_id = $1 and organization_id = $2", [
+        DEV_IDS.ana,
+        DEV_IDS.alfaVarejo,
+      ]);
+      await admin.end();
+      try {
+        expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaVarejo, true)).toBe("forbidden");
+        const updated = await asApp(
+          "update organizations set require_two_factor = true where id = $1 returning id",
+          { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaVarejo },
+          [DEV_IDS.alfaVarejo],
+        );
+        expect(updated).toEqual([]);
+      } finally {
+        const fix = new pg.Client({ connectionString: ownerUrl });
+        await fix.connect();
+        await fix.query("update organization_members set role = 'owner' where user_id = $1 and organization_id = $2", [
+          DEV_IDS.ana,
+          DEV_IDS.alfaVarejo,
+        ]);
+        await fix.end();
+      }
+    });
+
+    it("a aplicação não lê as tabelas de auth", async () => {
+      await expect(asApp("select * from sessions")).rejects.toThrow(/permission denied/);
+      await expect(asApp("select * from accounts")).rejects.toThrow(/permission denied/);
+      await expect(asApp("select * from two_factors")).rejects.toThrow(/permission denied/);
     });
   });
 });

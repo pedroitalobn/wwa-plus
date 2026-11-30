@@ -7,7 +7,10 @@ import { createApp } from "./app.ts";
 const up = (kind: HealthPort["kind"]): HealthPort => ({ kind, check: async () => {} });
 const known = new Set<string>([DEV_IDS.ana, DEV_IDS.bruno]);
 const devResolver: IdentityResolver = {
-  resolve: async (hint) => (hint !== undefined && known.has(hint) ? { userId: hint, via: "dev" } : null),
+  resolve: async (headers) => {
+    const hint = headers.get("x-wwa-dev-user");
+    return hint !== null && known.has(hint) ? { userId: hint, via: "dev" } : null;
+  },
 };
 
 function setup(environment: "development" | "production" = "development") {
@@ -151,5 +154,35 @@ describe("sem tenancy configurada", () => {
     const client = createWwaClient({ baseUrl: "http://api.test", fetch: (r) => Promise.resolve(app.fetch(r)) });
     expect(await codeOf(client.notes.list())).toBe("SERVICE_UNAVAILABLE");
     expect((await client.system.status()).overall).toBe("ok");
+  });
+});
+
+describe("política de 2FA da organização (spec 003)", () => {
+  it("só a dona muda; depois, quem não tem 2FA recebe TWO_FACTOR_REQUIRED", async () => {
+    const { as } = setup();
+    expect(
+      await codeOf(
+        as({ devUserId: DEV_IDS.bruno }).organizations.setRequireTwoFactor({
+          organizationId: DEV_IDS.alfaVarejo,
+          required: true,
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(
+      await as({ devUserId: DEV_IDS.ana }).organizations.setRequireTwoFactor({
+        organizationId: DEV_IDS.alfaVarejo,
+        required: true,
+      }),
+    ).toEqual({
+      organizationId: DEV_IDS.alfaVarejo,
+      requireTwoFactor: true,
+    });
+    expect(await codeOf(as(anaLive).notes.list())).toBe("TWO_FACTOR_REQUIRED");
+    const reach = await as({ devUserId: DEV_IDS.ana }).tenancy.context();
+    expect(reach.organizations.find((o) => o.id === DEV_IDS.alfaVarejo)).toMatchObject({
+      role: "owner",
+      requireTwoFactor: true,
+    });
+    expect(reach.user.twoFactorEnabled).toBe(false);
   });
 });

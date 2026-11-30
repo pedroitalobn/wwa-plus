@@ -1,4 +1,4 @@
-export { NotFound, type TenancyError, Unauthenticated, Unavailable } from "./errors.ts";
+export { Forbidden, NotFound, type TenancyError, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
 export { DEV_IDS, DEV_SEED } from "./fixture.ts";
 export { createMemoryTenancyStore, type MemorySeed } from "./memory.ts";
 export {
@@ -9,6 +9,7 @@ export {
   listNotes,
   removeNote,
   resolveTenant,
+  setRequireTwoFactor,
   updateNote,
 } from "./programs.ts";
 export type {
@@ -24,3 +25,4 @@ export type {
   TenantTx,
   WorkspacePlacement,
 } from "./types.ts";
+export { firstIdentity } from "./types.ts";

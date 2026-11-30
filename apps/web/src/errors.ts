@@ -12,7 +12,44 @@ export function errorKey(error: unknown): MessageKey {
       return "erro.invalido";
     case "SERVICE_UNAVAILABLE":
       return "erro.indisponivel";
+    case "BLOCKED_URL":
+      return "web.erro.bloqueada";
+    case "SCRAPE_TIMEOUT":
+      return "web.erro.tempo";
+    case "PROXY_FAILED":
+      return "web.erro.proxy";
+    case "FETCH_FAILED":
+      return "web.erro.falhou";
+    case "SOCKS5_AUTH_UNSUPPORTED":
+      return "web.erro.socks5";
+    case "CONFLICT":
+      return "web.erro.nomeRepetido";
+    case "TWO_FACTOR_REQUIRED":
+      return "erro.doisFatores";
+    case "FORBIDDEN":
+      return "erro.semPermissao";
     default:
       return "erro.generico";
   }
+}
+
+const AUTH_CODES = new Set([
+  "EMAIL_NOT_VERIFIED",
+  "INVALID_EMAIL_OR_PASSWORD",
+  "PASSWORD_TOO_SHORT",
+  "INVALID_EMAIL",
+  "INVALID_CODE",
+  "TOO_MANY_REQUESTS",
+  "INVALID_PASSWORD",
+]);
+
+/** Código de erro do auth (Better Auth) → texto do catálogo. */
+export function authErrorKey(error: unknown): MessageKey {
+  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+  if (code.startsWith("USER_ALREADY_EXISTS")) return "auth.erro.USER_ALREADY_EXISTS";
+  if (code === "INVALID_BACKUP_CODE") return "auth.erro.INVALID_CODE";
+  if (AUTH_CODES.has(code)) return `auth.erro.${code}` as MessageKey;
+  if (error instanceof Error && /webauthn|passkey|NotAllowed|credential/i.test(error.name + error.message))
+    return "auth.erro.passkey";
+  return "auth.erro.generico";
 }
