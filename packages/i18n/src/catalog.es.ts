@@ -263,6 +263,8 @@ export const es: Catalog = {
   "permissao.members.read": "Ver los miembros",
   "permissao.access.manage": "Gestionar funciones y accesos",
   "permissao.organization.security": "Seguridad de la organización (2FA obligatorio)",
+  "permissao.teams.manage": "Gestionar departamentos y equipos",
+  "permissao.visibility.all": "Ver el trabajo de todos en el workspace",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (sin permisos)",
 };

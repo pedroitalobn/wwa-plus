@@ -259,6 +259,8 @@ export const en: Catalog = {
   "permissao.members.read": "View members",
   "permissao.access.manage": "Manage roles and access",
   "permissao.organization.security": "Organization security (required 2FA)",
+  "permissao.teams.manage": "Manage departments and teams",
+  "permissao.visibility.all": "See everyone's work in the workspace",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (no permissions)",
 };

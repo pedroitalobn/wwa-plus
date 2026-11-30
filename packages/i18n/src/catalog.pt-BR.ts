@@ -260,6 +260,8 @@ export const ptBR = {
   "permissao.members.read": "Ver os membros",
   "permissao.access.manage": "Gerir funções e acessos",
   "permissao.organization.security": "Segurança da organização (2FA obrigatório)",
+  "permissao.teams.manage": "Gerir departamentos e times",
+  "permissao.visibility.all": "Ver o trabalho de todos no workspace",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (nenhuma permissão)",
 } as const satisfies Record<string, Message>;

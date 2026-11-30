@@ -28,6 +28,7 @@ export const authorize = (access: AccessStore, identity: Identity, permission: P
     });
     if (!grants.isMember) return yield* Effect.fail(new NotFound());
     if (!can(grants, permission, scope)) return yield* Effect.fail(new Forbidden());
+    return grants;
   });
 
 /** Permissões efetivas no escopo, para a interface e a CLI esconderem o que a pessoa não pode (FR-006). */

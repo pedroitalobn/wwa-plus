@@ -71,3 +71,11 @@ on conflict do nothing;
 insert into organization_members (organization_id, user_id, role) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-00000000cccc', 'member')
 on conflict do nothing;
+
+-- Spec 133: outra pessoa comum na Alfa Varejo, para ver a régua de visibilidade entre colegas sem time em comum.
+insert into users (id, email, name, email_verified) values
+  ('00000000-0000-4000-8000-00000000dddd', 'duda@alfa.example', 'Duda Atendente', true)
+on conflict do nothing;
+insert into organization_members (organization_id, user_id, role) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-00000000dddd', 'member')
+on conflict do nothing;

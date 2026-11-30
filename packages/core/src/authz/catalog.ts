@@ -11,6 +11,8 @@ export const PERMISSIONS = [
   "members.read",
   "access.manage",
   "organization.security",
+  "teams.manage",
+  "visibility.all",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
