@@ -3,6 +3,7 @@ import type { ProxyKind, ProxyTestResult, ScrapeResult } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
+import { useSession } from "../auth.ts";
 import { useReach, workspacesOf } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { useSelection } from "../selection.ts";
@@ -32,6 +33,7 @@ export function WebPage() {
   const { t } = usePreferences();
   const selection = useSelection();
   const reach = useReach();
+  const session = useSession();
   const workspace = workspacesOf(reach.data).find((w) => w.id === selection.workspaceId);
   return (
     <section className="flex flex-col gap-6">
@@ -41,9 +43,13 @@ export function WebPage() {
         </h1>
         <p className="m-0 text-[var(--text2)]">{t("web.subtitulo")}</p>
       </div>
-      {selection.devUserId === undefined || workspace === undefined ? (
+      {(selection.devUserId === undefined && session.data === null) || workspace === undefined ? (
         <p role="status" className={`m-0 ${card} text-[var(--text2)]`}>
-          {t(selection.devUserId === undefined ? "workspace.semIdentidade" : "workspace.semWorkspace")}
+          {t(
+            selection.devUserId === undefined && session.data === null
+              ? "workspace.semIdentidade"
+              : "workspace.semWorkspace",
+          )}
         </p>
       ) : (
         <>

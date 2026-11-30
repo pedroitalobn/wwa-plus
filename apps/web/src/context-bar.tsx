@@ -3,6 +3,7 @@ import type { Reach, TenantEnvironment } from "@wwa/sdk";
 import { usePreferences } from "@wwa/ui";
 import { useEffect } from "react";
 import { api } from "./api.ts";
+import { useSession } from "./auth.ts";
 import { updateSelection, useSelection } from "./selection.ts";
 
 const environments: readonly TenantEnvironment[] = ["live", "test"];
@@ -16,10 +17,12 @@ export const workspacesOf = (reach: Reach | undefined) =>
 /** Alcance da pessoa escolhida (organizações e workspaces). */
 export function useReach() {
   const selection = useSelection();
+  const session = useSession();
+  const sessionUser = session.data?.user.id;
   return useQuery({
-    queryKey: ["tenancy", "context", selection.devUserId],
+    queryKey: ["tenancy", "context", sessionUser ?? selection.devUserId],
     queryFn: () => api.tenancy.context(),
-    enabled: selection.devUserId !== undefined,
+    enabled: sessionUser !== undefined || selection.devUserId !== undefined,
     retry: false,
   });
 }
@@ -31,6 +34,7 @@ export function useReach() {
 export function ContextBar() {
   const { t } = usePreferences();
   const selection = useSelection();
+  const session = useSession();
   const identities = useQuery({ queryKey: ["dev", "identities"], queryFn: () => api.dev.identities(), retry: false });
   const reach = useReach();
   const workspaces = workspacesOf(reach.data);
@@ -47,7 +51,7 @@ export function ContextBar() {
 
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid="context-bar">
-      {identities.data && (
+      {identities.data && session.data === null && (
         <label className="flex items-center gap-2 text-sm text-[var(--text2)]" title={t("contexto.identidadeDev")}>
           {t("contexto.entrarComo")}
           <select

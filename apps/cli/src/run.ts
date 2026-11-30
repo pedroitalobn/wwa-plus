@@ -45,6 +45,27 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     io.out(t("cli.ajuda", { api: DEFAULT_API }));
     return EXIT.ok;
   }
+  if (command === "eu") {
+    try {
+      const reach = await io
+        .createClient(api, { devUserId: values.como ?? io.env.WWA_DEV_USER, sessionCookie: io.env.WWA_SESSION_COOKIE })
+        .tenancy.context();
+      if (values.json) io.out(JSON.stringify(reach.user, null, 2));
+      else {
+        io.out(t("cli.contexto.pessoa", { nome: reach.user.name, email: reach.user.email }));
+        io.out(t(reach.user.twoFactorEnabled ? "cli.eu.doisFatoresLigado" : "cli.eu.doisFatoresDesligado"));
+      }
+      return EXIT.ok;
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+      if (code === "UNAUTHORIZED") {
+        io.err(t("cli.erro.semIdentidade"));
+        return EXIT.semIdentidade;
+      }
+      io.err(t("cli.erro.semApi", { url: api }));
+      return EXIT.semApi;
+    }
+  }
   if (command === "contexto") {
     const devUserId = values.como ?? io.env.WWA_DEV_USER;
     let reach: Reach;

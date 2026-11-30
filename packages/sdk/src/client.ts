@@ -11,6 +11,8 @@ export interface WwaSelection {
   readonly devUserId?: string | undefined;
   readonly workspaceId?: string | undefined;
   readonly environment?: TenantEnvironment | undefined;
+  /** Cookie de sessão, para clientes fora do navegador (CLI); no navegador o cookie vai sozinho. */
+  readonly sessionCookie?: string | undefined;
 }
 
 export interface WwaClientOptions {
@@ -28,6 +30,7 @@ export function selectionHeaders(selection: WwaSelection): Record<string, string
   if (selection.devUserId) headers[tenantHeaders.devUser] = selection.devUserId;
   if (selection.workspaceId) headers[tenantHeaders.workspace] = selection.workspaceId;
   if (selection.environment) headers[tenantHeaders.environment] = selection.environment;
+  if (selection.sessionCookie) headers.cookie = selection.sessionCookie;
   return headers;
 }
 

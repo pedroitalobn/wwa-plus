@@ -172,3 +172,30 @@ describe("wwa raspar", () => {
     expect(h.err[0]).toContain("internal");
   });
 });
+
+describe("wwa eu", () => {
+  it("mostra a pessoa e o 2FA, usando o cookie de sessão de WWA_SESSION_COOKIE", async () => {
+    const out: string[] = [];
+    let selection: unknown;
+    const client = {
+      tenancy: {
+        context: async () => ({
+          user: { id: "u", name: "Eva", email: "eva@x.com", twoFactorEnabled: true },
+          organizations: [],
+        }),
+      },
+    } as unknown as WwaClient;
+    const io = {
+      out: (s: string) => out.push(s),
+      err: () => {},
+      env: { WWA_SESSION_COOKIE: "wwa.session_token=abc" },
+      createClient: (_u: string, s?: unknown) => {
+        selection = s;
+        return client;
+      },
+    };
+    expect(await run(["eu", "--lang", "pt-BR"], io)).toBe(EXIT.ok);
+    expect(out).toEqual(["Eva <eva@x.com>", "Verificação em duas etapas: ligada"]);
+    expect(selection).toMatchObject({ sessionCookie: "wwa.session_token=abc" });
+  });
+});

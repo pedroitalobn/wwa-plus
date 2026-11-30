@@ -204,6 +204,9 @@ importers:
       '@orpc/contract':
         specifier: ^1.17.0
         version: 1.17.0
+      '@simplewebauthn/browser':
+        specifier: 13.3.0
+        version: 13.3.0
       '@wwa/contracts':
         specifier: workspace:*
         version: link:../contracts

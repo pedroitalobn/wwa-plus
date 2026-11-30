@@ -1,6 +1,8 @@
 export type {
   AuditEntry,
+  AuthProviders,
   DependencyHealth,
+  DevEmail,
   DevIdentity,
   EchoInput,
   EchoOutput,
@@ -14,6 +16,14 @@ export type {
   SystemStatus,
   TenantEnvironment,
 } from "@wwa/contracts";
+export {
+  type AuthClient,
+  AuthError,
+  type AuthSessionInfo,
+  type AuthUser,
+  createAuthClient,
+  type PasskeyInfo,
+} from "./auth.ts";
 export {
   createWwaClient,
   selectionHeaders,

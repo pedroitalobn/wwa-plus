@@ -1,4 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { SignInPage } from "./routes/entrar.tsx";
+import { SecurityPage } from "./routes/seguranca.tsx";
 import { StatusPage } from "./routes/status.tsx";
 import { WebPage } from "./routes/web.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
@@ -7,9 +9,13 @@ import { Shell } from "./shell.tsx";
 const rootRoute = createRootRoute({ component: Shell });
 const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: WorkspacePage });
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });
+const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/entrar", component: SignInPage });
+const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/seguranca", component: SecurityPage });
 const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });
 
-export const router = createRouter({ routeTree: rootRoute.addChildren([workspaceRoute, webRoute, statusRoute]) });
+export const router = createRouter({
+  routeTree: rootRoute.addChildren([workspaceRoute, webRoute, signInRoute, securityRoute, statusRoute]),
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
