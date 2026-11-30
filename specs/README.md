@@ -253,6 +253,11 @@ marco M2 as frentes andam juntas.
 | 154 | **Motor de fala WWA+** (Whisper na nossa GPU em lote e tempo real, detecção de voz, síntese aberta, vocabulário da empresa, roteamento entre motor próprio, conta conectada ao agente e aparelho, franquia por plano, uso no painel) | 006, 142 | MVP (E4 transcrição · E5 síntese) |
 | 155 | **Voz nos agentes** (áudios dos canais, ditado, respostas em áudio, visualizador em grade de losangos a partir do LiveKit Agents UI; depois conversa ao vivo, reuniões e ligações, Falar com o WWA+, Whisper local no desktop) | 154, 063 | MVP (E4–E5) · v0.2 · v1 |
 
+### Raspagem e navegação · ver [docs/41](../docs/41-raspagem-navegacao-e-proxies.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 156 | **Raspagem com Crawl4AI e proxies personalizados** (worker Python com Crawl4AI, `web.scrape` com Markdown, título e links, guarda SSRF, auditoria, perfis de proxy por workspace com credenciais cifradas e teste, `wwa raspar`; depois rastreamento, extração, monitoramento, navegação interativa e CloakBrowser opcional) | 002, 003 | MVP (E2) · v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

@@ -154,6 +154,17 @@
     "passes": false
   },
   {
+    "id": "E2-009",
+    "category": "E2",
+    "description": "Raspagem de páginas com Crawl4AI e perfis de proxy personalizados por workspace, com guarda SSRF e auditoria (spec 156)",
+    "steps": [
+      "Raspar uma URL pela tela, pela API e pela CLI e receber Markdown, título e links",
+      "Cadastrar um perfil de proxy com usuário e senha, testar e ver a raspagem sair por ele",
+      "Tentar raspar um endereço interno e ver a recusa"
+    ],
+    "passes": false
+  },
+  {
     "id": "E3-001",
     "category": "E3",
     "description": "WWA+ Harness básico com execuções duráveis que sobrevivem a reinício (specs 010, 041)",

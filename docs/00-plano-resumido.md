@@ -81,7 +81,7 @@ Spec-Driven Development com o Spec Kit (constituição v0.8.0, 14 artigos) e eng
 | Etapa | Entrega |
 |---|---|
 | **E1 · Fundação** | Monorepo, contratos, CI, i18n trilíngue, tenancy, auth, funções e roles, diretório de membros com pessoas e agentes (specs 001–004 e o modelo da 133) |
-| **E2 · Plataforma** | Planos Free + USD, conta de modelo do cliente, model gateway, API + sandbox, API de tarefas UHP, **servidor MCP**, backoffice básico |
+| **E2 · Plataforma** | Planos Free + USD, conta de modelo do cliente, model gateway, API + sandbox, API de tarefas UHP, **servidor MCP**, backoffice básico, **raspagem com Crawl4AI e proxies personalizados** (doc 41) |
 | **E3 · Harness e Cérebro** | WWA+ Harness básico, execuções duráveis, Cérebro, contratos de tarefa e de conclusão, portões pelo preço de desfazer, fábrica de conhecimento, times de modelos e revisão cruzada |
 | **E4 · Agentes de negócio** | Uniq (WhatsApp e canais), transcrição de áudios pelo motor de fala próprio, inbox e aprovações, fila de atenção, conexões e sites, Gateway MCP com Composio e MCP plug and play |
 | **E5 · Time base e Galeria** | Chefe + 7 áreas + transversais, Galeria com replicar, onboarding que sugere o time, artefatos de tipo, agentes como membros (Feito para mim, página do time) |
