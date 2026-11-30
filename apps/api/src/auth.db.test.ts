@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import {
   type BetterAuthService,
   createBetterAuth,
@@ -17,6 +17,9 @@ import { verificationEmail } from "./emails.ts";
 /** Integração do auth (spec 003) contra Postgres real; roda com WWA_TEST_DATABASE_URL (CI: job banco). */
 const ADMIN_URL = process.env.WWA_TEST_DATABASE_URL;
 const PUBLIC = "http://localhost:5310";
+// Gerados na hora: nada parecido com segredo fica no repositório (Gitleaks).
+const AUTH_SECRET = randomBytes(32).toString("hex");
+const OTHER_PASSWORD = `qualquer-${randomUUID()}`;
 
 /** TOTP (RFC 6238, SHA-1, 30 s, 6 dígitos) para o teste agir como o aplicativo autenticador. */
 function totp(secretBase32: string, at = Date.now()): string {
@@ -74,7 +77,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
     auth = createBetterAuth({
       connectionString: db.authUrl,
       publicUrl: PUBLIC,
-      secret: "segredo-de-teste-com-mais-de-32-caracteres",
+      secret: AUTH_SECRET,
       production: false,
       email: outbox.sender,
       verificationEmail,
@@ -102,7 +105,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
   });
 
   const email = "Carla.Nova@Exemplo.com";
-  const password = "senha-bem-forte-123";
+  const password = `senha-${randomUUID()}`;
 
   it("cria conta, exige confirmação, confirma e entra", async () => {
     const signUp = await call("/api/auth/sign-up/email", { body: { name: "Carla Nova", email, password } });
@@ -136,7 +139,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
   });
 
   it("senha errada e e-mail inexistente dão a mesma resposta", async () => {
-    const wrong = await call("/api/auth/sign-in/email", { body: { email, password: "outra-senha-qualquer" } });
+    const wrong = await call("/api/auth/sign-in/email", { body: { email, password: `outra-${randomUUID()}` } });
     const unknown = await call("/api/auth/sign-in/email", { body: { email: "ninguem@exemplo.com", password } });
     expect(wrong.status).toBe(unknown.status);
     expect(await wrong.json()).toEqual(await unknown.json());
@@ -186,7 +189,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
     const strict = createBetterAuth({
       connectionString: db.authUrl,
       publicUrl: PUBLIC,
-      secret: "segredo-de-teste-com-mais-de-32-caracteres",
+      secret: AUTH_SECRET,
       production: false,
       email: outbox.sender,
       verificationEmail,
@@ -198,7 +201,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
           new Request(`${PUBLIC}/api/auth/sign-in/email`, {
             method: "POST",
             headers: { origin: PUBLIC, "content-type": "application/json", "x-forwarded-for": "203.0.113.77" },
-            body: JSON.stringify({ email: "ninguem@exemplo.com", password: "qualquer-senha-123" }),
+            body: JSON.stringify({ email: "ninguem@exemplo.com", password: OTHER_PASSWORD }),
           }),
         );
         statuses.push(r.status);
@@ -213,7 +216,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
         new Request(`${PUBLIC}/api/auth/sign-in/email`, {
           method: "POST",
           headers: { origin: PUBLIC, "content-type": "application/json", "x-forwarded-for": "198.51.100.9" },
-          body: JSON.stringify({ email: "ninguem@exemplo.com", password: "qualquer-senha-123" }),
+          body: JSON.stringify({ email: "ninguem@exemplo.com", password: OTHER_PASSWORD }),
         }),
       );
       expect(other.status).not.toBe(429);

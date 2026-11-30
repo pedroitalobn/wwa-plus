@@ -1,0 +1,9 @@
+# Falsos positivos já revisados (senhas e segredos de TESTE, gerados à mão nos commits abaixo; o código atual gera na hora).
+# Só achados exatos (commit:arquivo:regra:linha); nunca caminhos inteiros. Achado novo é investigado, não ignorado.
+2b1713351c6cd988402d4ad65e49c90237304476:apps/api/src/auth.db.test.ts:generic-api-key:77
+2b1713351c6cd988402d4ad65e49c90237304476:apps/api/src/auth.db.test.ts:generic-api-key:105
+2b1713351c6cd988402d4ad65e49c90237304476:apps/api/src/auth.db.test.ts:generic-api-key:189
+2b1713351c6cd988402d4ad65e49c90237304476:apps/api/src/auth.db.test.ts:generic-api-key:201
+2b1713351c6cd988402d4ad65e49c90237304476:apps/api/src/auth.db.test.ts:generic-api-key:216
+6c059fbeb1b6381b1e982535d9626b8a6c31ce7f:apps/web/e2e/auth.e2e.ts:generic-api-key:43
+6c059fbeb1b6381b1e982535d9626b8a6c31ce7f:apps/web/e2e/auth.e2e.ts:generic-api-key:71

@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -40,7 +40,7 @@ async function signUpAndConfirm(page: Page, email: string, password: string) {
 
 test("conta por e-mail: confirmação obrigatória, depois entra", async ({ page }) => {
   const email = `eva.${Date.now()}@exemplo.com`;
-  const password = "senha-forte-eva-123";
+  const password = `senha-${randomUUID()}`;
   await page.goto("/entrar");
   await page.getByTestId("auth-switch").click();
   await page.getByTestId("auth-name").fill("Eva Teste");
@@ -68,7 +68,7 @@ test("passkey num autenticador virtual e 2FA pedido no login seguinte", async ({
     },
   });
   const email = `eva.${Date.now()}@exemplo.com`;
-  const password = "senha-forte-eva-123";
+  const password = `senha-${randomUUID()}`;
   await signUpAndConfirm(page, email, password);
 
   await page.goto("/seguranca");
