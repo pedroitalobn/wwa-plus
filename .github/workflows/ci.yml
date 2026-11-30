@@ -32,8 +32,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Lint e formatação
+        if: ${{ !cancelled() }}
         run: pnpm lint
       - name: Tipos e testes (só o afetado nos PRs)
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -43,8 +45,25 @@ jobs:
           fi
         env:
           TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
-      - name: Verificadores do harness
-        run: pnpm check:manifests && pnpm check:boundaries && pnpm check:i18n && pnpm check:deps && pnpm check:context && pnpm check:features && pnpm check:links
+      # Cada verificador num passo próprio: o CI mostra todos os problemas de uma vez, cada um com a correção.
+      - name: Manifests (propósito e dono)
+        if: ${{ !cancelled() }}
+        run: pnpm check:manifests
+      - name: Fronteiras
+        if: ${{ !cancelled() }}
+        run: pnpm check:boundaries
+      - name: Textos e catálogos (i18n)
+        if: ${{ !cancelled() }}
+        run: pnpm check:i18n
+      - name: Dependências
+        if: ${{ !cancelled() }}
+        run: pnpm check:deps
+      - name: Arquivos de contexto
+        if: ${{ !cancelled() }}
+        run: pnpm check:context
+      - name: Features e links
+        if: ${{ !cancelled() }}
+        run: pnpm check:features && pnpm check:links
 
   e2e:
     name: ponta a ponta (Linux)
