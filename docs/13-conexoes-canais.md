@@ -75,6 +75,9 @@ Um OAuth por rede, com escolha de modos. Redes com API paga ou restrita (ex.: X)
 
 ## Gestão das conexões
 
+Ferramentas e sistemas (ERP, CRM, SaaS, servidores MCP, Composio) usam o mesmo hub e passam pelo Gateway MCP: ver o doc [33](33-integracoes-e-mcp.md).
+
+
 | Recurso | Como |
 |---|---|
 | **Conexão ↔ agente** | Cada conexão aponta para um agente (ou um roteador entre vários, por intenção, idioma ou horário) |

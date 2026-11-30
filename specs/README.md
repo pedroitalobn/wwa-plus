@@ -188,6 +188,14 @@ marco M2 as frentes andam juntas.
 | 125 | **Projeção do time ao vivo + Órbita + Lista** (nós, arestas, filas e gargalos, painel lateral compartilhado com a tela de controle, modo TV) | 091, 119 | MVP (E6) |
 | 126 | **Escritório isométrico e replay** (salas por área, deslocamento com sentido, balões, visitas das pessoas, dia e noite, replay do dia e de Runs) | 125 | v0.2 |
 
+### Integrações e MCP · ver [docs/33](../docs/33-integracoes-e-mcp.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 127 | **Gateway MCP** (identidade, credenciais na saída, permissões, portões, conjuntos por agente, fixação de definições com quarentena, conteúdo não confiável, confiabilidade, rastro) + **cliente MCP remoto com OAuth plug and play** (RFC 9728, CIMD, registro dinâmico, PKCE, RFC 8707) | 016, 081, 111 | MVP (E4) |
+| 128 | **Adaptador de agregadores** (Composio padrão, Pipedream Connect; apps OAuth próprios e white-label) | 127, 009 | MVP (E4) |
+| 129 | **Catálogo e tela de conexões** (espelho do registro de MCP, cartões, selos, revisão de tools, saúde, alertas, saída de pessoas) | 127, 057 | MVP (E4) |
+| 130 | **Servidores MCP locais** em sandbox na WWA+ Cloud e no desktop | 127, 053 | v0.2 · depois do núcleo |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
