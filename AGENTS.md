@@ -12,7 +12,8 @@ Instruções para agentes de código neste repositório. O README é para pessoa
   `check:manifests` (propósito e dono) · `check:boundaries` (fronteiras) · `check:i18n` (textos e catálogos) ·
   `check:deps` (versões fixáveis) · `check:context` (tamanho destes arquivos) · `check:features` · `check:links`
 - Subir o ambiente: `pnpm dev` (Postgres e NATS por Docker; sem Docker: `pnpm dev --sem-servicos`) · parar: `pnpm dev:stop` · zerar: `pnpm dev:reset`
-- CLI: `pnpm wwa status [--json] [--lang en]` · ponta a ponta: `pnpm e2e` (Playwright)
+- Banco: `pnpm db:migrate` · `pnpm db:seed` (o `pnpm dev` roda os dois) · testes com Postgres real: `WWA_TEST_DATABASE_URL=... pnpm --filter @wwa/adapters test`
+- CLI: `pnpm wwa status [--json] [--lang en]` · `pnpm wwa contexto --como <id>` · ponta a ponta: `pnpm e2e` (Playwright)
 - Início determinístico de uma sessão: `./init.sh` · contexto por área: `/prime-backend`, `/prime-web`, `/prime-desktop`, `/validate`
 
 ## Como trabalhamos
@@ -30,12 +31,14 @@ Instruções para agentes de código neste repositório. O README é para pessoa
 - `packages/`: `contracts` (oRPC + Zod, fonte única), `core` (portas e programas Effect), `adapters` (fornecedores em
   `src/providers/<família>/<id>/`), `i18n`, `ui` (tokens WWA, Roxo e Papel), `sdk` (cliente tipado), `config`; esqueletos `runtime`,
   `authz`, `billing`, `context`, `db`
-- Instruções por área: `packages/contracts/AGENTS.md`, `packages/adapters/AGENTS.md`, `apps/desktop/AGENTS.md`; regras com `paths:` em
+- Instruções por área: `packages/contracts/AGENTS.md`, `packages/adapters/AGENTS.md`, `packages/db/AGENTS.md`, `apps/desktop/AGENTS.md`; regras com `paths:` em
   `.claude/rules/`; exemplos canônicos em `examples/README.md`
 - `tools/harness`: verificadores do processo · `tools/dev`: `pnpm dev`, `dev:stop`, `dev:reset` · `compose.yaml`: Postgres 16 e NATS 2
 - `docs/`: desenho do produto (pt-BR) · `specs/`: specs do Spec Kit · `.specify/`: constituição e modelos
 
 ## Convenções
+- Multi-tenant (spec 002): toda tabela de negócio segue o molde de `notes` com RLS `FORCE`; a API usa o papel `wwa_app`; acesso de
+  tenant só por `TenancyStore.inTenant`.
 - Fronteiras: fornecedor só em `packages/adapters/src/providers/`; contratos sem plataforma; interface sem `electron`/`node:*`; pacote não
   importa app. Superfícies consomem a API só pelo `@wwa/sdk`.
 - TypeScript estrito em tudo (Node roda `.ts` direto: imports com `.ts`, sem `enum`); textos visíveis em pt-BR, en e es pelos catálogos de i18n (nunca texto solto na interface).

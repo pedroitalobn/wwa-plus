@@ -30,33 +30,33 @@
 - [x] T012 [US1] Programas Effect de anotações em `packages/core/src/tenancy/notes.ts` (listar, criar, alterar, remover, com auditoria)
 - [x] T013 [US1] API: contexto do pedido (identidade de dev, workspace, ambiente) e handlers em `apps/api/src/app.ts`; testes de contrato em `apps/api/src/tenancy.test.ts` com portas falsas
 - [x] T014 [US1] SDK com cabeçalhos de contexto (`packages/sdk/src/client.ts`)
-- [ ] T015 [US1] Web: seletor "Entrar como", tela do workspace com anotações (`apps/web/src/routes/workspace.tsx`), status em `/status`, textos nos catálogos
+- [x] T015 [US1] Web: seletor "Entrar como", tela do workspace com anotações (`apps/web/src/routes/workspace.tsx`), status em `/status`, textos nos catálogos
 
 ## Phase 4: User Story 2 - Live e test (P1)
 
 - [x] T016 [US2] Casos de ambiente nos testes de banco e de contrato (T010, T013)
-- [ ] T017 [US2] Alternador live/test sempre visível na barra de contexto (`apps/web/src/context-bar.tsx`)
+- [x] T017 [US2] Alternador live/test sempre visível na barra de contexto (`apps/web/src/context-bar.tsx`)
 
 ## Phase 5: User Story 3 - Escolher organização e workspace (P2)
 
 - [x] T018 [US3] `tenancy.context` no core, no provedor e na API, com testes
-- [ ] T019 [US3] Seletor de organização e workspace só com mais de uma opção, na barra de contexto
-- [ ] T020 [P] [US3] CLI `wwa contexto` em `apps/cli/src/run.ts` com testes
+- [x] T019 [US3] Seletor de organização e workspace só com mais de uma opção, na barra de contexto
+- [x] T020 [P] [US3] CLI `wwa contexto` em `apps/cli/src/run.ts` com testes
 
 ## Phase 6: User Story 4 - Auditoria (P2)
 
 - [x] T021 [US4] Casos de auditoria nos testes de banco (mesma transação, só inserção, isolada) e `audit.list` no core, provedor e API
-- [ ] T022 [US4] Aba Auditoria na tela do workspace
+- [x] T022 [US4] Aba Auditoria na tela do workspace
 
 ## Phase 7: User Story 5 - Ferramenta de quem constrói (P3)
 
 - [x] T023 [US5] Cobertura de RLS com banco real (toda tabela com `organization_id`) no teste de banco e estática no `packages/db` (dentro do `validate`)
-- [ ] T024 [US5] `pnpm dev` aplica migração e semente quando o banco sobe (`tools/dev/src/dev.ts`); `packages/db/AGENTS.md` com o molde de tabela de negócio e regra `.claude/rules/db.md`
+- [x] T024 [US5] `pnpm dev` aplica migração e semente quando o banco sobe (`tools/dev/src/dev.ts`); `packages/db/AGENTS.md` com o molde de tabela de negócio e regra `.claude/rules/db.md`
 
 ## Phase 8: Polish
 
-- [ ] T025 CI: job `banco` com Postgres 16 de serviço rodando migração, semente, testes de banco e e2e com dados (`.github/workflows/ci.yml`)
-- [ ] T026 Playwright `apps/web/e2e/tenancy.e2e.ts` (Ana e Bruno, live/test, auditoria), pulado sem banco
+- [x] T025 CI: job `banco` com Postgres 16 de serviço rodando migração, semente, testes de banco e e2e com dados (`.github/workflows/ci.yml`)
+- [x] T026 Playwright `apps/web/e2e/tenancy.e2e.ts` (Ana e Bruno, live/test, auditoria), pulado sem banco
 - [ ] T027 Rodar o quickstart, registrar em `specs/002-tenancy/progress.md`, atualizar `features.json` (E1-004) só com verificação real e o `progress.md` da raiz
 
 ## Dependencies

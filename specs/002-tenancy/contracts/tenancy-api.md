@@ -22,3 +22,8 @@ Cabeçalhos do pedido (enviados pelo SDK):
 targetType, targetId, at, environment }`. Momentos em ISO 8601 com fuso.
 
 `SERVICE_UNAVAILABLE` quando o banco não responde. Nenhuma mensagem técnica no corpo.
+
+## CLI (`wwa contexto`)
+
+Mostra a pessoa e as organizações e workspaces que ela alcança (`--json` para scripts). Identidade: `--como <id>` ou `WWA_DEV_USER`.
+Códigos de saída: 0 ok, 2 sem API, 3 sem identidade, 4 banco indisponível, 64 uso incorreto.

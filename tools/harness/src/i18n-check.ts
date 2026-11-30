@@ -44,6 +44,8 @@ export function findHardcodedTexts(file: string, source: string): TextFinding[] 
     const raw = match[1] ?? "";
     const text = raw.trim();
     if (!LETTER.test(text)) continue;
+    // continuação de código depois de um elemento (`/>;`, `</x>);`, `&& <y`), não texto
+    if (/^(?:[);,:?]|&&|\|\|)/.test(text) || /;\s*$/m.test(raw) || text.includes("=>")) continue;
     const line = lineOf(masked, (match.index ?? 0) + 1 + raw.indexOf(text));
     if (ignored(line)) continue;
     findings.push({ file, line, text, problem: "texto entre tags fora do catálogo", fix: FIX });

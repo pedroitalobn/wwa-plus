@@ -7,7 +7,7 @@ const textos = {
 } as const;
 
 test("mostra o status vindo da API e troca os três idiomas", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/status");
   const card = page.getByTestId("status-card");
   await expect(card).toBeVisible();
   await expect(page.getByTestId("version")).toHaveText("0.1.0");
@@ -24,7 +24,7 @@ test("mostra o status vindo da API e troca os três idiomas", async ({ page }) =
 });
 
 test("troca entre os modos Roxo e Papel", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/status");
   await page.getByRole("button", { name: "Papel" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "Roxo" }).click();

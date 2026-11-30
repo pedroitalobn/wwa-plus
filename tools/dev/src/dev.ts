@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { hasDisplay, MIN_NODE, nodeIsSupported } from "./env.ts";
 import { compose, dockerIsRunning, loadEnv, portIsFree, t } from "./shared.ts";
 
@@ -32,6 +32,10 @@ if (semServicos) {
   }
   console.log(t("dev.info.servicos"));
   if (compose(["up", "-d", "--wait"]) !== 0) process.exit(1);
+  // Banco pronto: aplica migrações e a semente de desenvolvimento (idempotentes).
+  for (const task of ["db:migrate", "db:seed"]) {
+    if (spawnSync("pnpm", ["-s", task], { stdio: "inherit", env: process.env }).status !== 0) process.exit(1);
+  }
 }
 
 const filters = ["--filter=@wwa/app-api", "--filter=@wwa/app-web"];

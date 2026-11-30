@@ -59,3 +59,63 @@ describe("wwa status", () => {
     expect(await run(["x"], h.io)).toBe(EXIT.uso);
   });
 });
+
+describe("wwa contexto", () => {
+  const reach = {
+    user: { id: "u1", name: "Ana Alfa", email: "ana@alfa.example" },
+    organizations: [
+      {
+        id: "o1",
+        name: "Alfa Varejo",
+        enterprise: { id: "e1", name: "Grupo Alfa" },
+        workspaces: [{ id: "w1", name: "Atendimento", slug: "atendimento" }],
+      },
+    ],
+  };
+  function contextHarness(result: unknown, env: Record<string, string> = {}) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const selections: unknown[] = [];
+    const client = {
+      tenancy: {
+        context: async () =>
+          result instanceof Error || "code" in (result as object) ? Promise.reject(result) : result,
+      },
+    } as unknown as WwaClient;
+    const io = {
+      out: (s: string) => out.push(s),
+      err: (s: string) => err.push(s),
+      env,
+      createClient: (_url: string, selection?: unknown) => {
+        selections.push(selection);
+        return client;
+      },
+    };
+    return { out, err, selections, io };
+  }
+  it("mostra a pessoa, as organizações e os workspaces", async () => {
+    const h = contextHarness(reach);
+    expect(await run(["contexto", "--como", "u1", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
+    expect(h.selections).toEqual([{ devUserId: "u1" }]);
+    expect(h.out).toEqual([
+      "Ana Alfa <ana@alfa.example>",
+      "Alfa Varejo · Grupo Alfa",
+      "  Atendimento (atendimento) · w1",
+    ]);
+  });
+  it("usa WWA_DEV_USER e --json", async () => {
+    const h = contextHarness(reach, { WWA_DEV_USER: "u9" });
+    expect(await run(["contexto", "--json"], h.io)).toBe(EXIT.ok);
+    expect(h.selections).toEqual([{ devUserId: "u9" }]);
+    expect(JSON.parse(h.out.join("\n"))).toEqual(reach);
+  });
+  it("sem identidade: código 3 com a dica traduzida", async () => {
+    const h = contextHarness({ code: "UNAUTHORIZED" });
+    expect(await run(["contexto", "--lang", "en"], h.io)).toBe(EXIT.semIdentidade);
+    expect(h.err[0]).toContain("--como");
+  });
+  it("banco fora: código 4; API fora: código 2", async () => {
+    expect(await run(["contexto"], contextHarness({ code: "SERVICE_UNAVAILABLE" }).io)).toBe(EXIT.indisponivel);
+    expect(await run(["contexto"], contextHarness(new Error("ECONNREFUSED")).io)).toBe(EXIT.semApi);
+  });
+});

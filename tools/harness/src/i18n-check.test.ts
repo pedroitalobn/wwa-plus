@@ -26,6 +26,9 @@ describe("findHardcodedTexts", () => {
     expect(texts("const ok = a > b && c < d;\nconst x: Array<string> = [];")).toEqual([]);
     expect(texts("const f = (a: number) => a < limite;\nif (x > 0) { y < z }")).toEqual([]);
     expect(texts("const m = new Map<string, Array<number>>();\nconst n = a < b ? c : d;")).toEqual([]);
+    expect(texts("if (a) body = <Notice text={x} />;\nelse if (b) body = <Other />;")).toEqual([]);
+    expect(texts("const v = (\n  <>\n    <A />\n  </>\n);\n\nreturn (\n  <section />\n);")).toEqual([]);
+    expect(texts("{ok && <A />}{ok || <B />}")).toEqual([]);
   });
   it("pula linhas marcadas com i18n-ignore", () => {
     expect(texts("<code>pnpm dev</code> {/* i18n-ignore */}")).toEqual([]);

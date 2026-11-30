@@ -3,7 +3,6 @@ import { formatDate, type MessageKey } from "@wwa/i18n";
 import type { SystemStatus } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { api } from "../api.ts";
-import { Preferences } from "./preferences.tsx";
 
 const overallKey: Record<SystemStatus["overall"], MessageKey> = {
   ok: "status.geral.ok",
@@ -21,20 +20,12 @@ export function StatusPage() {
   const query = useQuery({ queryKey: ["system", "status"], queryFn: () => api.system.status(), refetchInterval: 5000 });
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-8 px-6 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <span className="text-2xl font-medium tracking-tight">
-          <Rich text={t("app.marca")} />
-        </span>
-        <Preferences />
-      </header>
-
+    <section className="flex flex-col gap-10">
       <section className="flex flex-col gap-2">
         <h1 className="m-0 text-4xl font-medium leading-tight tracking-tight">
           <Rich text={t("status.titulo")} />
         </h1>
         <p className="m-0 text-[var(--text2)]">{t("status.subtitulo")}</p>
-        <p>Olá, texto solto (prova de CI, E1-003)</p>
       </section>
 
       {query.isPending && (
@@ -106,6 +97,6 @@ export function StatusPage() {
           </ul>
         </section>
       )}
-    </main>
+    </section>
   );
 }

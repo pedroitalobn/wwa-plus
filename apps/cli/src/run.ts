@@ -1,16 +1,16 @@
 import { parseArgs } from "node:util";
 import { createTranslator, type MessageKey, resolveLocale } from "@wwa/i18n";
-import type { SystemStatus, WwaClient } from "@wwa/sdk";
+import type { Reach, SystemStatus, WwaClient, WwaSelection } from "@wwa/sdk";
 
 export const DEFAULT_API = "http://localhost:4310";
 
-export const EXIT = { ok: 0, degraded: 1, semApi: 2, uso: 64 } as const;
+export const EXIT = { ok: 0, degraded: 1, semApi: 2, semIdentidade: 3, indisponivel: 4, uso: 64 } as const;
 
 export interface CliIo {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
   readonly env: Readonly<Record<string, string | undefined>>;
-  readonly createClient: (baseUrl: string) => WwaClient;
+  readonly createClient: (baseUrl: string, selection?: WwaSelection) => WwaClient;
 }
 
 const overallKey: Record<SystemStatus["overall"], MessageKey> = {
@@ -29,6 +29,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       api: { type: "string" },
       lang: { type: "string" },
       help: { type: "boolean", default: false },
+      como: { type: "string" },
     },
   });
   const locale = resolveLocale(values.lang ?? io.env.LC_ALL ?? io.env.LANG);
@@ -38,6 +39,40 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
 
   if (values.help || command === undefined) {
     io.out(t("cli.ajuda", { api: DEFAULT_API }));
+    return EXIT.ok;
+  }
+  if (command === "contexto") {
+    const devUserId = values.como ?? io.env.WWA_DEV_USER;
+    let reach: Reach;
+    try {
+      reach = await io.createClient(api, { devUserId }).tenancy.context();
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+      if (code === "UNAUTHORIZED") {
+        io.err(t("cli.erro.semIdentidade"));
+        return EXIT.semIdentidade;
+      }
+      if (code === "SERVICE_UNAVAILABLE") {
+        io.err(t("cli.erro.indisponivel"));
+        return EXIT.indisponivel;
+      }
+      io.err(t("cli.erro.semApi", { url: api }));
+      return EXIT.semApi;
+    }
+    if (values.json) {
+      io.out(JSON.stringify(reach, null, 2));
+      return EXIT.ok;
+    }
+    io.out(t("cli.contexto.pessoa", { nome: reach.user.name, email: reach.user.email }));
+    for (const organization of reach.organizations) {
+      io.out(
+        t("cli.contexto.organizacao", { organizacao: organization.name, enterprise: organization.enterprise.name }),
+      );
+      if (organization.workspaces.length === 0) io.out(t("cli.contexto.semWorkspace"));
+      for (const w of organization.workspaces) {
+        io.out(t("cli.contexto.workspace", { workspace: w.name, slug: w.slug, id: w.id }));
+      }
+    }
     return EXIT.ok;
   }
   if (command !== "status") {
