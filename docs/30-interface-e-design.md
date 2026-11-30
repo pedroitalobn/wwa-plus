@@ -118,6 +118,8 @@ doc [31](31-artefatos-e-mini-apps.md): o código do agente só roda no runtime i
 
 ## 5. Regras de produto para a interface
 
+- **Conversa primeiro, terminal nunca no caminho padrão**: criar agentes e workflows é por frase, cartões e prévias (doc [36](36-criacao-fluida.md)); telas de terminal, logs e JSON só no modo desenvolvedor.
+
 - **Denso no produto, arejado no marketing**: grade de 8px; o app usa espaçamentos de 16 e 24, o site 48 e 96.
 - **Teste do olhar apertado**: em cada tela, primeiro o título, depois o agente, depois **uma** coisa violeta para apertar.
 - **A pessoa decide**: tudo o que o agente quer fazer acima do limite aparece como aprovação com contexto, "Aprovar" e caminho de desfazer.

@@ -38,6 +38,10 @@ Galeria de conexões ─► "Conectar" ─► login no sistema (janela de OAuth)
 
 - **Orçamento de fricção: até 60 segundos**, sem copiar chave quando o sistema tem OAuth. Sem OAuth, a pessoa cola a chave num campo que
   valida na hora e explica onde achá-la.
+- **Adicionar pelo chat**: a pessoa pede a qualquer agente "conecte o servidor MCP https://…/mcp"; o agente mostra o cartão da conexão e a
+  pessoa aprova, com as mesmas regras de admin. **Chaves só são digitadas no formulário seguro**, nunca na conversa; se alguém colar uma
+  chave no chat, ela é mascarada, não vai para o modelo nem para o histórico, e o WWA+ sugere trocá-la. Servidores que recebem a chave num
+  **cabeçalho próprio** (não só `Authorization`) são suportados no mesmo formulário (ideia confirmada pelo OpenBot 1.2.3).
 - O agente também pode **propor** a conexão quando precisa dela ("Finanças precisa ler o Omie para conciliar"): aparece um cartão e a pessoa
   confirma; o agente nunca instala nada sozinho (doc 19).
 - Dá para aprovar uma conexão pelo celular.

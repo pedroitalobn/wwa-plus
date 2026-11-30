@@ -118,6 +118,14 @@ O fechamento **ENTREGUE / PRECISA CONFERIR / BLOQUEADO** vira padrão em todo o 
 - define a raia no **inbox** ("precisa conferir" e "bloqueado" sobem para quem deve agir) e no painel da equipe (doc 19);
 - "bloqueado" sempre diz **o que a pessoa precisa fazer**.
 
+### Narração de progresso
+- Em trabalho **longo** (vários passos, ou além de alguns segundos), o agente diz **uma linha curta antes de começar** e **uma a cada marco**
+  (cada etapa do Run ou do "concluído quando"), na voz e no nome dele; trabalho **rápido** recebe só a resposta.
+- As mensagens de progresso de harnesses de terceiros (Claude Code, Codex, Hermes) chegam pelo vocabulário canônico (doc 09) e aparecem
+  **como palavras do próprio agente**, não como log técnico.
+- As mesmas linhas alimentam a Ilha, a fila de atenção (doc 35) e o Time ao vivo (doc 32); no modo TV só aparecem os estados.
+- Ideia confirmada pelo OpenBot 1.2.3 ("Bots tell you what they're doing").
+
 ## Padrões que pioram o modelo (e o linter da constituição)
 
 A nota lista padrões que os laboratórios já tratam como tentativa de contornar regras e que **pioram** a resposta. O **Laboratório de

@@ -50,6 +50,10 @@ de trabalho da sessão continua própria e com checkpoint por turno. No runner, 
 operacional**, nunca como root. Ao mover um agente para outro local (desktop → cloud, ou para um servidor UHP do cliente) vai só a
 configuração: chaves, sessões e arquivos gerados não são copiados.
 
+**Computadores Windows e macOS para agentes** (v1, experimental no início): além de Linux, ambientes com Windows (e macOS onde a licença
+permitir) para agentes que precisam operar programas de desktop, com uso de computador, tela remota (doc 37) e as mesmas regras de rede e
+auditoria.
+
 **N agentes × M ambientes (doc 20):** snapshot e clone de ambientes, um agente usando vários sandboxes para comparar configurações, enxames
 de agentes em várias VMs, tudo configurável pelo próprio agente dentro de orçamento e política.
 

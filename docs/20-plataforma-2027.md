@@ -122,7 +122,7 @@ separado do computador**:
 ### Contêineres de apps
 | Contêiner | Uso |
 |---|---|
-| Interface tipo terminal com painéis | Operação técnica, desktop |
+| Interface tipo terminal com painéis | Só no **modo desenvolvedor** (operação técnica, desktop); nunca o padrão (doc [36](36-criacao-fluida.md)) |
 | App dentro da mensagem | Cards de aprovação, formulários, gráficos no chat |
 | App no centro com o chat na lateral | Planilha, CRM, painel com o agente ao lado |
 | Canvas infinito | Fluxos, mapas, quadros (doc 19) |

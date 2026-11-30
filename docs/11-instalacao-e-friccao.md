@@ -94,6 +94,10 @@ npx wwa@latest init
 - `wwa dev` roda o agente localmente com o mesmo harness; `wwa deploy` publica; `wwa connect` conecta dados.
 - **Orçamento: agente de exemplo rodando em ≤ 5 min.**
 
+### 9. Criar um agente ou um workflow
+- Por uma frase, com cartão de prévia, até 3 perguntas com sugestão, teste e publicação (doc [36](36-criacao-fluida.md)).
+- **Orçamento: agente testado em ≤ 3 min, ≤ 5 cliques, ≤ 3 perguntas; workflow simulado em ≤ 5 min.**
+
 ## Redutores de fricção no uso diário
 
 | Fricção | Como eliminamos |

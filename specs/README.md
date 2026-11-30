@@ -97,7 +97,7 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 077 | **Sessões multiplayer** (assistir/dirigir, autoria e identidade por mensagem, @menção, esperando por quem, consumo por pessoa; depois passar a posse, bifurcar, threads privadas, takeover) | 004, 036 | MVP · v0.2 |
-| 078 | **Biblioteca do time** (agentes, skills, Runs, constituições compartilhados por time/departamento; fork, publicação com revisão) | 077, 045 | MVP · v0.2 |
+| 078 | **Acervo do time** (agentes, skills, Runs, constituições compartilhados por time/departamento; fork, publicação com revisão) | 077, 045 | MVP · v0.2 |
 | 079 | **Check-ins, vigiar eventos, conversas laterais e /recap com fontes** | 036, 065 | MVP (check-ins) · v0.2 |
 | 080 | **Entregáveis e artefatos** (aba de artefatos, comentários por trecho, rastreabilidade, transcript visual, quadro branco) | 077 | MVP (artefatos) · v0.2 · v1 |
 | 081 | **Segredos na saída e chaves do time** (proxy com marcador, chaves do time, pool com failover, credenciais curtas com aprovação) | 054 | MVP · v0.2 · v1 |
@@ -215,6 +215,24 @@ marco M2 as frentes andam juntas.
 | 135 | **Fila de atenção** (projeção por pessoa, prioridade, resolver em um lugar e sumir de todos; alimenta inbox, push, Live Activity e Android) | 015, 040, 134 | MVP (E4) |
 | 136 | **Ilha do desktop** (estados, ações rápidas com portões, Touch ID e Windows Hello, proteção contra captura de tela, ajustes, cuidados por sistema; pílula na web) | 135, 030, 119 | Com o desktop, depois do núcleo |
 
+### Criação fluida · ver [docs/36](../docs/36-criacao-fluida.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 138 | **Criação de agente em conversa** (frase → cartão de prévia → até 3 perguntas → conexões → teste → publicar; a partir de documento; editar em linguagem natural com antes e depois) | 106, 133 | MVP (E5) |
+| 139 | **Workflow descrito em linguagem natural** (código como fonte, cartões verticais editáveis, ramos legíveis, simulação sem efeitos, avisos em palavras) | 087, 112 | MVP (E6) |
+| 140 | **Me observe fazendo** (aprender skill ou workflow por demonstração) | 138 | v0.2 |
+
+### Ajustes e telas de gestão · ver [docs/37](../docs/37-ajustes-e-telas-de-gestao.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 141 | **Agenda dos agentes** (rotinas e escutas por agente, time e departamento; histórico com nota de cada execução; fuso) | 024, 086 | MVP (E6) |
+| 142 | **Uso de modelos** (por provedor, modelo, agente, time e pessoa; estimativa; alertas e tetos) | 092 | MVP (E2 base · E6 painel) |
+| 143 | **Biblioteca de arquivos e armazenamento** | 121 | MVP (E6) |
+| 144 | **Importar de outras plataformas** (OpenBot, OpenClaw, Claude Code, Codex; depois n8n e CrewAI) | 138 | v0.2 |
+| 145 | **Exportar e importar a organização** (nuvem ↔ self-host, backup, sem credenciais) | 002 | v1 |
+| 146 | **Cofre ampliado e perfis de navegador por agente** (logins, contatos, cartões com aprovação) | 081 | v0.2 |
+| 147 | **Estrutura de Ajustes** (seções por hierarquia, padrões dos agentes, tela de memória, tela remota de ambientes, recursos em teste) | 004, 044 | MVP (E6) · v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
@@ -262,7 +280,7 @@ marco M2 as frentes andam juntas.
 | 021 | **WWA Connector** (on-prem, túnel só de saída, SQL Server/PostgreSQL/MySQL) | v0.2 |
 | 022 | **Auto-descoberta e Context Packs** (Protheus, Sankhya), mascaramento e filtro por linha | v0.2 |
 | 023 | **App mobile** (inbox, aprovações, push, chat) | v0.2 |
-| 024 | **Rotinas** (o Flow Builder visual virou visualização de workflows como código, spec 087) | v0.2 |
+| 024 | **Rotinas** (agendadas e por evento; tela na Agenda dos agentes, spec 141; workflows completos na 087 e 139) | v0.2 |
 | 025 | **Evals e regressão** | v0.2 |
 | 026 | **Desktop v0.2**: chats compartilhados, rotinas no host, host headless, relay para web/mobile, inventário e kill switch | v0.2 |
 | 027 | **Self-host e licenciamento** (Compose/Helm, chave de licença, entitlements) | v1 |

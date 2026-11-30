@@ -20,7 +20,7 @@
 Tudo segue funções, roles e as regras de visibilidade de time e departamento (F2/F3, doc 06): o padrão é **o time vê o trabalho do time**;
 o departamento vê o dos seus times; compartilhar além disso é explícito.
 
-> A biblioteca do time e da Enterprise aparece na **Galeria** ([23](23-galeria-skills-e-agentes.md)) com o selo "Da sua empresa".
+> A acervo do time e da Enterprise aparece na **Galeria** ([23](23-galeria-skills-e-agentes.md)) com o selo "Da sua empresa".
 
 ## Sessões multiplayer
 

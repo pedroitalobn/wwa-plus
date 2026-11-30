@@ -40,6 +40,7 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 - **Sandbox de teste**: simular conversas e ver o trace antes de publicar.
 
 ### P2 · Agent Studio
+> **Criação fluida (doc [36](36-criacao-fluida.md))**: agentes nascem de uma frase, com cartão de prévia, até 3 perguntas e teste antes de publicar; o editor completo abaixo fica para ajustes finos, e nada imita terminal no caminho padrão.
 - Editor de agente: persona, instruções, modelo (com fallback), temperatura, skills, conhecimento, guardrails.
 - Playground com trace por passo (raciocínio, chamadas de skill, custo, latência).
 - Versionamento, diff e rollback; ambientes **draft → staging → produção**.
@@ -47,7 +48,8 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 
 ### P3 · Workflows como código (com visualização)
 > **Revisado (doc 20):** workflows são **código TypeScript gerado e editado por agentes** a partir de linguagem natural; o canvas visual é
-> visualização, inspeção e ajuste simples, não a forma principal de criar.
+> visualização, inspeção e ajuste simples, não a forma principal de criar. Na tela, o workflow aparece como **cartões verticais em
+> linguagem de negócio**, editáveis, com simulação sem efeitos antes de ativar (doc [36](36-criacao-fluida.md)).
 - Canvas visual (nós: gatilho, agente, skill, condição, loop, espera, aprovação humana, código, sub-fluxo).
 - **Rotinas primeiro**: prompt agendado ou disparado por evento ("todo dia às 8h, resuma as cobranças vencidas"), sem canvas.
 - Gatilhos: mensagem em canal, webhook, agendamento (cron), evento de sistema (novo lead no CRM, NF emitida), manual.

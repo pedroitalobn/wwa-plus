@@ -48,7 +48,7 @@ regras de confiança. A diferença é que o WWA+ organiza a vitrine pelo **jeito
 - **Páginas públicas** de cada item oficial e de parceiros (com cartão de compartilhamento para redes e WhatsApp), que servem de vitrine
   comercial e de busca para quem ainda não é cliente; o botão leva para "replicar" depois do cadastro.
 - **Perfil de quem publica**: WWA, parceiros e, depois, a comunidade, com os itens, as instalações e os selos.
-- **Itens privados** da Enterprise e da organização ("Da sua empresa", biblioteca do time, doc 19) ficam na mesma vitrine, visíveis só para
+- **Itens privados** da Enterprise e da organização ("Da sua empresa", acervo do time, doc 19) ficam na mesma vitrine, visíveis só para
   quem pode.
 
 ## Replicar em vez de construir
@@ -78,7 +78,7 @@ Orçamento de fricção: **do clique ao agente rodando no sandbox em ≤ 5 minut
 - **Conexões necessárias** e **permissões declaradas** (o que lê, o que escreve, para onde envia).
 - **Custo estimado em créditos** por execução e por mês, e modelo/esforço padrão por papel.
 - Autonomia padrão, idiomas (pt-BR, en, es) e países suportados.
-- Origem e selo: **Oficial WWA**, **Parceiro verificado**, **Comunidade** ou **Da sua empresa** (biblioteca do time/Enterprise, doc 19).
+- Origem e selo: **Oficial WWA**, **Parceiro verificado**, **Comunidade** ou **Da sua empresa** (acervo do time/Enterprise, doc 19).
 - Selo de qualidade **Verificado**, quando houver (ver abaixo), com taxa de aprovação, intervalo, custo e tempo por execução.
 - Avaliações, versão, changelog, licença.
 
