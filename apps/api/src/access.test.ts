@@ -114,6 +114,15 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "assignments.create": { organizationId: ORG, userId: CAIO, functionId: SOME_ID, scope: { type: "organization" } },
   "assignments.remove": { organizationId: ORG, id: SOME_ID },
   "members.list": { organizationId: ORG },
+  "organizations.setVisibilityRule": { organizationId: ORG, rule: "open" },
+  "directory.get": { organizationId: ORG },
+  "departments.create": { organizationId: ORG, name: "d" },
+  "departments.update": { organizationId: ORG, id: SOME_ID, leadMemberId: null },
+  "departments.remove": { organizationId: ORG, id: SOME_ID },
+  "teams.create": { organizationId: ORG, name: "t", departmentId: SOME_ID },
+  "teams.remove": { organizationId: ORG, id: SOME_ID },
+  "memberships.add": { organizationId: ORG, teamId: SOME_ID, memberId: SOME_ID },
+  "memberships.remove": { organizationId: ORG, id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

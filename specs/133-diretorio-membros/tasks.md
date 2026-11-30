@@ -11,7 +11,7 @@
 ## Phase 2: US1 + US2 (P1) 🎯
 
 - [x] T004 Provedor Postgres e testes de banco (régua pelo RLS, ciclo, líder pessoa, agente com responsável, isolamento)
-- [ ] T005 Contrato `directory.*`, `departments.*`, `teams.*`, `memberships.*`, `organizations.setVisibilityRule`; `ROUTE_ACCESS` e teste do roteador
+- [x] T005 Contrato `directory.*`, `departments.*`, `teams.*`, `memberships.*`, `organizations.setVisibilityRule`; `ROUTE_ACCESS` e teste do roteador
 - [ ] T006 Tela Acessos: "Departamentos e times" (árvore, criar, colocar pessoas, líder) só com `teams.manage`
 - [ ] T007 e2e: Duda não vê a anotação do Caio; no mesmo time vê; fora do time, some
 

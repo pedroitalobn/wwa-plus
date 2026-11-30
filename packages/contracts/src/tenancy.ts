@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { devEmailsContract } from "./auth.ts";
+import { visibilityRule } from "./directory.ts";
 
 /** Cabeçalhos com que as superfícies dizem onde operam (spec 002, contracts/tenancy-api.md). */
 export const tenantHeaders = {
@@ -74,6 +75,10 @@ export const organizationsContract = {
   setRequireTwoFactor: oc
     .input(z.object({ organizationId: z.string(), required: z.boolean() }))
     .output(z.object({ organizationId: z.string(), requireTwoFactor: z.boolean() })),
+  /** Régua de visibilidade da organização (spec 133): `team` (padrão) ou `open`; exige `access.manage`. */
+  setVisibilityRule: oc
+    .input(z.object({ organizationId: z.string(), rule: visibilityRule }))
+    .output(z.object({ organizationId: z.string(), visibilityRule })),
 };
 
 export const notesContract = {

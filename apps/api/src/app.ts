@@ -3,14 +3,20 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@wwa/contracts";
 import {
   type Assignment,
+  addToTeam,
   assignFunction,
+  createDepartment,
   createFunction,
   createNote,
   createProxyProfile,
   createRole,
+  createTeam,
   DEFAULT_MEMBER_ROLE,
+  deleteDepartment,
   deleteFunction,
   deleteRole,
+  deleteTeam,
+  getDirectory,
   getReach,
   type HealthPort,
   type Identity,
@@ -24,6 +30,7 @@ import {
   myPermissions,
   PERMISSIONS,
   type ProxyProfileRecord,
+  removeFromTeam,
   removeNote,
   removeProxyProfile,
   runSystemStatus,
@@ -33,11 +40,13 @@ import {
   SYSTEM_ROLES,
   scrapePage,
   setRequireTwoFactor,
+  setVisibilityRule,
   systemRoleRef,
   type TenancyError,
   type TenantContext,
   testProxyProfile,
   unassignFunction,
+  updateDepartment,
   updateNote,
   type WebError,
   type WebScraper,
@@ -161,6 +170,12 @@ export function createApp(deps: AppDeps): Hono {
         asIdentity(
           context.headers,
           (t) => (identity) => setRequireTwoFactor(t.store, identity, input.organizationId, input.required),
+        ),
+      ),
+      setVisibilityRule: os.organizations.setVisibilityRule.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (identity) => setVisibilityRule(t.store, identity, input.organizationId, input.rule),
         ),
       ),
     },
@@ -323,6 +338,69 @@ export function createApp(deps: AppDeps): Hono {
       ),
       remove: os.assignments.remove.handler(({ context, input }) =>
         asIdentity(context.headers, (t) => (i) => unassignFunction(t.store, i, input.organizationId, input.id)),
+      ),
+    },
+    directory: {
+      get: os.directory.get.handler(async ({ context, input }) => {
+        const d = await asIdentity(context.headers, (t) => (i) => getDirectory(t.store, i, input.organizationId));
+        return {
+          visibilityRule: d.visibilityRule,
+          members: d.members.map((m) => ({ ...m })),
+          departments: d.departments.map((x) => ({ ...x })),
+          teams: d.teams.map((x) => ({ ...x })),
+          memberships: d.memberships.map((x) => ({ ...x })),
+        };
+      }),
+    },
+    departments: {
+      create: os.departments.create.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (i) =>
+            createDepartment(t.store, i, input.organizationId, { name: input.name, parentId: input.parentId }),
+        ),
+      ),
+      update: os.departments.update.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (i) =>
+            updateDepartment(t.store, i, input.organizationId, {
+              id: input.id,
+              ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
+              ...(input.leadMemberId === undefined ? {} : { leadMemberId: input.leadMemberId }),
+            }),
+        ),
+      ),
+      remove: os.departments.remove.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => deleteDepartment(t.store, i, input.organizationId, input.id)),
+      ),
+    },
+    teams: {
+      create: os.teams.create.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (i) =>
+            createTeam(t.store, i, input.organizationId, { name: input.name, departmentId: input.departmentId }),
+        ),
+      ),
+      remove: os.teams.remove.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => deleteTeam(t.store, i, input.organizationId, input.id)),
+      ),
+    },
+    memberships: {
+      add: os.memberships.add.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (i) =>
+            addToTeam(t.store, i, input.organizationId, {
+              teamId: input.teamId,
+              memberId: input.memberId,
+              role: input.role,
+            }),
+        ),
+      ),
+      remove: os.memberships.remove.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => removeFromTeam(t.store, i, input.organizationId, input.id)),
       ),
     },
     members: {

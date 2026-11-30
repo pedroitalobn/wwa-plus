@@ -7,6 +7,7 @@ import type {
   AssignmentScope,
   AuditEntry,
   CustomRole,
+  Directory,
   EchoInput,
   EchoOutput,
   FunctionAssignment,
@@ -111,6 +112,14 @@ type ExpectedCatalog = {
   defaultMemberRole: string;
 };
 
+type ExpectedDirectory = {
+  visibilityRule: "team" | "open";
+  members: { id: string; kind: "person" | "agent"; userId: string | null; name: string; email: string | null }[];
+  departments: { id: string; name: string; parentId: string | null; leadMemberId: string | null }[];
+  teams: { id: string; name: string; departmentId: string }[];
+  memberships: { id: string; teamId: string; memberId: string; role: "member" | "lead" }[];
+};
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
@@ -127,4 +136,5 @@ export type ContractShapes = [
   Expect<Equal<FunctionAssignment, ExpectedAssignment>>,
   Expect<Equal<Member, { userId: string; name: string; email: string; isOwner: boolean }>>,
   Expect<Equal<PermissionCatalog, ExpectedCatalog>>,
+  Expect<Equal<Directory, ExpectedDirectory>>,
 ];
