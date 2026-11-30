@@ -1,16 +1,23 @@
 import {
+  AccessNameTaken,
+  type AccessTx,
+  type Assignment,
+  type AssignmentScope,
   type AuditRecord,
   type EnvironmentName,
+  type Grants,
   type Identity,
   type IdentityResolver,
+  type JobFunction,
   type NoteRecord,
+  type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
   type Reach,
+  type RoleRef,
   type TenancyStore,
   type TenantContext,
   type TenantTx,
-  type WorkspacePlacement,
 } from "@wwa/core";
 import pg from "pg";
 
@@ -85,6 +92,30 @@ const toAudit = (r: AuditRow): AuditRecord => ({
   targetId: r.target_id,
   at: r.at,
   environment: r.environment,
+});
+
+interface AssignmentRow {
+  id: string;
+  user_id: string;
+  function_id: string;
+  scope_type: string;
+  scope_workspace_id: string | null;
+  created_at: Date;
+}
+
+const ASSIGNMENT_COLUMNS = "id, user_id, function_id, scope_type, scope_workspace_id, created_at";
+
+const toScope = (r: { scope_type: string; scope_workspace_id: string | null }): AssignmentScope =>
+  r.scope_type === "workspace" && r.scope_workspace_id !== null
+    ? { type: "workspace", workspaceId: r.scope_workspace_id }
+    : { type: "organization" };
+
+const toAssignment = (r: AssignmentRow): Assignment => ({
+  id: r.id,
+  userId: r.user_id,
+  functionId: r.function_id,
+  scope: toScope(r),
+  createdAt: r.created_at,
 });
 
 export interface PostgresTenancy {
@@ -225,20 +256,19 @@ export function createPostgresTenancy(
       if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
       return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
         const member = (
-          await c.query<{ role: string }>(
-            "select role from organization_members where organization_id = $1 and user_id = wwa_ctx_uuid('user_id')",
+          await c.query(
+            "select 1 from organization_members where organization_id = $1 and user_id = wwa_ctx_uuid('user_id')",
             [organizationId],
           )
         ).rows[0];
         if (member === undefined) return null;
-        if (member.role !== "owner") return "forbidden" as const;
         const org = (
           await c.query<{ partner_id: string; enterprise_id: string }>(
             "update organizations set require_two_factor = $2 where id = $1 returning partner_id, enterprise_id",
             [organizationId, required],
           )
         ).rows[0];
-        if (org === undefined) return "forbidden" as const;
+        if (org === undefined) return null;
         await c.query(
           `insert into organization_audit_log (partner_id, enterprise_id, organization_id, actor_id, action, target_type, target_id, data)
            values ($1, $2, $3, $4, $5, 'organization', $3, $6)`,
@@ -252,6 +282,238 @@ export function createPostgresTenancy(
           ],
         );
         return "ok" as const;
+      });
+    },
+
+    grants(userId, organizationId): Promise<Grants> {
+      const none: Grants = { isMember: false, isOwner: false, assignments: [], customRoles: {} };
+      if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(none);
+      return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
+        const member = (
+          await c.query<{ role: string }>(
+            "select role from organization_members where organization_id = $1 and user_id = wwa_ctx_uuid('user_id')",
+            [organizationId],
+          )
+        ).rows[0];
+        if (member === undefined) return none;
+        const roles = await c.query<{ id: string; permissions: string[] }>(
+          "select id, permissions from roles where organization_id = $1",
+          [organizationId],
+        );
+        const rows = await c.query<{
+          id: string;
+          scope_type: string;
+          scope_workspace_id: string | null;
+          refs: string[];
+        }>(
+          `select a.id, a.scope_type, a.scope_workspace_id,
+                  coalesce(array_agg(coalesce('system:' || r.system_role, r.role_id::text)) filter (where r.id is not null), '{}') as refs
+             from function_assignments a left join job_function_roles r on r.function_id = a.function_id
+            where a.organization_id = $1 and a.user_id = wwa_ctx_uuid('user_id')
+            group by a.id`,
+          [organizationId],
+        );
+        return {
+          isMember: true,
+          isOwner: member.role === "owner",
+          customRoles: Object.fromEntries(roles.rows.map((r) => [r.id, r.permissions as Permission[]])),
+          assignments: rows.rows.map((r) => ({ scope: toScope(r), roles: r.refs as RoleRef[] })),
+        };
+      });
+    },
+
+    inOrganization<A>(userId: string, organizationId: string, work: (tx: AccessTx) => Promise<A>): Promise<A | null> {
+      if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
+      return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
+        const org = (
+          await c.query<{ partner_id: string; enterprise_id: string }>(
+            `select o.partner_id, o.enterprise_id from organizations o
+               join organization_members m on m.organization_id = o.id and m.user_id = wwa_ctx_uuid('user_id')
+              where o.id = $1`,
+            [organizationId],
+          )
+        ).rows[0];
+        if (org === undefined) return null;
+        const nameTaken = async <T>(savepoint: string, constraint: string, run: () => Promise<T>): Promise<T> => {
+          await c.query(`savepoint ${savepoint}`);
+          try {
+            const value = await run();
+            await c.query(`release savepoint ${savepoint}`);
+            return value;
+          } catch (error) {
+            await c.query(`rollback to savepoint ${savepoint}`);
+            const e = error as { code?: string; constraint?: string };
+            if (e.code === "23505" && e.constraint === constraint) throw new AccessNameTaken();
+            throw error;
+          }
+        };
+        const listFunctions = async (id?: string): Promise<JobFunction[]> => {
+          const r = await c.query<{ id: string; name: string; refs: string[] }>(
+            `select f.id, f.name,
+                    coalesce(array_agg(coalesce('system:' || r.system_role, r.role_id::text) order by r.system_role nulls last, r.role_id)
+                             filter (where r.id is not null), '{}') as refs
+               from job_functions f left join job_function_roles r on r.function_id = f.id
+              where f.organization_id = $1 and ($2::uuid is null or f.id = $2)
+              group by f.id order by f.name, f.id`,
+            [organizationId, id ?? null],
+          );
+          return r.rows.map((x) => ({ id: x.id, name: x.name, roles: x.refs as RoleRef[] }));
+        };
+        const tx: AccessTx = {
+          async listRoles() {
+            const r = await c.query<{ id: string; name: string; permissions: string[] }>(
+              "select id, name, permissions from roles where organization_id = $1 order by name, id",
+              [organizationId],
+            );
+            return r.rows.map((x) => ({ id: x.id, name: x.name, permissions: x.permissions as Permission[] }));
+          },
+          createRole(input) {
+            return nameTaken("role_insert", "roles_organization_id_name_key", async () => {
+              const r = await c.query<{ id: string }>(
+                `insert into roles (partner_id, enterprise_id, organization_id, name, permissions)
+                 values ($1, $2, $3, $4, $5) returning id`,
+                [org.partner_id, org.enterprise_id, organizationId, input.name, input.permissions],
+              );
+              const id = r.rows[0]?.id;
+              if (id === undefined) throw new Error("insert sem retorno");
+              return { id, name: input.name, permissions: [...input.permissions] };
+            });
+          },
+          async deleteRole(id) {
+            const exists = await c.query("select 1 from roles where organization_id = $1 and id = $2", [
+              organizationId,
+              id,
+            ]);
+            if (exists.rowCount !== 1) return "not_found";
+            const used = await c.query("select 1 from job_function_roles where organization_id = $1 and role_id = $2", [
+              organizationId,
+              id,
+            ]);
+            if ((used.rowCount ?? 0) > 0) return "in_use";
+            await c.query("delete from roles where organization_id = $1 and id = $2", [organizationId, id]);
+            return "ok";
+          },
+          listFunctions: () => listFunctions(),
+          async createFunction(input) {
+            const custom = input.roles.filter((r) => !r.startsWith("system:"));
+            if (custom.length > 0) {
+              const found = await c.query("select 1 from roles where organization_id = $1 and id = any($2::uuid[])", [
+                organizationId,
+                custom,
+              ]);
+              if (found.rowCount !== custom.length) return null;
+            }
+            const id = await nameTaken("function_insert", "job_functions_organization_id_name_key", async () => {
+              const r = await c.query<{ id: string }>(
+                `insert into job_functions (partner_id, enterprise_id, organization_id, name)
+                 values ($1, $2, $3, $4) returning id`,
+                [org.partner_id, org.enterprise_id, organizationId, input.name],
+              );
+              const fid = r.rows[0]?.id;
+              if (fid === undefined) throw new Error("insert sem retorno");
+              return fid;
+            });
+            for (const ref of input.roles) {
+              const system = ref.startsWith("system:") ? ref.slice("system:".length) : null;
+              await c.query(
+                "insert into job_function_roles (organization_id, function_id, system_role, role_id) values ($1, $2, $3, $4)",
+                [organizationId, id, system, system === null ? ref : null],
+              );
+            }
+            return { id, name: input.name, roles: [...input.roles] };
+          },
+          async deleteFunction(id) {
+            const r = await c.query("delete from job_functions where organization_id = $1 and id = $2", [
+              organizationId,
+              id,
+            ]);
+            return r.rowCount === 1;
+          },
+          async listAssignments() {
+            const r = await c.query<AssignmentRow>(
+              `select ${ASSIGNMENT_COLUMNS} from function_assignments where organization_id = $1 order by created_at, id`,
+              [organizationId],
+            );
+            return r.rows.map(toAssignment);
+          },
+          async assign(input) {
+            const member = await c.query(
+              "select 1 from organization_members where organization_id = $1 and user_id = $2",
+              [organizationId, input.userId],
+            );
+            if (member.rowCount !== 1) return "not_member";
+            const fn = await c.query("select 1 from job_functions where organization_id = $1 and id = $2", [
+              organizationId,
+              input.functionId,
+            ]);
+            if (fn.rowCount !== 1) return "not_found";
+            const ws = input.scope.type === "workspace" ? input.scope.workspaceId : null;
+            if (ws !== null) {
+              const found = await c.query(
+                "select 1 from workspaces where organization_id = $1 and id = $2 and archived_at is null",
+                [organizationId, ws],
+              );
+              if (found.rowCount !== 1) return "not_found";
+            }
+            const inserted = await c.query<AssignmentRow>(
+              `insert into function_assignments (partner_id, enterprise_id, organization_id, user_id, function_id, scope_type,
+                                                 scope_workspace_id, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, wwa_ctx_uuid('user_id'))
+               on conflict do nothing returning ${ASSIGNMENT_COLUMNS}`,
+              [org.partner_id, org.enterprise_id, organizationId, input.userId, input.functionId, input.scope.type, ws],
+            );
+            const row =
+              inserted.rows[0] ??
+              (
+                await c.query<AssignmentRow>(
+                  `select ${ASSIGNMENT_COLUMNS} from function_assignments
+                    where organization_id = $1 and user_id = $2 and function_id = $3 and scope_type = $4
+                      and scope_workspace_id is not distinct from $5`,
+                  [organizationId, input.userId, input.functionId, input.scope.type, ws],
+                )
+              ).rows[0];
+            if (row === undefined) throw new Error("atribuição sem retorno");
+            return toAssignment(row);
+          },
+          async unassign(id) {
+            const r = await c.query("delete from function_assignments where organization_id = $1 and id = $2", [
+              organizationId,
+              id,
+            ]);
+            return r.rowCount === 1;
+          },
+          async listMembers() {
+            const r = await c.query<{ user_id: string; name: string; email: string; role: string }>(
+              `select m.user_id, u.name, u.email, m.role
+                 from organization_members m join users u on u.id = m.user_id
+                where m.organization_id = $1 order by u.name, u.id`,
+              [organizationId],
+            );
+            return r.rows.map((x) => ({
+              userId: x.user_id,
+              name: x.name,
+              email: x.email,
+              isOwner: x.role === "owner",
+            }));
+          },
+          async appendAudit(entry) {
+            await c.query(
+              `insert into organization_audit_log (partner_id, enterprise_id, organization_id, actor_id, action, target_type,
+                                                   target_id, data)
+               values ($1, $2, $3, wwa_ctx_uuid('user_id'), $4, $5, $6, $7)`,
+              [
+                org.partner_id,
+                org.enterprise_id,
+                organizationId,
+                entry.action,
+                entry.targetType,
+                entry.targetId,
+                JSON.stringify(entry.data ?? {}),
+              ],
+            );
+          },
+        };
+        return work(tx);
       });
     },
 

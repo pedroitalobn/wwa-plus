@@ -1,3 +1,4 @@
+import type { AccessStore } from "../authz/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 
 export type EnvironmentName = "live" | "test";
@@ -82,8 +83,8 @@ export interface TenantTx {
   listAudit(limit: number): Promise<AuditRecord[]>;
 }
 
-/** Porta do armazenamento de tenancy (implementada em packages/adapters/src/providers/database/<id>). */
-export interface TenancyStore {
+/** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
+export interface TenancyStore extends AccessStore {
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**
@@ -95,10 +96,10 @@ export interface TenancyStore {
     workspaceId: string,
   ): Promise<(WorkspacePlacement & { requireTwoFactor: boolean; twoFactorEnabled: boolean }) | null>;
   /**
-   * Muda a política de 2FA da organização. `forbidden` se a pessoa é membro sem ser dona; `null` se não é membro (ou não existe).
-   * Audita na mesma transação.
+   * Muda a política de 2FA da organização (quem pode é decidido antes por `authorize`, permissão organization.security);
+   * `null` se não é membro. Audita na mesma transação.
    */
-  setRequireTwoFactor(userId: string, organizationId: string, required: boolean): Promise<"ok" | "forbidden" | null>;
+  setRequireTwoFactor(userId: string, organizationId: string, required: boolean): Promise<"ok" | null>;
   /** Roda `work` numa transação com o contexto de tenant aplicado; desfaz tudo se `work` falhar. */
   inTenant<A>(context: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A>;
 }

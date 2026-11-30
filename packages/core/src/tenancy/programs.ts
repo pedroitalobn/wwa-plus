@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { Forbidden, NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
+import { authorize } from "../authz/programs.ts";
+import { NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
 import type {
   AuditRecord,
   EnvironmentName,
@@ -115,7 +116,7 @@ export const removeNote = (store: TenancyStore, context: TenantContext, id: stri
 export const listAudit = (store: TenancyStore, context: TenantContext, limit = 50) =>
   inTenant(store, context, (tx): Promise<AuditRecord[]> => tx.listAudit(limit));
 
-/** Liga ou desliga o 2FA obrigatório da organização (só quem é dona; spec 003, FR-007). */
+/** Liga ou desliga o 2FA obrigatório da organização (permissão organization.security, specs 003 e 004). */
 export const setRequireTwoFactor = (
   store: TenancyStore,
   identity: Identity,
@@ -124,8 +125,8 @@ export const setRequireTwoFactor = (
 ) =>
   Effect.gen(function* () {
     if (!isUuid(organizationId)) return yield* Effect.fail(new NotFound());
+    yield* authorize(store, identity, "organization.security", { organizationId });
     const outcome = yield* attempt(() => store.setRequireTwoFactor(identity.userId, organizationId, required));
     if (outcome === null) return yield* Effect.fail(new NotFound());
-    if (outcome === "forbidden") return yield* Effect.fail(new Forbidden());
     return { organizationId, requireTwoFactor: required };
   });

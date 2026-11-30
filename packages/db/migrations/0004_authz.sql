@@ -58,6 +58,16 @@ drop policy users_self on users;
 create policy users_app on users for select to wwa_app
   using (id = wwa_ctx_uuid('user_id') or wwa_shares_org(id));
 
+-- Quem pode mudar a organização (ex.: política de 2FA) passa a ser decidido por authz.can() na aplicação (permissão
+-- organization.security); no banco, a trava é a membresia, como nas demais tabelas.
+drop policy organizations_owner_update on organizations;
+create policy organizations_member_update on organizations for update to wwa_app
+  using (wwa_is_member(id)) with check (wwa_is_member(id));
+drop policy organization_audit_log_tenant on organization_audit_log;
+create policy organization_audit_log_tenant on organization_audit_log for all
+  using (organization_id = wwa_ctx_uuid('organization_id') and wwa_is_member(organization_id))
+  with check (organization_id = wwa_ctx_uuid('organization_id') and wwa_is_member(organization_id));
+
 -- Roles customizados da organização ------------------------------------------------------------------------------------
 create table roles (
   id uuid primary key default gen_random_uuid(),

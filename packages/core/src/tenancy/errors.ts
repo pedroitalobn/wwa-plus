@@ -15,4 +15,7 @@ export class TwoFactorRequired extends Data.TaggedError("TwoFactorRequired")<{}>
 /** Membro sem permissão para a ação (até `authz.can()`, spec 004). */
 export class Forbidden extends Data.TaggedError("Forbidden")<{}> {}
 
-export type TenancyError = Unauthenticated | NotFound | Unavailable | TwoFactorRequired | Forbidden;
+/** Entrada inválida para a regra de negócio (ex.: permissão fora do catálogo, nome vazio). */
+export class InvalidInput extends Data.TaggedError("InvalidInput")<{ readonly field: string }> {}
+
+export type TenancyError = Unauthenticated | NotFound | Unavailable | TwoFactorRequired | Forbidden | InvalidInput;

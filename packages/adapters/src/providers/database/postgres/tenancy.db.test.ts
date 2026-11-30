@@ -1,6 +1,22 @@
 import { randomBytes } from "node:crypto";
-import { DEV_IDS, ProxyNameTaken, type TenancyStore, type TenantContext } from "@wwa/core";
+import {
+  assignFunction,
+  authorize,
+  createFunction,
+  createRole,
+  DEV_IDS,
+  deleteFunction,
+  deleteRole,
+  listAccess,
+  myPermissions,
+  ProxyNameTaken,
+  setRequireTwoFactor,
+  type TenancyStore,
+  type TenantContext,
+  unassignFunction,
+} from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
+import { Effect } from "effect";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "./migrate.ts";
@@ -54,6 +70,17 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       partnerId: DEV_IDS.partner,
       enterpriseId: organizationId === DEV_IDS.betaServicos ? DEV_IDS.beta : DEV_IDS.grupoAlfa,
     }) satisfies TenantContext;
+
+  const CAIO = "00000000-0000-4000-8000-00000000cccc";
+  const tagOf = async <A, E>(e: Effect.Effect<A, E>) => {
+    const r = await Effect.runPromise(Effect.result(e));
+    return r._tag === "Failure" ? (r.failure as { _tag: string })._tag : "Success";
+  };
+  const okOf = async <A, E>(e: Effect.Effect<A, E>): Promise<A> => {
+    const r = await Effect.runPromise(Effect.result(e));
+    if (r._tag !== "Success") throw new Error(JSON.stringify(r.failure));
+    return r.success;
+  };
 
   const anaAtendimento = ctxOf(DEV_IDS.ana, DEV_IDS.alfaVarejo, DEV_IDS.atendimento);
   const brunoSuporte = ctxOf(DEV_IDS.bruno, DEV_IDS.betaServicos, DEV_IDS.suporte);
@@ -358,31 +385,26 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaLogistica, false)).toBe("ok");
     });
 
-    it("membro que não é dono não consegue mudar a política nem pelo banco", async () => {
-      const admin = new pg.Client({ connectionString: ownerUrl });
-      await admin.connect();
-      await admin.query("update organization_members set role = 'member' where user_id = $1 and organization_id = $2", [
-        DEV_IDS.ana,
-        DEV_IDS.alfaVarejo,
-      ]);
-      await admin.end();
-      try {
-        expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaVarejo, true)).toBe("forbidden");
-        const updated = await asApp(
-          "update organizations set require_two_factor = true where id = $1 returning id",
-          { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaVarejo },
-          [DEV_IDS.alfaVarejo],
-        );
-        expect(updated).toEqual([]);
-      } finally {
-        const fix = new pg.Client({ connectionString: ownerUrl });
-        await fix.connect();
-        await fix.query("update organization_members set role = 'owner' where user_id = $1 and organization_id = $2", [
-          DEV_IDS.ana,
-          DEV_IDS.alfaVarejo,
-        ]);
-        await fix.end();
-      }
+    it("quem muda a política é decidido pela permissão organization.security; no banco, só membro altera", async () => {
+      // Spec 004 trocou "só a dona" por authz.can(): membro comum (role padrão operator) recebe Forbidden na aplicação.
+      const caio = { userId: CAIO, via: "dev" as const };
+      expect(await tagOf(setRequireTwoFactor(store, caio, DEV_IDS.alfaVarejo, true))).toBe("Forbidden");
+      expect(
+        await tagOf(setRequireTwoFactor(store, { userId: DEV_IDS.bruno, via: "dev" }, DEV_IDS.alfaVarejo, true)),
+      ).toBe("NotFound");
+      // Não membro não altera a organização nem escrevendo direto no banco com o papel da aplicação.
+      const updated = await asApp(
+        "update organizations set require_two_factor = true where id = $1 returning id",
+        { user_id: DEV_IDS.bruno, organization_id: DEV_IDS.alfaVarejo },
+        [DEV_IDS.alfaVarejo],
+      );
+      expect(updated).toEqual([]);
+      const r = await asApp<{ require_two_factor: boolean }>(
+        "select require_two_factor from organizations where id = $1",
+        { user_id: DEV_IDS.ana },
+        [DEV_IDS.alfaVarejo],
+      );
+      expect(r[0]?.require_two_factor).toBe(false);
     });
 
     it("a aplicação não lê as tabelas de auth", async () => {
@@ -393,7 +415,6 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
   });
 
   describe("visibilidade entre membros (spec 004)", () => {
-    const CAIO = "00000000-0000-4000-8000-00000000cccc";
     it("colegas da mesma organização se veem; de outra organização, não", async () => {
       const anaSees = await asApp<{ name: string }>("select name from users order by name", { user_id: DEV_IDS.ana });
       expect(anaSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador"]);
@@ -414,6 +435,125 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           DEV_IDS.alfaLogistica,
         ]),
       ).toEqual([]);
+    });
+  });
+  describe("funções, roles e atribuições (spec 004)", () => {
+    const ana = { userId: DEV_IDS.ana, via: "dev" as const };
+    const caio = { userId: CAIO, via: "dev" as const };
+    const bruno = { userId: DEV_IDS.bruno, via: "dev" as const };
+    const org = DEV_IDS.alfaVarejo;
+    const atendimento = { organizationId: org, workspaceId: DEV_IDS.atendimento };
+    const ecommerce = { organizationId: org, workspaceId: DEV_IDS.ecommerce };
+
+    it("Supervisor no Atendimento lê a auditoria lá e não no E-commerce; remover a atribuição tira na hora", async () => {
+      expect(await okOf(myPermissions(store, caio, atendimento))).toEqual(["notes.read", "notes.write", "web.scrape"]);
+      const role = await okOf(createRole(store, ana, org, { name: "Ler auditoria", permissions: ["audit.read"] }));
+      const fn = await okOf(
+        createFunction(store, ana, org, { name: "Supervisor", roles: ["system:operator", role.id] }),
+      );
+      const assignment = await okOf(
+        assignFunction(store, ana, org, {
+          userId: CAIO,
+          functionId: fn.id,
+          scope: { type: "workspace", workspaceId: DEV_IDS.atendimento },
+        }),
+      );
+      expect(await tagOf(authorize(store, caio, "audit.read", atendimento))).toBe("Success");
+      expect(await tagOf(authorize(store, caio, "audit.read", ecommerce))).toBe("Forbidden");
+      // Com uma atribuição só no Atendimento, o role padrão deixa de valer no E-commerce (R2 da spec).
+      expect(await okOf(myPermissions(store, caio, ecommerce))).toEqual([]);
+
+      const access = await okOf(listAccess(store, ana, org));
+      expect(access.functions).toEqual([{ id: fn.id, name: "Supervisor", roles: ["system:operator", role.id] }]);
+      expect(access.assignments.map((a) => [a.userId, a.scope])).toEqual([
+        [CAIO, { type: "workspace", workspaceId: DEV_IDS.atendimento }],
+      ]);
+      expect(access.members.map((m) => [m.name, m.isOwner])).toEqual([
+        ["Ana Alfa", true],
+        ["Caio Colaborador", false],
+      ]);
+
+      expect(await tagOf(deleteRole(store, ana, org, role.id))).toBe("Conflict");
+      await okOf(unassignFunction(store, ana, org, assignment.id));
+      expect(await tagOf(authorize(store, caio, "audit.read", atendimento))).toBe("Forbidden");
+      await okOf(deleteFunction(store, ana, org, fn.id));
+      await okOf(deleteRole(store, ana, org, role.id));
+
+      const audit = await asApp<{ action: string }>(
+        "select action from organization_audit_log where action like 'access.%' order by at, id",
+        { user_id: DEV_IDS.ana, organization_id: org },
+      );
+      expect(audit.map((a) => a.action)).toEqual([
+        "access.role_created",
+        "access.function_created",
+        "access.function_assigned",
+        "access.function_unassigned",
+        "access.function_deleted",
+        "access.role_deleted",
+      ]);
+    });
+
+    it("membro sem access.manage não administra; não membro nem enxerga; nome repetido dá Conflict", async () => {
+      expect(await tagOf(createRole(store, caio, org, { name: "X", permissions: ["notes.read"] }))).toBe("Forbidden");
+      expect(await tagOf(listAccess(store, bruno, org))).toBe("NotFound");
+      const role = await okOf(createRole(store, ana, org, { name: "Único", permissions: ["notes.read"] }));
+      expect(await tagOf(createRole(store, ana, org, { name: "Único", permissions: ["notes.read"] }))).toBe("Conflict");
+      const fn = await okOf(createFunction(store, ana, org, { name: "Leitor", roles: [role.id] }));
+      expect(await tagOf(createFunction(store, ana, org, { name: "Leitor", roles: ["system:viewer"] }))).toBe(
+        "Conflict",
+      );
+      // Role de outra organização não entra numa função daqui; pessoa de fora não recebe atribuição.
+      const beta = await okOf(
+        createRole(store, bruno, DEV_IDS.betaServicos, { name: "Beta", permissions: ["notes.read"] }),
+      );
+      expect(await tagOf(createFunction(store, ana, org, { name: "Mista", roles: [beta.id] }))).toBe("NotFound");
+      expect(
+        await tagOf(
+          assignFunction(store, ana, org, {
+            userId: DEV_IDS.bruno,
+            functionId: fn.id,
+            scope: { type: "organization" },
+          }),
+        ),
+      ).toBe("NotFound");
+      expect(
+        await tagOf(
+          assignFunction(store, ana, org, {
+            userId: CAIO,
+            functionId: fn.id,
+            scope: { type: "workspace", workspaceId: DEV_IDS.suporte },
+          }),
+        ),
+      ).toBe("NotFound");
+      await okOf(deleteFunction(store, ana, org, fn.id));
+      await okOf(deleteRole(store, ana, org, role.id));
+      await okOf(deleteRole(store, bruno, DEV_IDS.betaServicos, beta.id));
+    });
+
+    it("o RLS isola roles e funções entre organizações, mesmo escrevendo direto com o papel da aplicação", async () => {
+      const role = await okOf(createRole(store, ana, org, { name: "Isolado", permissions: ["notes.read"] }));
+      try {
+        expect(
+          await asApp("select id from roles", { user_id: DEV_IDS.bruno, organization_id: DEV_IDS.betaServicos }),
+        ).toEqual([]);
+        await expect(
+          asApp(
+            `insert into roles (partner_id, enterprise_id, organization_id, name, permissions)
+             values ($1, $2, $3, 'Invasor', '{notes.read}')`,
+            { user_id: DEV_IDS.bruno, organization_id: org },
+            [DEV_IDS.partner, DEV_IDS.grupoAlfa, org],
+          ),
+        ).rejects.toThrow(/row-level security/);
+        expect(
+          await asApp(
+            "delete from roles where id = $1 returning id",
+            { user_id: DEV_IDS.bruno, organization_id: org },
+            [role.id],
+          ),
+        ).toEqual([]);
+      } finally {
+        await okOf(deleteRole(store, ana, org, role.id));
+      }
     });
   });
 });

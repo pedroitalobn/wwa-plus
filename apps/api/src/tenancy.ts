@@ -57,6 +57,8 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
       return new ORPCError("TWO_FACTOR_REQUIRED", { status: 403 });
     case "Forbidden":
       return new ORPCError("FORBIDDEN");
+    case "InvalidInput":
+      return new ORPCError("BAD_REQUEST");
     case "NotFound":
       return new ORPCError("NOT_FOUND");
     case "Unavailable":
