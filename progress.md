@@ -129,3 +129,17 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Próximo**
 - Spec 003 (identidade e acesso, E1-005) com Better Auth 1.7.25 (MIT). Login com Google e Microsoft depende de apps OAuth do dono do
   produto (registrar em `docs/99` ao chegar lá).
+
+## 2026-11-30 · Sessão de código 5 (spec 003, identidade e acesso)
+
+**Feito**
+- Spec 003 inteira (T001–T015) com Better Auth 1.7.25: conta por e-mail com confirmação, senha, passkey, 2FA TOTP com códigos de
+  recuperação, 2FA exigível pela organização, sessões, Google e Microsoft prontos para quando houver credenciais. Detalhes em
+  `specs/003-identidade-acesso/progress.md`.
+
+**Verificado**
+- API com Postgres real e e2e no navegador (passkey em autenticador WebAuthn virtual, 2FA pedido no login seguinte).
+
+**Bloqueado (decisão do dono do produto)**
+- **E1-005** não passa ainda: o passo "entrar com Google" precisa do app OAuth (`docs/99` #11). Também pendentes #8 a #10 e #12.
+- O loop foi parado aqui, como pede o roteiro, por depender do dono do produto.

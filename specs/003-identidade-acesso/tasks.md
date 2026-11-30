@@ -36,4 +36,4 @@
 ## Phase 7: Polish
 
 - [x] T014 `wwa eu` na CLI; e2e (conta, confirmação, passkey virtual, 2FA obrigatório); CI
-- [ ] T015 Quickstart, `progress.md` da spec, `docs/99` (apps OAuth e provedor de e-mail), `features.json` (E1-005) só com verificação real
+- [x] T015 Quickstart, `progress.md` da spec, `docs/99` (apps OAuth e provedor de e-mail), `features.json` (E1-005) só com verificação real
