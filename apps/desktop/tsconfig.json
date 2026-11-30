@@ -1,4 +1,4 @@
 {
   "extends": "../../packages/config/tsconfig.node.json",
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "electron.vite.config.ts"]
 }
