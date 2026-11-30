@@ -1,14 +1,16 @@
-import type {
-  AuditRecord,
-  EnvironmentName,
-  Identity,
-  IdentityResolver,
-  NoteRecord,
-  Reach,
-  TenancyStore,
-  TenantContext,
-  TenantTx,
-  WorkspacePlacement,
+import {
+  type AuditRecord,
+  type EnvironmentName,
+  type Identity,
+  type IdentityResolver,
+  type NoteRecord,
+  ProxyNameTaken,
+  type ProxyProfileRecord,
+  type Reach,
+  type TenancyStore,
+  type TenantContext,
+  type TenantTx,
+  type WorkspacePlacement,
 } from "@wwa/core";
 import pg from "pg";
 
@@ -34,6 +36,33 @@ interface AuditRow {
   at: Date;
   environment: EnvironmentName;
 }
+
+interface ProxyRow {
+  id: string;
+  name: string;
+  kind: ProxyProfileRecord["kind"];
+  host: string;
+  port: number;
+  credentials_sealed: string | null;
+  is_default: boolean;
+  created_at: Date;
+}
+
+const PROXY_COLUMNS = "id, name, kind, host, port, credentials_sealed, is_default, created_at";
+
+const toProxy = (r: ProxyRow): ProxyProfileRecord => ({
+  id: r.id,
+  name: r.name,
+  kind: r.kind,
+  host: r.host,
+  port: r.port,
+  hasCredentials: r.credentials_sealed !== null,
+  isDefault: r.is_default,
+  createdAt: r.created_at,
+});
+
+const withSecret = (r: ProxyRow | undefined) =>
+  r === undefined ? null : { profile: toProxy(r), credentialsSealed: r.credentials_sealed };
 
 const NOTE_COLUMNS = "id, title, body, environment, created_by, created_at, updated_at";
 
@@ -174,6 +203,74 @@ export function createPostgresTenancy(appConnectionString: string, options: { ma
       const scopeArgs = [ctx.organizationId, ctx.workspaceId, ctx.environment];
       return transaction(settings, (c) =>
         work({
+          async listProxyProfiles() {
+            const r = await c.query<ProxyRow>(
+              `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} order by name, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toProxy);
+          },
+          async getProxyProfile(id) {
+            const r = await c.query<ProxyRow>(
+              `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            return withSecret(r.rows[0]);
+          },
+          async getDefaultProxyProfile() {
+            const r = await c.query<ProxyRow>(
+              `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} and is_default`,
+              scopeArgs,
+            );
+            return withSecret(r.rows[0]);
+          },
+          async insertProxyProfile(input) {
+            if (input.isDefault) {
+              await c.query(
+                `update proxy_profiles set is_default = false, updated_at = now() where ${scope} and is_default`,
+                scopeArgs,
+              );
+            }
+            await c.query("savepoint proxy_insert");
+            try {
+              const r = await c.query<ProxyRow>(
+                `insert into proxy_profiles (partner_id, enterprise_id, organization_id, workspace_id, environment,
+                                             name, kind, host, port, credentials_sealed, is_default, created_by)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${PROXY_COLUMNS}`,
+                [
+                  ctx.partnerId,
+                  ctx.enterpriseId,
+                  ctx.organizationId,
+                  ctx.workspaceId,
+                  ctx.environment,
+                  input.name,
+                  input.kind,
+                  input.host,
+                  input.port,
+                  input.credentialsSealed,
+                  input.isDefault,
+                  ctx.userId,
+                ],
+              );
+              const row = r.rows[0];
+              if (row === undefined) throw new Error("insert sem retorno");
+              return toProxy(row);
+            } catch (error) {
+              await c.query("rollback to savepoint proxy_insert");
+              const pgError = error as { code?: string; constraint?: string };
+              if (
+                pgError.code === "23505" &&
+                pgError.constraint === "proxy_profiles_workspace_id_environment_name_key"
+              ) {
+                throw new ProxyNameTaken();
+              }
+              throw error;
+            }
+          },
+          async deleteProxyProfile(id) {
+            const r = await c.query(`delete from proxy_profiles where ${scope} and id = $4`, [...scopeArgs, id]);
+            return r.rowCount === 1;
+          },
           async listNotes(limit) {
             const r = await c.query<NoteRow>(
               `select ${NOTE_COLUMNS} from notes where ${scope} order by created_at desc, id limit $4`,

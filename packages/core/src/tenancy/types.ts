@@ -1,3 +1,5 @@
+import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
+
 export type EnvironmentName = "live" | "test";
 
 /** Quem faz o pedido. Nesta spec vem da identidade de desenvolvimento; na 003, da sessão. */
@@ -58,6 +60,13 @@ export interface NewAudit {
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
 export interface TenantTx {
+  listProxyProfiles(): Promise<ProxyProfileRecord[]>;
+  /** Perfil e as credenciais cifradas; `null` se não existe no tenant. */
+  getProxyProfile(id: string): Promise<{ profile: ProxyProfileRecord; credentialsSealed: string | null } | null>;
+  getDefaultProxyProfile(): Promise<{ profile: ProxyProfileRecord; credentialsSealed: string | null } | null>;
+  /** Cria o perfil; se for padrão, desmarca o padrão anterior. Lança `ProxyNameTaken` se o nome já existe. */
+  insertProxyProfile(input: NewProxyProfile): Promise<ProxyProfileRecord>;
+  deleteProxyProfile(id: string): Promise<boolean>;
   listNotes(limit: number): Promise<NoteRecord[]>;
   insertNote(input: { title: string; body: string }): Promise<NoteRecord>;
   updateNote(id: string, patch: { title?: string; body?: string }): Promise<NoteRecord | null>;

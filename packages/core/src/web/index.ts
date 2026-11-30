@@ -1,0 +1,24 @@
+export { Conflict, InvalidProxy, InvalidUrl, ScrapeFailed } from "./errors.ts";
+export {
+  createProxyProfile,
+  listProxyProfiles,
+  type ProxyProfileInput,
+  removeProxyProfile,
+  type ScrapeInput,
+  scrapePage,
+  testProxyProfile,
+} from "./programs.ts";
+export {
+  type NewProxyProfile,
+  type ProxyKind,
+  ProxyNameTaken,
+  type ProxyProfileRecord,
+  type ProxySpec,
+  type ProxyTestOutcome,
+  type ScrapeErrorCode,
+  type ScrapeOutcome,
+  ScraperError,
+  type SecretBox,
+  type WebScraper,
+} from "./types.ts";
+export { isValidProxyHost, type UrlProblem, urlProblem } from "./url.ts";

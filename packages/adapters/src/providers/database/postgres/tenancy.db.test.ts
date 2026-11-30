@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { DEV_IDS, type TenancyStore, type TenantContext } from "@wwa/core";
+import { DEV_IDS, ProxyNameTaken, type TenancyStore, type TenantContext } from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -126,7 +126,13 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         )
       ).rows[0];
       await admin.end();
-      expect(tables.map((t) => t.table)).toEqual(["audit_log", "notes", "organization_members", "workspaces"]);
+      expect(tables.map((t) => t.table)).toEqual([
+        "audit_log",
+        "notes",
+        "organization_members",
+        "proxy_profiles",
+        "workspaces",
+      ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
       expect(broken, "como corrigir: enable + force row level security e uma política (packages/db/AGENTS.md)").toEqual(
         [],
@@ -261,6 +267,67 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await expect(asApp("update audit_log set action = 'x.y'", settings)).rejects.toThrow(/permission denied/);
       await expect(asApp("delete from audit_log", settings)).rejects.toThrow(/permission denied/);
       expect(await store.inTenant(brunoSuporte, (tx) => tx.listAudit(100))).toEqual([]);
+    });
+  });
+
+  describe("perfis de proxy (spec 156)", () => {
+    // Cofre falso (a cifra real tem teste próprio em providers/secrets/local): aqui importa só que o banco não guarda em claro.
+    const box = {
+      seal: async (plain: string) => `v1.${Buffer.from(plain).toString("base64url")}`,
+      open: async (sealed: string) => Buffer.from(sealed.slice(3), "base64url").toString(),
+    };
+    const profile = (name: string, isDefault: boolean, credentialsSealed: string | null = null) => ({
+      name,
+      kind: "http" as const,
+      host: "proxy.exemplo.com",
+      port: 3128,
+      credentialsSealed,
+      isDefault,
+    });
+
+    it("credenciais ficam cifradas no banco e o perfil é isolado por tenant", async () => {
+      const sealed = await box.seal(JSON.stringify({ username: "cliente", password: "senha-do-proxy" }));
+      const created = await store.inTenant(anaAtendimento, (tx) =>
+        tx.insertProxyProfile(profile("SP fixo", true, sealed)),
+      );
+      expect(created.hasCredentials).toBe(true);
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const raw = (
+        await admin.query("select credentials_sealed::text as c from proxy_profiles where id = $1", [created.id])
+      ).rows[0];
+      await admin.end();
+      expect(raw?.c).toMatch(/^v1\./);
+      expect(raw?.c).not.toContain("senha-do-proxy");
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.getProxyProfile(created.id))).toBeNull();
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.listProxyProfiles())).toEqual([]);
+      const found = await store.inTenant(anaAtendimento, (tx) => tx.getDefaultProxyProfile());
+      expect(await box.open(found?.credentialsSealed ?? "")).toContain("senha-do-proxy");
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.deleteProxyProfile(created.id))).toBe(false);
+    });
+
+    it("um só padrão por workspace e ambiente, e nome repetido é recusado", async () => {
+      const ctx = { ...anaAtendimento, environment: "test" as const };
+      await store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("A", true)));
+      await store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("B", true)));
+      const listed = await store.inTenant(ctx, (tx) => tx.listProxyProfiles());
+      expect(listed.map((p) => [p.name, p.isDefault])).toEqual([
+        ["A", false],
+        ["B", true],
+      ]);
+      await expect(store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("A", false)))).rejects.toBeInstanceOf(
+        ProxyNameTaken,
+      );
+    });
+
+    it("o banco recusa SOCKS5 com credenciais e credencial fora do formato cifrado", async () => {
+      const ctx = { ...anaAtendimento, environment: "test" as const };
+      await expect(
+        store.inTenant(ctx, (tx) => tx.insertProxyProfile({ ...profile("S", false, "v1.a.b"), kind: "socks5" })),
+      ).rejects.toThrow();
+      await expect(
+        store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("Claro", false, "usuario:senha"))),
+      ).rejects.toThrow();
     });
   });
 });

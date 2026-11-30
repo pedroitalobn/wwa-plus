@@ -11,8 +11,8 @@
 
 - [x] T003 Worker: guarda SSRF em `apps/scraper/src/wwa_scraper/ssrf.py` com testes
 - [x] T004 Worker: servidor aiohttp (`/health`, `/scrape`, `/proxy-test`), token, validação e cache de crawler por proxy em `server.py` e `crawl.py`, com testes reais (página local, proxy de teste)
-- [ ] T005 Core `packages/core/src/web/`: tipos, portas `WebScraper` e `SecretBox`, validação de URL, erros
-- [ ] T006 Provedores `scraping/crawl4ai` e `secrets/local` com testes
+- [x] T005 Core `packages/core/src/web/`: tipos, portas `WebScraper` e `SecretBox`, validação de URL, erros
+- [x] T006 Provedores `scraping/crawl4ai` e `secrets/local` com testes
 
 ## Phase 3: User Story 1 - Ler uma página (P1) 🎯 MVP
 
@@ -23,8 +23,8 @@
 
 ## Phase 4: User Story 2 - Proxies personalizados (P1)
 
-- [ ] T011 [US2] Migração `0002_web.sql` (`proxy_profiles` no molde, padrão único por workspace e ambiente) e testes de banco
-- [ ] T012 [US2] Perfis no core, no provedor Postgres e no armazenamento em memória (criar, listar sem segredo, remover, padrão)
+- [x] T011 [US2] Migração `0002_web.sql` (`proxy_profiles` no molde, padrão único por workspace e ambiente) e testes de banco
+- [x] T012 [US2] Perfis no core, no provedor Postgres e no armazenamento em memória (criar, listar sem segredo, remover, padrão)
 - [ ] T013 [US2] Contrato `proxies.*`, handlers, teste de perfil e testes de contrato
 - [ ] T014 [US2] Seção de proxies na tela "Web" (cadastrar, testar, padrão, remover) e escolha do perfil na raspagem
 

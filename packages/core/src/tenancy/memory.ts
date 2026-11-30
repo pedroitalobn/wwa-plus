@@ -1,3 +1,4 @@
+import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type {
   AuditRecord,
   NoteRecord,
@@ -26,6 +27,13 @@ interface StoredNote extends NoteRecord {
   readonly workspaceId: string;
 }
 
+interface StoredProxy extends ProxyProfileRecord {
+  readonly organizationId: string;
+  readonly workspaceId: string;
+  readonly environment: string;
+  readonly credentialsSealed: string | null;
+}
+
 interface StoredAudit extends AuditRecord {
   readonly organizationId: string;
   readonly workspaceId: string;
@@ -38,6 +46,7 @@ interface StoredAudit extends AuditRecord {
 export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () => new Date()): TenancyStore {
   const notes: StoredNote[] = [];
   const audit: StoredAudit[] = [];
+  const proxies: StoredProxy[] = [];
   let seq = 0;
   const nextId = () => {
     seq += 1;
@@ -90,7 +99,53 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
       const scoped = inScope(ctx);
       const pendingNotes = notes.map((n) => ({ ...n }));
       const pendingAudit = [...audit];
+      const pendingProxies = proxies.map((p) => ({ ...p }));
+      const publicProxy = ({ organizationId, workspaceId, environment, credentialsSealed, ...profile }: StoredProxy) =>
+        profile as ProxyProfileRecord;
+      const withSecret = (p: StoredProxy | undefined) =>
+        p === undefined ? null : { profile: publicProxy(p), credentialsSealed: p.credentialsSealed };
       const tx: TenantTx = {
+        async listProxyProfiles() {
+          return pendingProxies
+            .filter(scoped)
+            .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+            .map(publicProxy);
+        },
+        async getProxyProfile(id) {
+          return withSecret(pendingProxies.find((p) => p.id === id && scoped(p)));
+        },
+        async getDefaultProxyProfile() {
+          return withSecret(pendingProxies.find((p) => p.isDefault && scoped(p)));
+        },
+        async insertProxyProfile(input) {
+          if (pendingProxies.some((p) => scoped(p) && p.name === input.name)) throw new ProxyNameTaken();
+          if (input.isDefault) {
+            for (const [i, p] of pendingProxies.entries())
+              if (scoped(p)) pendingProxies[i] = { ...p, isDefault: false };
+          }
+          const stored: StoredProxy = {
+            id: nextId(),
+            name: input.name,
+            kind: input.kind,
+            host: input.host,
+            port: input.port,
+            hasCredentials: input.credentialsSealed !== null,
+            isDefault: input.isDefault,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+            credentialsSealed: input.credentialsSealed,
+          };
+          pendingProxies.push(stored);
+          return publicProxy(stored);
+        },
+        async deleteProxyProfile(id) {
+          const index = pendingProxies.findIndex((p) => p.id === id && scoped(p));
+          if (index < 0) return false;
+          pendingProxies.splice(index, 1);
+          return true;
+        },
         async listNotes(limit) {
           return pendingNotes
             .map((note, order) => ({ note, order }))
@@ -155,6 +210,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
       const result = await work(tx);
       notes.splice(0, notes.length, ...pendingNotes);
       audit.splice(0, audit.length, ...pendingAudit);
+      proxies.splice(0, proxies.length, ...pendingProxies);
       return result;
     },
   };

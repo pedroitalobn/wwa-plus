@@ -9,3 +9,4 @@ export {
   type StatusConfig,
 } from "./status.ts";
 export * from "./tenancy/index.ts";
+export * from "./web/index.ts";
