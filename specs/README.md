@@ -40,8 +40,8 @@ marco M2 as frentes andam juntas.
 |---|---|---|
 | 001 | **Fundação do monorepo**: pnpm/Turbo, contracts, adapters, lint de fronteiras, i18n (pt-BR, en, es), CI, Docker Compose de dev, **contexto do repositório em três camadas** (doc 27) | — |
 | 002 | **Tenancy**: Parceiro → Enterprise → Organização → Workspace → ambientes live/test, RLS, auditoria | 001 |
-| 003 | **Identidade e acesso (auth próprio)**: usuários, convites, login, sessões, passkeys, 2FA, Funções → Roles → Permissões customizáveis, escopos, `authz.can()` | 002 |
-| 004 | **Times e departamentos**: árvore, visibilidade time/departamento, acesso a workspaces, posse de recursos | 003 |
+| 003 | **Identidade e acesso (auth próprio)**: usuários, login, sessões, passkeys, 2FA (feita) | 002 |
+| 004 | **Funções, roles e permissões**: catálogo de permissões, roles de sistema e customizados, funções que agrupam roles, atribuição com escopo (organização ou workspace), `authz.can()` em API, UI e CLI (era parte da 003; times e departamentos foram para a 133) | 003 |
 | 005 | **Planos, cobrança e créditos**: titular do plano, conta de cobrança (Enterprise ou organização), ledger, tarifas, orçamentos em cascata, **orquestrador multi-provedor** (Stripe, Asaas, Pagar.me…), PIX, Pix Automático, boleto | 002, 003 |
 | 006 | **Model gateway agnóstico**: catálogo por capacidades, provedores diretos, gateways, OpenAI/Anthropic-compatible, self-hosted, BYOK, metering | 001, 005 |
 | 007 | **API pública + sandbox**: OpenAPI, versão por data, chaves com escopo/ambiente, idempotência, webhooks, simuladores de canal | 002, 003 |
@@ -206,7 +206,7 @@ marco M2 as frentes andam juntas.
 ### Agentes como membros · ver [docs/34](../docs/34-agentes-como-membros.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 133 | **Diretório de membros com agentes** (modelo de dados, responsável obrigatório, função pelo mesmo sistema de roles, times e departamentos, "trabalha para", interseção de permissões, atribuição de quem fez o quê, ciclo de vida e passagem quando o responsável sai) | 002, 004 | MVP (E1 modelo · E5 telas) |
+| 133 | **Diretório de membros com agentes** (modelo de dados, **times e departamentos** com árvore, visibilidade, acesso a workspaces e posse de recursos (vindos da 004), responsável obrigatório, função pelo mesmo sistema de roles, times e departamentos, "trabalha para", interseção de permissões, atribuição de quem fez o quê, ciclo de vida e passagem quando o responsável sai) | 002, 004 | MVP (E1 modelo · E5 telas) |
 | 134 | **Visões de convivência** (Feito para mim, Meus agentes, página do time com pessoas e agentes, organograma, relatório semanal do agente com avaliação) | 133, 102 | MVP (E5–E6) |
 
 ### Ilha e fila de atenção · ver [docs/35](../docs/35-ilha-e-fila-de-atencao.md)

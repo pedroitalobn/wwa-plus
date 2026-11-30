@@ -128,10 +128,14 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
         "audit_log",
+        "function_assignments",
+        "job_function_roles",
+        "job_functions",
         "notes",
         "organization_audit_log",
         "organization_members",
         "proxy_profiles",
+        "roles",
         "workspaces",
       ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
@@ -242,6 +246,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(people.map((p) => [p.name, p.organizations])).toEqual([
         ["Ana Alfa", ["Alfa Logística", "Alfa Varejo"]],
         ["Bruno Beta", ["Beta Serviços"]],
+        ["Caio Colaborador", ["Alfa Varejo"]],
       ]);
     });
   });
@@ -384,6 +389,31 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await expect(asApp("select * from sessions")).rejects.toThrow(/permission denied/);
       await expect(asApp("select * from accounts")).rejects.toThrow(/permission denied/);
       await expect(asApp("select * from two_factors")).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  describe("visibilidade entre membros (spec 004)", () => {
+    const CAIO = "00000000-0000-4000-8000-00000000cccc";
+    it("colegas da mesma organização se veem; de outra organização, não", async () => {
+      const anaSees = await asApp<{ name: string }>("select name from users order by name", { user_id: DEV_IDS.ana });
+      expect(anaSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador"]);
+      const caioSees = await asApp<{ name: string }>("select name from users order by name", { user_id: CAIO });
+      expect(caioSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador"]);
+      const brunoSees = await asApp<{ name: string }>("select name from users order by name", {
+        user_id: DEV_IDS.bruno,
+      });
+      expect(brunoSees.map((u) => u.name)).toEqual(["Bruno Beta"]);
+      const members = await asApp<{ user_id: string }>(
+        "select user_id from organization_members where organization_id = $1 order by user_id",
+        { user_id: CAIO },
+        [DEV_IDS.alfaVarejo],
+      );
+      expect(members.map((m) => m.user_id)).toEqual([DEV_IDS.ana, CAIO]);
+      expect(
+        await asApp("select user_id from organization_members where organization_id = $1", { user_id: CAIO }, [
+          DEV_IDS.alfaLogistica,
+        ]),
+      ).toEqual([]);
     });
   });
 });

@@ -63,3 +63,11 @@ where role <> 'owner'
     ('00000000-0000-4000-8000-0000000000a2'::uuid, '00000000-0000-4000-8000-00000000aaaa'::uuid),
     ('00000000-0000-4000-8000-0000000000b1'::uuid, '00000000-0000-4000-8000-00000000bbbb'::uuid)
   );
+
+-- Spec 004: um membro comum (sem atribuição de função) na Alfa Varejo, para ver o efeito das permissões.
+insert into users (id, email, name, email_verified) values
+  ('00000000-0000-4000-8000-00000000cccc', 'caio@alfa.example', 'Caio Colaborador', true)
+on conflict do nothing;
+insert into organization_members (organization_id, user_id, role) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-00000000cccc', 'member')
+on conflict do nothing;

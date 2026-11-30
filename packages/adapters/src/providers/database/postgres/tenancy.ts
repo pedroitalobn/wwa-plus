@@ -138,7 +138,7 @@ export function createPostgresTenancy(
       return transaction({ user_id: userId }, async (c): Promise<Reach | null> => {
         const row = (
           await c.query<{ id: string; name: string; email: string; two_factor_enabled: boolean }>(
-            "select id, name, email, two_factor_enabled from users",
+            "select id, name, email, two_factor_enabled from users where id = wwa_ctx_uuid('user_id')",
           )
         ).rows[0];
         if (row === undefined) return null;
@@ -158,7 +158,7 @@ export function createPostgresTenancy(
             `select o.id as org_id, o.name as org_name, m.role, o.require_two_factor, e.id as ent_id, e.name as ent_name,
                     w.id as ws_id, w.name as ws_name, w.slug as ws_slug
                from organizations o
-               join organization_members m on m.organization_id = o.id
+               join organization_members m on m.organization_id = o.id and m.user_id = wwa_ctx_uuid('user_id')
                join enterprises e on e.id = o.enterprise_id
                left join workspaces w on w.organization_id = o.id and w.archived_at is null
               order by o.name, o.id, w.name, w.id`,
@@ -202,7 +202,7 @@ export function createPostgresTenancy(
             two_factor_enabled: boolean;
           }>(
             `select w.partner_id, w.enterprise_id, w.organization_id, w.id, o.require_two_factor,
-                    (select u.two_factor_enabled from users u) as two_factor_enabled
+                    (select u.two_factor_enabled from users u where u.id = wwa_ctx_uuid('user_id')) as two_factor_enabled
                from workspaces w join organizations o on o.id = w.organization_id
               where w.id = $1 and w.archived_at is null`,
             [workspaceId],
@@ -225,9 +225,10 @@ export function createPostgresTenancy(
       if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
       return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
         const member = (
-          await c.query<{ role: string }>("select role from organization_members where organization_id = $1", [
-            organizationId,
-          ])
+          await c.query<{ role: string }>(
+            "select role from organization_members where organization_id = $1 and user_id = wwa_ctx_uuid('user_id')",
+            [organizationId],
+          )
         ).rows[0];
         if (member === undefined) return null;
         if (member.role !== "owner") return "forbidden" as const;
@@ -411,7 +412,7 @@ export function createPostgresTenancy(
       const hint = headers.get(devUserHeader) ?? undefined;
       if (hint === undefined || !UUID.test(hint)) return Promise.resolve(null);
       return transaction({ user_id: hint }, async (c): Promise<Identity | null> => {
-        const found = (await c.query("select 1 from users")).rowCount === 1;
+        const found = (await c.query("select 1 from users where id = $1", [hint])).rowCount === 1;
         return found ? { userId: hint, via: "dev" } : null;
       });
     },
