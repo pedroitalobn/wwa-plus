@@ -48,6 +48,8 @@ create unique index billing_accounts_subscription on billing_accounts (provider,
 -- o mesmo aviso do provedor ou o mesmo uso nunca lançam duas vezes.
 create table credit_ledger (
   id uuid primary key default gen_random_uuid(),
+  -- Ordem de lançamento: lançamentos da mesma transação têm o mesmo created_at.
+  seq bigint generated always as identity,
   organization_id uuid not null,
   account_id uuid not null,
   cycle_start timestamptz not null,

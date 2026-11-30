@@ -5,6 +5,9 @@ import {
   type Assignment,
   addToTeam,
   assignFunction,
+  authorize,
+  type BillingView,
+  confirmCheckout,
   createDepartment,
   createFunction,
   createNote,
@@ -16,9 +19,11 @@ import {
   deleteFunction,
   deleteRole,
   deleteTeam,
+  getBilling,
   getDirectory,
   getReach,
   type HealthPort,
+  handleProviderEvent,
   type Identity,
   listAssignments,
   listAudit,
@@ -28,6 +33,7 @@ import {
   listProxyProfiles,
   listRoles,
   myPermissions,
+  type PaymentProvider,
   PERMISSIONS,
   type ProxyProfileRecord,
   removeFromTeam,
@@ -41,10 +47,12 @@ import {
   scrapePage,
   setRequireTwoFactor,
   setVisibilityRule,
+  startCheckout,
   systemRoleRef,
   type TenancyError,
   type TenantContext,
   testProxyProfile,
+  Unavailable,
   unassignFunction,
   updateDepartment,
   updateNote,
@@ -80,6 +88,15 @@ export interface AppDeps {
   readonly devOutbox?: {
     list(to?: string): readonly { id: number; to: string; subject: string; text: string; sentAt: Date }[];
   };
+  /**
+   * Cobrança (spec 005): provedor de pagamento e o endereço público do app (retorno do checkout). Sem provedor, `billing.checkout`
+   * responde SERVICE_UNAVAILABLE; ver o plano e os créditos continua funcionando. `simulated` só fora de produção.
+   */
+  readonly billing?: {
+    readonly provider: PaymentProvider;
+    readonly publicUrl: string;
+    readonly simulated?: { pay(sessionId: string): boolean; abandon(sessionId: string): boolean };
+  };
   /** Raspagem e cofre (spec 156). Sem eles, web.* e proxies.* respondem SERVICE_UNAVAILABLE. */
   readonly web?: { readonly scraper: WebScraper; readonly box: SecretBox };
 }
@@ -104,6 +121,20 @@ const toAssignment = (a: Assignment) => ({
       ? { type: "workspace" as const, workspaceId: a.scope.workspaceId }
       : { type: "organization" as const },
   createdAt: a.createdAt.toISOString(),
+});
+
+const toBillingView = (v: BillingView) => ({
+  account: {
+    planKey: v.account.planKey,
+    holderUserId: v.account.holderUserId,
+    status: v.account.status,
+    provider: v.account.provider,
+    cycleStart: v.account.cycleStart.toISOString(),
+    cycleEnd: v.account.cycleEnd.toISOString(),
+  },
+  plans: v.plans.map((p) => ({ ...p, limits: { ...p.limits } })),
+  balance: v.balance,
+  ledger: v.ledger.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
 });
 
 /** Monta a API: oRPC em `/rpc` (contratos de `@wwa/contracts`) e `GET /health` para orquestradores. */
@@ -403,12 +434,56 @@ export function createApp(deps: AppDeps): Hono {
         asIdentity(context.headers, (t) => (i) => removeFromTeam(t.store, i, input.organizationId, input.id)),
       ),
     },
+    billing: {
+      get: os.billing.get.handler(async ({ context, input }) =>
+        toBillingView(await asIdentity(context.headers, (t) => (i) => getBilling(t.store, i, input.organizationId))),
+      ),
+      checkout: os.billing.checkout.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (i) =>
+            Effect.gen(function* () {
+              // Permissão antes de tudo: sem billing.manage é FORBIDDEN mesmo sem provedor configurado.
+              yield* authorize(t.store, i, "billing.manage", { organizationId: input.organizationId });
+              const billing = deps.billing;
+              if (billing === undefined)
+                return yield* Effect.fail(new Unavailable({ cause: "sem provedor de pagamento" }));
+              const reach = yield* getReach(t.store, i);
+              const session = yield* startCheckout(t.store, billing.provider, i, input.organizationId, {
+                planKey: input.planKey,
+                holderEmail: reach.user.email,
+                successUrl: `${billing.publicUrl}/cobranca`,
+                cancelUrl: `${billing.publicUrl}/cobranca?cancelado=1`,
+              });
+              return { url: session.url };
+            }),
+        ),
+      ),
+      confirm: os.billing.confirm.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (i) =>
+            Effect.gen(function* () {
+              yield* authorize(t.store, i, "billing.manage", { organizationId: input.organizationId });
+              const billing = deps.billing;
+              if (billing === undefined)
+                return yield* Effect.fail(new Unavailable({ cause: "sem provedor de pagamento" }));
+              return yield* confirmCheckout(t.store, billing.provider, i, input.organizationId, input.sessionId);
+            }),
+        ),
+      ),
+    },
     members: {
       list: os.members.list.handler(({ context, input }) =>
         asIdentity(context.headers, (t) => (i) => listMembers(t.store, i, input.organizationId)),
       ),
     },
     dev: {
+      payCheckout: os.dev.payCheckout.handler(({ input }) => {
+        const simulated = deps.config.environment === "production" ? undefined : deps.billing?.simulated;
+        if (simulated === undefined) throw new ORPCError("NOT_FOUND");
+        return { ok: input.outcome === "pay" ? simulated.pay(input.sessionId) : simulated.abandon(input.sessionId) };
+      }),
       emails: os.dev.emails.handler(({ input }) => {
         if (deps.config.environment === "production" || deps.devOutbox === undefined) throw new ORPCError("NOT_FOUND");
         return deps.devOutbox.list(input.to).map((e) => ({ ...e, sentAt: e.sentAt.toISOString() }));
@@ -442,6 +517,25 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // Avisos do provedor de pagamento (spec 005): corpo cru para conferir a assinatura; 400 se não confere.
+  app.post("/api/billing/webhook/:provider", async (c) => {
+    const billing = deps.billing;
+    const t = deps.tenancy;
+    if (billing === undefined || t === undefined || c.req.param("provider") !== billing.provider.id) {
+      return c.json({ code: "NOT_FOUND" }, 404);
+    }
+    const raw = await c.req.text();
+    const result = await Effect.runPromise(
+      Effect.result(handleProviderEvent(t.store, billing.provider, raw, c.req.header("stripe-signature") ?? null)),
+    );
+    if (result._tag === "Failure") {
+      log?.({ level: "error", msg: "aviso de pagamento não aplicado", error: result.failure._tag });
+      return c.json({ code: "SERVICE_UNAVAILABLE" }, 503);
+    }
+    if (result.success === "invalid") return c.json({ code: "INVALID_SIGNATURE" }, 400);
+    return c.json({ received: true, outcome: result.success });
+  });
 
   app.all("/api/auth/*", async (c): Promise<Response> => {
     if (deps.auth === undefined) return Response.json({ code: "SERVICE_UNAVAILABLE" }, { status: 503 });

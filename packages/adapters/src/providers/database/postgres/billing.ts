@@ -173,7 +173,7 @@ export function billingOps(c: pg.PoolClient, organizationId: string, now: () => 
         created_at: Date;
       }>(
         `select id, kind, amount, reason, actor_id, created_at from credit_ledger where account_id = $1
-          order by created_at desc, id desc limit $2`,
+          order by seq desc limit $2`,
         [account.id, ledgerLimit],
       );
       return {

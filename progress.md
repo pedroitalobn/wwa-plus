@@ -173,3 +173,19 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Próximo**
 - E1-008 em diante, na ordem do `features.json`.
+
+## 2026-11-30 · Sessão de código 8 (spec 005, planos e créditos)
+
+**Feito**
+- PR pedroitalobn/wwa-plus#4 mesclado (achado do Codex corrigido antes: mudanças de pai de departamento em fila por organização).
+- `docs/99` #13 e #14 respondidas pelo dono do produto (catálogo proposto; Stripe). Spec 005 na fase E2-001 (T001–T007): planos, conta de
+  cobrança com titular, ledger de créditos, raspagem que debita, bloqueio sem saldo, Stripe e provedor simulado, tela "Cobrança".
+  Detalhes em `specs/005-planos-creditos/progress.md`. PR pedroitalobn/wwa-plus#5 em rascunho.
+
+**Verificado**
+- Débito e bloqueio do Free (core, banco, API); assinatura pelo provedor simulado no navegador; adaptador Stripe offline contra corpos no
+  formato documentado.
+
+**Bloqueado**
+- **E2-001** não passa ainda: assinar em modo de teste da Stripe precisa da chave de teste no ambiente (o dono do produto a cadastra nas
+  configurações do ambiente; esta sessão não consegue pedir a credencial).

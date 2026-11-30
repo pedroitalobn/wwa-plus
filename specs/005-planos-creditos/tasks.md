@@ -11,9 +11,9 @@
 ## Phase 2: US1–US3 (P1) 🎯
 
 - [x] T004 Provedor Postgres de cobrança e testes de banco
-- [ ] T005 Adaptadores de pagamento: Stripe (REST, webhook assinado) com testes contra respostas gravadas; simulado (fora de produção)
-- [ ] T006 Contrato `billing.*`, rota de webhook, `ROUTE_ACCESS`; raspagem debita créditos e recusa sem saldo (`CREDITS_EXHAUSTED`)
-- [ ] T007 Tela "Cobrança" (plano, créditos, ledger, assinar) e checkout simulado; e2e com o provedor simulado
+- [x] T005 Adaptadores de pagamento: Stripe (REST, webhook assinado) com testes contra respostas gravadas; simulado (fora de produção)
+- [x] T006 Contrato `billing.*`, rota de webhook, `ROUTE_ACCESS`; raspagem debita créditos e recusa sem saldo (`CREDITS_EXHAUSTED`)
+- [x] T007 Tela "Cobrança" (plano, créditos, ledger, assinar) e checkout simulado; e2e com o provedor simulado
 - [ ] T008 Verificação com a Stripe em modo de teste (depende da chave, `docs/99` #14)
 
 ## Phase 3: Polish

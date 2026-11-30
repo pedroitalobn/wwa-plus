@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { devEmailsContract } from "./auth.ts";
+import { devPaymentsContract } from "./billing.ts";
 import { visibilityRule } from "./directory.ts";
 
 /** Cabeçalhos com que as superfícies dizem onde operam (spec 002, contracts/tenancy-api.md). */
@@ -104,4 +105,5 @@ export const auditContract = {
 export const devContract = {
   identities: oc.output(z.array(devIdentity)),
   emails: devEmailsContract,
+  payCheckout: devPaymentsContract,
 };

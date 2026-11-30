@@ -50,6 +50,10 @@ export const ROUTE_ACCESS = {
   "teams.remove": "teams.manage",
   "memberships.add": "teams.manage",
   "memberships.remove": "teams.manage",
+  "billing.get": "billing.manage",
+  "billing.checkout": "billing.manage",
+  "billing.confirm": "billing.manage",
+  "dev.payCheckout": "dev",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

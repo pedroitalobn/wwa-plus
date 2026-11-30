@@ -1,5 +1,6 @@
 import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
+import { billingContract } from "./billing.ts";
 import { departmentsContract, directoryContract, membershipsContract, teamsContract } from "./directory.ts";
 import { systemContract } from "./system.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
@@ -7,6 +8,7 @@ import { proxiesContract, webContract } from "./web.ts";
 
 export * from "./auth.ts";
 export * from "./authz.ts";
+export * from "./billing.ts";
 export * from "./desktop.ts";
 export * from "./directory.ts";
 export * from "./system.ts";
@@ -33,6 +35,7 @@ export const contract = {
   departments: departmentsContract,
   teams: teamsContract,
   memberships: membershipsContract,
+  billing: billingContract,
 };
 
 export type Contract = typeof contract;

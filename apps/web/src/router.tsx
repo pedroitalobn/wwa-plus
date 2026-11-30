@@ -1,7 +1,9 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { AccessPage } from "./routes/acessos.tsx";
+import { BillingPage } from "./routes/cobranca.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
+import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
 import { StatusPage } from "./routes/status.tsx";
 import { WebPage } from "./routes/web.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
@@ -13,10 +15,25 @@ const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", co
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/entrar", component: SignInPage });
 const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/seguranca", component: SecurityPage });
 const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/acessos", component: AccessPage });
+const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
+const simulatedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cobranca/simulado",
+  component: SimulatedCheckoutPage,
+});
 const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([workspaceRoute, webRoute, signInRoute, securityRoute, accessRoute, statusRoute]),
+  routeTree: rootRoute.addChildren([
+    workspaceRoute,
+    webRoute,
+    signInRoute,
+    securityRoute,
+    accessRoute,
+    billingRoute,
+    simulatedRoute,
+    statusRoute,
+  ]),
 });
 
 declare module "@tanstack/react-router" {

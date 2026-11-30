@@ -42,6 +42,11 @@ export function Shell() {
                   {t("nav.acessos")}
                 </Link>
               )}
+              {canInOrg("billing.manage") && (
+                <Link to="/cobranca" data-testid="nav-cobranca" className={link} activeProps={{ className: active }}>
+                  {t("nav.cobranca")}
+                </Link>
+              )}
               <Link to="/status" className={link} activeProps={{ className: active }}>
                 {t("nav.status")}
               </Link>

@@ -46,4 +46,9 @@ test("raspa uma página pública como Markdown pelo worker", async ({ page }) =>
   await page.getByTestId("scrape-submit").click();
   await expect(page.getByTestId("scrape-title")).toHaveText("Example Domain", { timeout: 45_000 });
   await expect(page.getByTestId("scrape-markdown")).toContainText("documentation examples");
+
+  // Spec 005: a raspagem lançou o débito de 1 crédito no ledger da organização.
+  await page.getByTestId("nav-cobranca").click();
+  await expect(page.getByTestId("ledger-entry").first()).toContainText("Uso · Raspagem de página");
+  await expect(page.getByTestId("ledger-entry").first()).toContainText("-1");
 });

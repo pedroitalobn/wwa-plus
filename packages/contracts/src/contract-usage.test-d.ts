@@ -6,6 +6,7 @@
 import type {
   AssignmentScope,
   AuditEntry,
+  BillingView,
   CustomRole,
   Directory,
   EchoInput,
@@ -120,6 +121,33 @@ type ExpectedDirectory = {
   memberships: { id: string; teamId: string; memberId: string; role: "member" | "lead" }[];
 };
 
+type ExpectedBilling = {
+  account: {
+    planKey: string;
+    holderUserId: string;
+    status: "active" | "past_due" | "canceled";
+    provider: "stripe" | "simulated" | null;
+    cycleStart: string;
+    cycleEnd: string;
+  };
+  plans: {
+    key: string;
+    name: string;
+    priceUsdCents: number;
+    creditsPerCycle: number;
+    limits: { organizations: number; people: number; agents: number };
+  }[];
+  balance: number;
+  ledger: {
+    id: string;
+    kind: "grant" | "consume" | "refund" | "expire" | "adjust";
+    amount: number;
+    reason: string;
+    actorId: string | null;
+    createdAt: string;
+  }[];
+};
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
@@ -137,4 +165,5 @@ export type ContractShapes = [
   Expect<Equal<Member, { userId: string; name: string; email: string; isOwner: boolean }>>,
   Expect<Equal<PermissionCatalog, ExpectedCatalog>>,
   Expect<Equal<Directory, ExpectedDirectory>>,
+  Expect<Equal<BillingView, ExpectedBilling>>,
 ];

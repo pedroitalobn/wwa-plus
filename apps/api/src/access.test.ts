@@ -123,6 +123,9 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "teams.remove": { organizationId: ORG, id: SOME_ID },
   "memberships.add": { organizationId: ORG, teamId: SOME_ID, memberId: SOME_ID },
   "memberships.remove": { organizationId: ORG, id: SOME_ID },
+  "billing.get": { organizationId: ORG },
+  "billing.checkout": { organizationId: ORG, planKey: "pro" },
+  "billing.confirm": { organizationId: ORG, sessionId: "cs_test_x" },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(
@@ -139,7 +142,7 @@ describe("roteador: toda rota declara o que exige (spec 004, SC-001)", () => {
     "%s recusa membro sem %s (FORBIDDEN) e quem não é membro (NOT_FOUND)",
     async (route, permission) => {
       const { as } = await setup();
-      const caller = permission === "members.read" ? DORA : CAIO;
+      const caller = permission === "members.read" || permission === "billing.manage" ? DORA : CAIO;
       const selection = (devUserId: string): WwaSelection => ({
         devUserId,
         workspaceId: DEV_IDS.atendimento,

@@ -8,6 +8,8 @@ import {
   createNatsHealth,
   createPostgresHealth,
   createPostgresTenancy,
+  createSimulatedPayments,
+  createStripePayments,
   listDevIdentities,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
@@ -68,7 +70,26 @@ const auth = createBetterAuth({
   clientIpHeader: env.WWA_CLIENT_IP_HEADER ?? "x-forwarded-for",
 });
 
+// Cobrança (spec 005): Stripe quando configurada; o simulado só fora de produção (docs/99 #14).
+const publicUrl = env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`;
+const simulated = production ? undefined : createSimulatedPayments({ publicUrl });
+const billing =
+  env.WWA_PAYMENTS === "stripe"
+    ? {
+        provider: createStripePayments({
+          secretKey: env.WWA_STRIPE_SECRET_KEY ?? "",
+          webhookSecret: env.WWA_STRIPE_WEBHOOK_SECRET,
+        }),
+        publicUrl,
+      }
+    : simulated
+      ? { provider: simulated, publicUrl, simulated }
+      : undefined;
+if (env.WWA_PAYMENTS === "stripe" && !env.WWA_STRIPE_SECRET_KEY)
+  throw new Error("WWA_STRIPE_SECRET_KEY é obrigatória com WWA_PAYMENTS=stripe");
+
 const app = createApp({
+  ...(billing ? { billing } : {}),
   auth,
   devOutbox: outbox,
   ...(web ? { web } : {}),
