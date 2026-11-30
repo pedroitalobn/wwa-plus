@@ -96,3 +96,64 @@ test("Supervisor no Atendimento vê a auditoria lá e não no E-commerce; membro
   await page.getByTestId("acessos-papel").filter({ hasText: roleName }).getByRole("button").click();
   await expect(page.getByTestId("acessos-papel").filter({ hasText: roleName })).toHaveCount(0);
 });
+
+test("Admin só num workspace não abre a gestão; gerir acessos sem ver membros mostra papéis e funções", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const local = `Admin local ${stamp}`;
+  const roleName = `Só gerir acessos ${stamp}`;
+  const manager = `Gestor ${stamp}`;
+
+  await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
+  await page.getByTestId("nav-acessos").click();
+  const createFunction = async (name: string, label: string) => {
+    await page.getByTestId("funcao-nome").fill(name);
+    await page.getByLabel(label, { exact: true }).check();
+    await page.getByTestId("funcao-criar").click();
+    await expect(page.getByTestId("acessos-funcao").filter({ hasText: name })).toHaveCount(1);
+  };
+  const assign = async (name: string, where: string) => {
+    await page.getByTestId("atribuir-pessoa").selectOption({ label: "Caio Colaborador" });
+    await page.getByTestId("atribuir-funcao").selectOption({ label: name });
+    await page.getByTestId("atribuir-escopo").selectOption({ label: where });
+    await page.getByTestId("atribuir-botao").click();
+    await expect(page.getByTestId("acessos-atribuicao").filter({ hasText: name })).toHaveCount(1);
+  };
+  await createFunction(local, "Admin");
+  await assign(local, "Só em Atendimento");
+
+  // Admin no Atendimento: a gestão é da organização inteira, então nem o link nem a tela aparecem (e a API recusaria).
+  await enterAs(page, "Caio Colaborador", "Atendimento");
+  await expect(page.getByTestId("tab-audit")).toBeVisible();
+  await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
+  await page.goto("/acessos");
+  await expect(page.getByTestId("acessos").getByRole("status")).toHaveText("Você não tem permissão para isso.");
+
+  // Papel com access.manage e sem members.read na organização inteira: gere papéis e funções, sem a lista de pessoas.
+  await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
+  await page.getByTestId("nav-acessos").click();
+  await page.getByTestId("papel-nome").fill(roleName);
+  await page.getByLabel("Gerir funções e acessos").check();
+  await page.getByTestId("papel-criar").click();
+  await expect(page.getByTestId("acessos-papel").filter({ hasText: roleName })).toHaveCount(1);
+  await createFunction(manager, roleName);
+  await assign(manager, "Toda a organização");
+
+  await enterAs(page, "Caio Colaborador", "Atendimento");
+  await page.getByTestId("nav-acessos").click();
+  await expect(page.getByTestId("acessos-funcao").filter({ hasText: manager })).toHaveCount(1);
+  await expect(page.getByTestId("papel-nome")).toBeVisible();
+  await expect(page.getByTestId("acessos-pessoa")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Limpeza pela dona: apagar a função leva as atribuições junto; depois o papel.
+  await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
+  await page.getByTestId("nav-acessos").click();
+  for (const name of [local, manager]) {
+    await page.getByTestId("acessos-funcao").filter({ hasText: name }).getByRole("button").click();
+    await expect(page.getByTestId("acessos-funcao").filter({ hasText: name })).toHaveCount(0);
+  }
+  await page.getByTestId("acessos-papel").filter({ hasText: roleName }).getByRole("button").click();
+  await expect(page.getByTestId("acessos-atribuicao")).toHaveCount(0);
+});

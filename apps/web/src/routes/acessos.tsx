@@ -32,13 +32,13 @@ export function AccessPage() {
   const { t } = usePreferences();
   const selection = useSelection();
   const session = useSession();
-  const { ready, can, organization } = usePermissions();
+  const { ready, canInOrg, organization } = usePermissions();
 
   let body: React.ReactNode = null;
   if (selection.devUserId === undefined && session.data === null) body = <Notice text={t("workspace.semIdentidade")} />;
   else if (organization === undefined || !ready) body = null;
-  else if (!can("access.manage")) body = <Notice text={t("erro.semPermissao")} />;
-  else body = <Manage organizationId={organization.id} />;
+  else if (!canInOrg("access.manage")) body = <Notice text={t("erro.semPermissao")} />;
+  else body = <Manage organizationId={organization.id} canReadMembers={canInOrg("members.read")} />;
 
   return (
     <section className="flex flex-col gap-6" data-testid="acessos">
@@ -63,14 +63,20 @@ function Notice({ text }: { text: string }) {
   );
 }
 
-function Manage({ organizationId }: { organizationId: string }) {
+/** Papéis, funções e atribuições exigem access.manage; a lista de pessoas (e, com ela, atribuir) exige também members.read. */
+function Manage({ organizationId, canReadMembers }: { organizationId: string; canReadMembers: boolean }) {
   const { t } = usePreferences();
   const client = useQueryClient();
   const reach = useReach();
   const key = (kind: string) => ["access", organizationId, kind];
   const input = { organizationId };
   const catalog = useQuery({ queryKey: ["authz", "catalog"], queryFn: () => api.authz.catalog(), retry: false });
-  const members = useQuery({ queryKey: key("members"), queryFn: () => api.members.list(input), retry: false });
+  const members = useQuery({
+    queryKey: key("members"),
+    queryFn: () => api.members.list(input),
+    enabled: canReadMembers,
+    retry: false,
+  });
   const roles = useQuery({ queryKey: key("roles"), queryFn: () => api.roles.list(input), retry: false });
   const functions = useQuery({ queryKey: key("functions"), queryFn: () => api.functions.list(input), retry: false });
   const assignments = useQuery({
@@ -99,16 +105,18 @@ function Manage({ organizationId }: { organizationId: string }) {
 
   return (
     <>
-      <People
-        organizationId={organizationId}
-        members={members.data ?? []}
-        functions={functions.data ?? []}
-        assignments={assignments.data ?? []}
-        workspaces={workspaces}
-        defaultRole={roleLabel(`system:${catalog.data?.defaultMemberRole ?? "operator"}`)}
-        scopeLabel={scopeLabel}
-        refresh={refresh}
-      />
+      {canReadMembers && (
+        <People
+          organizationId={organizationId}
+          members={members.data ?? []}
+          functions={functions.data ?? []}
+          assignments={assignments.data ?? []}
+          workspaces={workspaces}
+          defaultRole={roleLabel(`system:${catalog.data?.defaultMemberRole ?? "operator"}`)}
+          scopeLabel={scopeLabel}
+          refresh={refresh}
+        />
+      )}
       <Functions
         organizationId={organizationId}
         functions={functions.data ?? []}

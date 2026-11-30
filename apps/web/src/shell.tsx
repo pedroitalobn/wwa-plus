@@ -14,7 +14,7 @@ export function Shell() {
   const session = useSession();
   const refresh = useRefreshIdentity();
   const navigate = useNavigate();
-  const { can } = usePermissions();
+  const { can, canInOrg } = usePermissions();
   const signOut = async () => {
     await auth.signOut();
     await refresh();
@@ -37,7 +37,7 @@ export function Shell() {
                   {t("nav.web")}
                 </Link>
               )}
-              {can("access.manage") && (
+              {canInOrg("access.manage") && (
                 <Link to="/acessos" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
                   {t("nav.acessos")}
                 </Link>
