@@ -23,7 +23,7 @@ export function StatusPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-8 px-6 py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <span className="text-2xl font-medium tracking-tight" aria-label={t("app.nome")}>
+        <span className="text-2xl font-medium tracking-tight">
           <Rich text={t("app.marca")} />
         </span>
         <Preferences />
