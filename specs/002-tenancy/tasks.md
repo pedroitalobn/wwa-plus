@@ -26,26 +26,26 @@
 **Independent Test**: testes de banco provam que A não vê nem altera B; API devolve `NOT_FOUND` igual para id alheio e inexistente.
 
 - [x] T010 [P] [US1] Testes de banco em `packages/adapters/src/providers/database/postgres/tenancy.db.test.ts` (lista, leitura, alteração, remoção, consulta direta sem filtro, sem contexto, contexto não vaza entre transações, FK composta recusa hierarquia errada)
-- [ ] T011 [P] [US1] Contrato `packages/contracts/src/tenancy.ts` (contracts/tenancy-api.md) e formatos em `contract-usage.test-d.ts`
-- [ ] T012 [US1] Programas Effect de anotações em `packages/core/src/tenancy/notes.ts` (listar, criar, alterar, remover, com auditoria)
-- [ ] T013 [US1] API: contexto do pedido (identidade de dev, workspace, ambiente) e handlers em `apps/api/src/app.ts`; testes de contrato em `apps/api/src/tenancy.test.ts` com portas falsas
-- [ ] T014 [US1] SDK com cabeçalhos de contexto (`packages/sdk/src/client.ts`)
+- [x] T011 [P] [US1] Contrato `packages/contracts/src/tenancy.ts` (contracts/tenancy-api.md) e formatos em `contract-usage.test-d.ts`
+- [x] T012 [US1] Programas Effect de anotações em `packages/core/src/tenancy/notes.ts` (listar, criar, alterar, remover, com auditoria)
+- [x] T013 [US1] API: contexto do pedido (identidade de dev, workspace, ambiente) e handlers em `apps/api/src/app.ts`; testes de contrato em `apps/api/src/tenancy.test.ts` com portas falsas
+- [x] T014 [US1] SDK com cabeçalhos de contexto (`packages/sdk/src/client.ts`)
 - [ ] T015 [US1] Web: seletor "Entrar como", tela do workspace com anotações (`apps/web/src/routes/workspace.tsx`), status em `/status`, textos nos catálogos
 
 ## Phase 4: User Story 2 - Live e test (P1)
 
-- [ ] T016 [US2] Casos de ambiente nos testes de banco e de contrato (T010, T013)
+- [x] T016 [US2] Casos de ambiente nos testes de banco e de contrato (T010, T013)
 - [ ] T017 [US2] Alternador live/test sempre visível na barra de contexto (`apps/web/src/context-bar.tsx`)
 
 ## Phase 5: User Story 3 - Escolher organização e workspace (P2)
 
-- [ ] T018 [US3] `tenancy.context` no core, no provedor e na API, com testes
+- [x] T018 [US3] `tenancy.context` no core, no provedor e na API, com testes
 - [ ] T019 [US3] Seletor de organização e workspace só com mais de uma opção, na barra de contexto
 - [ ] T020 [P] [US3] CLI `wwa contexto` em `apps/cli/src/run.ts` com testes
 
 ## Phase 6: User Story 4 - Auditoria (P2)
 
-- [ ] T021 [US4] Casos de auditoria nos testes de banco (mesma transação, só inserção, isolada) e `audit.list` no core, provedor e API
+- [x] T021 [US4] Casos de auditoria nos testes de banco (mesma transação, só inserção, isolada) e `audit.list` no core, provedor e API
 - [ ] T022 [US4] Aba Auditoria na tela do workspace
 
 ## Phase 7: User Story 5 - Ferramenta de quem constrói (P3)

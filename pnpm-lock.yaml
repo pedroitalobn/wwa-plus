@@ -49,10 +49,16 @@ importers:
       '@wwa/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      effect:
+        specifier: ^4.1.7
+        version: 4.1.7
       hono:
         specifier: ^4.13.23
         version: 4.13.23
     devDependencies:
+      '@orpc/client':
+        specifier: ^1.17.0
+        version: 1.17.0
       '@wwa/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk

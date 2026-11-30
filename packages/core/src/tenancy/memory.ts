@@ -93,8 +93,10 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
       const tx: TenantTx = {
         async listNotes(limit) {
           return pendingNotes
-            .filter(scoped)
-            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .map((note, order) => ({ note, order }))
+            .filter(({ note }) => scoped(note))
+            .sort((a, b) => b.note.createdAt.getTime() - a.note.createdAt.getTime() || b.order - a.order)
+            .map(({ note }) => note)
             .slice(0, limit);
         },
         async insertNote(input) {
@@ -141,9 +143,12 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           });
         },
         async listAudit(limit) {
+          // mais recentes primeiro; no mesmo instante, a inserção mais nova vem antes
           return pendingAudit
-            .filter(scoped)
-            .sort((a, b) => b.at.getTime() - a.at.getTime())
+            .map((entry, order) => ({ entry, order }))
+            .filter(({ entry }) => scoped(entry))
+            .sort((a, b) => b.entry.at.getTime() - a.entry.at.getTime() || b.order - a.order)
+            .map(({ entry }) => entry)
             .slice(0, limit);
         },
       };

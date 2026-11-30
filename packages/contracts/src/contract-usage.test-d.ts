@@ -3,7 +3,7 @@
  * Se o formato público do contrato mudar, este arquivo deixa de compilar: atualize os consumidores
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
-import type { EchoInput, EchoOutput, RuntimeInfo, SystemStatus } from "./index.ts";
+import type { AuditEntry, EchoInput, EchoOutput, Note, Reach, RuntimeInfo, SystemStatus } from "./index.ts";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Expect<T extends true> = T;
@@ -23,9 +23,43 @@ type ExpectedRuntimeInfo = {
   locale: string;
 };
 
+type ExpectedNote = {
+  id: string;
+  title: string;
+  body: string;
+  environment: "live" | "test";
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ExpectedAuditEntry = {
+  id: string;
+  actorId: string;
+  actorKind: "person" | "agent";
+  action: string;
+  targetType: string;
+  targetId: string;
+  at: string;
+  environment: "live" | "test";
+};
+
+type ExpectedReach = {
+  user: { id: string; name: string; email: string };
+  organizations: {
+    id: string;
+    name: string;
+    enterprise: { id: string; name: string };
+    workspaces: { id: string; name: string; slug: string }[];
+  }[];
+};
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
   Expect<Equal<EchoOutput, { message: string; receivedAt: string }>>,
   Expect<Equal<RuntimeInfo, ExpectedRuntimeInfo>>,
+  Expect<Equal<Note, ExpectedNote>>,
+  Expect<Equal<AuditEntry, ExpectedAuditEntry>>,
+  Expect<Equal<Reach, ExpectedReach>>,
 ];

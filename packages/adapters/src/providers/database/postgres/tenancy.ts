@@ -263,7 +263,7 @@ export interface DevIdentity {
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  readonly organizations: readonly string[];
+  readonly organizations: string[];
 }
 
 /** Lista pessoas e organizações para o seletor "Entrar como" (só fora de produção; lida com o papel dono). */

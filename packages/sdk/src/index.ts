@@ -1,2 +1,19 @@
-export type { DependencyHealth, EchoInput, EchoOutput, Environment, SystemStatus } from "@wwa/contracts";
-export { createWwaClient, type WwaClient, type WwaClientOptions } from "./client.ts";
+export type {
+  AuditEntry,
+  DependencyHealth,
+  DevIdentity,
+  EchoInput,
+  EchoOutput,
+  Environment,
+  Note,
+  Reach,
+  SystemStatus,
+  TenantEnvironment,
+} from "@wwa/contracts";
+export {
+  createWwaClient,
+  selectionHeaders,
+  type WwaClient,
+  type WwaClientOptions,
+  type WwaSelection,
+} from "./client.ts";

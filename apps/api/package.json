@@ -23,10 +23,12 @@
     "@wwa/core": "workspace:*",
     "@wwa/db": "workspace:*",
     "@wwa/i18n": "workspace:*",
+    "effect": "^4.1.7",
     "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@wwa/sdk": "workspace:*"
+    "@wwa/sdk": "workspace:*",
+    "@orpc/client": "^1.17.0"
   },
   "version": "0.1.0"
 }
