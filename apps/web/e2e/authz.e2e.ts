@@ -72,8 +72,12 @@ test("Supervisor no Atendimento vê a auditoria lá e não no E-commerce; membro
 
   // Caio: auditoria no Atendimento (tela e API); no E-commerce, nada aparece e a API recusa.
   await enterAs(page, "Caio Colaborador", "Atendimento");
+  // Como Supervisor (Operador + Ler auditoria), cria uma anotação e a vê na auditoria (não depende do que o banco já tem).
+  await page.getByTestId("note-title").fill(`Do Supervisor ${stamp}`);
+  await page.getByTestId("note-create").click();
+  await expect(page.getByTestId("note").filter({ hasText: `Do Supervisor ${stamp}` })).toHaveCount(1);
   await page.getByTestId("tab-audit").click();
-  await expect(page.getByTestId("audit")).toBeVisible();
+  await expect(page.getByTestId("audit-entry").first()).toContainText("Criou uma anotação");
   expect(await auditStatus(page, CAIO, ATENDIMENTO)).toBe(200);
   // Só uma organização: o seletor mostra o nome do workspace sem a organização.
   await page.getByTestId("workspace").selectOption({ label: "E-commerce" });
