@@ -19,7 +19,7 @@
 | 2FA obrigatório na organização e pedido no próximo login | ✅ API com Postgres real (TWO_FACTOR_REQUIRED para quem não tem 2FA; com 2FA ligado o login pede o código) e e2e do pedido do código |
 
 Outros: mesma resposta para senha errada e e-mail inexistente; sexta tentativa de login no minuto recusada, por IP; senha e segredo TOTP
-nunca em claro; a aplicação não lê tabelas de auth; só a dona muda a política (nem pelo banco um membro consegue).
+nunca em claro; a aplicação não lê tabelas de auth; só a dona muda a política (nem pelo banco um membro consegue). A spec 004 trocou essa regra pela permissão `organization.security`.
 
 ## Achados
 - O limitador do Better Auth é por processo e por IP: sem um cabeçalho de IP confiável todos dividiriam o mesmo limite (risco de negar

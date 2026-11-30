@@ -2,30 +2,49 @@ import { implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@wwa/contracts";
 import {
+  type Assignment,
+  assignFunction,
+  createFunction,
   createNote,
   createProxyProfile,
+  createRole,
+  DEFAULT_MEMBER_ROLE,
+  deleteFunction,
+  deleteRole,
   getReach,
   type HealthPort,
+  type Identity,
+  listAssignments,
   listAudit,
+  listFunctions,
+  listMembers,
   listNotes,
   listProxyProfiles,
+  listRoles,
+  myPermissions,
+  PERMISSIONS,
   type ProxyProfileRecord,
   removeNote,
   removeProxyProfile,
   runSystemStatus,
   type SecretBox,
   type StatusConfig,
+  SYSTEM_ROLE_KEYS,
+  SYSTEM_ROLES,
   scrapePage,
   setRequireTwoFactor,
+  systemRoleRef,
   type TenancyError,
   type TenantContext,
   testProxyProfile,
+  unassignFunction,
   updateNote,
   type WebError,
   type WebScraper,
 } from "@wwa/core";
 import { Effect } from "effect";
 import { Hono } from "hono";
+import type { PermissionRoute } from "./access.ts";
 import {
   identityOf,
   type Log,
@@ -67,6 +86,17 @@ const toProxyProfile = (p: ProxyProfileRecord) => ({
   createdAt: p.createdAt.toISOString(),
 });
 
+const toAssignment = (a: Assignment) => ({
+  id: a.id,
+  userId: a.userId,
+  functionId: a.functionId,
+  scope:
+    a.scope.type === "workspace"
+      ? { type: "workspace" as const, workspaceId: a.scope.workspaceId }
+      : { type: "organization" as const },
+  createdAt: a.createdAt.toISOString(),
+});
+
 /** Monta a API: oRPC em `/rpc` (contratos de `@wwa/contracts`) e `GET /health` para orquestradores. */
 export function createApp(deps: AppDeps): Hono {
   const os = implement(contract).$context<RequestContext>();
@@ -76,11 +106,20 @@ export function createApp(deps: AppDeps): Hono {
     return deps.tenancy;
   };
   const inTenant = <A>(
+    route: PermissionRoute,
     headers: Headers,
     program: (t: TenancyDeps) => (ctx: TenantContext) => Effect.Effect<A, TenancyError | WebError>,
   ) => {
     const t = needTenancy();
-    return runOrThrow(Effect.flatMap(tenantOf(t, headers), program(t)), log);
+    return runOrThrow(Effect.flatMap(tenantOf(t, headers, route), program(t)), log);
+  };
+  /** Procedimentos da organização: o programa do core chama `authorize` com a permissão de `ROUTE_ACCESS`. */
+  const asIdentity = <A>(
+    headers: Headers,
+    program: (t: TenancyDeps) => (identity: Identity) => Effect.Effect<A, TenancyError | WebError>,
+  ) => {
+    const t = needTenancy();
+    return runOrThrow(Effect.flatMap(identityOf(t, headers), program(t)), log);
   };
   const needWeb = () => {
     if (deps.web === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
@@ -118,43 +157,45 @@ export function createApp(deps: AppDeps): Hono {
       }),
     },
     organizations: {
-      setRequireTwoFactor: os.organizations.setRequireTwoFactor.handler(({ context, input }) => {
-        const t = needTenancy();
-        return runOrThrow(
-          Effect.flatMap(identityOf(t, context.headers), (identity) =>
-            setRequireTwoFactor(t.store, identity, input.organizationId, input.required),
-          ),
-          log,
-        );
-      }),
+      setRequireTwoFactor: os.organizations.setRequireTwoFactor.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (identity) => setRequireTwoFactor(t.store, identity, input.organizationId, input.required),
+        ),
+      ),
     },
     notes: {
       list: os.notes.list.handler(async ({ context }) =>
-        (await inTenant(context.headers, (t) => (ctx) => listNotes(t.store, ctx))).map(toNote),
+        (await inTenant("notes.list", context.headers, (t) => (ctx) => listNotes(t.store, ctx))).map(toNote),
       ),
       create: os.notes.create.handler(async ({ context, input }) =>
-        toNote(await inTenant(context.headers, (t) => (ctx) => createNote(t.store, ctx, input))),
+        toNote(await inTenant("notes.create", context.headers, (t) => (ctx) => createNote(t.store, ctx, input))),
       ),
       update: os.notes.update.handler(async ({ context, input }) => {
         const patch = {
           ...(input.title === undefined ? {} : { title: input.title }),
           ...(input.body === undefined ? {} : { body: input.body }),
         };
-        return toNote(await inTenant(context.headers, (t) => (ctx) => updateNote(t.store, ctx, input.id, patch)));
+        return toNote(
+          await inTenant("notes.update", context.headers, (t) => (ctx) => updateNote(t.store, ctx, input.id, patch)),
+        );
       }),
       remove: os.notes.remove.handler(({ context, input }) =>
-        inTenant(context.headers, (t) => (ctx) => removeNote(t.store, ctx, input.id)),
+        inTenant("notes.remove", context.headers, (t) => (ctx) => removeNote(t.store, ctx, input.id)),
       ),
     },
     audit: {
       list: os.audit.list.handler(async ({ context, input }) =>
-        (await inTenant(context.headers, (t) => (ctx) => listAudit(t.store, ctx, input.limit))).map(toAuditEntry),
+        (await inTenant("audit.list", context.headers, (t) => (ctx) => listAudit(t.store, ctx, input.limit))).map(
+          toAuditEntry,
+        ),
       ),
     },
     web: {
       scrape: os.web.scrape.handler(async ({ context, input }) => {
         const web = needWeb();
         const result = await inTenant(
+          "web.scrape",
           context.headers,
           (t) => (ctx) =>
             scrapePage({ store: t.store, ...web }, ctx, {
@@ -168,24 +209,126 @@ export function createApp(deps: AppDeps): Hono {
     },
     proxies: {
       list: os.proxies.list.handler(async ({ context }) =>
-        (await inTenant(context.headers, (t) => (ctx) => listProxyProfiles(t.store, ctx))).map(toProxyProfile),
+        (await inTenant("proxies.list", context.headers, (t) => (ctx) => listProxyProfiles(t.store, ctx))).map(
+          toProxyProfile,
+        ),
       ),
       create: os.proxies.create.handler(async ({ context, input }) => {
         const web = needWeb();
         return toProxyProfile(
           await inTenant(
+            "proxies.create",
             context.headers,
             (t) => (ctx) => createProxyProfile({ store: t.store, box: web.box }, ctx, input),
           ),
         );
       }),
       remove: os.proxies.remove.handler(({ context, input }) =>
-        inTenant(context.headers, (t) => (ctx) => removeProxyProfile(t.store, ctx, input.id)),
+        inTenant("proxies.remove", context.headers, (t) => (ctx) => removeProxyProfile(t.store, ctx, input.id)),
       ),
       test: os.proxies.test.handler(({ context, input }) => {
         const web = needWeb();
-        return inTenant(context.headers, (t) => (ctx) => testProxyProfile({ store: t.store, ...web }, ctx, input.id));
+        return inTenant(
+          "proxies.test",
+          context.headers,
+          (t) => (ctx) => testProxyProfile({ store: t.store, ...web }, ctx, input.id),
+        );
       }),
+    },
+    authz: {
+      me: os.authz.me.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (identity) =>
+            Effect.map(
+              myPermissions(t.store, identity, {
+                organizationId: input.organizationId,
+                workspaceId: input.workspaceId,
+              }),
+              (permissions) => ({ permissions: [...permissions] }),
+            ),
+        ),
+      ),
+      catalog: os.authz.catalog.handler(({ context }) =>
+        asIdentity(
+          context.headers,
+          () => () =>
+            Effect.succeed({
+              permissions: [...PERMISSIONS],
+              systemRoles: SYSTEM_ROLE_KEYS.map((key) => ({
+                key,
+                ref: systemRoleRef(key),
+                permissions: [...SYSTEM_ROLES[key]],
+              })),
+              defaultMemberRole: DEFAULT_MEMBER_ROLE,
+            }),
+        ),
+      ),
+    },
+    roles: {
+      list: os.roles.list.handler(async ({ context, input }) =>
+        (await asIdentity(context.headers, (t) => (i) => listRoles(t.store, i, input.organizationId))).map((r) => ({
+          ...r,
+          permissions: [...r.permissions],
+        })),
+      ),
+      create: os.roles.create.handler(async ({ context, input }) => {
+        const role = await asIdentity(
+          context.headers,
+          (t) => (i) =>
+            createRole(t.store, i, input.organizationId, { name: input.name, permissions: input.permissions }),
+        );
+        return { ...role, permissions: [...role.permissions] };
+      }),
+      remove: os.roles.remove.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => deleteRole(t.store, i, input.organizationId, input.id)),
+      ),
+    },
+    functions: {
+      list: os.functions.list.handler(async ({ context, input }) =>
+        (await asIdentity(context.headers, (t) => (i) => listFunctions(t.store, i, input.organizationId))).map((f) => ({
+          ...f,
+          roles: [...f.roles],
+        })),
+      ),
+      create: os.functions.create.handler(async ({ context, input }) => {
+        const fn = await asIdentity(
+          context.headers,
+          (t) => (i) => createFunction(t.store, i, input.organizationId, { name: input.name, roles: input.roles }),
+        );
+        return { ...fn, roles: [...fn.roles] };
+      }),
+      remove: os.functions.remove.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => deleteFunction(t.store, i, input.organizationId, input.id)),
+      ),
+    },
+    assignments: {
+      list: os.assignments.list.handler(async ({ context, input }) =>
+        (await asIdentity(context.headers, (t) => (i) => listAssignments(t.store, i, input.organizationId))).map(
+          toAssignment,
+        ),
+      ),
+      create: os.assignments.create.handler(async ({ context, input }) =>
+        toAssignment(
+          await asIdentity(
+            context.headers,
+            (t) => (i) =>
+              assignFunction(t.store, i, input.organizationId, {
+                userId: input.userId,
+                functionId: input.functionId,
+                scope: input.scope,
+              }),
+          ),
+        ),
+      ),
+      remove: os.assignments.remove.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => unassignFunction(t.store, i, input.organizationId, input.id)),
+      ),
+    },
+    members: {
+      list: os.members.list.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => listMembers(t.store, i, input.organizationId)),
+      ),
     },
     dev: {
       emails: os.dev.emails.handler(({ input }) => {

@@ -1,4 +1,12 @@
-export { Forbidden, NotFound, type TenancyError, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
+export {
+  Forbidden,
+  InvalidInput,
+  NotFound,
+  type TenancyError,
+  TwoFactorRequired,
+  Unauthenticated,
+  Unavailable,
+} from "./errors.ts";
 export { DEV_IDS, DEV_SEED } from "./fixture.ts";
 export { createMemoryTenancyStore, type MemorySeed } from "./memory.ts";
 export {
@@ -8,6 +16,7 @@ export {
   listAudit,
   listNotes,
   removeNote,
+  resolveAuthorizedTenant,
   resolveTenant,
   setRequireTwoFactor,
   updateNote,

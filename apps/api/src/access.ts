@@ -1,0 +1,49 @@
+import type { Contract } from "@wwa/contracts";
+import type { Permission } from "@wwa/core";
+
+/** Todo procedimento do contrato, como `área.procedimento`. */
+export type RoutePath = {
+  [K in keyof Contract & string]: `${K}.${keyof Contract[K] & string}`;
+}[keyof Contract & string];
+
+/**
+ * O que cada procedimento exige (spec 004, FR-005 e SC-001): uma permissão do catálogo, `identity` (só estar identificado), `public` ou
+ * `dev` (só fora de produção). O `satisfies` obriga toda rota nova a declarar a sua; o teste do roteador confere o comportamento.
+ */
+export const ROUTE_ACCESS = {
+  "system.status": "public",
+  "system.echo": "public",
+  "auth.providers": "public",
+  "tenancy.context": "identity",
+  "organizations.setRequireTwoFactor": "organization.security",
+  "notes.list": "notes.read",
+  "notes.create": "notes.write",
+  "notes.update": "notes.write",
+  "notes.remove": "notes.write",
+  "audit.list": "audit.read",
+  "dev.identities": "dev",
+  "dev.emails": "dev",
+  "web.scrape": "web.scrape",
+  // Listar perfis serve para escolher um ao raspar (sem credenciais); criar, remover e testar é gestão.
+  "proxies.list": "web.scrape",
+  "proxies.create": "proxies.manage",
+  "proxies.remove": "proxies.manage",
+  "proxies.test": "proxies.manage",
+  "authz.me": "identity",
+  "authz.catalog": "identity",
+  "roles.list": "access.manage",
+  "roles.create": "access.manage",
+  "roles.remove": "access.manage",
+  "functions.list": "access.manage",
+  "functions.create": "access.manage",
+  "functions.remove": "access.manage",
+  "assignments.list": "access.manage",
+  "assignments.create": "access.manage",
+  "assignments.remove": "access.manage",
+  "members.list": "members.read",
+} as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
+
+/** Rotas que exigem uma permissão do catálogo. */
+export type PermissionRoute = {
+  [P in RoutePath]: (typeof ROUTE_ACCESS)[P] extends Permission ? P : never;
+}[RoutePath];

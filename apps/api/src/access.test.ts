@@ -1,0 +1,217 @@
+import { ORPCError } from "@orpc/client";
+import { contract } from "@wwa/contracts";
+import {
+  assignFunction,
+  createFunction,
+  createMemoryTenancyStore,
+  DEV_IDS,
+  DEV_SEED,
+  type HealthPort,
+  type IdentityResolver,
+  PERMISSIONS,
+  type Permission,
+} from "@wwa/core";
+import { createWwaClient, type WwaSelection } from "@wwa/sdk";
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+import { type PermissionRoute, ROUTE_ACCESS, type RoutePath } from "./access.ts";
+import { createApp } from "./app.ts";
+
+const CAIO = "00000000-0000-4000-8000-00000000cccc";
+const DORA = "00000000-0000-4000-8000-00000000dddd";
+const ORG = DEV_IDS.alfaVarejo;
+const SOME_ID = "00000000-0000-4000-8000-0000000f0000";
+
+const seed = {
+  ...DEV_SEED,
+  users: [
+    ...DEV_SEED.users,
+    { id: CAIO, name: "Caio Colaborador", email: "caio@alfa.example" },
+    { id: DORA, name: "Dora Leitora", email: "dora@alfa.example" },
+  ],
+  organizations: DEV_SEED.organizations.map((o) => (o.id === ORG ? { ...o, members: [...o.members, CAIO, DORA] } : o)),
+};
+
+const up = (kind: HealthPort["kind"]): HealthPort => ({ kind, check: async () => {} });
+const known = new Set([DEV_IDS.ana, DEV_IDS.bruno, CAIO, DORA]);
+const identities: IdentityResolver = {
+  resolve: async (headers) => {
+    const hint = headers.get("x-wwa-dev-user");
+    return hint !== null && known.has(hint) ? { userId: hint, via: "dev" } : null;
+  },
+};
+
+/** Caio só tem Faturamento (members.read); Dora só Viewer (notes.read). Entre os dois, falta qualquer permissão do catálogo. */
+async function setup() {
+  const store = createMemoryTenancyStore(seed);
+  const ana = { userId: DEV_IDS.ana, via: "dev" as const };
+  const give = async (userId: string, name: string, role: string) => {
+    const fn = await Effect.runPromise(createFunction(store, ana, ORG, { name, roles: [role] }));
+    await Effect.runPromise(
+      assignFunction(store, ana, ORG, { userId, functionId: fn.id, scope: { type: "organization" } }),
+    );
+  };
+  await give(CAIO, "Faturamento", "system:billing");
+  await give(DORA, "Leitura", "system:viewer");
+  const app = createApp({
+    ports: [up("database"), up("messaging")],
+    config: { version: "1.0.0", environment: "development" },
+    tenancy: { store, identities, devIdentities: null },
+    web: {
+      scraper: {
+        scrape: () => Promise.reject(new Error("não deveria raspar")),
+        testProxy: () => Promise.reject(new Error("não deveria testar")),
+      },
+      box: { seal: async (v) => v, open: async (v) => v },
+    },
+  });
+  const as = (selection: WwaSelection) =>
+    createWwaClient({
+      baseUrl: "http://api.test",
+      fetch: (r) => Promise.resolve(app.fetch(r)),
+      selection: () => selection,
+    });
+  return { as };
+}
+
+const codeOf = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+    return "OK";
+  } catch (error) {
+    return error instanceof ORPCError ? error.code : `inesperado: ${String(error)}`;
+  }
+};
+
+type Dynamic = Record<string, Record<string, (input?: unknown) => Promise<unknown>>>;
+const call = (client: unknown, route: RoutePath, input: unknown) => {
+  const [area, procedure] = route.split(".") as [string, string];
+  const fn = (client as Dynamic)[area]?.[procedure];
+  if (fn === undefined) throw new Error(`rota sem cliente: ${route}`);
+  return fn(input);
+};
+
+/** Entrada válida para cada rota com permissão: o pedido passa pelo contrato e para na autorização. */
+const SAMPLE: Record<PermissionRoute, unknown> = {
+  "organizations.setRequireTwoFactor": { organizationId: ORG, required: true },
+  "notes.list": undefined,
+  "notes.create": { title: "x" },
+  "notes.update": { id: SOME_ID, title: "x" },
+  "notes.remove": { id: SOME_ID },
+  "audit.list": {},
+  "web.scrape": { url: "https://example.com" },
+  "proxies.list": undefined,
+  "proxies.create": { name: "p", kind: "http", host: "proxy.example", port: 8080 },
+  "proxies.remove": { id: SOME_ID },
+  "proxies.test": { id: SOME_ID },
+  "roles.list": { organizationId: ORG },
+  "roles.create": { organizationId: ORG, name: "r", permissions: ["notes.read"] },
+  "roles.remove": { organizationId: ORG, id: SOME_ID },
+  "functions.list": { organizationId: ORG },
+  "functions.create": { organizationId: ORG, name: "f", roles: ["system:viewer"] },
+  "functions.remove": { organizationId: ORG, id: SOME_ID },
+  "assignments.list": { organizationId: ORG },
+  "assignments.create": { organizationId: ORG, userId: CAIO, functionId: SOME_ID, scope: { type: "organization" } },
+  "assignments.remove": { organizationId: ORG, id: SOME_ID },
+  "members.list": { organizationId: ORG },
+};
+
+const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(
+  (e): e is [PermissionRoute, Permission] => (PERMISSIONS as readonly string[]).includes(e[1]),
+);
+
+describe("roteador: toda rota declara o que exige (spec 004, SC-001)", () => {
+  it("cada procedimento do contrato está em ROUTE_ACCESS, e nada além deles", () => {
+    const paths = Object.entries(contract).flatMap(([area, procs]) => Object.keys(procs).map((p) => `${area}.${p}`));
+    expect(paths.sort()).toEqual(Object.keys(ROUTE_ACCESS).sort());
+  });
+
+  it.each(permissionRoutes)(
+    "%s recusa membro sem %s (FORBIDDEN) e quem não é membro (NOT_FOUND)",
+    async (route, permission) => {
+      const { as } = await setup();
+      const caller = permission === "members.read" ? DORA : CAIO;
+      const selection = (devUserId: string): WwaSelection => ({
+        devUserId,
+        workspaceId: DEV_IDS.atendimento,
+        environment: "live",
+      });
+      expect(await codeOf(call(as(selection(caller)), route, SAMPLE[route]))).toBe("FORBIDDEN");
+      expect(await codeOf(call(as(selection(DEV_IDS.bruno)), route, SAMPLE[route]))).toBe("NOT_FOUND");
+    },
+  );
+
+  it("rotas de identidade exigem identidade", async () => {
+    const { as } = await setup();
+    expect(await codeOf(as({}).authz.catalog())).toBe("UNAUTHORIZED");
+    expect(await codeOf(as({}).authz.me({ organizationId: ORG }))).toBe("UNAUTHORIZED");
+  });
+});
+
+describe("authz.me e authz.catalog", () => {
+  it("devolvem as permissões efetivas e o catálogo", async () => {
+    const { as } = await setup();
+    const caio = as({ devUserId: CAIO });
+    expect(await caio.authz.me({ organizationId: ORG, workspaceId: DEV_IDS.atendimento })).toEqual({
+      permissions: ["members.read"],
+    });
+    expect((await as({ devUserId: DEV_IDS.ana }).authz.me({ organizationId: ORG })).permissions).toEqual(
+      [...PERMISSIONS].sort(),
+    );
+    expect(await codeOf(as({ devUserId: DEV_IDS.bruno }).authz.me({ organizationId: ORG }))).toBe("NOT_FOUND");
+    const catalog = await caio.authz.catalog();
+    expect(catalog.permissions).toEqual([...PERMISSIONS]);
+    expect(catalog.defaultMemberRole).toBe("operator");
+    expect(catalog.systemRoles.find((r) => r.key === "viewer")).toEqual({
+      key: "viewer",
+      ref: "system:viewer",
+      permissions: ["notes.read"],
+    });
+  });
+});
+
+describe("gestão de acesso pela API", () => {
+  it("Ana cria role, função e atribuição; Caio passa a ler a auditoria só no Atendimento", async () => {
+    const { as } = await setup();
+    const ana = as({ devUserId: DEV_IDS.ana });
+    const role = await ana.roles.create({ organizationId: ORG, name: "Auditoria", permissions: ["audit.read"] });
+    const fn = await ana.functions.create({
+      organizationId: ORG,
+      name: "Supervisor",
+      roles: ["system:operator", role.id],
+    });
+    const a = await ana.assignments.create({
+      organizationId: ORG,
+      userId: CAIO,
+      functionId: fn.id,
+      scope: { type: "workspace", workspaceId: DEV_IDS.atendimento },
+    });
+    expect(a).toMatchObject({ userId: CAIO, scope: { type: "workspace", workspaceId: DEV_IDS.atendimento } });
+    const caioIn = (workspaceId: string) => as({ devUserId: CAIO, workspaceId, environment: "live" });
+    expect(await codeOf(caioIn(DEV_IDS.atendimento).audit.list({}))).toBe("OK");
+    expect(await codeOf(caioIn(DEV_IDS.ecommerce).audit.list({}))).toBe("FORBIDDEN");
+    expect((await ana.members.list({ organizationId: ORG })).map((m) => m.name)).toEqual([
+      "Ana Alfa",
+      "Caio Colaborador",
+      "Dora Leitora",
+    ]);
+    expect(await codeOf(ana.roles.remove({ organizationId: ORG, id: role.id }))).toBe("CONFLICT");
+    await ana.assignments.remove({ organizationId: ORG, id: a.id });
+    expect(await codeOf(caioIn(DEV_IDS.atendimento).audit.list({}))).toBe("FORBIDDEN");
+  });
+
+  it.each([
+    ["permissão fora do formato", "roles.create", { organizationId: ORG, name: "r", permissions: ["TUDO"] }],
+    ["permissão fora do catálogo", "roles.create", { organizationId: ORG, name: "r", permissions: ["tudo.liberado"] }],
+    ["role de dona numa função", "functions.create", { organizationId: ORG, name: "f", roles: ["system:owner"] }],
+    ["função sem roles", "functions.create", { organizationId: ORG, name: "f", roles: [] }],
+    [
+      "escopo desconhecido",
+      "assignments.create",
+      { organizationId: ORG, userId: CAIO, functionId: SOME_ID, scope: { type: "x" } },
+    ],
+  ] as const)("recusa %s com BAD_REQUEST", async (_caso, route, input) => {
+    const { as } = await setup();
+    expect(await codeOf(call(as({ devUserId: DEV_IDS.ana }), route, input))).toBe("BAD_REQUEST");
+  });
+});

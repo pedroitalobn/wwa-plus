@@ -69,7 +69,7 @@ export const tenancyContract = {
   context: oc.output(reach),
 };
 
-/** Política da organização (spec 003): só a dona muda; `FORBIDDEN` para membro, `NOT_FOUND` para quem não é membro. */
+/** Política da organização (specs 003 e 004): exige `organization.security`; `FORBIDDEN` sem ela, `NOT_FOUND` para quem não é membro. */
 export const organizationsContract = {
   setRequireTwoFactor: oc
     .input(z.object({ organizationId: z.string(), required: z.boolean() }))

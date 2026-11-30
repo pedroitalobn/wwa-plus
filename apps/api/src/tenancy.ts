@@ -6,12 +6,13 @@ import {
   type IdentityResolver,
   identify,
   type NoteRecord,
-  resolveTenant,
+  resolveAuthorizedTenant,
   type TenancyError,
   type TenancyStore,
   type WebError,
 } from "@wwa/core";
 import { Effect } from "effect";
+import { type PermissionRoute, ROUTE_ACCESS } from "./access.ts";
 
 export interface TenancyDeps {
   readonly store: TenancyStore;
@@ -57,6 +58,8 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
       return new ORPCError("TWO_FACTOR_REQUIRED", { status: 403 });
     case "Forbidden":
       return new ORPCError("FORBIDDEN");
+    case "InvalidInput":
+      return new ORPCError("BAD_REQUEST");
     case "NotFound":
       return new ORPCError("NOT_FOUND");
     case "Unavailable":
@@ -80,12 +83,18 @@ export function environmentFrom(headers: Headers): EnvironmentName {
 
 const noIdentity: IdentityResolver = { resolve: async () => null };
 
-/** Identidade e tenant do pedido: o único caminho para os procedimentos de workspace. */
-export const tenantOf = (deps: TenancyDeps, headers: Headers) => {
+/** Identidade, tenant e permissão do pedido (a de `ROUTE_ACCESS`): o único caminho para os procedimentos de workspace. */
+export const tenantOf = (deps: TenancyDeps, headers: Headers, route: PermissionRoute) => {
   const environment = environmentFrom(headers);
   return Effect.gen(function* () {
     const identity = yield* identify(deps.identities ?? noIdentity, headers);
-    return yield* resolveTenant(deps.store, identity, headers.get(tenantHeaders.workspace) ?? undefined, environment);
+    return yield* resolveAuthorizedTenant(
+      deps.store,
+      identity,
+      headers.get(tenantHeaders.workspace) ?? undefined,
+      environment,
+      ROUTE_ACCESS[route],
+    );
   });
 };
 

@@ -1,3 +1,6 @@
+import type { Permission, RoleRef } from "../authz/catalog.ts";
+import type { Grants } from "../authz/evaluate.ts";
+import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type {
   AuditRecord,
@@ -70,7 +73,106 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     row.environment === ctx.environment &&
     isMember(ctx.userId, row.organizationId);
 
+  const roles: (CustomRole & { organizationId: string })[] = [];
+  const functions: (JobFunction & { organizationId: string })[] = [];
+  const assignments: (Assignment & { organizationId: string })[] = [];
+  const orgOf = (id: string) => seed.organizations.find((o) => o.id === id);
+  const isMemberOf = (userId: string, organizationId: string) =>
+    orgOf(organizationId)?.members.includes(userId) === true;
+
   return {
+    async grants(userId, organizationId): Promise<Grants> {
+      const org = orgOf(organizationId);
+      const isMember = org?.members.includes(userId) === true;
+      const customRoles: Record<string, readonly Permission[]> = {};
+      for (const r of roles.filter((x) => x.organizationId === organizationId)) customRoles[r.id] = r.permissions;
+      return {
+        isMember,
+        isOwner: isMember && (org?.owners ?? []).includes(userId),
+        customRoles,
+        assignments: assignments
+          .filter((a) => a.organizationId === organizationId && a.userId === userId)
+          .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
+      };
+    },
+    async inOrganization(userId, organizationId, work) {
+      if (!isMemberOf(userId, organizationId)) return null;
+      const here = <T extends { organizationId: string }>(x: T) => x.organizationId === organizationId;
+      const strip = <T extends { organizationId: string }>({ organizationId: _o, ...rest }: T) => rest;
+      const tx: AccessTx = {
+        async listRoles() {
+          return roles.filter(here).map(strip);
+        },
+        async createRole(input) {
+          if (roles.some((r) => here(r) && r.name === input.name)) throw new AccessNameTaken();
+          const role = { id: nextId(), name: input.name, permissions: [...input.permissions], organizationId };
+          roles.push(role);
+          return strip(role);
+        },
+        async deleteRole(id) {
+          const index = roles.findIndex((r) => here(r) && r.id === id);
+          if (index < 0) return "not_found";
+          if (functions.some((f) => here(f) && f.roles.includes(id))) return "in_use";
+          roles.splice(index, 1);
+          return "ok";
+        },
+        async listFunctions() {
+          return functions.filter(here).map(strip);
+        },
+        async createFunction(input) {
+          if (functions.some((f) => here(f) && f.name === input.name)) throw new AccessNameTaken();
+          const custom = input.roles.filter((r) => !r.startsWith("system:"));
+          if (!custom.every((id) => roles.some((r) => here(r) && r.id === id))) return null;
+          const fn = { id: nextId(), name: input.name, roles: [...input.roles] as RoleRef[], organizationId };
+          functions.push(fn);
+          return strip(fn);
+        },
+        async deleteFunction(id) {
+          const index = functions.findIndex((f) => here(f) && f.id === id);
+          if (index < 0) return false;
+          functions.splice(index, 1);
+          for (let i = assignments.length - 1; i >= 0; i -= 1)
+            if (assignments[i]?.functionId === id) assignments.splice(i, 1);
+          return true;
+        },
+        async listAssignments() {
+          return assignments.filter(here).map(strip);
+        },
+        async assign(input) {
+          if (!isMemberOf(input.userId, organizationId)) return "not_member";
+          if (!functions.some((f) => here(f) && f.id === input.functionId)) return "not_found";
+          if (input.scope.type === "workspace") {
+            const ws = input.scope.workspaceId;
+            if (!seed.workspaces.some((w) => w.id === ws && w.organizationId === organizationId)) return "not_found";
+          }
+          const a = { id: nextId(), ...input, createdAt: now(), organizationId };
+          assignments.push(a);
+          return strip(a);
+        },
+        async unassign(id) {
+          const index = assignments.findIndex((a) => here(a) && a.id === id);
+          if (index < 0) return false;
+          assignments.splice(index, 1);
+          return true;
+        },
+        async listMembers() {
+          const org = orgOf(organizationId);
+          return (org?.members ?? []).map((id) => {
+            const u = seed.users.find((x) => x.id === id);
+            return {
+              userId: id,
+              name: u?.name ?? "",
+              email: u?.email ?? "",
+              isOwner: (org?.owners ?? []).includes(id),
+            };
+          });
+        },
+        async appendAudit(entry) {
+          orgAudit.push({ organizationId, actorId: userId, action: entry.action });
+        },
+      };
+      return work(tx);
+    },
     async reach(userId): Promise<Reach | null> {
       const user = seed.users.find((u) => u.id === userId);
       if (user === undefined) return null;
@@ -100,7 +202,6 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     async setRequireTwoFactor(userId, organizationId, required) {
       const organization = seed.organizations.find((o) => o.id === organizationId);
       if (organization === undefined || !organization.members.includes(userId)) return null;
-      if (!(organization.owners ?? []).includes(userId)) return "forbidden";
       requireTwoFactor.set(organizationId, required);
       orgAudit.push({
         organizationId,

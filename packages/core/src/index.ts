@@ -1,3 +1,4 @@
+export * from "./authz/index.ts";
 export * from "./identity/index.ts";
 export {
   checkSystemStatus,

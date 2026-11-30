@@ -1,5 +1,7 @@
 import { Effect } from "effect";
-import { Forbidden, NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
+import type { Permission } from "../authz/catalog.ts";
+import { authorize } from "../authz/programs.ts";
+import { NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
 import type {
   AuditRecord,
   EnvironmentName,
@@ -35,7 +37,7 @@ export const getReach = (store: TenancyStore, identity: Identity) =>
   });
 
 /**
- * Único ponto que decide se a pessoa opera no workspace pedido (a spec 003/004 troca a regra por `authz.can()`).
+ * Decide se a pessoa alcança o workspace pedido (membresia e 2FA); a permissão de cada procedimento vem de `resolveAuthorizedTenant`.
  * Workspace inválido, de outra organização ou arquivado dá `NotFound`, igual a um inexistente.
  */
 export const resolveTenant = (
@@ -57,6 +59,26 @@ export const resolveTenant = (
       organizationId: placement.organizationId,
       workspaceId: placement.workspaceId,
     };
+    return context;
+  });
+
+/**
+ * `resolveTenant` + `authz.can()`: o caminho dos procedimentos de workspace (spec 004, FR-005). Membro sem a permissão no workspace →
+ * `Forbidden`.
+ */
+export const resolveAuthorizedTenant = (
+  store: TenancyStore,
+  identity: Identity,
+  workspaceId: string | undefined,
+  environment: EnvironmentName,
+  permission: Permission,
+) =>
+  Effect.gen(function* () {
+    const context = yield* resolveTenant(store, identity, workspaceId, environment);
+    yield* authorize(store, identity, permission, {
+      organizationId: context.organizationId,
+      workspaceId: context.workspaceId,
+    });
     return context;
   });
 
@@ -115,7 +137,7 @@ export const removeNote = (store: TenancyStore, context: TenantContext, id: stri
 export const listAudit = (store: TenancyStore, context: TenantContext, limit = 50) =>
   inTenant(store, context, (tx): Promise<AuditRecord[]> => tx.listAudit(limit));
 
-/** Liga ou desliga o 2FA obrigatório da organização (só quem é dona; spec 003, FR-007). */
+/** Liga ou desliga o 2FA obrigatório da organização (permissão organization.security, specs 003 e 004). */
 export const setRequireTwoFactor = (
   store: TenancyStore,
   identity: Identity,
@@ -124,8 +146,8 @@ export const setRequireTwoFactor = (
 ) =>
   Effect.gen(function* () {
     if (!isUuid(organizationId)) return yield* Effect.fail(new NotFound());
+    yield* authorize(store, identity, "organization.security", { organizationId });
     const outcome = yield* attempt(() => store.setRequireTwoFactor(identity.userId, organizationId, required));
     if (outcome === null) return yield* Effect.fail(new NotFound());
-    if (outcome === "forbidden") return yield* Effect.fail(new Forbidden());
     return { organizationId, requireTwoFactor: required };
   });

@@ -143,3 +143,18 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Bloqueado (decisão do dono do produto)**
 - **E1-005** não passa ainda: o passo "entrar com Google" precisa do app OAuth (`docs/99` #11). Também pendentes #8 a #10 e #12.
 - O loop foi parado aqui, como pede o roteiro, por depender do dono do produto.
+
+## 2026-11-30 · Sessão de código 6 (spec 004, funções e permissões)
+
+**Feito**
+- PR pedroitalobn/wwa-plus#2 mesclado; spec 004 inteira (T001–T009): `authz.can()` no core, tabelas de roles, funções e atribuições com
+  RLS, permissão declarada em toda rota da API, tela "Acessos", telas que escondem o que a pessoa não pode e `wwa permissoes`. Detalhes em
+  `specs/004-funcoes-permissoes/progress.md`. PR pedroitalobn/wwa-plus#3 em rascunho.
+
+**Verificado**
+- **E1-006**: testes de banco com Postgres real, teste do roteador (toda rota com permissão recusa quem não tem) e e2e no navegador
+  (Supervisor no Atendimento vê a auditoria, no E-commerce não; membro comum não vê Acessos; remover a atribuição vale na hora).
+
+**Próximo**
+- E1-007 (spec 133, times e departamentos). Para o dono do produto: o role padrão deixa de valer para quem recebe qualquer função (ver
+  "Achados" da spec 004).

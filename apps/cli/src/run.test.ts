@@ -205,3 +205,69 @@ describe("wwa eu", () => {
     expect(selection).toMatchObject({ sessionCookie: "wwa.session_token=abc" });
   });
 });
+
+describe("wwa permissoes", () => {
+  const reach = {
+    user: { id: "u", name: "Caio", email: "caio@x.com", twoFactorEnabled: false },
+    organizations: [
+      {
+        id: "o1",
+        name: "Alfa Varejo",
+        role: "member",
+        requireTwoFactor: false,
+        enterprise: { id: "e", name: "Grupo Alfa" },
+        workspaces: [
+          { id: "w1", name: "Atendimento", slug: "atendimento" },
+          { id: "w2", name: "E-commerce", slug: "e-commerce" },
+        ],
+      },
+    ],
+  };
+  function permHarness(byWorkspace: Record<string, string[]>) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const asked: unknown[] = [];
+    const client = {
+      tenancy: { context: async () => reach },
+      authz: {
+        me: async (input: { organizationId: string; workspaceId?: string }) => {
+          asked.push(input);
+          return { permissions: byWorkspace[input.workspaceId ?? "org"] ?? [] };
+        },
+      },
+    } as unknown as WwaClient;
+    return {
+      out,
+      err,
+      asked,
+      io: { out: (s: string) => out.push(s), err: (s: string) => err.push(s), env: {}, createClient: () => client },
+    };
+  }
+
+  it("lista as permissões traduzidas no workspace pedido", async () => {
+    const h = permHarness({ w1: ["audit.read", "notes.read"] });
+    expect(await run(["permissoes", "--workspace", "w1", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
+    expect(h.asked).toEqual([{ organizationId: "o1", workspaceId: "w1" }]);
+    expect(h.out).toEqual([
+      "Alfa Varejo · Atendimento",
+      "  Ver a auditoria (audit.read)",
+      "  Ler anotações (notes.read)",
+    ]);
+  });
+
+  it("sem --workspace, mostra o nível da organização; --json para scripts", async () => {
+    const h = permHarness({});
+    expect(await run(["permissoes", "--lang", "en"], h.io)).toBe(EXIT.ok);
+    expect(h.out).toEqual(["Alfa Varejo", "  (no permissions)"]);
+    const j = permHarness({ org: ["members.read"] });
+    await run(["permissoes", "--json"], j.io);
+    expect(JSON.parse(j.out.join("\n"))).toEqual([
+      { organizationId: "o1", workspaceId: null, permissions: ["members.read"] },
+    ]);
+  });
+
+  it("workspace fora do alcance sai com 3", async () => {
+    const h = permHarness({});
+    expect(await run(["permissoes", "--workspace", "w9"], h.io)).toBe(EXIT.semIdentidade);
+  });
+});
