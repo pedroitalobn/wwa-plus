@@ -9,7 +9,7 @@
       "Abrir o web e o desktop e ver o status do sistema vindo da API",
       "Rodar `wwa status` na CLI e ver o mesmo status"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E1-002",
@@ -19,7 +19,7 @@
       "Abrir um PR com uma mudança válida e ver o CI verde nos três sistemas",
       "Abrir um PR que importa o banco direto na UI e ver o CI recusar com dica de correção"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E1-003",
@@ -29,7 +29,7 @@
       "Trocar o idioma no app de exemplo e ver todos os textos mudarem",
       "Adicionar um texto solto num componente e ver o CI recusar"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E1-004",
@@ -40,7 +40,7 @@
       "Entrar como usuário da organização A e confirmar que nenhuma tela ou rota da API mostra dados da B",
       "Alternar entre live e test e ver dados separados"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E1-005",

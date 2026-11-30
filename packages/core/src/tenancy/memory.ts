@@ -1,0 +1,161 @@
+import type {
+  AuditRecord,
+  NoteRecord,
+  Reach,
+  TenancyStore,
+  TenantContext,
+  TenantTx,
+  WorkspacePlacement,
+} from "./types.ts";
+
+export interface MemorySeed {
+  readonly users: readonly { id: string; name: string; email: string }[];
+  readonly enterprises: readonly { id: string; partnerId: string; name: string }[];
+  readonly organizations: readonly { id: string; enterpriseId: string; name: string; members: readonly string[] }[];
+  readonly workspaces: readonly {
+    id: string;
+    organizationId: string;
+    name: string;
+    slug: string;
+    archived?: boolean;
+  }[];
+}
+
+interface StoredNote extends NoteRecord {
+  readonly organizationId: string;
+  readonly workspaceId: string;
+}
+
+interface StoredAudit extends AuditRecord {
+  readonly organizationId: string;
+  readonly workspaceId: string;
+}
+
+/**
+ * TenancyStore em memória com as mesmas regras do banco (membresia, organização, workspace e ambiente), para testes do core e da
+ * API sem Postgres. Não é usado em produção.
+ */
+export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () => new Date()): TenancyStore {
+  const notes: StoredNote[] = [];
+  const audit: StoredAudit[] = [];
+  let seq = 0;
+  const nextId = () => {
+    seq += 1;
+    return `00000000-0000-4000-9000-${seq.toString(16).padStart(12, "0")}`;
+  };
+  const isMember = (userId: string, organizationId: string) =>
+    seed.organizations.some((o) => o.id === organizationId && o.members.includes(userId));
+  const inScope = (ctx: TenantContext) => (row: { organizationId: string; workspaceId: string; environment: string }) =>
+    row.organizationId === ctx.organizationId &&
+    row.workspaceId === ctx.workspaceId &&
+    row.environment === ctx.environment &&
+    isMember(ctx.userId, row.organizationId);
+
+  return {
+    async reach(userId): Promise<Reach | null> {
+      const user = seed.users.find((u) => u.id === userId);
+      if (user === undefined) return null;
+      const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
+      const organizations = [...seed.organizations]
+        .filter((o) => o.members.includes(userId))
+        .sort(byName)
+        .map((o) => {
+          const enterprise = seed.enterprises.find((e) => e.id === o.enterpriseId);
+          return {
+            id: o.id,
+            name: o.name,
+            enterprise: { id: o.enterpriseId, name: enterprise?.name ?? "" },
+            workspaces: seed.workspaces
+              .filter((w) => w.organizationId === o.id && w.archived !== true)
+              .sort(byName)
+              .map((w) => ({ id: w.id, name: w.name, slug: w.slug })),
+          };
+        });
+      return { user, organizations };
+    },
+    async placement(userId, workspaceId): Promise<WorkspacePlacement | null> {
+      const workspace = seed.workspaces.find((w) => w.id === workspaceId && w.archived !== true);
+      if (workspace === undefined || !isMember(userId, workspace.organizationId)) return null;
+      const organization = seed.organizations.find((o) => o.id === workspace.organizationId);
+      const enterprise = seed.enterprises.find((e) => e.id === organization?.enterpriseId);
+      if (organization === undefined || enterprise === undefined) return null;
+      return {
+        partnerId: enterprise.partnerId,
+        enterpriseId: enterprise.id,
+        organizationId: organization.id,
+        workspaceId: workspace.id,
+      };
+    },
+    async inTenant(ctx, work) {
+      const scoped = inScope(ctx);
+      const pendingNotes = notes.map((n) => ({ ...n }));
+      const pendingAudit = [...audit];
+      const tx: TenantTx = {
+        async listNotes(limit) {
+          return pendingNotes
+            .map((note, order) => ({ note, order }))
+            .filter(({ note }) => scoped(note))
+            .sort((a, b) => b.note.createdAt.getTime() - a.note.createdAt.getTime() || b.order - a.order)
+            .map(({ note }) => note)
+            .slice(0, limit);
+        },
+        async insertNote(input) {
+          const at = now();
+          const note: StoredNote = {
+            id: nextId(),
+            ...input,
+            environment: ctx.environment,
+            createdBy: ctx.userId,
+            createdAt: at,
+            updatedAt: at,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+          };
+          pendingNotes.push(note);
+          return note;
+        },
+        async updateNote(id, patch) {
+          const index = pendingNotes.findIndex((n) => n.id === id && scoped(n));
+          const current = pendingNotes[index];
+          if (current === undefined) return null;
+          const updated = { ...current, ...patch, updatedAt: now() };
+          pendingNotes[index] = updated;
+          return updated;
+        },
+        async deleteNote(id) {
+          const index = pendingNotes.findIndex((n) => n.id === id && scoped(n));
+          if (index < 0) return false;
+          pendingNotes.splice(index, 1);
+          return true;
+        },
+        async appendAudit(entry) {
+          pendingAudit.push({
+            id: nextId(),
+            actorId: ctx.userId,
+            actorKind: "person",
+            action: entry.action,
+            targetType: entry.targetType,
+            targetId: entry.targetId,
+            at: now(),
+            environment: ctx.environment,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+          });
+        },
+        async listAudit(limit) {
+          // mais recentes primeiro; no mesmo instante, a inserção mais nova vem antes
+          return pendingAudit
+            .map((entry, order) => ({ entry, order }))
+            .filter(({ entry }) => scoped(entry))
+            .sort((a, b) => b.entry.at.getTime() - a.entry.at.getTime() || b.order - a.order)
+            .map(({ entry }) => entry)
+            .slice(0, limit);
+        },
+      };
+      const result = await work(tx);
+      notes.splice(0, notes.length, ...pendingNotes);
+      audit.splice(0, audit.length, ...pendingAudit);
+      return result;
+    },
+  };
+}

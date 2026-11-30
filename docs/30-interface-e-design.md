@@ -126,6 +126,53 @@ doc [31](31-artefatos-e-mini-apps.md): o código do agente só roda no runtime i
 - **Erro técnico nunca vai para a tela** e todo texto passa pelo i18n.
 - **Os dois modos são testados** em toda tela, com palavras longas em português, estados vazios, 100 linhas e movimento reduzido.
 
+## 6. Método de design das telas
+
+Dois métodos enviados pelo dono do produto (30/11/2026), usados com as nossas palavras:
+- **Para cada tela nova do produto** (método "frontend design"): antes de codar, um plano curto com cor, tipo, layout em esboço e os
+  princípios daquela tela; revisar o plano contra o que seria a versão genérica e mudar o que soar padrão; só então construir, com uma única
+  ousadia por tela, o resto quieto. Estrutura visual só quando codifica informação (numeração só para sequência real, rótulos só quando
+  ajudam); textos na voz de quem usa, verbo ativo, a mesma palavra do botão ao aviso; erro diz o que houve e como resolver; estado vazio
+  convida a agir; piso de qualidade sem anúncio (responsivo até o celular, foco visível, movimento reduzido, contraste).
+- **Para criar uma linguagem visual nova** (método "innovative UX designer"): dez direções só com tipografia, cor chapada e espaço, vistas
+  antes de explicadas, decisão humana explícita de travar uma, e só então a produção. **Não se aplica às telas do WWA+**, que já seguem o
+  design system WWA travado pelo dono do produto. Serve para: campanhas e peças de marketing da WWA; a marca de parceiros white-label que
+  ainda não têm identidade; e uma skill da Galeria para a área de Marketing dos clientes criarem a própria linguagem visual (doc 23).
+- Um alerta do primeiro método que conversa com o nosso design system: ele lista fundo creme perto de `#F4F1EA` com serifa de display como
+  traço comum de páginas geradas por IA. O modo Papel usa exatamente esse creme e o itálico Newsreader. Como a regra é que a decisão
+  explícita da marca vence, o design system fica como está; o cuidado é usar a assinatura WWA com intenção (uma palavra em itálico por
+  título, losangos, grão) e não deixar as telas virarem a versão genérica dessa estética.
+
+## 7. Referências de componentes a avaliar
+
+Enviadas para o chat e a atividade dos agentes; a leitura ficou pendente porque a rede desta sessão não alcançou os sites:
+[agent-activity de Mikkel Manniche](https://mikkelmanniche.dk/en/lab/ui/agent-activity), [Watermelon UI](https://ui.watermelon.sh/home),
+[spell.sh](https://spell.sh/) e [LiveKit Agents UI](https://livekit.com/products/agents-ui) (componentes de interface para agentes de voz).
+Entram como **fonte de estrutura**, como o 21st.dev: código só com licença compatível e registrado, redesenhado com os tokens WWA, para a
+conversa, os passos de ferramenta, o progresso narrado, a fila de mensagens e a interface de voz (specs 120, 152 e 155). Do LiveKit Agents UI
+já entra o visualizador de áudio em grade, redesenhado com losangos da marca (doc [40](40-voz-e-motor-de-fala.md)).
+
+### Agents Kit: o catálogo, e as fontes de onde pegamos
+
+O [Agents Kit](https://agents-ui.github.io/agents-kit/components#tool-chips) (v0.3) é o catálogo mais completo de componentes de interface
+para agentes: mensagens, chips de ferramenta, aprovações, composer, raciocínio, voz (sessão, controles, transcrição, visualizadores),
+respostas geradas em estados pronto, carregando e erro, e exemplos completos de chat, voz e código. **A licença do Agents Kit é não
+comercial**, então o WWA+ usa o catálogo como referência e busca cada componente **direto na fonte original**, que tem licença permissiva:
+
+| Família | Fonte original | Licença | Uso no WWA+ |
+|---|---|---|---|
+| Chips de ferramenta e interações de agente | Beautiful UI (`slev12397/beautiful-ui`) | MIT | Passos de ferramenta e progresso narrado (specs 120 e 152) |
+| Elementos de conversa e de workflow | AI Elements (Vercel) | Apache-2.0 | Base da conversa (já previsto acima) |
+| Primitivos de chat | Prompt Kit (`ibelick/prompt-kit`) | MIT | Composer, mensagens, carregamento |
+| Componentes de agente | beUI (`starc007/ui-components`) | MIT | Cartões e estados de agente |
+| Voz: sessão, controles, transcrição, visualizadores | LiveKit `components-js` (pacote shadcn) | Apache-2.0 | Interface de voz e visualizador em grade de losangos (doc 40); **fora**: o componente Aura, que tem licença PolyForm Non-Resale |
+| Voz: botão, seletor de voz, entrada de fala, forma de onda | ElevenLabs UI | MIT | Ditado e seletor de voz (spec 155) |
+| Indicadores de pensamento | Thinking Orbs (Libraries.dev) e BoardUI | MIT | Só como referência de estados; no WWA+ quem pensa é o agente animado |
+| Orbes em shader | OrbKit | MIT (exceto os shaders de terceiros, não comerciais) | Só referência de comportamento (estados e volume); a identidade continua nos losangos e nos agentes do design system |
+
+Tudo entra redesenhado com os tokens WWA, registrado em `THIRD_PARTY.md` com a revisão de origem, sem efeitos que o design system proíbe.
+Em avaliação: [AffectUI](https://www.affectui.com/) (a leitura ficou pendente pela rede desta sessão; licença a conferir).
+
 ## Ordem de construção
 
 | Spec | O quê | Etapa |

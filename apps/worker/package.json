@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-worker",
+  "private": true,
+  "type": "module",
+  "description": "Workers de execuções duráveis e filas (esqueleto; spec 010)",
+  "wwa": {
+    "owner": "frente-cloud",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

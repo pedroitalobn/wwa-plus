@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/authz",
+  "private": true,
+  "type": "module",
+  "description": "Autorização authz.can (esqueleto; spec 004)",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

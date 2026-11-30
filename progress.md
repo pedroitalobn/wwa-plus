@@ -41,9 +41,74 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **O que ainda é desconhecido**
 - O plano técnico da spec 001 (estrutura exata de apps e pacotes, Effect, oRPC, Hono, banco local para desenvolvimento, Playwright) ainda vai
   ser feito com `/speckit-plan`; o esqueleto atual pode mudar nesse plano.
-- Pendências do dono do produto (doc 99): merchant of record dos parceiros e a ADR 098 (motor de fala).
+- Pendência do dono do produto (doc 99): merchant of record dos parceiros (a ADR 098 foi aprovada em 30/11/2026).
 - A ordem fina dentro de cada etapa e as dependências entre features: seguir o `specs/README.md`.
 - O CI no GitHub, segredos de ambiente e serviços externos (Postgres, NATS, provedores) não estão configurados.
 
 **Próximo passo**
 - Feature `E1-001`: rodar `/speckit-plan` na spec 001, depois `/speckit-tasks` e implementar o monorepo com os apps de exemplo.
+
+## 2026-11-30 · Sessão de código 1 (spec 001, histórias 1 e parte da fundação)
+
+**Feito**
+- ADR 098 aprovada; plano técnico da spec 001 (`plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`) e `tasks.md`.
+- T001–T025: esqueleto dos 8 apps e 12 pacotes com propósito e dono (`check:manifests`); i18n pt-BR/en/es sem dependências; tokens WWA;
+  contrato `system.status` (oRPC + Zod); core em Effect com portas de saúde; provedores Postgres e NATS só em `adapters/providers`; API Hono;
+  SDK tipado; web React + TanStack; CLI `wwa status`; desktop Electron com ponte tipada; `compose.yaml`; `pnpm dev`, `dev:stop`, `dev:reset`;
+  Playwright ponta a ponta.
+
+**Verificado aqui (Linux, sem Docker)**
+- `pnpm validate` verde; `pnpm e2e` verde (status vindo da API real, três idiomas, dois modos).
+- API contra um Postgres 16 real na porta 5433: banco `ok`, mensageria `unavailable` (não há NATS nesta sessão), geral `degraded`.
+- `pnpm wwa status` (texto, `--json`, `--lang`, código 1 degradado, 2 sem API).
+- Desktop aberto sob Xvfb com Playwright: mostra o status, `window.wwa.getRuntimeInfo()` responde, `require` não existe na interface.
+- `pnpm dev --sem-servicos`: sobe API e web, pula o desktop sem tela, e a mensagem de porta ocupada aparece em pt-BR.
+
+**Não verificado**
+- `pnpm dev` com Docker (compose com Postgres e NATS), macOS e Windows: fica para o CI (US4) e para uma máquina com Docker. Por isso a
+  feature `E1-001` continua `"passes": false`.
+
+**Próximo**
+- Spec 001, histórias 2 a 6 (T026–T048): contrato `system.echo` e testes de contrato, verificador de fronteiras, CI, verificador de i18n,
+  convenções por área.
+
+## 2026-11-30 · Sessão de código 2 (spec 001 concluída)
+
+**Feito**
+- T026–T048: `system.echo` e testes de contrato e de tipos; verificadores `check:boundaries`, `check:deps`, `check:i18n`, `check:context`
+  (todos no `validate`); Turborepo com dependências e cache; CI em Linux, macOS e Windows com Gitleaks, audit e Playwright; AGENTS.md por
+  área, `.claude/rules/`, `examples/`, comandos `/prime-*` e `/validate`; `specs/001-monorepo-foundation/progress.md`.
+
+**Verificado aqui**
+- Quickstart inteiro num clone limpo, sem Docker (detalhes em `specs/001-monorepo-foundation/progress.md`): `./init.sh` verde,
+  `pnpm dev --sem-servicos`, web e desktop (Xvfb) e CLI mostram o mesmo status da API com Postgres 16 real; cada verificador recusa o
+  exemplo que viola com arquivo, regra e correção; `pnpm e2e` verde.
+- **E1-001 marcada como passando.** O caminho com Docker (`pnpm dev` com containers) segue sem verificação nesta sessão.
+
+**Não verificado**
+- CI no GitHub (três sistemas) e a recusa de uma violação pelo CI: E1-002 e E1-003 continuam `false` até o primeiro PR rodar.
+
+**Próximo**
+- Ver o CI do PR; depois a spec 002 (tenancy, E1-004).
+
+## 2026-11-30 · Sessão de código 3 (CI provado, spec 002 concluída)
+
+**Feito**
+- `main` criada (no commit do harness) e PR em rascunho pedroitalobn/wwa-plus#1 com toda a construção.
+- CI corrigido para Windows (`.gitattributes` com LF) e job de segurança; cada verificador num passo próprio.
+- Spec 002 (tenancy) inteira, T001–T027: migração com RLS `FORCE`, executor, semente, core em Effect, provedor Postgres, contrato, API,
+  SDK, telas no web e no desktop, `wwa contexto`, e2e e job `banco` no CI. Detalhes em `specs/002-tenancy/progress.md`.
+
+**Verificado**
+- **E1-002**: CI verde em Linux, macOS e Windows no PR; o commit de prova com `pg` importado na interface foi recusado nos três sistemas
+  com `fornecedor-fora-de-adapters` e a correção (run 46400839982), depois revertido.
+- **E1-003**: troca de idioma nas telas (e2e); o commit de prova com texto solto foi recusado nos três sistemas só no passo de i18n
+  (run 46401204051). A prova revelou um defeito no `check:i18n` (prosa com pontuação passava), corrigido com testes.
+- **E1-004**: isolamento entre organizações e ambientes provado no banco (17 testes, aqui e no CI), na API (mesmo 404 para id alheio e
+  inexistente), na tela (web e desktop) e no e2e com banco no CI.
+
+**Não verificado**
+- `pnpm dev` com Docker (sem Docker nesta sessão).
+
+**Próximo**
+- Spec 003 (identidade e acesso: auth próprio, E1-005), que substitui a identidade de desenvolvimento.

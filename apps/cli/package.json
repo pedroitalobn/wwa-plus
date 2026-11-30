@@ -1,0 +1,21 @@
+{
+  "name": "@wwa/app-cli",
+  "private": true,
+  "type": "module",
+  "description": "CLI wwa para desenvolvedores e scripts",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@wwa/i18n": "workspace:*",
+    "@wwa/sdk": "workspace:*"
+  },
+  "bin": {
+    "wwa": "./src/main.ts"
+  }
+}

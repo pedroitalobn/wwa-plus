@@ -1,7 +1,37 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "packages/config/*.json", "biome.json"],
   "tasks": {
-    "typecheck": { "outputs": [] },
-    "test": { "outputs": [] }
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputs": [],
+      "env": ["WWA_TEST_DATABASE_URL"]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "out/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "WWA_*",
+        "DATABASE_URL",
+        "APP_DATABASE_URL",
+        "NATS_URL",
+        "POSTGRES_PORT",
+        "NATS_PORT",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "LANG",
+        "LC_ALL"
+      ]
+    }
   }
 }

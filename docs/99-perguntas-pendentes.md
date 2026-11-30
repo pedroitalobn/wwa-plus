@@ -7,7 +7,6 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 | # | Pergunta | Explicação | Origem |
 |---|---|---|---|
 | 4 | **Merchant of record** dos parceiros white-label | Quem aparece como **vendedor oficial** na fatura do cliente final e responde por impostos, estornos e chargebacks quando um parceiro revende o WWA+: (a) a **WWA** vende e repassa comissão ao parceiro, ou (b) o **parceiro** vende com a própria conta de pagamento e paga a WWA no atacado. Recomendação: (a) no início, por ser mais simples e seguro | ADR 024 |
-| 9 | **Aprovar a ADR 098** (motor de fala próprio) | Transcrição com Whisper na nossa nuvem e síntese aberta, cobradas em créditos com franquia por plano; a pessoa pode usar a conta de modelo conectada ao agente ou o Whisper no próprio computador. Recomendação: aprovar | Doc 40 |
 
 ## Referências que não consegui ler
 
@@ -25,6 +24,8 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 - Jurídico: rascunho em [juridico/01-termos-dos-provedores.md](juridico/01-termos-dos-provedores.md) (aprovado preparar; falta revisão de advogado).
 
 ## Resolvidas em 30/11/2026
+
+ADR 098 (motor de fala próprio) aprovada. Comando para construir dado: a construção começou pela feature E1-001 (spec 001).
 
 ADRs 078 a 097 aprovadas em bloco (UHP, doutrina harness/loop/grafo, fonte única com adaptadores, selo Verificado, servidor MCP na E2,
 fábrica de conhecimento, interface WWA, artefatos e mini apps, Time ao vivo, Gateway MCP, times de modelos e revisão cruzada, agentes como

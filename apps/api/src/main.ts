@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import { serve } from "@hono/node-server";
+import { createNatsHealth, createPostgresHealth, createPostgresTenancy, listDevIdentities } from "@wwa/adapters";
+import type { Environment } from "@wwa/contracts";
+import { createApp } from "./app.ts";
+
+const env = process.env;
+const port = Number(env.WWA_API_PORT ?? 4310);
+const environment = (env.WWA_ENV ?? "development") as Environment;
+const version =
+  (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string }).version ??
+  "0.0.0";
+
+const log = (entry: Record<string, unknown>) =>
+  console.log(JSON.stringify({ time: new Date().toISOString(), ...entry }));
+
+const ownerUrl = env.DATABASE_URL ?? "postgres://wwa:wwa@localhost:5433/wwa";
+const appUrl = env.APP_DATABASE_URL ?? "postgres://wwa_api:wwa_api@localhost:5433/wwa";
+const production = environment === "production";
+// A API só usa o papel da aplicação (sem BYPASSRLS); o dono das tabelas só lista identidades de desenvolvimento, fora de produção.
+const tenancy = createPostgresTenancy(appUrl);
+
+const app = createApp({
+  tenancy: {
+    store: tenancy.store,
+    identities: production ? null : tenancy.devIdentities,
+    devIdentities: production ? null : () => listDevIdentities(ownerUrl),
+  },
+  ports: [createPostgresHealth(appUrl), createNatsHealth(env.NATS_URL ?? "nats://localhost:4223")],
+  config: { version, environment },
+  log,
+});
+
+serve({ fetch: app.fetch, port }, (info) => log({ level: "info", msg: "api pronta", port: info.port, environment }));

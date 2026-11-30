@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-mobile",
+  "private": true,
+  "type": "module",
+  "description": "App de celular Expo (esqueleto; frente D, specs 039–040)",
+  "wwa": {
+    "owner": "frente-mobile",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

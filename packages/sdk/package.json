@@ -1,0 +1,22 @@
+{
+  "name": "@wwa/sdk",
+  "private": true,
+  "type": "module",
+  "description": "Cliente tipado da API a partir dos contratos, para apps e terceiros",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@orpc/client": "^1.17.0",
+    "@orpc/contract": "^1.17.0",
+    "@wwa/contracts": "workspace:*"
+  }
+}

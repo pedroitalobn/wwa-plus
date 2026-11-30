@@ -15,3 +15,10 @@ dist/
 
 # SO
 .DS_Store
+
+# Builds do desktop
+out/
+
+# Playwright
+test-results/
+playwright-report/

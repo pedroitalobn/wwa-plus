@@ -1,0 +1,26 @@
+{
+  "name": "@wwa/adapters",
+  "private": true,
+  "type": "module",
+  "description": "Implementações de fornecedores, só em src/providers/<família>/<id>/",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@nats-io/transport-node": "^3.5.0",
+    "@wwa/core": "workspace:*",
+    "@wwa/db": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

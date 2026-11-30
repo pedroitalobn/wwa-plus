@@ -1,0 +1,34 @@
+{
+  "name": "@wwa/app-api",
+  "private": true,
+  "type": "module",
+  "description": "API do WWA+: contratos oRPC sobre Hono, com a lógica no core",
+  "wwa": {
+    "owner": "frente-cloud",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "db:migrate": "node src/db.ts migrate",
+    "db:seed": "node src/db.ts seed"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@orpc/server": "^1.17.0",
+    "@wwa/adapters": "workspace:*",
+    "@wwa/contracts": "workspace:*",
+    "@wwa/core": "workspace:*",
+    "@wwa/db": "workspace:*",
+    "@wwa/i18n": "workspace:*",
+    "effect": "^4.1.7",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "@wwa/sdk": "workspace:*",
+    "@orpc/client": "^1.17.0"
+  },
+  "version": "0.1.0"
+}

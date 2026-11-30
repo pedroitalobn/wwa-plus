@@ -1,0 +1,266 @@
+import { randomBytes } from "node:crypto";
+import { DEV_IDS, type TenancyStore, type TenantContext } from "@wwa/core";
+import { loadDevSeed, loadMigrations } from "@wwa/db";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "./migrate.ts";
+import { createPostgresTenancy, listDevIdentities, type PostgresTenancy } from "./tenancy.ts";
+
+/**
+ * Testes contra um Postgres real (spec 002, SC-001, SC-002, SC-004). Rodam quando WWA_TEST_DATABASE_URL aponta para um servidor
+ * onde o usuário pode criar bancos; cada execução cria e apaga um banco próprio. O CI define a variável (job "banco").
+ */
+const ADMIN_URL = process.env.WWA_TEST_DATABASE_URL;
+
+describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
+  const dbName = `wwa_test_${randomBytes(4).toString("hex")}`;
+  let ownerUrl = "";
+  let appUrl = "";
+  let tenancy: PostgresTenancy;
+  let store: TenancyStore;
+
+  const withUrl = (base: string, db: string, user?: string, password?: string) => {
+    const url = new URL(base);
+    url.pathname = `/${db}`;
+    if (user !== undefined) url.username = user;
+    if (password !== undefined) url.password = password;
+    return url.toString();
+  };
+
+  const asApp = async <A>(sql: string, settings: Record<string, string> = {}, args: unknown[] = []) => {
+    const client = new pg.Client({ connectionString: appUrl });
+    await client.connect();
+    try {
+      await client.query("begin");
+      for (const [k, v] of Object.entries(settings))
+        await client.query("select set_config($1, $2, true)", [`wwa.${k}`, v]);
+      const r = await client.query(sql, args);
+      await client.query("commit");
+      return r.rows as A[];
+    } catch (error) {
+      await client.query("rollback").catch(() => undefined);
+      throw error;
+    } finally {
+      await client.end();
+    }
+  };
+
+  const ctxOf = (userId: string, organizationId: string, workspaceId: string, environment: "live" | "test" = "live") =>
+    ({
+      userId,
+      organizationId,
+      workspaceId,
+      environment,
+      partnerId: DEV_IDS.partner,
+      enterpriseId: organizationId === DEV_IDS.betaServicos ? DEV_IDS.beta : DEV_IDS.grupoAlfa,
+    }) satisfies TenantContext;
+
+  const anaAtendimento = ctxOf(DEV_IDS.ana, DEV_IDS.alfaVarejo, DEV_IDS.atendimento);
+  const brunoSuporte = ctxOf(DEV_IDS.bruno, DEV_IDS.betaServicos, DEV_IDS.suporte);
+
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    await admin.query(`create database ${dbName}`);
+    await admin.end();
+    ownerUrl = withUrl(ADMIN_URL ?? "", dbName);
+    appUrl = withUrl(ADMIN_URL ?? "", dbName, "wwa_test_app", "wwa_test_app");
+    await migrate(ownerUrl, loadMigrations());
+    await runSql(ownerUrl, loadDevSeed());
+    await ensureAppLogin(ownerUrl, appUrl);
+    tenancy = createPostgresTenancy(appUrl, { max: 3 });
+    store = tenancy.store;
+  });
+
+  afterAll(async () => {
+    await tenancy?.close();
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    await admin.query(`drop database if exists ${dbName} with (force)`);
+    await admin.end();
+  });
+
+  describe("migrações e semente", () => {
+    it("reaplicar não muda nada e a semente é idempotente", async () => {
+      const again = await migrate(ownerUrl, loadMigrations());
+      expect(again.applied).toEqual([]);
+      await runSql(ownerUrl, loadDevSeed());
+      const rows = await asApp<{ n: string }>("select count(*) as n from notes", {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "live",
+      });
+      expect(rows[0]?.n).toBe("1");
+    });
+    it("recusa migração aplicada que foi alterada", async () => {
+      const [first, ...rest] = loadMigrations();
+      if (first === undefined) throw new Error("sem migrações");
+      await expect(migrate(ownerUrl, [{ ...first, checksum: "outro" }, ...rest])).rejects.toBeInstanceOf(
+        MigrationChangedError,
+      );
+    });
+  });
+
+  describe("cobertura de RLS (SC-002)", () => {
+    it("toda tabela com organization_id tem RLS com FORCE, política e papel da aplicação sem bypass nem posse", async () => {
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const tables = (
+        await admin.query<{ table: string; rls: boolean; force: boolean; policies: string; owner_is_app: boolean }>(
+          `select c.relname as table, c.relrowsecurity as rls, c.relforcerowsecurity as force,
+                  (select count(*) from pg_policies p where p.tablename = c.relname)::text as policies,
+                  pg_has_role('wwa_app', c.relowner, 'MEMBER') as owner_is_app
+             from pg_class c
+             join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+            where c.relkind = 'r'
+              and exists (select 1 from information_schema.columns col
+                           where col.table_schema = 'public' and col.table_name = c.relname
+                             and col.column_name = 'organization_id')
+            order by 1`,
+        )
+      ).rows;
+      const role = (
+        await admin.query<{ bypass: boolean; super: boolean }>(
+          "select rolbypassrls as bypass, rolsuper as super from pg_roles where rolname = 'wwa_test_app'",
+        )
+      ).rows[0];
+      await admin.end();
+      expect(tables.map((t) => t.table)).toEqual(["audit_log", "notes", "organization_members", "workspaces"]);
+      const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
+      expect(broken, "como corrigir: enable + force row level security e uma política (packages/db/AGENTS.md)").toEqual(
+        [],
+      );
+      expect(role).toEqual({ bypass: false, super: false });
+    });
+  });
+
+  describe("isolamento entre organizações (US1)", () => {
+    it("sem contexto o papel da aplicação não vê nem grava nada", async () => {
+      expect(await asApp("select * from notes")).toEqual([]);
+      expect(await asApp("select * from organizations")).toEqual([]);
+      await expect(
+        asApp(
+          `insert into notes (partner_id, enterprise_id, organization_id, workspace_id, environment, title, created_by)
+           values ($1, $2, $3, $4, 'live', 'x', $5)`,
+          {},
+          [DEV_IDS.partner, DEV_IDS.grupoAlfa, DEV_IDS.alfaVarejo, DEV_IDS.atendimento, DEV_IDS.ana],
+        ),
+      ).rejects.toThrow(/row-level security/);
+    });
+
+    it("B não lista, não altera e não apaga o que é de A", async () => {
+      const note = await store.inTenant(anaAtendimento, (tx) => tx.insertNote({ title: "Só da Alfa", body: "" }));
+      const bList = await store.inTenant(brunoSuporte, (tx) => tx.listNotes(100));
+      expect(bList.map((n) => n.id)).not.toContain(note.id);
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.updateNote(note.id, { title: "x" }))).toBeNull();
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.deleteNote(note.id))).toBe(false);
+      const aList = await store.inTenant(anaAtendimento, (tx) => tx.listNotes(100));
+      expect(aList.find((n) => n.id === note.id)?.title).toBe("Só da Alfa");
+    });
+
+    it("o banco recusa mesmo com o filtro da aplicação esquecido (consulta direta)", async () => {
+      const rows = await asApp<{ organization_id: string }>("select organization_id from notes", {
+        user_id: DEV_IDS.bruno,
+        organization_id: DEV_IDS.betaServicos,
+        workspace_id: DEV_IDS.suporte,
+        environment: "live",
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(new Set(rows.map((r) => r.organization_id))).toEqual(new Set([DEV_IDS.betaServicos]));
+    });
+
+    it("contexto com a organização de A mas pessoa de B não vê nada (exige membresia)", async () => {
+      const rows = await asApp("select id from notes", {
+        user_id: DEV_IDS.bruno,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "live",
+      });
+      expect(rows).toEqual([]);
+    });
+
+    it("a FK composta recusa hierarquia incoerente", async () => {
+      const wrong = { ...anaAtendimento, workspaceId: DEV_IDS.operacoes }; // Operações é da Alfa Logística, não da Alfa Varejo
+      await expect(store.inTenant(wrong, (tx) => tx.insertNote({ title: "x", body: "" }))).rejects.toThrow();
+    });
+
+    it("o contexto não vaza entre transações na mesma conexão do pool", async () => {
+      const single = createPostgresTenancy(appUrl, { max: 1 });
+      try {
+        await single.store.inTenant(anaAtendimento, (tx) => tx.listNotes(1));
+        // mesma conexão, agora como Bruno: nada do contexto da Ana pode sobrar
+        expect(await single.store.placement(DEV_IDS.bruno, DEV_IDS.atendimento)).toBeNull();
+        expect(await single.store.inTenant(brunoSuporte, (tx) => tx.listNotes(100))).not.toContainEqual(
+          expect.objectContaining({ title: "Só da Alfa" }),
+        );
+      } finally {
+        await single.close();
+      }
+    });
+  });
+
+  describe("ambientes (US2)", () => {
+    it("o que nasce em test não aparece em live", async () => {
+      const test = { ...anaAtendimento, environment: "test" as const };
+      const note = await store.inTenant(test, (tx) => tx.insertNote({ title: "Rascunho", body: "" }));
+      expect(note.environment).toBe("test");
+      const live = await store.inTenant(anaAtendimento, (tx) => tx.listNotes(100));
+      expect(live.map((n) => n.id)).not.toContain(note.id);
+      expect(live.every((n) => n.environment === "live")).toBe(true);
+    });
+  });
+
+  describe("alcance (US3)", () => {
+    it("Ana vê as duas organizações da Alfa e Bruno só a Beta", async () => {
+      const ana = await store.reach(DEV_IDS.ana);
+      expect(ana?.organizations.map((o) => o.name)).toEqual(["Alfa Logística", "Alfa Varejo"]);
+      expect(ana?.organizations[1]?.workspaces.map((w) => w.name)).toEqual(["Atendimento", "E-commerce"]);
+      const bruno = await store.reach(DEV_IDS.bruno);
+      expect(bruno?.organizations.map((o) => o.name)).toEqual(["Beta Serviços"]);
+    });
+    it("workspace de outra organização não tem posição para a pessoa", async () => {
+      expect(await store.placement(DEV_IDS.bruno, DEV_IDS.atendimento)).toBeNull();
+      expect(await store.placement(DEV_IDS.ana, DEV_IDS.atendimento)).toMatchObject({
+        organizationId: DEV_IDS.alfaVarejo,
+      });
+    });
+    it("identidade de desenvolvimento só para pessoas cadastradas", async () => {
+      expect(await tenancy.devIdentities.resolve(DEV_IDS.ana)).toEqual({ userId: DEV_IDS.ana, via: "dev" });
+      expect(await tenancy.devIdentities.resolve("00000000-0000-4000-8000-00000000ffff")).toBeNull();
+      expect(await tenancy.devIdentities.resolve("nao-uuid")).toBeNull();
+      const people = await listDevIdentities(ownerUrl);
+      expect(people.map((p) => [p.name, p.organizations])).toEqual([
+        ["Ana Alfa", ["Alfa Logística", "Alfa Varejo"]],
+        ["Bruno Beta", ["Beta Serviços"]],
+      ]);
+    });
+  });
+
+  describe("auditoria (US4)", () => {
+    it("grava na mesma transação: se a operação falha, nada fica", async () => {
+      const before = await store.inTenant(anaAtendimento, (tx) => tx.listAudit(100));
+      await expect(
+        store.inTenant(anaAtendimento, async (tx) => {
+          await tx.appendAudit({ action: "note.created", targetType: "note", targetId: DEV_IDS.ana });
+          throw new Error("falha depois da auditoria");
+        }),
+      ).rejects.toThrow("falha depois");
+      expect(await store.inTenant(anaAtendimento, (tx) => tx.listAudit(100))).toEqual(before);
+    });
+    it("é só de inserção para a aplicação e isolada por tenant", async () => {
+      const settings = {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "live",
+      };
+      await store.inTenant(anaAtendimento, (tx) =>
+        tx.appendAudit({ action: "note.created", targetType: "note", targetId: DEV_IDS.ana }),
+      );
+      await expect(asApp("update audit_log set action = 'x.y'", settings)).rejects.toThrow(/permission denied/);
+      await expect(asApp("delete from audit_log", settings)).rejects.toThrow(/permission denied/);
+      expect(await store.inTenant(brunoSuporte, (tx) => tx.listAudit(100))).toEqual([]);
+    });
+  });
+});
