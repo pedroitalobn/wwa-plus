@@ -12,9 +12,9 @@
 
 - [x] T004 Provedor Postgres e testes de banco (régua pelo RLS, ciclo, líder pessoa, agente com responsável, isolamento)
 - [x] T005 Contrato `directory.*`, `departments.*`, `teams.*`, `memberships.*`, `organizations.setVisibilityRule`; `ROUTE_ACCESS` e teste do roteador
-- [ ] T006 Tela Acessos: "Departamentos e times" (árvore, criar, colocar pessoas, líder) só com `teams.manage`
-- [ ] T007 e2e: Duda não vê a anotação do Caio; no mesmo time vê; fora do time, some
+- [x] T006 Tela Acessos: "Departamentos e times" (árvore, criar, colocar pessoas, líder) só com `teams.manage`
+- [x] T007 e2e: Duda não vê a anotação do Caio; no mesmo time vê; fora do time, some
 
 ## Phase 3: Polish
 
-- [ ] T008 `progress.md` da spec, `features.json` (E1-007) só com verificação real
+- [x] T008 `progress.md` da spec, `features.json` (E1-007) só com verificação real
