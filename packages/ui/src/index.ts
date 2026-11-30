@@ -1,2 +1,2 @@
-// Design system WWA: tokens Roxo e Papel, componentes base e useT
-export {};
+export { PreferencesProvider, type Theme, usePreferences, useT } from "./preferences.tsx";
+export { Rich } from "./rich.tsx";

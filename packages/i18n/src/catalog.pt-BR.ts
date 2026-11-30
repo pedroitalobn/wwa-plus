@@ -3,7 +3,8 @@ import type { Message } from "./types.ts";
 /** Catálogo de referência. Toda chave nasce aqui; en e es precisam ter as mesmas. */
 export const ptBR = {
   "app.nome": "WWA+",
-  "status.titulo": "Status do sistema",
+  "app.marca": "ww*a+*",
+  "status.titulo": "Status do *sistema*",
   "status.subtitulo": "Dados vindos da API pelo contrato compartilhado.",
   "status.carregando": "Consultando a API…",
   "status.erroApi": "A API não respondeu. Confira se ela está rodando com pnpm dev.",
@@ -28,6 +29,9 @@ export const ptBR = {
   "modo.roxo": "Roxo",
   "modo.papel": "Papel",
   "desktop.janela": "WWA+",
+  "idioma.pt-BR": "Português",
+  "idioma.en": "English",
+  "idioma.es": "Español",
   "cli.ajuda":
     "Uso: wwa <comando> [opções]\n\nComandos:\n  status    Mostra o status da API, do banco e da mensageria\n\nOpções:\n  --json          Saída estruturada para scripts\n  --api <url>     Endereço da API (padrão: {api})\n  --lang <idioma> pt-BR, en ou es\n  --help          Mostra esta ajuda",
   "cli.status.cabecalho": "{nome} {versao} · {ambiente}",

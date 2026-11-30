@@ -1,0 +1,30 @@
+@import "./tokens.css";
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text1);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.em {
+  font-family: var(--font-em);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 1.08em;
+  letter-spacing: -0.01em;
+  color: var(--em-color);
+  background-image: var(--em-bg);
+  -webkit-background-clip: text;
+  background-clip: text;
+  padding-right: 0.04em;
+}
+:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--accent);
+}

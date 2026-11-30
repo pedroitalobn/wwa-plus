@@ -2,7 +2,8 @@ import type { Catalog } from "./catalog.pt-BR.ts";
 
 export const es: Catalog = {
   "app.nome": "WWA+",
-  "status.titulo": "Estado del sistema",
+  "app.marca": "ww*a+*",
+  "status.titulo": "Estado del *sistema*",
   "status.subtitulo": "Datos de la API a través del contrato compartido.",
   "status.carregando": "Consultando la API…",
   "status.erroApi": "La API no respondió. Comprueba que esté en marcha con pnpm dev.",
@@ -27,6 +28,9 @@ export const es: Catalog = {
   "modo.roxo": "Morado",
   "modo.papel": "Papel",
   "desktop.janela": "WWA+",
+  "idioma.pt-BR": "Português",
+  "idioma.en": "English",
+  "idioma.es": "Español",
   "cli.ajuda":
     "Uso: wwa <comando> [opciones]\n\nComandos:\n  status    Muestra el estado de la API, la base de datos y la mensajería\n\nOpciones:\n  --json          Salida estructurada para scripts\n  --api <url>     Dirección de la API (predeterminada: {api})\n  --lang <idioma> pt-BR, en o es\n  --help          Muestra esta ayuda",
   "cli.status.cabecalho": "{nome} {versao} · {ambiente}",

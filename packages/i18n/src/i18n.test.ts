@@ -3,9 +3,9 @@ import { catalogs, createTranslator, formatDate, ptBR, resolveLocale, SUPPORTED_
 
 describe("createTranslator", () => {
   it("traduz nos três idiomas", () => {
-    expect(createTranslator("pt-BR")("status.titulo")).toBe("Status do sistema");
-    expect(createTranslator("en")("status.titulo")).toBe("System status");
-    expect(createTranslator("es")("status.titulo")).toBe("Estado del sistema");
+    expect(createTranslator("pt-BR")("status.titulo")).toBe("Status do *sistema*");
+    expect(createTranslator("en")("status.titulo")).toBe("System *status*");
+    expect(createTranslator("es")("status.titulo")).toBe("Estado del *sistema*");
   });
   it("interpola variáveis", () => {
     expect(createTranslator("pt-BR")("latencia.ms", { ms: 12 })).toBe("12 ms");

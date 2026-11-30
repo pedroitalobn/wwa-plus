@@ -63,7 +63,7 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 - [x] T017 [P] [US1] Provedor NATS (conectar e `flush`) em `packages/adapters/src/providers/messaging/nats/index.ts`
 - [x] T018 [US1] API em `apps/api/src/app.ts` (Hono + `RPCHandler` do oRPC em `/rpc`, `GET /health`) e `apps/api/src/main.ts` (configuração por variáveis de ambiente com padrões, porta 4310, logs estruturados)
 - [x] T019 [US1] Cliente tipado em `packages/sdk/src/client.ts` (`createWwaClient({ baseUrl })` com `RPCLink`)
-- [ ] T020 [US1] Web em `apps/web/` (Vite, `index.html`, `src/main.tsx`, `src/router.tsx` com TanStack Router, `src/routes/status.tsx` com TanStack Query e o cliente do SDK, gancho `useT` de `packages/ui`, tokens WWA, seletor de idioma e de modo; porta 5310)
+- [x] T020 [US1] Web em `apps/web/` (Vite, `index.html`, `src/main.tsx`, `src/router.tsx` com TanStack Router, `src/routes/status.tsx` com TanStack Query e o cliente do SDK, gancho `useT` de `packages/ui`, tokens WWA, seletor de idioma e de modo; porta 5310)
 - [ ] T021 [US1] CLI em `apps/cli/src/main.ts` (`wwa status`, `--json`, `--api`, `--lang`, códigos de saída do contrato em `contracts/cli.md`) e script `wwa` na raiz
 - [ ] T022 [US1] Desktop em `apps/desktop/` (`src/main/index.ts` como host com `BrowserWindow` seguro, `src/preload/index.ts` expondo `DesktopBridge` via `contextBridge`, carregando o servidor do Vite do web em desenvolvimento) e contrato em `packages/contracts/src/desktop.ts` — data-model.md DesktopBridge
 - [ ] T023 [US1] `compose.yaml` (Postgres 16 na 5433, NATS 2 com JetStream na 4223, volumes nomeados)

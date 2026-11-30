@@ -1,0 +1,19 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+const apiUrl = process.env.WWA_API_URL ?? `http://localhost:${process.env.WWA_API_PORT ?? 4310}`;
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    port: Number(process.env.WWA_WEB_PORT ?? 5310),
+    strictPort: true,
+    proxy: { "/rpc": apiUrl },
+  },
+  preview: {
+    port: Number(process.env.WWA_WEB_PORT ?? 5310),
+    strictPort: true,
+    proxy: { "/rpc": apiUrl },
+  },
+});
