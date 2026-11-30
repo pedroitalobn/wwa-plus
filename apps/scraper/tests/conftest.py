@@ -21,7 +21,8 @@ from wwa_scraper.server import create_app
 TOKEN = "token-de-teste-1234567890"  # noqa: S105 (token falso de teste)
 PAGE = (
     '<html><head><meta charset="utf-8"><title>Loja Teste</title></head><body>'
-    "<nav>Menu Início Contato</nav><main><h1>Catálogo</h1><p>Produto A custa <b>R$ 10</b>.</p>"
+    "<header><nav>Menu Início Contato</nav></header><main><header><h1>Catálogo</h1></header>"
+    "<p>Produto A custa <b>R$ 10</b>.</p>"
     '<a href="/b.html">Produto B</a> <a href="https://exemplo.org/x">Fora</a></main>'
     "<footer>Rodapé da loja</footer></body></html>"
 )

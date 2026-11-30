@@ -11,8 +11,9 @@ from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
 
 MAX_MARKDOWN = 200_000
 MAX_LINKS = 500
-# Partes da página que não são conteúdo (menu, cabeçalho, rodapé, barras laterais).
-BOILERPLATE_TAGS = ["nav", "header", "footer", "aside", "script", "style", "noscript"]
+# Partes da página que não são conteúdo (menu, rodapé, barras laterais). `header` fica: muitos sites
+# põem o título do artigo dentro dele; o menu do topo sai por estar num `nav`.
+BOILERPLATE_TAGS = ["nav", "footer", "aside", "script", "style", "noscript"]
 
 
 @dataclass(frozen=True)

@@ -45,5 +45,5 @@ test("raspa uma página pública como Markdown pelo worker", async ({ page }) =>
   await page.getByTestId("scrape-url").fill("https://example.com/");
   await page.getByTestId("scrape-submit").click();
   await expect(page.getByTestId("scrape-title")).toHaveText("Example Domain", { timeout: 45_000 });
-  await expect(page.getByTestId("scrape-markdown")).toContainText("Example Domain");
+  await expect(page.getByTestId("scrape-markdown")).toContainText("documentation examples");
 });
