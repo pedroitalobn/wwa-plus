@@ -11,8 +11,8 @@
 ## Phase 2: US1 + US2 (P1) 🎯
 
 - [x] T004 Programas de gestão no core (roles, funções, atribuições, membros) com as regras de borda da spec
-- [ ] T005 Contrato `authz.*`, `roles.*`, `functions.*`, `assignments.*`, `members.list`; toda rota declara a permissão; teste do roteador
-- [ ] T006 Permissões aplicadas nas rotas existentes (notas, auditoria, web, proxies, política de 2FA)
+- [x] T005 Contrato `authz.*`, `roles.*`, `functions.*`, `assignments.*`, `members.list`; toda rota declara a permissão; teste do roteador
+- [x] T006 Permissões aplicadas nas rotas existentes (notas, auditoria, web, proxies, política de 2FA)
 - [ ] T007 Tela "Acessos" e telas existentes escondendo o que a pessoa não pode; `wwa permissoes`
 - [ ] T008 e2e: Supervisor no Atendimento vê auditoria, no E-commerce não; membro comum não vê Acessos
 

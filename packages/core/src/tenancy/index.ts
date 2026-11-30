@@ -16,6 +16,7 @@ export {
   listAudit,
   listNotes,
   removeNote,
+  resolveAuthorizedTenant,
   resolveTenant,
   setRequireTwoFactor,
   updateNote,

@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import type { Permission } from "../authz/catalog.ts";
 import { authorize } from "../authz/programs.ts";
 import { NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
 import type {
@@ -36,7 +37,7 @@ export const getReach = (store: TenancyStore, identity: Identity) =>
   });
 
 /**
- * Único ponto que decide se a pessoa opera no workspace pedido (a spec 003/004 troca a regra por `authz.can()`).
+ * Decide se a pessoa alcança o workspace pedido (membresia e 2FA); a permissão de cada procedimento vem de `resolveAuthorizedTenant`.
  * Workspace inválido, de outra organização ou arquivado dá `NotFound`, igual a um inexistente.
  */
 export const resolveTenant = (
@@ -58,6 +59,26 @@ export const resolveTenant = (
       organizationId: placement.organizationId,
       workspaceId: placement.workspaceId,
     };
+    return context;
+  });
+
+/**
+ * `resolveTenant` + `authz.can()`: o caminho dos procedimentos de workspace (spec 004, FR-005). Membro sem a permissão no workspace →
+ * `Forbidden`.
+ */
+export const resolveAuthorizedTenant = (
+  store: TenancyStore,
+  identity: Identity,
+  workspaceId: string | undefined,
+  environment: EnvironmentName,
+  permission: Permission,
+) =>
+  Effect.gen(function* () {
+    const context = yield* resolveTenant(store, identity, workspaceId, environment);
+    yield* authorize(store, identity, permission, {
+      organizationId: context.organizationId,
+      workspaceId: context.workspaceId,
+    });
     return context;
   });
 

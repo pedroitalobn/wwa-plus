@@ -4,10 +4,16 @@
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
 import type {
+  AssignmentScope,
   AuditEntry,
+  CustomRole,
   EchoInput,
   EchoOutput,
+  FunctionAssignment,
+  JobFunction,
+  Member,
   Note,
+  PermissionCatalog,
   ProxyProfile,
   Reach,
   RuntimeInfo,
@@ -89,6 +95,22 @@ type ExpectedScrapeResult = {
   proxyProfileId: string | null;
 };
 
+type ExpectedScope = { type: "organization" } | { type: "workspace"; workspaceId: string };
+
+type ExpectedAssignment = {
+  id: string;
+  userId: string;
+  functionId: string;
+  scope: ExpectedScope;
+  createdAt: string;
+};
+
+type ExpectedCatalog = {
+  permissions: string[];
+  systemRoles: { key: string; ref: string; permissions: string[] }[];
+  defaultMemberRole: string;
+};
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
@@ -99,4 +121,10 @@ export type ContractShapes = [
   Expect<Equal<Reach, ExpectedReach>>,
   Expect<Equal<ProxyProfile, ExpectedProxyProfile>>,
   Expect<Equal<ScrapeResult, ExpectedScrapeResult>>,
+  Expect<Equal<AssignmentScope, ExpectedScope>>,
+  Expect<Equal<CustomRole, { id: string; name: string; permissions: string[] }>>,
+  Expect<Equal<JobFunction, { id: string; name: string; roles: string[] }>>,
+  Expect<Equal<FunctionAssignment, ExpectedAssignment>>,
+  Expect<Equal<Member, { userId: string; name: string; email: string; isOwner: boolean }>>,
+  Expect<Equal<PermissionCatalog, ExpectedCatalog>>,
 ];

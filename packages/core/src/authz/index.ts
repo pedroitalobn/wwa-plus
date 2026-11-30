@@ -20,7 +20,10 @@ export {
   deleteFunction,
   deleteRole,
   listAccess,
+  listAssignments,
+  listFunctions,
   listMembers,
+  listRoles,
   myPermissions,
   unassignFunction,
 } from "./programs.ts";

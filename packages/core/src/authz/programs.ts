@@ -76,6 +76,17 @@ export const listAccess = (access: AccessStore, identity: Identity, organization
     })),
   );
 
+export const listRoles = (access: AccessStore, identity: Identity, organizationId: string) =>
+  managed(access, identity, organizationId, () => inOrg(access, identity, organizationId, (tx) => tx.listRoles()));
+
+export const listFunctions = (access: AccessStore, identity: Identity, organizationId: string) =>
+  managed(access, identity, organizationId, () => inOrg(access, identity, organizationId, (tx) => tx.listFunctions()));
+
+export const listAssignments = (access: AccessStore, identity: Identity, organizationId: string) =>
+  managed(access, identity, organizationId, () =>
+    inOrg(access, identity, organizationId, (tx) => tx.listAssignments()),
+  );
+
 export const listMembers = (access: AccessStore, identity: Identity, organizationId: string) =>
   Effect.flatMap(authorize(access, identity, "members.read", { organizationId }), () =>
     inOrg(access, identity, organizationId, (tx) => tx.listMembers()),
