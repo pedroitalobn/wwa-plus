@@ -1,0 +1,31 @@
+/**
+ * Teste de compatibilidade só de tipos (roda no `pnpm typecheck`, não no Vitest).
+ * Se o formato público do contrato mudar, este arquivo deixa de compilar: atualize os consumidores
+ * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
+ */
+import type { EchoInput, EchoOutput, RuntimeInfo, SystemStatus } from "./index.ts";
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type Expect<T extends true> = T;
+
+type ExpectedSystemStatus = {
+  name: "wwa-plus";
+  version: string;
+  environment: "development" | "test" | "production";
+  checkedAt: string;
+  dependencies: { kind: "database" | "messaging"; state: "ok" | "unavailable"; latencyMs?: number | undefined }[];
+  overall: "ok" | "degraded" | "down";
+};
+
+type ExpectedRuntimeInfo = {
+  platform: "darwin" | "win32" | "linux";
+  appVersion: string;
+  locale: string;
+};
+
+export type ContractShapes = [
+  Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
+  Expect<Equal<EchoInput, { message: string }>>,
+  Expect<Equal<EchoOutput, { message: string; receivedAt: string }>>,
+  Expect<Equal<RuntimeInfo, ExpectedRuntimeInfo>>,
+];

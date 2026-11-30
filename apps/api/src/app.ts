@@ -16,6 +16,10 @@ export function createApp(deps: AppDeps): Hono {
   const router = os.router({
     system: {
       status: os.system.status.handler(() => runSystemStatus(deps.ports, deps.config)),
+      echo: os.system.echo.handler(({ input }) => ({
+        message: input.message,
+        receivedAt: (deps.config.now?.() ?? new Date()).toISOString(),
+      })),
     },
   });
   const rpc = new RPCHandler(router);

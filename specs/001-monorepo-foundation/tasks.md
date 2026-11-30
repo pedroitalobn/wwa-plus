@@ -80,10 +80,10 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **Independent Test**: renomear um campo só no contrato faz `pnpm typecheck` falhar na API, no web e na CLI; entrada inválida no `system.echo` recebe 400.
 
-- [ ] T026 [P] [US2] Contrato `system.echo` em `packages/contracts/src/system.ts` (entrada `{ message }` de 1 a 200 caracteres) e implementação em `apps/api/src/app.ts`
-- [ ] T027 [P] [US2] Testes de contrato em `apps/api/src/contract.test.ts` (entrada inválida → `BAD_REQUEST` padronizado sem chegar ao handler; saída fora do esquema é recusada)
-- [ ] T028 [US2] Teste de compatibilidade em `packages/contracts/src/contract-usage.test-d.ts` que falha a checagem de tipos se o formato do status mudar sem atualizar os consumidores (usado pelo `typecheck`)
-- [ ] T029 [US2] Garantir que web, desktop e CLI usam só `@wwa/sdk` (nenhum tipo de status redeclarado) e documentar em `packages/contracts/AGENTS.md`
+- [x] T026 [P] [US2] Contrato `system.echo` em `packages/contracts/src/system.ts` (entrada `{ message }` de 1 a 200 caracteres) e implementação em `apps/api/src/app.ts`
+- [x] T027 [P] [US2] Testes de contrato em `apps/api/src/contract.test.ts` (entrada inválida → `BAD_REQUEST` padronizado sem chegar ao handler; saída fora do esquema é recusada)
+- [x] T028 [US2] Teste de compatibilidade em `packages/contracts/src/contract-usage.test-d.ts` que falha a checagem de tipos se o formato do status mudar sem atualizar os consumidores (usado pelo `typecheck`)
+- [x] T029 [US2] Garantir que web, desktop e CLI usam só `@wwa/sdk` (nenhum tipo de status redeclarado) e documentar em `packages/contracts/AGENTS.md`
 
 **Checkpoint**: US1 e US2 funcionando.
 
