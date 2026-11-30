@@ -71,7 +71,7 @@
       "Criar departamentos e times e colocar pessoas",
       "Entrar como membro de um time e ver só o que a régua de visibilidade permite"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E2-001",

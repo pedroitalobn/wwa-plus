@@ -1,6 +1,14 @@
 import type { Permission, RoleRef } from "../authz/catalog.ts";
 import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
+import type {
+  Department,
+  DirectoryMember,
+  DirectoryTx,
+  Team,
+  TeamMembership,
+  VisibilityRule,
+} from "../directory/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type {
   AuditRecord,
@@ -73,6 +81,50 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     row.environment === ctx.environment &&
     isMember(ctx.userId, row.organizationId);
 
+  // Diretório (spec 133): uma linha por pessoa de cada organização, departamentos, times e participações.
+  type InOrg<T> = T & { organizationId: string };
+  const members: InOrg<DirectoryMember>[] = seed.organizations.flatMap((o) =>
+    o.members.map((userId) => {
+      const u = seed.users.find((x) => x.id === userId);
+      return {
+        id: nextId(),
+        kind: "person" as const,
+        userId,
+        name: u?.name ?? "",
+        email: u?.email ?? null,
+        organizationId: o.id,
+      };
+    }),
+  );
+  const departments: InOrg<Department>[] = [];
+  const teams: InOrg<Team>[] = [];
+  const teamMemberships: InOrg<TeamMembership>[] = [];
+  const visibilityRules = new Map<string, VisibilityRule>();
+  const memberOf = (userId: string, organizationId: string) =>
+    members.find((m) => m.userId === userId && m.organizationId === organizationId);
+  const teamsOf = (memberId: string) => teamMemberships.filter((t) => t.memberId === memberId).map((t) => t.teamId);
+  /** A régua do banco (`wwa_sees_author`), em memória. */
+  const seesAuthor = (ctx: TenantContext, author: string) => {
+    if (author === ctx.userId || ctx.seesAll === true) return true;
+    if (visibilityRules.get(ctx.organizationId) === "open") return true;
+    const me = memberOf(ctx.userId, ctx.organizationId);
+    const them = memberOf(author, ctx.organizationId);
+    if (me === undefined || them === undefined) return false;
+    const theirTeams = new Set(teamsOf(them.id));
+    if (teamsOf(me.id).some((t) => theirTeams.has(t))) return true;
+    const led = new Set(departments.filter((d) => d.leadMemberId === me.id).map((d) => d.id));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const d of departments) {
+        if (d.parentId !== null && led.has(d.parentId) && !led.has(d.id)) {
+          led.add(d.id);
+          grew = true;
+        }
+      }
+    }
+    return teams.some((t) => led.has(t.departmentId) && theirTeams.has(t.id));
+  };
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -94,6 +146,111 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           .filter((a) => a.organizationId === organizationId && a.userId === userId)
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
       };
+    },
+    async inDirectory(userId, organizationId, work) {
+      if (!isMemberOf(userId, organizationId)) return null;
+      const here = <T extends { organizationId: string }>(x: T) => x.organizationId === organizationId;
+      const strip = <T extends { organizationId: string }>({ organizationId: _o, ...rest }: T) => rest;
+      const tx: DirectoryTx = {
+        async read() {
+          return {
+            visibilityRule: visibilityRules.get(organizationId) ?? "team",
+            members: members.filter(here).map(strip),
+            departments: departments.filter(here).map(strip),
+            teams: teams.filter(here).map(strip),
+            memberships: teamMemberships.filter(here).map(strip),
+          };
+        },
+        async createDepartment(input) {
+          if (input.parentId !== null && !departments.some((d) => here(d) && d.id === input.parentId))
+            return "not_found";
+          if (departments.some((d) => here(d) && d.parentId === input.parentId && d.name === input.name)) {
+            throw new AccessNameTaken();
+          }
+          const d = { id: nextId(), name: input.name, parentId: input.parentId, leadMemberId: null, organizationId };
+          departments.push(d);
+          return strip(d);
+        },
+        async updateDepartment(input) {
+          const index = departments.findIndex((d) => here(d) && d.id === input.id);
+          const current = departments[index];
+          if (current === undefined) return "not_found";
+          let next = current;
+          if (input.parentId !== undefined) {
+            if (input.parentId !== null) {
+              if (!departments.some((d) => here(d) && d.id === input.parentId)) return "not_found";
+              for (let at: string | null = input.parentId; at !== null; ) {
+                if (at === current.id) return "cycle";
+                at = departments.find((d) => d.id === at)?.parentId ?? null;
+              }
+            }
+            next = { ...next, parentId: input.parentId };
+          }
+          if (input.leadMemberId !== undefined) {
+            if (input.leadMemberId !== null) {
+              const lead = members.find((m) => here(m) && m.id === input.leadMemberId);
+              if (lead === undefined) return "not_found";
+              if (lead.kind !== "person") return "not_person";
+            }
+            next = { ...next, leadMemberId: input.leadMemberId };
+          }
+          departments[index] = next;
+          return strip(next);
+        },
+        async deleteDepartment(id) {
+          const index = departments.findIndex((d) => here(d) && d.id === id);
+          if (index < 0) return "not_found";
+          if (departments.some((d) => d.parentId === id) || teams.some((t) => t.departmentId === id)) return "in_use";
+          departments.splice(index, 1);
+          return "ok";
+        },
+        async createTeam(input) {
+          if (!departments.some((d) => here(d) && d.id === input.departmentId)) return "not_found";
+          if (teams.some((t) => t.departmentId === input.departmentId && t.name === input.name)) {
+            throw new AccessNameTaken();
+          }
+          const t = { id: nextId(), name: input.name, departmentId: input.departmentId, organizationId };
+          teams.push(t);
+          return strip(t);
+        },
+        async deleteTeam(id) {
+          const index = teams.findIndex((t) => here(t) && t.id === id);
+          if (index < 0) return false;
+          teams.splice(index, 1);
+          for (let i = teamMemberships.length - 1; i >= 0; i -= 1)
+            if (teamMemberships[i]?.teamId === id) teamMemberships.splice(i, 1);
+          return true;
+        },
+        async addToTeam(input) {
+          if (!teams.some((t) => here(t) && t.id === input.teamId)) return "not_found";
+          const member = members.find((m) => here(m) && m.id === input.memberId);
+          if (member === undefined) return "not_found";
+          if (input.role === "lead" && member.kind !== "person") return "not_person";
+          const index = teamMemberships.findIndex((t) => t.teamId === input.teamId && t.memberId === input.memberId);
+          const existing = teamMemberships[index];
+          if (existing !== undefined) {
+            const updated = { ...existing, role: input.role };
+            teamMemberships[index] = updated;
+            return strip(updated);
+          }
+          const m = { id: nextId(), ...input, organizationId };
+          teamMemberships.push(m);
+          return strip(m);
+        },
+        async removeFromTeam(id) {
+          const index = teamMemberships.findIndex((t) => here(t) && t.id === id);
+          if (index < 0) return false;
+          teamMemberships.splice(index, 1);
+          return true;
+        },
+        async setVisibilityRule(rule) {
+          visibilityRules.set(organizationId, rule);
+        },
+        async appendAudit(entry) {
+          orgAudit.push({ organizationId, actorId: userId, action: entry.action });
+        },
+      };
+      return work(tx);
     },
     async inOrganization(userId, organizationId, work) {
       if (!isMemberOf(userId, organizationId)) return null;
@@ -282,7 +439,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
         async listNotes(limit) {
           return pendingNotes
             .map((note, order) => ({ note, order }))
-            .filter(({ note }) => scoped(note))
+            .filter(({ note }) => scoped(note) && seesAuthor(ctx, note.createdBy))
             .sort((a, b) => b.note.createdAt.getTime() - a.note.createdAt.getTime() || b.order - a.order)
             .map(({ note }) => note)
             .slice(0, limit);
@@ -303,7 +460,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           return note;
         },
         async updateNote(id, patch) {
-          const index = pendingNotes.findIndex((n) => n.id === id && scoped(n));
+          const index = pendingNotes.findIndex((n) => n.id === id && scoped(n) && seesAuthor(ctx, n.createdBy));
           const current = pendingNotes[index];
           if (current === undefined) return null;
           const updated = { ...current, ...patch, updatedAt: now() };
@@ -311,7 +468,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           return updated;
         },
         async deleteNote(id) {
-          const index = pendingNotes.findIndex((n) => n.id === id && scoped(n));
+          const index = pendingNotes.findIndex((n) => n.id === id && scoped(n) && seesAuthor(ctx, n.createdBy));
           if (index < 0) return false;
           pendingNotes.splice(index, 1);
           return true;

@@ -41,6 +41,15 @@ export const ROUTE_ACCESS = {
   "assignments.create": "access.manage",
   "assignments.remove": "access.manage",
   "members.list": "members.read",
+  "organizations.setVisibilityRule": "access.manage",
+  "directory.get": "members.read",
+  "departments.create": "teams.manage",
+  "departments.update": "teams.manage",
+  "departments.remove": "teams.manage",
+  "teams.create": "teams.manage",
+  "teams.remove": "teams.manage",
+  "memberships.add": "teams.manage",
+  "memberships.remove": "teams.manage",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

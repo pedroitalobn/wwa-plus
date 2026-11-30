@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { Permission } from "../authz/catalog.ts";
+import { can } from "../authz/evaluate.ts";
 import { authorize } from "../authz/programs.ts";
 import { NotFound, TwoFactorRequired, Unauthenticated, Unavailable } from "./errors.ts";
 import type {
@@ -75,11 +76,10 @@ export const resolveAuthorizedTenant = (
 ) =>
   Effect.gen(function* () {
     const context = yield* resolveTenant(store, identity, workspaceId, environment);
-    yield* authorize(store, identity, permission, {
-      organizationId: context.organizationId,
-      workspaceId: context.workspaceId,
-    });
-    return context;
+    const scope = { organizationId: context.organizationId, workspaceId: context.workspaceId };
+    const grants = yield* authorize(store, identity, permission, scope);
+    const authorized: TenantContext = { ...context, seesAll: can(grants, "visibility.all", scope) };
+    return authorized;
   });
 
 const inTenant = <A>(store: TenancyStore, context: TenantContext, work: (tx: TenantTx) => Promise<A>) =>

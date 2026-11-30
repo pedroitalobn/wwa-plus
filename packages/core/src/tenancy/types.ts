@@ -1,4 +1,5 @@
 import type { AccessStore } from "../authz/types.ts";
+import type { DirectoryStore } from "../directory/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 
 export type EnvironmentName = "live" | "test";
@@ -17,6 +18,8 @@ export interface TenantContext {
   readonly organizationId: string;
   readonly workspaceId: string;
   readonly environment: EnvironmentName;
+  /** A pessoa vê o trabalho de todos no workspace (permissão visibility.all); sem isso vale a régua de times (spec 133). */
+  readonly seesAll?: boolean;
 }
 
 export type WorkspacePlacement = Pick<TenantContext, "partnerId" | "enterpriseId" | "organizationId" | "workspaceId">;
@@ -84,7 +87,7 @@ export interface TenantTx {
 }
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
-export interface TenancyStore extends AccessStore {
+export interface TenancyStore extends AccessStore, DirectoryStore {
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**

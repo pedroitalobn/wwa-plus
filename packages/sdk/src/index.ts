@@ -3,9 +3,12 @@ export type {
   AuditEntry,
   AuthProviders,
   CustomRole,
+  Department,
   DependencyHealth,
   DevEmail,
   DevIdentity,
+  Directory,
+  DirectoryMember,
   EchoInput,
   EchoOutput,
   Environment,
@@ -20,7 +23,10 @@ export type {
   Reach,
   ScrapeResult,
   SystemStatus,
+  Team,
+  TeamMembership,
   TenantEnvironment,
+  VisibilityRule,
 } from "@wwa/contracts";
 export {
   type AuthClient,

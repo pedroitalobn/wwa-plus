@@ -4,6 +4,8 @@ import {
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
+  type Department,
+  type DirectoryTx,
   type EnvironmentName,
   type Grants,
   type Identity,
@@ -517,12 +519,265 @@ export function createPostgresTenancy(
       });
     },
 
+    inDirectory<A>(userId: string, organizationId: string, work: (tx: DirectoryTx) => Promise<A>): Promise<A | null> {
+      if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
+      return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
+        const org = (
+          await c.query<{ partner_id: string; enterprise_id: string; visibility_rule: "team" | "open" }>(
+            `select o.partner_id, o.enterprise_id, o.visibility_rule from organizations o
+               join organization_members m on m.organization_id = o.id and m.user_id = wwa_ctx_uuid('user_id')
+              where o.id = $1`,
+            [organizationId],
+          )
+        ).rows[0];
+        if (org === undefined) return null;
+        const nameTaken = async <T>(savepoint: string, constraint: string, run: () => Promise<T>): Promise<T> => {
+          await c.query(`savepoint ${savepoint}`);
+          try {
+            const value = await run();
+            await c.query(`release savepoint ${savepoint}`);
+            return value;
+          } catch (error) {
+            await c.query(`rollback to savepoint ${savepoint}`);
+            const e = error as { code?: string; constraint?: string };
+            if (e.code === "23505" && e.constraint === constraint) throw new AccessNameTaken();
+            throw error;
+          }
+        };
+        const DEPT = "id, name, parent_id, lead_member_id";
+        const toDept = (r: { id: string; name: string; parent_id: string | null; lead_member_id: string | null }) =>
+          ({ id: r.id, name: r.name, parentId: r.parent_id, leadMemberId: r.lead_member_id }) satisfies Department;
+        const one = async (sql: string, args: unknown[]) => (await c.query(sql, args)).rowCount === 1;
+        const tx: DirectoryTx = {
+          async read() {
+            const rule = (
+              await c.query<{ visibility_rule: "team" | "open" }>(
+                "select visibility_rule from organizations where id = $1",
+                [organizationId],
+              )
+            ).rows[0]?.visibility_rule;
+            const members = await c.query<{
+              id: string;
+              kind: "person" | "agent";
+              user_id: string | null;
+              name: string | null;
+              user_name: string | null;
+              email: string | null;
+            }>(
+              `select m.id, m.kind, m.user_id, m.name, u.name as user_name, u.email
+                 from members m left join users u on u.id = m.user_id
+                where m.organization_id = $1 order by coalesce(u.name, m.name), m.id`,
+              [organizationId],
+            );
+            const departments = await c.query(
+              `select ${DEPT} from departments where organization_id = $1 order by name, id`,
+              [organizationId],
+            );
+            const teams = await c.query<{ id: string; name: string; department_id: string }>(
+              "select id, name, department_id from teams where organization_id = $1 order by name, id",
+              [organizationId],
+            );
+            const memberships = await c.query<{
+              id: string;
+              team_id: string;
+              member_id: string;
+              role: "member" | "lead";
+            }>(
+              "select id, team_id, member_id, role from team_memberships where organization_id = $1 order by created_at, id",
+              [organizationId],
+            );
+            return {
+              visibilityRule: rule ?? org.visibility_rule,
+              members: members.rows.map((m) => ({
+                id: m.id,
+                kind: m.kind,
+                userId: m.user_id,
+                name: m.user_name ?? m.name ?? "",
+                email: m.email,
+              })),
+              departments: departments.rows.map(toDept),
+              teams: teams.rows.map((t) => ({ id: t.id, name: t.name, departmentId: t.department_id })),
+              memberships: memberships.rows.map((m) => ({
+                id: m.id,
+                teamId: m.team_id,
+                memberId: m.member_id,
+                role: m.role,
+              })),
+            };
+          },
+          async createDepartment(input) {
+            if (
+              input.parentId !== null &&
+              !(await one("select 1 from departments where organization_id = $1 and id = $2", [
+                organizationId,
+                input.parentId,
+              ]))
+            ) {
+              return "not_found";
+            }
+            return nameTaken("department_insert", "departments_organization_id_parent_id_name_key", async () => {
+              const r = await c.query(
+                `insert into departments (partner_id, enterprise_id, organization_id, parent_id, name)
+                 values ($1, $2, $3, $4, $5) returning ${DEPT}`,
+                [org.partner_id, org.enterprise_id, organizationId, input.parentId, input.name],
+              );
+              return toDept(r.rows[0]);
+            });
+          },
+          async updateDepartment(input) {
+            if (
+              !(await one("select 1 from departments where organization_id = $1 and id = $2", [
+                organizationId,
+                input.id,
+              ]))
+            ) {
+              return "not_found";
+            }
+            if (
+              input.parentId !== undefined &&
+              input.parentId !== null &&
+              !(await one("select 1 from departments where organization_id = $1 and id = $2", [
+                organizationId,
+                input.parentId,
+              ]))
+            ) {
+              return "not_found";
+            }
+            if (input.leadMemberId !== undefined && input.leadMemberId !== null) {
+              const lead = (
+                await c.query<{ kind: string }>("select kind from members where organization_id = $1 and id = $2", [
+                  organizationId,
+                  input.leadMemberId,
+                ])
+              ).rows[0];
+              if (lead === undefined) return "not_found";
+              if (lead.kind !== "person") return "not_person";
+            }
+            await c.query("savepoint department_update");
+            try {
+              const r = await c.query(
+                `update departments
+                    set parent_id = case when $3 then $4::uuid else parent_id end,
+                        lead_member_id = case when $5 then $6::uuid else lead_member_id end,
+                        lead_kind = case when $5 then (case when $6::uuid is null then null else 'person' end) else lead_kind end
+                  where organization_id = $1 and id = $2 returning ${DEPT}`,
+                [
+                  organizationId,
+                  input.id,
+                  input.parentId !== undefined,
+                  input.parentId ?? null,
+                  input.leadMemberId !== undefined,
+                  input.leadMemberId ?? null,
+                ],
+              );
+              await c.query("release savepoint department_update");
+              return toDept(r.rows[0]);
+            } catch (error) {
+              await c.query("rollback to savepoint department_update");
+              const e = error as { code?: string; constraint?: string };
+              if (e.code === "23514" && e.constraint === "departments_no_cycle") return "cycle";
+              if (e.code === "23505") throw new AccessNameTaken();
+              throw error;
+            }
+          },
+          async deleteDepartment(id) {
+            if (
+              !(await one("select 1 from departments where organization_id = $1 and id = $2", [organizationId, id]))
+            ) {
+              return "not_found";
+            }
+            const used = await c.query(
+              `select 1 from departments where organization_id = $1 and parent_id = $2
+               union all select 1 from teams where organization_id = $1 and department_id = $2 limit 1`,
+              [organizationId, id],
+            );
+            if ((used.rowCount ?? 0) > 0) return "in_use";
+            await c.query("delete from departments where organization_id = $1 and id = $2", [organizationId, id]);
+            return "ok";
+          },
+          async createTeam(input) {
+            if (
+              !(await one("select 1 from departments where organization_id = $1 and id = $2", [
+                organizationId,
+                input.departmentId,
+              ]))
+            ) {
+              return "not_found";
+            }
+            return nameTaken("team_insert", "teams_department_id_name_key", async () => {
+              const r = await c.query<{ id: string; name: string; department_id: string }>(
+                `insert into teams (partner_id, enterprise_id, organization_id, department_id, name)
+                 values ($1, $2, $3, $4, $5) returning id, name, department_id`,
+                [org.partner_id, org.enterprise_id, organizationId, input.departmentId, input.name],
+              );
+              const t = r.rows[0];
+              if (t === undefined) throw new Error("insert sem retorno");
+              return { id: t.id, name: t.name, departmentId: t.department_id };
+            });
+          },
+          async deleteTeam(id) {
+            return one("delete from teams where organization_id = $1 and id = $2", [organizationId, id]);
+          },
+          async addToTeam(input) {
+            if (
+              !(await one("select 1 from teams where organization_id = $1 and id = $2", [organizationId, input.teamId]))
+            ) {
+              return "not_found";
+            }
+            const member = (
+              await c.query<{ kind: string }>("select kind from members where organization_id = $1 and id = $2", [
+                organizationId,
+                input.memberId,
+              ])
+            ).rows[0];
+            if (member === undefined) return "not_found";
+            if (input.role === "lead" && member.kind !== "person") return "not_person";
+            const r = await c.query<{ id: string; team_id: string; member_id: string; role: "member" | "lead" }>(
+              `insert into team_memberships (organization_id, team_id, member_id, member_kind, role)
+               values ($1, $2, $3, $4, $5)
+               on conflict (team_id, member_id) do update set role = excluded.role
+               returning id, team_id, member_id, role`,
+              [organizationId, input.teamId, input.memberId, member.kind, input.role],
+            );
+            const m = r.rows[0];
+            if (m === undefined) throw new Error("insert sem retorno");
+            return { id: m.id, teamId: m.team_id, memberId: m.member_id, role: m.role };
+          },
+          async removeFromTeam(id) {
+            return one("delete from team_memberships where organization_id = $1 and id = $2", [organizationId, id]);
+          },
+          async setVisibilityRule(rule) {
+            await c.query("update organizations set visibility_rule = $2 where id = $1", [organizationId, rule]);
+          },
+          async appendAudit(entry) {
+            await c.query(
+              `insert into organization_audit_log (partner_id, enterprise_id, organization_id, actor_id, action, target_type,
+                                                   target_id, data)
+               values ($1, $2, $3, wwa_ctx_uuid('user_id'), $4, $5, $6, $7)`,
+              [
+                org.partner_id,
+                org.enterprise_id,
+                organizationId,
+                entry.action,
+                entry.targetType,
+                entry.targetId,
+                JSON.stringify(entry.data ?? {}),
+              ],
+            );
+          },
+        };
+        return work(tx);
+      });
+    },
+
     inTenant<A>(ctx: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A> {
       const settings = {
         user_id: ctx.userId,
         organization_id: ctx.organizationId,
         workspace_id: ctx.workspaceId,
         environment: ctx.environment,
+        // Régua de visibilidade (spec 133): a aplicação decide por authz.can(visibility.all); o banco aplica em wwa_sees_author.
+        sees_all: ctx.seesAll === true ? "on" : "off",
       };
       // Filtro na aplicação além do RLS (defesa em profundidade, FR-006).
       const scope = "organization_id = $1 and workspace_id = $2 and environment = $3";

@@ -158,3 +158,18 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Próximo**
 - E1-007 (spec 133, times e departamentos). Para o dono do produto: o role padrão deixa de valer para quem recebe qualquer função (ver
   "Achados" da spec 004).
+
+## 2026-11-30 · Sessão de código 7 (spec 133, fase E1: diretório, times e régua)
+
+**Feito**
+- PR pedroitalobn/wwa-plus#3 mesclado (dois achados do Codex corrigidos antes: Acessos pelo nível da organização e a gestão sem
+  `members.read`). Spec 133 na fase E1 (T001–T008): diretório com pessoas e agentes, departamentos em árvore, times, régua de
+  visibilidade aplicada pelo banco nas anotações e a seção "Departamentos e times" na tela Acessos. Detalhes em
+  `specs/133-diretorio-membros/progress.md`. PR pedroitalobn/wwa-plus#4 em rascunho.
+
+**Verificado**
+- **E1-007**: testes de banco (a régua falha sem a política), teste do roteador com as 9 rotas novas, teste pela API e e2e no navegador
+  (Duda vê a anotação do Caio só enquanto estão no mesmo time).
+
+**Próximo**
+- E1-008 em diante, na ordem do `features.json`.

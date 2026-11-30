@@ -9,6 +9,7 @@ import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
+import { DirectorySection } from "./diretorio.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
@@ -27,7 +28,10 @@ const accessError = (error: unknown): MessageKey =>
     ? "acessos.erro.conflito"
     : errorKey(error);
 
-/** Tela "Acessos" (spec 004): papéis personalizados, funções e quem tem qual função onde, na organização do workspace atual. */
+/**
+ * Tela "Acessos" (specs 004 e 133): papéis personalizados, funções e quem tem qual função onde; departamentos, times e a régua de
+ * visibilidade, na organização do workspace atual.
+ */
 export function AccessPage() {
   const { t } = usePreferences();
   const selection = useSelection();
@@ -37,8 +41,20 @@ export function AccessPage() {
   let body: React.ReactNode = null;
   if (selection.devUserId === undefined && session.data === null) body = <Notice text={t("workspace.semIdentidade")} />;
   else if (organization === undefined || !ready) body = null;
-  else if (!canInOrg("access.manage")) body = <Notice text={t("erro.semPermissao")} />;
-  else body = <Manage organizationId={organization.id} canReadMembers={canInOrg("members.read")} />;
+  else {
+    const manageAccess = canInOrg("access.manage");
+    // Departamentos e times (spec 133): gerir exige teams.manage, e ver o diretório, members.read.
+    const manageTeams = canInOrg("teams.manage") && canInOrg("members.read");
+    body =
+      !manageAccess && !manageTeams ? (
+        <Notice text={t("erro.semPermissao")} />
+      ) : (
+        <>
+          {manageAccess && <Manage organizationId={organization.id} canReadMembers={canInOrg("members.read")} />}
+          {manageTeams && <DirectorySection organizationId={organization.id} canChangeRule={manageAccess} />}
+        </>
+      );
+  }
 
   return (
     <section className="flex flex-col gap-6" data-testid="acessos">

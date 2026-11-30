@@ -1,19 +1,31 @@
 import { randomBytes } from "node:crypto";
 import {
+  addToTeam,
   assignFunction,
   authorize,
+  createDepartment,
   createFunction,
+  createNote,
   createRole,
+  createTeam,
   DEV_IDS,
+  deleteDepartment,
   deleteFunction,
   deleteRole,
+  deleteTeam,
+  getDirectory,
   listAccess,
+  listNotes,
   myPermissions,
   ProxyNameTaken,
+  removeFromTeam,
+  removeNote,
+  resolveAuthorizedTenant,
   setRequireTwoFactor,
   type TenancyStore,
   type TenantContext,
   unassignFunction,
+  updateDepartment,
 } from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import { Effect } from "effect";
@@ -72,6 +84,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
     }) satisfies TenantContext;
 
   const CAIO = "00000000-0000-4000-8000-00000000cccc";
+  const DUDA = "00000000-0000-4000-8000-00000000dddd";
   const tagOf = async <A, E>(e: Effect.Effect<A, E>) => {
     const r = await Effect.runPromise(Effect.result(e));
     return r._tag === "Failure" ? (r.failure as { _tag: string })._tag : "Success";
@@ -155,14 +168,18 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
         "audit_log",
+        "departments",
         "function_assignments",
         "job_function_roles",
         "job_functions",
+        "members",
         "notes",
         "organization_audit_log",
         "organization_members",
         "proxy_profiles",
         "roles",
+        "team_memberships",
+        "teams",
         "workspaces",
       ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
@@ -274,6 +291,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         ["Ana Alfa", ["Alfa Logística", "Alfa Varejo"]],
         ["Bruno Beta", ["Beta Serviços"]],
         ["Caio Colaborador", ["Alfa Varejo"]],
+        ["Duda Atendente", ["Alfa Varejo"]],
       ]);
     });
   });
@@ -417,9 +435,9 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
   describe("visibilidade entre membros (spec 004)", () => {
     it("colegas da mesma organização se veem; de outra organização, não", async () => {
       const anaSees = await asApp<{ name: string }>("select name from users order by name", { user_id: DEV_IDS.ana });
-      expect(anaSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador"]);
+      expect(anaSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador", "Duda Atendente"]);
       const caioSees = await asApp<{ name: string }>("select name from users order by name", { user_id: CAIO });
-      expect(caioSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador"]);
+      expect(caioSees.map((u) => u.name)).toEqual(["Ana Alfa", "Caio Colaborador", "Duda Atendente"]);
       const brunoSees = await asApp<{ name: string }>("select name from users order by name", {
         user_id: DEV_IDS.bruno,
       });
@@ -429,7 +447,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         { user_id: CAIO },
         [DEV_IDS.alfaVarejo],
       );
-      expect(members.map((m) => m.user_id)).toEqual([DEV_IDS.ana, CAIO]);
+      expect(members.map((m) => m.user_id)).toEqual([DEV_IDS.ana, CAIO, DUDA]);
       expect(
         await asApp("select user_id from organization_members where organization_id = $1", { user_id: CAIO }, [
           DEV_IDS.alfaLogistica,
@@ -471,6 +489,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(access.members.map((m) => [m.name, m.isOwner])).toEqual([
         ["Ana Alfa", true],
         ["Caio Colaborador", false],
+        ["Duda Atendente", false],
       ]);
 
       expect(await tagOf(deleteRole(store, ana, org, role.id))).toBe("Conflict");
@@ -553,6 +572,171 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         ).toEqual([]);
       } finally {
         await okOf(deleteRole(store, ana, org, role.id));
+      }
+    });
+  });
+  describe("diretório, times e régua de visibilidade (spec 133)", () => {
+    const ana = { userId: DEV_IDS.ana, via: "dev" as const };
+    const org = DEV_IDS.alfaVarejo;
+    const ctx = (userId: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "notes.read"));
+    const titles = async (userId: string) => (await okOf(listNotes(store, await ctx(userId)))).map((n) => n.title);
+    const memberId = async (userId: string) =>
+      (await okOf(getDirectory(store, ana, org))).members.find((m) => m.userId === userId)?.id ?? "";
+
+    it("toda pessoa da organização está no diretório; entrar e sair da organização mantém o diretório em dia", async () => {
+      const dir = await okOf(getDirectory(store, ana, org));
+      expect(dir.members.map((m) => [m.name, m.kind])).toEqual([
+        ["Ana Alfa", "person"],
+        ["Caio Colaborador", "person"],
+        ["Duda Atendente", "person"],
+      ]);
+      expect(dir.visibilityRule).toBe("team");
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        await admin.query("insert into organization_members (organization_id, user_id) values ($1, $2)", [
+          DEV_IDS.alfaLogistica,
+          CAIO,
+        ]);
+        const count = async () =>
+          (
+            await admin.query("select 1 from members where organization_id = $1 and user_id = $2", [
+              DEV_IDS.alfaLogistica,
+              CAIO,
+            ])
+          ).rowCount;
+        expect(await count()).toBe(1);
+        await admin.query("delete from organization_members where organization_id = $1 and user_id = $2", [
+          DEV_IDS.alfaLogistica,
+          CAIO,
+        ]);
+        expect(await count()).toBe(0);
+      } finally {
+        await admin.end();
+      }
+    });
+
+    it("o banco aplica a régua: colega sem time não vê nem lendo direto; no mesmo time vê; líder do departamento acima vê", async () => {
+      const stamp = `Régua ${Date.now()}`;
+      const note = await okOf(createNote(store, await ctx(CAIO), { title: stamp, body: "" }));
+      expect(await titles(DUDA)).not.toContain(stamp);
+      expect(await tagOf(removeNote(store, await ctx(DUDA), note.id))).toBe("NotFound");
+      const direct = await asApp<{ title: string }>(
+        "select title from notes where id = $1",
+        { user_id: DUDA, organization_id: org, workspace_id: DEV_IDS.atendimento, environment: "test" },
+        [note.id],
+      );
+      expect(direct).toEqual([]);
+      // A dona vê por visibility.all; sem o sinal da aplicação, nem ela (a régua é do banco).
+      expect(await titles(DEV_IDS.ana)).toContain(stamp);
+      const anaRaw = await store.inTenant({ ...(await ctx(DEV_IDS.ana)), seesAll: false }, (tx) => tx.listNotes(100));
+      expect(anaRaw.map((n) => n.title)).not.toContain(stamp);
+
+      const comercial = await okOf(createDepartment(store, ana, org, { name: `Comercial ${stamp}`, parentId: null }));
+      const inside = await okOf(createDepartment(store, ana, org, { name: "Inside Sales", parentId: comercial.id }));
+      const team = await okOf(createTeam(store, ana, org, { name: "Vendas SP", departmentId: inside.id }));
+      await okOf(addToTeam(store, ana, org, { teamId: team.id, memberId: await memberId(CAIO), role: "member" }));
+      const duda = await okOf(
+        addToTeam(store, ana, org, { teamId: team.id, memberId: await memberId(DUDA), role: "lead" }),
+      );
+      expect(await titles(DUDA)).toContain(stamp);
+      await okOf(removeFromTeam(store, ana, org, duda.id));
+      expect(await titles(DUDA)).not.toContain(stamp);
+      await okOf(updateDepartment(store, ana, org, { id: comercial.id, leadMemberId: await memberId(DUDA) }));
+      expect(await titles(DUDA)).toContain(stamp);
+
+      // Ciclo e departamento em uso são recusados; limpeza.
+      expect(await tagOf(updateDepartment(store, ana, org, { id: comercial.id, parentId: inside.id }))).toBe(
+        "InvalidInput",
+      );
+      expect(await tagOf(deleteDepartment(store, ana, org, comercial.id))).toBe("Conflict");
+      await okOf(updateDepartment(store, ana, org, { id: comercial.id, leadMemberId: null }));
+      await okOf(deleteTeam(store, ana, org, team.id));
+      await okOf(deleteDepartment(store, ana, org, inside.id));
+      await okOf(deleteDepartment(store, ana, org, comercial.id));
+      await okOf(removeNote(store, await ctx(CAIO), note.id));
+    });
+
+    it("mudanças de pai simultâneas não fecham ciclo (a segunda espera a primeira e é recusada)", async () => {
+      // Com B abaixo de C: uma transação põe A abaixo de B enquanto outra põe C abaixo de A (A → B → C → A). Os locks de linha das FKs
+      // não bastam aqui (a checagem de ciclo da segunda roda antes de ela esperar); o lock da organização no gatilho serializa.
+      const stamp = Date.now();
+      const c = await okOf(createDepartment(store, ana, org, { name: `C ${stamp}`, parentId: null }));
+      const b = await okOf(createDepartment(store, ana, org, { name: `B ${stamp}`, parentId: c.id }));
+      const a = await okOf(createDepartment(store, ana, org, { name: `A ${stamp}`, parentId: null }));
+      const open = async () => {
+        const client = new pg.Client({ connectionString: appUrl });
+        await client.connect();
+        await client.query("begin");
+        await client.query("select set_config('wwa.user_id', $1, true), set_config('wwa.organization_id', $2, true)", [
+          DEV_IDS.ana,
+          org,
+        ]);
+        return client;
+      };
+      const first = await open();
+      const second = await open();
+      try {
+        await first.query("update departments set parent_id = $2 where id = $1", [a.id, b.id]);
+        const racing = second.query("update departments set parent_id = $2 where id = $1", [c.id, a.id]);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await first.query("commit");
+        await expect(racing).rejects.toThrow(/departamento em ciclo/);
+        await second.query("rollback");
+      } finally {
+        await first.end();
+        await second.end();
+      }
+      const dir = await okOf(getDirectory(store, ana, org));
+      expect(dir.departments.find((d) => d.id === c.id)?.parentId).toBeNull();
+      await okOf(updateDepartment(store, ana, org, { id: a.id, parentId: null }));
+      await okOf(deleteDepartment(store, ana, org, a.id));
+      await okOf(deleteDepartment(store, ana, org, b.id));
+      await okOf(deleteDepartment(store, ana, org, c.id));
+    });
+
+    it("agente precisa de responsável e não lidera; outra organização não lê nem escreve", async () => {
+      const settings = { user_id: DEV_IDS.ana, organization_id: org };
+      const insertAgent = (responsible: string | null) =>
+        asApp<{ id: string }>(
+          `insert into members (partner_id, enterprise_id, organization_id, kind, name, responsible_user_id)
+           values ($1, $2, $3, 'agent', 'Agente de Cobrança', $4) returning id`,
+          settings,
+          [DEV_IDS.partner, DEV_IDS.grupoAlfa, org, responsible],
+        );
+      await expect(insertAgent(null)).rejects.toThrow(/check constraint/);
+      const [agent] = await insertAgent(DEV_IDS.ana);
+      const dept = await okOf(createDepartment(store, ana, org, { name: `Serviços ${Date.now()}`, parentId: null }));
+      const team = await okOf(createTeam(store, ana, org, { name: "Cobrança", departmentId: dept.id }));
+      try {
+        expect(
+          await tagOf(addToTeam(store, ana, org, { teamId: team.id, memberId: agent?.id ?? "", role: "lead" })),
+        ).toBe("InvalidInput");
+        // Nem mentindo o tipo no banco: a FK (membro, tipo) recusa.
+        await expect(
+          asApp(
+            "insert into team_memberships (organization_id, team_id, member_id, member_kind, role) values ($1, $2, $3, 'person', 'lead')",
+            settings,
+            [org, team.id, agent?.id],
+          ),
+        ).rejects.toThrow(/foreign key/);
+        await okOf(addToTeam(store, ana, org, { teamId: team.id, memberId: agent?.id ?? "", role: "member" }));
+        expect(await tagOf(getDirectory(store, { userId: DEV_IDS.bruno, via: "dev" }, org))).toBe("NotFound");
+        expect(
+          await asApp("select id from departments", { user_id: DEV_IDS.bruno, organization_id: DEV_IDS.betaServicos }),
+        ).toEqual([]);
+        await expect(
+          asApp(
+            "insert into departments (partner_id, enterprise_id, organization_id, name) values ($1, $2, $3, 'Invasor')",
+            { user_id: DEV_IDS.bruno, organization_id: org },
+            [DEV_IDS.partner, DEV_IDS.grupoAlfa, org],
+          ),
+        ).rejects.toThrow(/row-level security/);
+      } finally {
+        await okOf(deleteTeam(store, ana, org, team.id));
+        await okOf(deleteDepartment(store, ana, org, dept.id));
+        await asApp("delete from members where id = $1", settings, [agent?.id]);
       }
     });
   });
