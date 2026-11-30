@@ -144,6 +144,66 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       return hit[1];
     }
   }
+  if (command === "permissoes") {
+    const workspaceId = values.workspace ?? io.env.WWA_WORKSPACE;
+    const client = io.createClient(api, {
+      devUserId: values.como ?? io.env.WWA_DEV_USER,
+      sessionCookie: io.env.WWA_SESSION_COOKIE,
+    });
+    try {
+      const reach = await client.tenancy.context();
+      // Com --workspace, as permissões ali; sem ele, as de cada organização (atribuições de organização inteira).
+      const scopes =
+        workspaceId === undefined
+          ? reach.organizations.map((o) => ({ organization: o, workspace: undefined }))
+          : reach.organizations.flatMap((o) =>
+              o.workspaces.filter((w) => w.id === workspaceId).map((w) => ({ organization: o, workspace: w })),
+            );
+      if (scopes.length === 0 && workspaceId !== undefined) {
+        io.err(t("cli.erro.semWorkspace"));
+        return EXIT.semIdentidade;
+      }
+      const results = [];
+      for (const scope of scopes) {
+        const me = await client.authz.me({ organizationId: scope.organization.id, workspaceId: scope.workspace?.id });
+        results.push({ ...scope, permissions: me.permissions });
+      }
+      if (values.json) {
+        io.out(
+          JSON.stringify(
+            results.map((r) => ({
+              organizationId: r.organization.id,
+              workspaceId: r.workspace?.id ?? null,
+              permissions: r.permissions,
+            })),
+            null,
+            2,
+          ),
+        );
+        return EXIT.ok;
+      }
+      for (const r of results) {
+        io.out(r.workspace === undefined ? r.organization.name : `${r.organization.name} · ${r.workspace.name}`);
+        if (r.permissions.length === 0) io.out(t("cli.permissoes.nenhuma"));
+        for (const p of r.permissions) {
+          io.out(t("cli.permissoes.linha", { descricao: t(`permissao.${p}` as MessageKey), chave: p }));
+        }
+      }
+      return EXIT.ok;
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+      if (code === "UNAUTHORIZED") {
+        io.err(t("cli.erro.semIdentidade"));
+        return EXIT.semIdentidade;
+      }
+      if (code === "SERVICE_UNAVAILABLE") {
+        io.err(t("cli.erro.indisponivel"));
+        return EXIT.indisponivel;
+      }
+      io.err(t("cli.erro.semApi", { url: api }));
+      return EXIT.semApi;
+    }
+  }
   if (command !== "status") {
     io.err(t("cli.erro.comandoDesconhecido", { comando: command }));
     return EXIT.uso;

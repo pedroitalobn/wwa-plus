@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { useReach, workspacesOf } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
+import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
 
 type Tab = "notes" | "audit";
@@ -24,15 +25,19 @@ export function WorkspacePage() {
   const selection = useSelection();
   const reach = useReach();
   const session = useSession();
-  const [tab, setTab] = useState<Tab>("notes");
+  const [chosen, setTab] = useState<Tab>("notes");
   const workspace = workspacesOf(reach.data).find((w) => w.id === selection.workspaceId);
+  const { ready, can } = usePermissions();
+  const tabs = (["notes", "audit"] as const).filter((o) => can(o === "notes" ? "notes.read" : "audit.read"));
+  const tab = tabs.includes(chosen) ? chosen : tabs[0];
 
   let body: React.ReactNode;
   if (selection.devUserId === undefined && session.data === null) body = <Notice text={t("workspace.semIdentidade")} />;
   else if (reach.isError) body = <Notice text={t(errorKey(reach.error))} tone="error" />;
   else if (reach.data !== undefined && workspacesOf(reach.data).length === 0)
     body = <Notice text={t("workspace.semWorkspace")} />;
-  else if (workspace === undefined) body = null;
+  else if (workspace === undefined || !ready) body = null;
+  else if (tab === undefined) body = <Notice text={t("erro.semPermissao")} />;
   else
     body = (
       <>
@@ -45,7 +50,7 @@ export function WorkspacePage() {
           </p>
         )}
         <div role="tablist" className="flex gap-2">
-          {(["notes", "audit"] as const).map((option) => (
+          {tabs.map((option) => (
             <button
               key={option}
               type="button"
@@ -61,7 +66,7 @@ export function WorkspacePage() {
             </button>
           ))}
         </div>
-        {tab === "notes" ? <Notes /> : <Audit />}
+        {tab === "notes" ? <Notes canWrite={can("notes.write")} /> : <Audit />}
       </>
     );
 
@@ -98,7 +103,7 @@ function useScopeKey() {
   return [s.devUserId, s.workspaceId, s.environment] as const;
 }
 
-function Notes() {
+function Notes({ canWrite }: { canWrite: boolean }) {
   const { t, locale } = usePreferences();
   const scope = useScopeKey();
   const client = useQueryClient();
@@ -125,37 +130,39 @@ function Notes() {
 
   return (
     <div className="flex flex-col gap-4">
-      <form onSubmit={submit} className={`flex flex-col gap-3 ${card}`}>
-        <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
-          {t("notas.titulo")}
-          <input
-            data-testid="note-title"
-            className={input}
-            value={title}
-            maxLength={200}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
-          {t("notas.corpo")}
-          <textarea
-            data-testid="note-body"
-            className={input}
-            rows={3}
-            maxLength={10000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          data-testid="note-create"
-          disabled={create.isPending || title.trim() === ""}
-          className="h-10 cursor-pointer self-start rounded-full border-0 bg-[var(--accent)] px-5 font-medium text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {t("notas.criar")}
-        </button>
-      </form>
+      {canWrite && (
+        <form onSubmit={submit} className={`flex flex-col gap-3 ${card}`}>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("notas.titulo")}
+            <input
+              data-testid="note-title"
+              className={input}
+              value={title}
+              maxLength={200}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("notas.corpo")}
+            <textarea
+              data-testid="note-body"
+              className={input}
+              rows={3}
+              maxLength={10000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            data-testid="note-create"
+            disabled={create.isPending || title.trim() === ""}
+            className="h-10 cursor-pointer self-start rounded-full border-0 bg-[var(--accent)] px-5 font-medium text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t("notas.criar")}
+          </button>
+        </form>
+      )}
 
       {failure && (
         <p role="alert" className="m-0 text-[var(--error)]">
@@ -178,13 +185,15 @@ function Notes() {
                 {t("notas.criadaEm", { data: formatDate(note.createdAt, locale) })}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => remove.mutate(note.id)}
-              className="h-8 shrink-0 cursor-pointer rounded-full border border-[var(--border-visible)] bg-transparent px-3 text-sm text-[var(--text2)]"
-            >
-              {t("notas.apagar")}
-            </button>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => remove.mutate(note.id)}
+                className="h-8 shrink-0 cursor-pointer rounded-full border border-[var(--border-visible)] bg-transparent px-3 text-sm text-[var(--text2)]"
+              >
+                {t("notas.apagar")}
+              </button>
+            )}
           </li>
         ))}
       </ul>

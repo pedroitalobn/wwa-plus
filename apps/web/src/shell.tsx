@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { Rich, usePreferences } from "@wwa/ui";
 import { auth, useRefreshIdentity, useSession } from "./auth.ts";
 import { ContextBar } from "./context-bar.tsx";
+import { usePermissions } from "./permissions.ts";
 import { Preferences } from "./routes/preferences.tsx";
 
 const link = "rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text2)] no-underline";
@@ -13,6 +14,7 @@ export function Shell() {
   const session = useSession();
   const refresh = useRefreshIdentity();
   const navigate = useNavigate();
+  const { can } = usePermissions();
   const signOut = async () => {
     await auth.signOut();
     await refresh();
@@ -30,9 +32,16 @@ export function Shell() {
               <Link to="/" className={link} activeProps={{ className: active }} activeOptions={{ exact: true }}>
                 {t("nav.workspace")}
               </Link>
-              <Link to="/web" className={link} activeProps={{ className: active }}>
-                {t("nav.web")}
-              </Link>
+              {can("web.scrape") && (
+                <Link to="/web" data-testid="nav-web" className={link} activeProps={{ className: active }}>
+                  {t("nav.web")}
+                </Link>
+              )}
+              {can("access.manage") && (
+                <Link to="/acessos" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
+                  {t("nav.acessos")}
+                </Link>
+              )}
               <Link to="/status" className={link} activeProps={{ className: active }}>
                 {t("nav.status")}
               </Link>

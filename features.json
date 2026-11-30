@@ -61,7 +61,7 @@
       "Criar a função Supervisor com roles customizados",
       "Atribuir a uma pessoa e ver as telas e rotas liberadas e bloqueadas conforme a função"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E1-007",

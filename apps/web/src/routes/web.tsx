@@ -6,6 +6,7 @@ import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { useReach, workspacesOf } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
+import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
 
 const card =
@@ -35,6 +36,7 @@ export function WebPage() {
   const reach = useReach();
   const session = useSession();
   const workspace = workspacesOf(reach.data).find((w) => w.id === selection.workspaceId);
+  const { ready, can } = usePermissions();
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -51,10 +53,14 @@ export function WebPage() {
               : "workspace.semWorkspace",
           )}
         </p>
+      ) : !ready ? null : !can("web.scrape") ? (
+        <p role="status" data-testid="sem-permissao" className={`m-0 ${card} text-[var(--text2)]`}>
+          {t("erro.semPermissao")}
+        </p>
       ) : (
         <>
           <Scrape />
-          <Proxies />
+          {can("proxies.manage") && <Proxies />}
         </>
       )}
     </section>

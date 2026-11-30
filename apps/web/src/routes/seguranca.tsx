@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@wwa/i18n";
 import { Rich, usePreferences } from "@wwa/ui";
 import { useState } from "react";
@@ -17,7 +17,7 @@ const secondary =
   "h-8 shrink-0 cursor-pointer rounded-full border border-[var(--border-visible)] bg-transparent px-3 text-sm text-[var(--text2)] disabled:opacity-50";
 const row = "flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--surface2)] px-4 py-3";
 
-/** Segurança da pessoa: 2FA, passkeys, sessões e a política de 2FA das organizações que ela administra (spec 003). */
+/** Segurança da pessoa: 2FA, passkeys, sessões e a política de 2FA das organizações em que ela tem organization.security (specs 003 e 004). */
 export function SecurityPage() {
   const { t } = usePreferences();
   const session = useSession();
@@ -257,7 +257,16 @@ function OrgPolicy() {
   const { t } = usePreferences();
   const client = useQueryClient();
   const reach = useReach();
-  const owned = reach.data?.organizations.filter((o) => o.role === "owner") ?? [];
+  const organizations = reach.data?.organizations ?? [];
+  // Quem muda a política é quem tem organization.security na organização (spec 004), não só a dona.
+  const permissions = useQueries({
+    queries: organizations.map((o) => ({
+      queryKey: ["authz", "me", reach.data?.user.id, o.id, undefined],
+      queryFn: () => api.authz.me({ organizationId: o.id }),
+      retry: false,
+    })),
+  });
+  const owned = organizations.filter((_, i) => permissions[i]?.data?.permissions.includes("organization.security"));
   const toggle = useMutation({
     mutationFn: (input: { organizationId: string; required: boolean }) => api.organizations.setRequireTwoFactor(input),
     onSuccess: () => client.invalidateQueries(),

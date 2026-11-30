@@ -13,9 +13,9 @@
 - [x] T004 Programas de gestão no core (roles, funções, atribuições, membros) com as regras de borda da spec
 - [x] T005 Contrato `authz.*`, `roles.*`, `functions.*`, `assignments.*`, `members.list`; toda rota declara a permissão; teste do roteador
 - [x] T006 Permissões aplicadas nas rotas existentes (notas, auditoria, web, proxies, política de 2FA)
-- [ ] T007 Tela "Acessos" e telas existentes escondendo o que a pessoa não pode; `wwa permissoes`
-- [ ] T008 e2e: Supervisor no Atendimento vê auditoria, no E-commerce não; membro comum não vê Acessos
+- [x] T007 Tela "Acessos" e telas existentes escondendo o que a pessoa não pode; `wwa permissoes`
+- [x] T008 e2e: Supervisor no Atendimento vê auditoria, no E-commerce não; membro comum não vê Acessos
 
 ## Phase 3: Polish
 
-- [ ] T009 `progress.md` da spec, `features.json` (E1-006) só com verificação real
+- [x] T009 `progress.md` da spec, `features.json` (E1-006) só com verificação real
