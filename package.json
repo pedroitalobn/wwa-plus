@@ -14,7 +14,8 @@
     "check:features": "node tools/harness/src/check-features.ts features.json",
     "check:links": "node tools/harness/src/check-links.ts",
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:manifests && pnpm check:features && pnpm check:links",
-    "check:manifests": "node tools/harness/src/check-manifests.ts"
+    "check:manifests": "node tools/harness/src/check-manifests.ts",
+    "wwa": "node apps/cli/src/main.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

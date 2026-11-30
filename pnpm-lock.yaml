@@ -51,7 +51,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
 
-  apps/cli: {}
+  apps/cli:
+    dependencies:
+      '@wwa/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@wwa/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
 
   apps/connector: {}
 

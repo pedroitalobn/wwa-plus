@@ -10,5 +10,12 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@wwa/i18n": "workspace:*",
+    "@wwa/sdk": "workspace:*"
+  },
+  "bin": {
+    "wwa": "./src/main.ts"
   }
 }
