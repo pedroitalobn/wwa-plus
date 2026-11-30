@@ -1,4 +1,4 @@
-export { Conflict, InvalidProxy, InvalidUrl, ScrapeFailed } from "./errors.ts";
+export { Conflict, InvalidProxy, InvalidUrl, ScrapeFailed, type WebError } from "./errors.ts";
 export {
   createProxyProfile,
   listProxyProfiles,

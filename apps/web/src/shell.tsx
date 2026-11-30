@@ -21,6 +21,9 @@ export function Shell() {
               <Link to="/" className={link} activeProps={{ className: active }} activeOptions={{ exact: true }}>
                 {t("nav.workspace")}
               </Link>
+              <Link to="/web" className={link} activeProps={{ className: active }}>
+                {t("nav.web")}
+              </Link>
               <Link to="/status" className={link} activeProps={{ className: active }}>
                 {t("nav.status")}
               </Link>

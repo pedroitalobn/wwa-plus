@@ -6,7 +6,11 @@ export type {
   EchoOutput,
   Environment,
   Note,
+  ProxyKind,
+  ProxyProfile,
+  ProxyTestResult,
   Reach,
+  ScrapeResult,
   SystemStatus,
   TenantEnvironment,
 } from "@wwa/contracts";

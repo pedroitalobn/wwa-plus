@@ -5,7 +5,7 @@
 ## Phase 1: Setup
 
 - [x] T001 `apps/scraper` com `pyproject.toml` (uv, Crawl4AI 0.9.6, pytest), `package.json` com propósito, dono e scripts, `.python-version`
-- [ ] T002 Variáveis `WWA_SCRAPER_URL`, `WWA_SCRAPER_TOKEN`, `WWA_SECRETS_KEY` no `.env` de desenvolvimento (`tools/dev/src/env.ts`)
+- [x] T002 Variáveis `WWA_SCRAPER_URL`, `WWA_SCRAPER_TOKEN`, `WWA_SECRETS_KEY` no `.env` de desenvolvimento (`tools/dev/src/env.ts`)
 
 ## Phase 2: Foundational
 
@@ -16,17 +16,17 @@
 
 ## Phase 3: User Story 1 - Ler uma página (P1) 🎯 MVP
 
-- [ ] T007 [US1] Programa `scrapePage` (validação, perfil, auditoria `web.scraped`) com testes
-- [ ] T008 [US1] Contrato `web.scrape`, handler na API e testes de contrato
-- [ ] T009 [US1] CLI `wwa raspar <url>` com testes
-- [ ] T010 [US1] Tela "Web" no workspace (URL → título, Markdown e links)
+- [x] T007 [US1] Programa `scrapePage` (validação, perfil, auditoria `web.scraped`) com testes
+- [x] T008 [US1] Contrato `web.scrape`, handler na API e testes de contrato
+- [x] T009 [US1] CLI `wwa raspar <url>` com testes
+- [x] T010 [US1] Tela "Web" no workspace (URL → título, Markdown e links)
 
 ## Phase 4: User Story 2 - Proxies personalizados (P1)
 
 - [x] T011 [US2] Migração `0002_web.sql` (`proxy_profiles` no molde, padrão único por workspace e ambiente) e testes de banco
 - [x] T012 [US2] Perfis no core, no provedor Postgres e no armazenamento em memória (criar, listar sem segredo, remover, padrão)
-- [ ] T013 [US2] Contrato `proxies.*`, handlers, teste de perfil e testes de contrato
-- [ ] T014 [US2] Seção de proxies na tela "Web" (cadastrar, testar, padrão, remover) e escolha do perfil na raspagem
+- [x] T013 [US2] Contrato `proxies.*`, handlers, teste de perfil e testes de contrato
+- [x] T014 [US2] Seção de proxies na tela "Web" (cadastrar, testar, padrão, remover) e escolha do perfil na raspagem
 
 ## Phase 5: Polish
 

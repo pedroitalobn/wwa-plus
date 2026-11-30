@@ -119,3 +119,56 @@ describe("wwa contexto", () => {
     expect(await run(["contexto"], contextHarness(new Error("ECONNREFUSED")).io)).toBe(EXIT.semApi);
   });
 });
+
+describe("wwa raspar", () => {
+  function scrapeHarness(result: unknown) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const calls: { selection: unknown; input: unknown }[] = [];
+    let selection: unknown;
+    const client = {
+      web: {
+        scrape: async (input: unknown) => {
+          calls.push({ selection, input });
+          if ("code" in (result as object)) throw result;
+          return result;
+        },
+      },
+    } as unknown as WwaClient;
+    const io = {
+      out: (s: string) => out.push(s),
+      err: (s: string) => err.push(s),
+      env: { WWA_DEV_USER: "u1", WWA_WORKSPACE: "w1" },
+      createClient: (_url: string, s?: unknown) => {
+        selection = s;
+        return client;
+      },
+    };
+    return { out, err, calls, io };
+  }
+  const page = { title: "Loja", finalUrl: "https://x.com/", status: 200, markdown: "# Loja" };
+
+  it("mostra título, URL e o Markdown", async () => {
+    const h = scrapeHarness(page);
+    expect(await run(["raspar", "https://x.com/", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
+    expect(h.out).toEqual(["Loja · https://x.com/ (200)", "", "# Loja"]);
+    expect(h.calls[0]).toEqual({
+      selection: { devUserId: "u1", workspaceId: "w1", environment: "live" },
+      input: { url: "https://x.com/" },
+    });
+  });
+  it("--sem-proxy manda null e --proxy manda o id", async () => {
+    const a = scrapeHarness(page);
+    await run(["raspar", "https://x.com/", "--sem-proxy", "--ambiente", "test"], a.io);
+    expect(a.calls[0]).toMatchObject({ selection: { environment: "test" }, input: { proxyProfileId: null } });
+    const b = scrapeHarness(page);
+    await run(["raspar", "https://x.com/", "--proxy", "p9"], b.io);
+    expect(b.calls[0]).toMatchObject({ input: { proxyProfileId: "p9" } });
+  });
+  it("sem URL é uso incorreto; destino interno é recusado com código 5", async () => {
+    expect(await run(["raspar"], scrapeHarness(page).io)).toBe(EXIT.uso);
+    const h = scrapeHarness({ code: "BLOCKED_URL" });
+    expect(await run(["raspar", "http://10.0.0.1/", "--lang", "en"], h.io)).toBe(EXIT.recusado);
+    expect(h.err[0]).toContain("internal");
+  });
+});

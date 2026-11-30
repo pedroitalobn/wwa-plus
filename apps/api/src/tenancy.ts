@@ -9,6 +9,7 @@ import {
   resolveTenant,
   type TenancyError,
   type TenancyStore,
+  type WebError,
 } from "@wwa/core";
 import { Effect } from "effect";
 
@@ -26,9 +27,30 @@ export interface RequestContext {
 
 export type Log = (entry: Record<string, unknown>) => void;
 
+const SCRAPE_STATUS = {
+  BLOCKED_URL: 422,
+  TIMEOUT: 504,
+  PROXY_FAILED: 502,
+  FETCH_FAILED: 502,
+  SOCKS5_AUTH_UNSUPPORTED: 400,
+} as const;
+
 /** Traduz os erros do core para os códigos padronizados do oRPC, sem detalhe técnico no corpo. */
-export function toOrpcError(error: TenancyError, log?: Log): ORPCError<string, unknown> {
+export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCError<string, unknown> {
   switch (error._tag) {
+    case "InvalidUrl":
+      return error.reason === "internal" ? new ORPCError("BLOCKED_URL", { status: 422 }) : new ORPCError("BAD_REQUEST");
+    case "InvalidProxy":
+      return error.reason === "socks5Auth"
+        ? new ORPCError("SOCKS5_AUTH_UNSUPPORTED", { status: 400 })
+        : new ORPCError("BAD_REQUEST");
+    case "Conflict":
+      return new ORPCError("CONFLICT");
+    case "ScrapeFailed":
+      if (error.code === "UNAVAILABLE") return new ORPCError("SERVICE_UNAVAILABLE");
+      return new ORPCError(error.code === "TIMEOUT" ? "SCRAPE_TIMEOUT" : error.code, {
+        status: SCRAPE_STATUS[error.code],
+      });
     case "Unauthenticated":
       return new ORPCError("UNAUTHORIZED");
     case "NotFound":
@@ -39,7 +61,7 @@ export function toOrpcError(error: TenancyError, log?: Log): ORPCError<string, u
   }
 }
 
-export async function runOrThrow<A>(effect: Effect.Effect<A, TenancyError>, log?: Log): Promise<A> {
+export async function runOrThrow<A>(effect: Effect.Effect<A, TenancyError | WebError>, log?: Log): Promise<A> {
   const result = await Effect.runPromise(Effect.result(effect));
   if (result._tag === "Success") return result.success;
   throw toOrpcError(result.failure, log);

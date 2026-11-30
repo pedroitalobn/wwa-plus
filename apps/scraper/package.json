@@ -7,7 +7,7 @@
     "kind": "app"
   },
   "scripts": {
-    "dev": "uv run --frozen python -m wwa_scraper.server",
+    "dev": "uv run --frozen python main.py",
     "py:test": "uv run --frozen pytest",
     "py:lint": "uv run --frozen ruff check . && uv run --frozen ruff format --check ."
   }

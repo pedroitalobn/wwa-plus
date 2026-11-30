@@ -4,7 +4,7 @@ import type { Reach, SystemStatus, WwaClient, WwaSelection } from "@wwa/sdk";
 
 export const DEFAULT_API = "http://localhost:4310";
 
-export const EXIT = { ok: 0, degraded: 1, semApi: 2, semIdentidade: 3, indisponivel: 4, uso: 64 } as const;
+export const EXIT = { ok: 0, degraded: 1, semApi: 2, semIdentidade: 3, indisponivel: 4, recusado: 5, uso: 64 } as const;
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -30,6 +30,10 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       lang: { type: "string" },
       help: { type: "boolean", default: false },
       como: { type: "string" },
+      workspace: { type: "string" },
+      ambiente: { type: "string" },
+      proxy: { type: "string" },
+      "sem-proxy": { type: "boolean", default: false },
     },
   });
   const locale = resolveLocale(values.lang ?? io.env.LC_ALL ?? io.env.LANG);
@@ -74,6 +78,49 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       }
     }
     return EXIT.ok;
+  }
+  if (command === "raspar") {
+    const url = positionals[1];
+    if (url === undefined) {
+      io.err(t("cli.erro.rasparSemUrl"));
+      return EXIT.uso;
+    }
+    const environment = values.ambiente === "test" ? "test" : "live";
+    const client = io.createClient(api, {
+      devUserId: values.como ?? io.env.WWA_DEV_USER,
+      workspaceId: values.workspace ?? io.env.WWA_WORKSPACE,
+      environment,
+    });
+    const proxyProfileId = values["sem-proxy"] ? null : values.proxy;
+    try {
+      const result = await client.web.scrape({ url, ...(proxyProfileId === undefined ? {} : { proxyProfileId }) });
+      if (values.json) io.out(JSON.stringify(result, null, 2));
+      else {
+        io.out(t("cli.raspar.cabecalho", { titulo: result.title, url: result.finalUrl, status: result.status }));
+        io.out("");
+        io.out(result.markdown);
+      }
+      return EXIT.ok;
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+      const known: Record<string, [MessageKey, number]> = {
+        UNAUTHORIZED: ["cli.erro.semIdentidade", EXIT.semIdentidade],
+        NOT_FOUND: ["cli.erro.semWorkspace", EXIT.semIdentidade],
+        SERVICE_UNAVAILABLE: ["cli.erro.raspagemIndisponivel", EXIT.indisponivel],
+        BLOCKED_URL: ["web.erro.bloqueada", EXIT.recusado],
+        BAD_REQUEST: ["web.erro.urlInvalida", EXIT.recusado],
+        SCRAPE_TIMEOUT: ["web.erro.tempo", EXIT.recusado],
+        PROXY_FAILED: ["web.erro.proxy", EXIT.recusado],
+        FETCH_FAILED: ["web.erro.falhou", EXIT.recusado],
+      };
+      const hit = known[code];
+      if (hit === undefined) {
+        io.err(t("cli.erro.semApi", { url: api }));
+        return EXIT.semApi;
+      }
+      io.err(t(hit[0]));
+      return hit[1];
+    }
   }
   if (command !== "status") {
     io.err(t("cli.erro.comandoDesconhecido", { comando: command }));

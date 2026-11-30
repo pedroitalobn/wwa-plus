@@ -1,9 +1,11 @@
 import { systemContract } from "./system.ts";
 import { auditContract, devContract, notesContract, tenancyContract } from "./tenancy.ts";
+import { proxiesContract, webContract } from "./web.ts";
 
 export * from "./desktop.ts";
 export * from "./system.ts";
 export * from "./tenancy.ts";
+export * from "./web.ts";
 
 /** Contrato completo da API. Toda superfície usa este objeto; nenhuma redeclara formatos (FR-004, FR-006). */
 export const contract = {
@@ -12,6 +14,8 @@ export const contract = {
   notes: notesContract,
   audit: auditContract,
   dev: devContract,
+  web: webContract,
+  proxies: proxiesContract,
 };
 
 export type Contract = typeof contract;

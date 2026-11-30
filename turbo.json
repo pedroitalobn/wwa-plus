@@ -30,7 +30,10 @@
         "DISPLAY",
         "WAYLAND_DISPLAY",
         "LANG",
-        "LC_ALL"
+        "LC_ALL",
+        "PLAYWRIGHT_BROWSERS_PATH",
+        "UV_*",
+        "PATH"
       ]
     }
   }

@@ -14,3 +14,5 @@ export class Conflict extends Data.TaggedError("Conflict")<{}> {}
 
 /** O motor de raspagem falhou de um jeito conhecido. */
 export class ScrapeFailed extends Data.TaggedError("ScrapeFailed")<{ readonly code: ScrapeErrorCode }> {}
+
+export type WebError = InvalidUrl | InvalidProxy | Conflict | ScrapeFailed;

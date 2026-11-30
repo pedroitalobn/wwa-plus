@@ -12,6 +12,18 @@ export function errorKey(error: unknown): MessageKey {
       return "erro.invalido";
     case "SERVICE_UNAVAILABLE":
       return "erro.indisponivel";
+    case "BLOCKED_URL":
+      return "web.erro.bloqueada";
+    case "SCRAPE_TIMEOUT":
+      return "web.erro.tempo";
+    case "PROXY_FAILED":
+      return "web.erro.proxy";
+    case "FETCH_FAILED":
+      return "web.erro.falhou";
+    case "SOCKS5_AUTH_UNSUPPORTED":
+      return "web.erro.socks5";
+    case "CONFLICT":
+      return "web.erro.nomeRepetido";
     default:
       return "erro.generico";
   }
