@@ -202,6 +202,12 @@ marco M2 as frentes andam juntas.
 | 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) | 092, 108 | MVP (E3) |
 | 132 | **Revisão cruzada entre fornecedores** (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
 
+### Agentes como membros · ver [docs/34](../docs/34-agentes-como-membros.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 133 | **Diretório de membros com agentes** (modelo de dados, responsável obrigatório, função pelo mesmo sistema de roles, times e departamentos, "trabalha para", interseção de permissões, atribuição de quem fez o quê, ciclo de vida e passagem quando o responsável sai) | 002, 004 | MVP (E1 modelo · E5 telas) |
+| 134 | **Visões de convivência** (Feito para mim, Meus agentes, página do time com pessoas e agentes, organograma, relatório semanal do agente com avaliação) | 133, 102 | MVP (E5–E6) |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

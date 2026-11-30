@@ -20,6 +20,8 @@
 - O **Chefe** é o coordenador do doc 09: recebe pedidos amplos ("feche o mês", "lance a campanha"), divide em tarefas, chama as áreas e valida.
 - Cada **agente de área** é dono do contexto da área (wiki viva, doc 24), das regras da constituição daquela área (doc 18) e dos seus Packs.
 - **Especialistas** são agentes menores e focados que o agente da área aciona (roteamento por papel, doc 17).
+- Cada agente do time base nasce como **membro** (doc [34](34-agentes-como-membros.md)): no departamento da sua área, num time, com uma função e com o
+  líder do departamento como responsável sugerido (o Chefe fica na diretoria, com o dono da conta como responsável); o onboarding confirma.
 - Todos falam com as pessoas pelo inbox, pelo celular e pelos canais conectados, e fecham o trabalho com ENTREGUE · PRECISA CONFERIR · BLOQUEADO (doc 22).
 
 ## Agentes transversais (pedidos explicitamente)

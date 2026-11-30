@@ -48,6 +48,7 @@ As três ficam sincronizadas: escolher um agente numa visão seleciona nas outra
 | **TV** | Tela cheia para a parede da empresa, alternando Órbita e Escritório; mostra **números e estados, nunca o conteúdo** das tarefas, conversas ou valores; precisa de permissão própria |
 | **Replay do dia** | Uma linha do tempo que mostra o dia inteiro em 60 segundos, ou o replay de um Run específico, passo a passo |
 | **Foco numa área** | Só uma área e quem se relaciona com ela |
+| **Por departamento ou time** | Só as pessoas e os agentes de um departamento ou time (doc [34](34-agentes-como-membros.md)) |
 
 ## Regras
 

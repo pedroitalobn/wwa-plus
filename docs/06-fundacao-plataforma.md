@@ -84,6 +84,8 @@ Usuário ──tem──► Função(ões) ──agrupa──► Roles ──con
 - Modelo relacional (estilo Zanzibar) no Postgres no MVP, com interface que permite migrar para OpenFGA/SpiceDB se a escala pedir.
 - **Agentes também são sujeitos**: um agente age com as permissões do workspace e do escopo onde está instalado, nunca mais que isso;
   quando age em nome de um usuário, vale a interseção das permissões dos dois.
+- **Agentes são membros** (doc [34](34-agentes-como-membros.md)): ficam no mesmo diretório das pessoas, com departamento, time, **função pelo
+  mesmo sistema de funções e roles**, uma **pessoa responsável** obrigatória, gestor e "trabalha para".
 
 ## F3 · Times, departamentos e visibilidade
 
@@ -95,8 +97,9 @@ Usuário ──tem──► Função(ões) ──agrupa──► Roles ──con
   - funções com escopo de organização ou Enterprise veem acima disso, sempre por permissão explícita.
 - **Acesso a workspaces**: usuários, times ou departamentos inteiros recebem acesso a um workspace com uma função
   (ex.: o time "Atendimento SP" entra no workspace "Atendimento Loja SP" como Operador).
-- **Posse de recursos**: agentes, filas de inbox, fontes de conhecimento e integrações têm um time ou departamento dono;
-  visibilidade e permissões seguem a posse.
+- **Posse de recursos**: filas de inbox, fontes de conhecimento e integrações têm um time ou departamento dono; visibilidade e permissões
+  seguem a posse. **Agentes não são só posse**: são membros do time, ao lado das pessoas, com responsável humano (doc [34](34-agentes-como-membros.md)).
+- Times e departamentos listam **pessoas e agentes lado a lado**; o líder do time é sempre uma pessoa.
 - Filas de atendimento e distribuição por time; horários e SLAs por time; **orçamento de créditos** por departamento/time (F4).
 - Relatórios e ROI quebrados por organização, workspace, departamento, time e usuário.
 - **Compartilhamento em equipe** (doc 19): sessões, agentes, skills, Runs, constituições e entregáveis são compartilhados pelos mesmos escopos

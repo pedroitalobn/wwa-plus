@@ -37,7 +37,7 @@
 | Conceito | O que é | Exemplo |
 |---|---|---|
 | **Definição de agente** | Código/configuração versionada: instruções, ferramentas, papel, harness, políticas | "Agente de Cobrança v7" |
-| **Instância** (ator) | Uma execução viva de uma definição, com estado e caixa de entrada | "Cobrança da filial Sul" |
+| **Instância** (ator) | Uma execução viva de uma definição, com estado e caixa de entrada; é ela que vira **membro** da empresa, com departamento, time, função e responsável (doc [34](34-agentes-como-membros.md)) | "Cobrança da filial Sul" |
 | **Sessão** | Um trabalho concreto dessa instância, com seu histórico e seu ambiente | "Negociação com a Loja X, 29/11" |
 
 Isso permite tanto o **mega-agente** (uma definição com tudo) quanto **agentes enxutos sob medida** (só as ferramentas necessárias). O texto

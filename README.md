@@ -54,6 +54,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 31. [Artefatos e mini apps](docs/31-artefatos-e-mini-apps.md): **sexto diferencial**, agentes entregam documentos, apresentações, planilhas, painéis e mini apps com dados ao vivo e capacidades aprovadas
 32. [Time ao vivo](docs/32-time-ao-vivo.md): ver os agentes ativos e como se relacionam (Órbita, Escritório isométrico, Lista, modo TV e replay), só com eventos reais
 33. [Integrações e conectores MCP](docs/33-integracoes-e-mcp.md): Gateway MCP, conectores nativos, Composio e Pipedream, MCP remoto com OAuth plug and play, MCP local e catálogo
+34. [Agentes como membros](docs/34-agentes-como-membros.md): agentes no mesmo diretório, times e departamentos das pessoas, com função, responsável humano e a visão "Feito para mim"
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

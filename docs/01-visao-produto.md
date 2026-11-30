@@ -55,7 +55,7 @@ O WWA+ é desenhado para ser essa base:
    o que aprendeu quando isso melhora resultados medidos; a **empresa** aprende, não só o agente.
 3. **Harness com a conduta da empresa** ([18](18-harness-personalizavel.md)): cada empresa define sua constituição (valores, políticas,
    alçadas, tom, risco) e todos os agentes, inclusive os de terceiros, passam a se comportar como ela, com testes antes de publicar.
-4. **O time trabalha junto com os agentes** ([19](19-multiplayer-e-compartilhamento.md)): sessões, agentes, skills, Runs e entregáveis
+4. **O time trabalha junto com os agentes** ([19](19-multiplayer-e-compartilhamento.md), [34](34-agentes-como-membros.md)): agentes são membros do time e do departamento, com responsável humano, e cada pessoa vê o que eles fizeram por ela; sessões, agentes, skills, Runs e entregáveis
    compartilhados por time e departamento; assistir, dirigir, passar a posse, bifurcar e ver o consumo por pessoa.
 5. **Fábrica de conhecimento** ([24](24-cerebro-wiki-viva.md)): os agentes sinalizam o que falta e um Curador mantém skills, wiki e guias de acesso a dados.
 6. **Artefatos e mini apps** ([31](31-artefatos-e-mini-apps.md)): os agentes entregam documentos, apresentações, planilhas, painéis e mini apps prontos para usar, compartilhar e enviar ao cliente, com dados ao vivo e capacidades aprovadas.

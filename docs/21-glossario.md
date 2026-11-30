@@ -90,6 +90,9 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **App** | Interface customizável e forkável (telas padrão, revisões, painéis) | artefato (reservado ao que o agente produz) |
 | **Artefato** | Saída produzida por um agente numa sessão (documento, página, imagem) | — |
 | **Artefato de tipo** | Artefato feito a partir de um tipo pronto (documento, apresentação, planilha, painel): o tipo cuida do visual, o agente escreve os dados | template |
+| **Membro** | Quem faz parte da empresa no WWA+: uma pessoa ou um agente, no mesmo diretório, times e departamentos | integrante |
+| **Responsável** (de um agente) | A pessoa que responde por um agente: configura, acompanha e recebe o relatório semanal; obrigatória | dono do agente |
+| **Feito para mim** | Visão de tudo o que agentes fizeram a pedido ou em nome de uma pessoa, com evidência e recibo | — |
 | **Time de modelos** | Preset que define modelo e esforço de cada papel (coordenador, conselheiro, executores, revisão) | configuração de modelos |
 | **Revisão cruzada** | Revisão por dois modelos de fornecedores diferentes, em contextos separados, que precisam concordar | dupla revisão |
 | **Gateway MCP** | Camada por onde passa toda chamada de ferramenta: guarda credenciais, aplica permissões e portões, fixa definições e registra | proxy de tools |
