@@ -7,6 +7,10 @@ describe("findHardcodedTexts", () => {
   it("aponta texto entre tags com a linha", () => {
     expect(texts("export const A = () => (\n  <p>Olá</p>\n);")).toEqual([[2, "Olá"]]);
     expect(texts("<button>\n  Salvar agora\n</button>")).toEqual([[2, "Salvar agora"]]);
+    expect(texts("<p>Olá, texto (com parênteses) = solto; ok</p>")).toEqual([
+      [1, "Olá, texto (com parênteses) = solto; ok"],
+    ]);
+    expect(texts('<p className="x">Bem-vindo</p>')).toEqual([[1, "Bem-vindo"]]);
   });
   it.each(["title", "aria-label", "placeholder", "alt"])("aponta o atributo %s com texto", (attr) => {
     expect(texts(`<x ${attr}="Buscar" />`)).toEqual([[1, "Buscar"]]);
@@ -20,6 +24,8 @@ describe("findHardcodedTexts", () => {
   });
   it("não confunde comparações e genéricos com texto", () => {
     expect(texts("const ok = a > b && c < d;\nconst x: Array<string> = [];")).toEqual([]);
+    expect(texts("const f = (a: number) => a < limite;\nif (x > 0) { y < z }")).toEqual([]);
+    expect(texts("const m = new Map<string, Array<number>>();\nconst n = a < b ? c : d;")).toEqual([]);
   });
   it("pula linhas marcadas com i18n-ignore", () => {
     expect(texts("<code>pnpm dev</code> {/* i18n-ignore */}")).toEqual([]);

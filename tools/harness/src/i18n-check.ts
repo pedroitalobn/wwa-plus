@@ -39,12 +39,11 @@ export function findHardcodedTexts(file: string, source: string): TextFinding[] 
   const lines = source.split("\n");
   const ignored = (line: number) => lines[line - 1]?.includes(IGNORE) === true;
 
-  for (const match of masked.matchAll(/>([^<>{}]+)</g)) {
+  // `>` que fecha uma tag (sem espaço nem `=` antes, como em `a > b` e `=>`) e `<` que abre a próxima (`</p`, `<span`).
+  for (const match of masked.matchAll(/(?<![\s=])>([^<>{}]+)<(?=[/A-Za-z])/g)) {
     const raw = match[1] ?? "";
     const text = raw.trim();
     if (!LETTER.test(text)) continue;
-    // `a > b ... c < d` em código: exige que o trecho não pareça expressão (sem `;`, `(`, `=`, `&&`, `||`)
-    if (/[;=()]|&&|\|\|/.test(text)) continue;
     const line = lineOf(masked, (match.index ?? 0) + 1 + raw.indexOf(text));
     if (ignored(line)) continue;
     findings.push({ file, line, text, problem: "texto entre tags fora do catálogo", fix: FIX });
