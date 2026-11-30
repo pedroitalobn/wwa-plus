@@ -58,6 +58,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 35. [Ilha do desktop e fila de atenção](docs/35-ilha-e-fila-de-atencao.md): pílula no alto da tela (notch do MacBook) para aprovar, responder e acompanhar os agentes sem abrir o app, com a mesma fila no celular e na web
 36. [Criação fluida](docs/36-criacao-fluida.md): agentes e workflows nascem de uma frase, com cartão de prévia, até 3 perguntas, teste e publicação; nada de terminal no caminho padrão
 37. [Ajustes e telas de gestão](docs/37-ajustes-e-telas-de-gestao.md): estrutura de Ajustes por hierarquia, agenda, uso de modelos, biblioteca de arquivos, cofre ampliado, importar e exportar
+38. [Buscar, adicionar e o Batedor](docs/38-buscar-adicionar-e-batedor.md): busca única de agentes e skills, adicionar skill em segundos e o agente que garimpa o mercado
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

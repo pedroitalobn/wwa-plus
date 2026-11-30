@@ -30,6 +30,7 @@
 |---|---|---|
 | **Assistente pessoal** | Cada pessoa da empresa | Lembretes ("me lembre de ligar para o cliente amanhã às 9h"), agenda, lista de tarefas do dia, triagem de e-mail e WhatsApp, resumo matinal do que mudou, follow-ups combinados em reuniões |
 | **Tarefas em massa** | Todas as áreas | Trabalho repetitivo e volumoso: conferir e atualizar centenas de cadastros, preencher planilhas, gerar e enviar documentos em lote, conciliar listas, copiar dados entre sistemas, renomear e organizar arquivos; roda em lotes com prévia, amostra para conferência e aprovação antes de aplicar |
+| **Batedor** | Equipe de curadoria da WWA e quem pedir | Garimpa skills e agentes prontos em alta no mercado, verifica licença e segurança, converte e traz para a Galeria (doc [38](38-buscar-adicionar-e-batedor.md)) |
 | **Comunicações** | Empresa inteira | Comunicados internos (avisos, políticas, mudanças), newsletter interna, mensagens oficiais para clientes e parceiros (mudança de preço, feriado, manutenção), rascunhos com o tom da marca, envio segmentado com aprovação e confirmação de leitura |
 
 ### Forma e cor dos transversais (decidido: três novas silhuetas)

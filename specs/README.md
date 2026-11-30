@@ -233,6 +233,12 @@ marco M2 as frentes andam juntas.
 | 146 | **Cofre ampliado e perfis de navegador por agente** (logins, contatos, cartões com aprovação) | 081 | v0.2 |
 | 147 | **Estrutura de Ajustes** (seções por hierarquia, padrões dos agentes, tela de memória, tela remota de ambientes, recursos em teste) | 004, 044 | MVP (E6) · v0.2 |
 
+### Busca, adicionar e Batedor · ver [docs/38](../docs/38-buscar-adicionar-e-batedor.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 148 | **Adicionar skill e busca unificada** (pedido, link, arquivo ou Galeria → cartão com custo de contexto e verificações → experimentar → ativar; busca em linguagem natural na empresa, Galeria e mercado; política para não verificados) | 137, 045 | MVP (E5) |
+| 149 | **Batedor** (curadoria contínua com fila no backoffice; busca sob demanda; licença, segurança, conversão, testes, curadoria humana, acompanhamento da origem) | 148, 115 | MVP (E5 sob demanda) · v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

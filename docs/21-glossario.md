@@ -90,6 +90,7 @@ confusão. Inspirado no `CONTEXT.md` do Agent of Empires. Atualize junto com qua
 | **App** | Interface customizável e forkável (telas padrão, revisões, painéis) | artefato (reservado ao que o agente produz) |
 | **Artefato** | Saída produzida por um agente numa sessão (documento, página, imagem) | — |
 | **Artefato de tipo** | Artefato feito a partir de um tipo pronto (documento, apresentação, planilha, painel): o tipo cuida do visual, o agente escreve os dados | template |
+| **Batedor** | Agente de serviço que garimpa skills e agentes em alta no mercado e os traz verificados para a Galeria | scout |
 | **Cartão de prévia** | O agente ou workflow proposto a partir de uma frase, pronto para ajustar, testar e publicar | template |
 | **Acervo do time** | Agentes, skills, Runs e constituições compartilhados por um time ou departamento | biblioteca do time |
 | **Biblioteca de arquivos** | Todos os arquivos e artefatos que a pessoa pode ver, num lugar só | drive |

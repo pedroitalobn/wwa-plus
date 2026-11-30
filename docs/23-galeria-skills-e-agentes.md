@@ -51,6 +51,8 @@ regras de confiança. A diferença é que o WWA+ organiza a vitrine pelo **jeito
 - **Itens privados** da Enterprise e da organização ("Da sua empresa", acervo do time, doc 19) ficam na mesma vitrine, visíveis só para
   quem pode.
 
+Busca única, adicionar skill em segundos e o **Batedor**, agente que garimpa skills e agentes em alta no mercado: doc [38](38-buscar-adicionar-e-batedor.md).
+
 ## Replicar em vez de construir
 
 ```
