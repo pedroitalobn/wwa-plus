@@ -57,7 +57,7 @@
 
 - [x] T025 CI: job `banco` com Postgres 16 de serviço rodando migração, semente, testes de banco e e2e com dados (`.github/workflows/ci.yml`)
 - [x] T026 Playwright `apps/web/e2e/tenancy.e2e.ts` (Ana e Bruno, live/test, auditoria), pulado sem banco
-- [ ] T027 Rodar o quickstart, registrar em `specs/002-tenancy/progress.md`, atualizar `features.json` (E1-004) só com verificação real e o `progress.md` da raiz
+- [x] T027 Rodar o quickstart, registrar em `specs/002-tenancy/progress.md`, atualizar `features.json` (E1-004) só com verificação real e o `progress.md` da raiz
 
 ## Dependencies
 

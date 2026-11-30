@@ -90,3 +90,25 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Próximo**
 - Ver o CI do PR; depois a spec 002 (tenancy, E1-004).
+
+## 2026-11-30 · Sessão de código 3 (CI provado, spec 002 concluída)
+
+**Feito**
+- `main` criada (no commit do harness) e PR em rascunho pedroitalobn/wwa-plus#1 com toda a construção.
+- CI corrigido para Windows (`.gitattributes` com LF) e job de segurança; cada verificador num passo próprio.
+- Spec 002 (tenancy) inteira, T001–T027: migração com RLS `FORCE`, executor, semente, core em Effect, provedor Postgres, contrato, API,
+  SDK, telas no web e no desktop, `wwa contexto`, e2e e job `banco` no CI. Detalhes em `specs/002-tenancy/progress.md`.
+
+**Verificado**
+- **E1-002**: CI verde em Linux, macOS e Windows no PR; o commit de prova com `pg` importado na interface foi recusado nos três sistemas
+  com `fornecedor-fora-de-adapters` e a correção (run 46400839982), depois revertido.
+- **E1-003**: troca de idioma nas telas (e2e); o commit de prova com texto solto foi recusado nos três sistemas só no passo de i18n
+  (run 46401204051). A prova revelou um defeito no `check:i18n` (prosa com pontuação passava), corrigido com testes.
+- **E1-004**: isolamento entre organizações e ambientes provado no banco (17 testes, aqui e no CI), na API (mesmo 404 para id alheio e
+  inexistente), na tela (web e desktop) e no e2e com banco no CI.
+
+**Não verificado**
+- `pnpm dev` com Docker (sem Docker nesta sessão).
+
+**Próximo**
+- Spec 003 (identidade e acesso: auth próprio, E1-005), que substitui a identidade de desenvolvimento.
