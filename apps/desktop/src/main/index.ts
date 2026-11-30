@@ -27,6 +27,8 @@ function createWindow(): void {
   if (app.isPackaged) {
     void window.loadFile(join(import.meta.dirname, "../../web/index.html"));
   } else {
+    // No desenvolvimento o web pode ainda estar subindo: tenta de novo até carregar.
+    window.webContents.on("did-fail-load", () => setTimeout(() => void window.loadURL(webUrl), 1000));
     void window.loadURL(webUrl);
   }
 }

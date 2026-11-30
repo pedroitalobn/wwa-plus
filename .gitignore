@@ -18,3 +18,7 @@ dist/
 
 # Builds do desktop
 out/
+
+# Playwright
+test-results/
+playwright-report/

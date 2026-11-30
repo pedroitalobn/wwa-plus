@@ -15,7 +15,11 @@
     "check:links": "node tools/harness/src/check-links.ts",
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:manifests && pnpm check:features && pnpm check:links",
     "check:manifests": "node tools/harness/src/check-manifests.ts",
-    "wwa": "node apps/cli/src/main.ts"
+    "wwa": "node apps/cli/src/main.ts",
+    "dev": "node tools/dev/src/dev.ts",
+    "dev:stop": "node tools/dev/src/stop.ts",
+    "dev:reset": "node tools/dev/src/reset.ts",
+    "e2e": "pnpm --filter @wwa/app-web exec playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

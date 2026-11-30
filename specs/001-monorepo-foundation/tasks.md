@@ -66,9 +66,9 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 - [x] T020 [US1] Web em `apps/web/` (Vite, `index.html`, `src/main.tsx`, `src/router.tsx` com TanStack Router, `src/routes/status.tsx` com TanStack Query e o cliente do SDK, gancho `useT` de `packages/ui`, tokens WWA, seletor de idioma e de modo; porta 5310)
 - [x] T021 [US1] CLI em `apps/cli/src/main.ts` (`wwa status`, `--json`, `--api`, `--lang`, códigos de saída do contrato em `contracts/cli.md`) e script `wwa` na raiz
 - [x] T022 [US1] Desktop em `apps/desktop/` (`src/main/index.ts` como host com `BrowserWindow` seguro, `src/preload/index.ts` expondo `DesktopBridge` via `contextBridge`, carregando o servidor do Vite do web em desenvolvimento) e contrato em `packages/contracts/src/desktop.ts` — data-model.md DesktopBridge
-- [ ] T023 [US1] `compose.yaml` (Postgres 16 na 5433, NATS 2 com JetStream na 4223, volumes nomeados)
-- [ ] T024 [US1] Comando de desenvolvimento em `tools/dev/src/dev.ts` (verifica Node, Docker e portas; gera `.env` com padrões; sobe o compose; roda `turbo run dev`; pula o desktop sem tela; `--sem-servicos`), `tools/dev/src/stop.ts` e `tools/dev/src/reset.ts`, com mensagens do `packages/i18n` e scripts `dev`, `dev:stop`, `dev:reset` na raiz
-- [ ] T025 [US1] Ponta a ponta em `apps/web/e2e/status.spec.ts` com Playwright (sobe API e web, confere o status vindo da API) e script `e2e` na raiz
+- [x] T023 [US1] `compose.yaml` (Postgres 16 na 5433, NATS 2 com JetStream na 4223, volumes nomeados)
+- [x] T024 [US1] Comando de desenvolvimento em `tools/dev/src/dev.ts` (verifica Node, Docker e portas; gera `.env` com padrões; sobe o compose; roda `turbo run dev`; pula o desktop sem tela; `--sem-servicos`), `tools/dev/src/stop.ts` e `tools/dev/src/reset.ts`, com mensagens do `packages/i18n` e scripts `dev`, `dev:stop`, `dev:reset` na raiz
+- [x] T025 [US1] Ponta a ponta em `apps/web/e2e/status.e2e.ts` com Playwright (sobe API e web, confere o status vindo da API) e script `e2e` na raiz
 
 **Checkpoint**: US1 funcionando sozinha.
 
@@ -127,7 +127,7 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 - [ ] T037 [P] [US5] Testes do verificador em `tools/harness/src/i18n-check.test.ts` (texto entre tags, atributos `title`, `aria-label`, `placeholder` e `alt` com texto, chaves faltando entre catálogos)
 - [ ] T038 [US5] Verificador em `tools/harness/src/i18n-check.ts` e `tools/harness/src/check-i18n.ts` com script `check:i18n`
 - [ ] T039 [US5] Completar os catálogos en e es para todas as telas e mensagens da CLI e do `pnpm dev` em `packages/i18n/src/catalog.*.ts`
-- [ ] T040 [US5] Teste ponta a ponta trocando o idioma da tela de status em `apps/web/e2e/status.spec.ts` (pt-BR, en, es)
+- [ ] T040 [US5] Teste ponta a ponta trocando o idioma da tela de status em `apps/web/e2e/status.e2e.ts` (pt-BR, en, es)
 
 **Checkpoint**: US1 a US5.
 
