@@ -1,3 +1,4 @@
+import pg from "pg"; // PROVA DE CI (E1-002): banco direto na interface — será revertido
 import { useQuery } from "@tanstack/react-query";
 import { formatDate, type MessageKey } from "@wwa/i18n";
 import type { SystemStatus } from "@wwa/sdk";
@@ -34,6 +35,8 @@ export function StatusPage() {
           <Rich text={t("status.titulo")} />
         </h1>
         <p className="m-0 text-[var(--text2)]">{t("status.subtitulo")}</p>
+        <p>Olá, texto solto (prova de CI, E1-003)</p>
+        <span hidden>{String(pg)}</span>
       </section>
 
       {query.isPending && (
