@@ -251,7 +251,7 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 154 | **Motor de fala WWA+** (Whisper na nossa GPU em lote e tempo real, detecção de voz, síntese aberta, vocabulário da empresa, roteamento entre motor próprio, conta conectada ao agente e aparelho, franquia por plano, uso no painel) | 006, 142 | MVP (E4 transcrição · E5 síntese) |
-| 155 | **Voz nos agentes** (áudios dos canais, ditado, respostas em áudio; depois conversa ao vivo, reuniões e ligações, Falar com o WWA+, Whisper local no desktop) | 154, 063 | MVP (E4–E5) · v0.2 · v1 |
+| 155 | **Voz nos agentes** (áudios dos canais, ditado, respostas em áudio, visualizador em grade de losangos a partir do LiveKit Agents UI; depois conversa ao vivo, reuniões e ligações, Falar com o WWA+, Whisper local no desktop) | 154, 063 | MVP (E4–E5) · v0.2 · v1 |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |

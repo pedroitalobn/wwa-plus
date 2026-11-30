@@ -30,6 +30,16 @@ com modelos abertos, além de poder usar a **conta de modelo que a pessoa conect
   senão, o WWA+ cai para o motor próprio e avisa.
 - Se o caminho escolhido falhar ou estiver no limite, o motor WWA+ assume como reserva, se a organização permitir.
 
+## Como a voz aparece na tela
+
+- **Visualizador em grade de losangos**: quando o agente ouve, pensa ou fala, uma grade de **losangos da marca** reage ao áudio (volume e
+  frequência), no mesmo vocabulário dos olhos de LED dos agentes (matrizes de losangos, doc 30). Ponto de partida: o componente de
+  visualizador de áudio em grade do **LiveKit Agents UI** (instalável pelo registro do shadcn,
+  `pnpm dlx shadcn@latest add @livekit/agents-ui-agent-audio-visualizer-grid`), redesenhado: células em losango em vez de quadrados ou
+  círculos, cor da área do agente, estados ouvindo, pensando e falando ligados às expressões, e versão parada com movimento reduzido.
+- Licença conferida na spec 155 antes de entrar no código (componente registrado em `THIRD_PARTY.md`, como toda fonte de estrutura).
+- Transcrição ao vivo abaixo do visualizador, com o texto marcado como transcrição.
+
 ## Por que ter o motor
 
 - **Custo**: áudio de cliente é volume alto; transcrever na nossa GPU sai bem mais barato que API por minuto, e isso vira franquia no plano.

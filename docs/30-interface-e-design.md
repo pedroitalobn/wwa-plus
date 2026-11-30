@@ -149,7 +149,8 @@ Enviadas para o chat e a atividade dos agentes; a leitura ficou pendente porque 
 [agent-activity de Mikkel Manniche](https://mikkelmanniche.dk/en/lab/ui/agent-activity), [Watermelon UI](https://ui.watermelon.sh/home),
 [spell.sh](https://spell.sh/) e [LiveKit Agents UI](https://livekit.com/products/agents-ui) (componentes de interface para agentes de voz).
 Entram como **fonte de estrutura**, como o 21st.dev: código só com licença compatível e registrado, redesenhado com os tokens WWA, para a
-conversa, os passos de ferramenta, o progresso narrado, a fila de mensagens e a interface de voz (specs 120, 152 e 155).
+conversa, os passos de ferramenta, o progresso narrado, a fila de mensagens e a interface de voz (specs 120, 152 e 155). Do LiveKit Agents UI
+já entra o visualizador de áudio em grade, redesenhado com losangos da marca (doc [40](40-voz-e-motor-de-fala.md)).
 
 ## Ordem de construção
 
