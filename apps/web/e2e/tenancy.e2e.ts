@@ -6,7 +6,10 @@ import { expect, type Page, test } from "@playwright/test";
  */
 test.beforeEach(async ({ request }) => {
   const response = await request.post("http://localhost:4311/rpc/dev/identities", { data: {} }).catch(() => null);
-  test.skip(response?.status() !== 200, "sem banco: rode pnpm db:migrate && pnpm db:seed para este teste");
+  const ready = response?.status() === 200;
+  // No CI o banco é obrigatório: uma API que perdeu o banco precisa falhar aqui, não pular os testes.
+  if (process.env.CI) expect(ready, "a API precisa responder dev.identities com o banco no CI").toBe(true);
+  test.skip(!ready, "sem banco: rode pnpm db:migrate && pnpm db:seed para este teste");
 });
 
 const titles = (page: Page) => page.getByTestId("note").locator("span.font-medium");

@@ -39,9 +39,10 @@ export function ContextBar() {
   // Workspace guardado que a pessoa não alcança (ou nenhum escolhido): cai no primeiro disponível.
   useEffect(() => {
     if (reach.data === undefined) return;
-    if (!workspaces.some((w) => w.id === selection.workspaceId)) {
-      updateSelection({ workspaceId: workspaces[0]?.id });
-    }
+    if (workspaces.some((w) => w.id === selection.workspaceId)) return;
+    const fallback = workspaces[0]?.id;
+    // só grava quando muda: sem workspaces, `undefined` → `undefined` não pode disparar outra renderização
+    if (fallback !== selection.workspaceId) updateSelection({ workspaceId: fallback });
   }, [reach.data, workspaces, selection.workspaceId]);
 
   return (
