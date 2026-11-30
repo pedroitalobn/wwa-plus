@@ -138,7 +138,7 @@ describe("wwa raspar", () => {
     const io = {
       out: (s: string) => out.push(s),
       err: (s: string) => err.push(s),
-      env: { WWA_DEV_USER: "u1", WWA_WORKSPACE: "w1" },
+      env: { WWA_DEV_USER: "u1", WWA_WORKSPACE: "w1" } as Record<string, string>,
       createClient: (_url: string, s?: unknown) => {
         selection = s;
         return client;
@@ -156,6 +156,12 @@ describe("wwa raspar", () => {
       selection: { devUserId: "u1", workspaceId: "w1", environment: "live" },
       input: { url: "https://x.com/" },
     });
+  });
+  it("repassa o cookie de sessão de WWA_SESSION_COOKIE", async () => {
+    const h = scrapeHarness(page);
+    h.io.env = { ...h.io.env, WWA_SESSION_COOKIE: "wwa.session_token=abc" };
+    await run(["raspar", "https://x.com/"], h.io);
+    expect(h.calls[0]?.selection).toMatchObject({ sessionCookie: "wwa.session_token=abc" });
   });
   it("--sem-proxy manda null e --proxy manda o id", async () => {
     const a = scrapeHarness(page);

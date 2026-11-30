@@ -13,6 +13,7 @@ from aiohttp import web
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .crawl import CrawlerPool, Proxy, ScrapeFailed, scrape
+from .egress import nothing_blocked, production_blocked
 from .ssrf import BlockedUrl, check_url
 
 log = logging.getLogger("wwa_scraper")
@@ -55,7 +56,7 @@ def problem(status: int, code: str) -> web.Response:
 
 def create_app(*, token: str, allow_internal: bool, test_url: str, pool: CrawlerPool | None = None) -> web.Application:
     owns_pool = pool is None
-    crawlers = pool or CrawlerPool()
+    crawlers = pool or CrawlerPool(blocked=nothing_blocked if allow_internal else production_blocked)
 
     @web.middleware
     async def auth(request: web.Request, handler):  # type: ignore[no-untyped-def]

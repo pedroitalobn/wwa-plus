@@ -16,6 +16,7 @@ from aiohttp import ClientSession
 from aiohttp.test_utils import TestServer
 
 from wwa_scraper.crawl import CrawlerPool
+from wwa_scraper.egress import nothing_blocked
 from wwa_scraper.server import create_app
 
 TOKEN = "token-de-teste-1234567890"  # noqa: S105 (token falso de teste)
@@ -111,7 +112,9 @@ def proxy() -> Iterator[tuple[str, ProxyLog]]:
 
 @pytest.fixture(scope="session")
 async def pool() -> AsyncIterator[CrawlerPool]:
-    crawlers = CrawlerPool()
+    # o servidor de teste roda nesta máquina: a guarda deixa passar endereços internos
+    # (os testes de SSRF usam outro pool)
+    crawlers = CrawlerPool(blocked=nothing_blocked)
     yield crawlers
     await crawlers.close()
 

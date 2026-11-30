@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 from collections import OrderedDict
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlsplit
 
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
+
+from .egress import EgressGuard, Upstream, production_blocked
 
 MAX_MARKDOWN = 200_000
 MAX_LINKS = 500
@@ -44,37 +50,100 @@ class ScrapeFailed(Exception):
 
 
 class CrawlerPool:
-    """Crawlers abertos por proxy (no máximo `size`); o menos usado fecha quando o limite estoura."""
+    """Navegadores abertos por proxy, cada um atrás da sua guarda de saída (egress.py).
 
-    def __init__(self, size: int = 4) -> None:
+    `lease()` empresta um navegador; o pool só fecha navegadores ociosos, então uma raspagem em andamento
+    nunca perde o navegador por
+    causa de outra (acima de `size`, o excedente fecha quando devolvido).
+    """
+
+    def __init__(
+        self,
+        size: int = 4,
+        blocked: Callable[[str], bool] = production_blocked,
+        factory: Callable[[str], Awaitable[Any]] | None = None,
+    ) -> None:
         self._size = size
-        self._crawlers: OrderedDict[tuple[str | None, str | None], tuple[AsyncWebCrawler, str | None]] = OrderedDict()
+        self._blocked = blocked
+        self._factory = factory or _launch_browser
+        self._entries: OrderedDict[tuple[str | None, str | None, str | None], _Entry] = OrderedDict()
         self._lock = asyncio.Lock()
 
-    async def get(self, proxy: Proxy | None) -> AsyncWebCrawler:
-        key = proxy.key() if proxy else (None, None)
+    @contextlib.asynccontextmanager
+    async def lease(self, proxy: Proxy | None) -> AsyncIterator[Any]:
+        # a senha entra na chave só em memória (nunca em log): trocar a senha abre um navegador novo
+        key = (proxy.server, proxy.username, proxy.password) if proxy else (None, None, None)
         async with self._lock:
-            cached = self._crawlers.get(key)
-            if cached is not None and (proxy is None or cached[1] == proxy.password):
-                self._crawlers.move_to_end(key)
-                return cached[0]
-            if cached is not None:
-                await cached[0].close()
-                del self._crawlers[key]
-            config = BrowserConfig(headless=True, verbose=False, proxy_config=proxy.config() if proxy else None)
-            crawler = AsyncWebCrawler(config=config)
-            await crawler.start()
-            self._crawlers[key] = (crawler, proxy.password if proxy else None)
-            while len(self._crawlers) > self._size:
-                _, (old, _) = self._crawlers.popitem(last=False)
-                await old.close()
-            return crawler
+            entry = self._entries.get(key)
+            if entry is None:
+                guard = EgressGuard(upstream=_upstream(proxy), blocked=self._blocked)
+                await guard.start()
+                entry = _Entry(crawler=await self._factory(guard.url), guard=guard)
+                self._entries[key] = entry
+            self._entries.move_to_end(key)
+            entry.active += 1
+        try:
+            yield entry.crawler
+        finally:
+            async with self._lock:
+                entry.active -= 1
+                await self._evict_idle()
+
+    async def _evict_idle(self) -> None:
+        for key in list(self._entries):
+            if len(self._entries) <= self._size:
+                return
+            entry = self._entries[key]
+            if entry.active == 0:
+                del self._entries[key]
+                await entry.close()
+
+    @property
+    def open_count(self) -> int:
+        return len(self._entries)
 
     async def close(self) -> None:
         async with self._lock:
-            for crawler, _ in self._crawlers.values():
-                await crawler.close()
-            self._crawlers.clear()
+            for entry in self._entries.values():
+                await entry.close()
+            self._entries.clear()
+
+
+@dataclass
+class _Entry:
+    crawler: Any
+    guard: EgressGuard
+    active: int = 0
+
+    async def close(self) -> None:
+        with contextlib.suppress(Exception):
+            await self.crawler.close()
+        await self.guard.close()
+
+
+# Todo pedido do Chromium passa pela guarda: inclusive loopback (por padrão o Chromium não usa proxy
+# para ele) e WebRTC (UDP).
+BROWSER_ARGS = [
+    "--proxy-bypass-list=<-loopback>",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--dns-prefetch-disable",
+]
+
+
+async def _launch_browser(guard_url: str) -> AsyncWebCrawler:
+    config = BrowserConfig(headless=True, verbose=False, proxy_config={"server": guard_url}, extra_args=BROWSER_ARGS)
+    crawler = AsyncWebCrawler(config=config)
+    await crawler.start()
+    return crawler
+
+
+def _upstream(proxy: Proxy | None) -> Upstream | None:
+    if proxy is None:
+        return None
+    parts = urlsplit(proxy.server)
+    if parts.hostname is None or parts.port is None:
+        raise ValueError("servidor de proxy inválido")
+    return Upstream(parts.scheme, parts.hostname, parts.port, proxy.username, proxy.password)
 
 
 def _error_code(message: str) -> str:
@@ -99,7 +168,6 @@ def _hrefs(links: list[dict], limit: int) -> list[str]:
 
 async def scrape(pool: CrawlerPool, url: str, proxy: Proxy | None, timeout_ms: int) -> dict:
     """Abre a URL e devolve título, Markdown sem menu nem rodapé, links e a URL final."""
-    crawler = await pool.get(proxy)
     started = time.monotonic()
     config = CrawlerRunConfig(
         cache_mode=CacheMode.BYPASS,
@@ -108,7 +176,8 @@ async def scrape(pool: CrawlerPool, url: str, proxy: Proxy | None, timeout_ms: i
         verbose=False,
     )
     try:
-        result = await asyncio.wait_for(crawler.arun(url, config=config), timeout=timeout_ms / 1000 + 5)
+        async with pool.lease(proxy) as crawler:
+            result = await asyncio.wait_for(crawler.arun(url, config=config), timeout=timeout_ms / 1000 + 5)
     except TimeoutError as error:
         raise ScrapeFailed("TIMEOUT") from error
     if not result.success:

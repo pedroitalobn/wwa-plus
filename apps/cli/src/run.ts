@@ -109,6 +109,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     const environment = values.ambiente === "test" ? "test" : "live";
     const client = io.createClient(api, {
       devUserId: values.como ?? io.env.WWA_DEV_USER,
+      sessionCookie: io.env.WWA_SESSION_COOKIE,
       workspaceId: values.workspace ?? io.env.WWA_WORKSPACE,
       environment,
     });
