@@ -95,9 +95,9 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **Independent Test**: cada exemplo que viola uma regra é recusado; o código real passa sem falso positivo.
 
-- [ ] T030 [P] [US3] Testes com exemplos que violam e que passam em `tools/harness/src/boundaries.test.ts` (uma regra por vez) — data-model.md BoundaryRule.id, BoundaryRule.message, BoundaryRule.fix
-- [ ] T031 [US3] Verificador em `tools/harness/src/boundaries.ts` (leitura de imports estáticos e dinâmicos, resolução de `@wwa/*` para pastas, regras e lista de pacotes de fornecedor) e `tools/harness/src/check-boundaries.ts` com script `check:boundaries`
-- [ ] T032 [US3] Rodar no repositório e confirmar zero violações; incluir no `validate`
+- [x] T030 [P] [US3] Testes com exemplos que violam e que passam em `tools/harness/src/boundaries.test.ts` (uma regra por vez) — data-model.md BoundaryRule.id, BoundaryRule.message, BoundaryRule.fix
+- [x] T031 [US3] Verificador em `tools/harness/src/boundaries.ts` (leitura de imports estáticos e dinâmicos, resolução de `@wwa/*` para pastas, regras e lista de pacotes de fornecedor) e `tools/harness/src/check-boundaries.ts` com script `check:boundaries`
+- [x] T032 [US3] Rodar no repositório e confirmar zero violações; incluir no `validate`
 
 **Checkpoint**: US1 a US3.
 
