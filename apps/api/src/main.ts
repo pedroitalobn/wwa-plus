@@ -8,7 +8,7 @@ import {
   createPostgresTenancy,
   listDevIdentities,
 } from "@wwa/adapters";
-import type { Environment } from "@wwa/contracts";
+import { type Environment, tenantHeaders } from "@wwa/contracts";
 import { createApp } from "./app.ts";
 
 const env = process.env;
@@ -25,7 +25,7 @@ const ownerUrl = env.DATABASE_URL ?? "postgres://wwa:wwa@localhost:5433/wwa";
 const appUrl = env.APP_DATABASE_URL ?? "postgres://wwa_api:wwa_api@localhost:5433/wwa";
 const production = environment === "production";
 // A API só usa o papel da aplicação (sem BYPASSRLS); o dono das tabelas só lista identidades de desenvolvimento, fora de produção.
-const tenancy = createPostgresTenancy(appUrl);
+const tenancy = createPostgresTenancy(appUrl, { devUserHeader: tenantHeaders.devUser });
 
 // Cofre: chave mestra obrigatória em produção; em desenvolvimento, o `pnpm dev` gera uma no .env.
 const secretsKey = env.WWA_SECRETS_KEY;

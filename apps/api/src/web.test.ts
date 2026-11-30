@@ -16,7 +16,10 @@ import { createApp } from "./app.ts";
 
 const up = (kind: HealthPort["kind"]): HealthPort => ({ kind, check: async () => {} });
 const identities: IdentityResolver = {
-  resolve: async (hint) => (hint === DEV_IDS.ana || hint === DEV_IDS.bruno ? { userId: hint, via: "dev" } : null),
+  resolve: async (headers) => {
+    const hint = headers.get("x-wwa-dev-user");
+    return hint === DEV_IDS.ana || hint === DEV_IDS.bruno ? { userId: hint, via: "dev" } : null;
+  },
 };
 const box: SecretBox = {
   seal: async (plain) => `v1.${Buffer.from(plain).toString("base64url")}`,

@@ -15,7 +15,7 @@ import { Effect } from "effect";
 
 export interface TenancyDeps {
   readonly store: TenancyStore;
-  /** Fonte da identidade. Nesta spec só existe fora de produção (identidade de desenvolvimento); a spec 003 traz a sessão. */
+  /** Fonte da identidade: sessão (spec 003) e, fora de produção, a identidade de desenvolvimento. */
   readonly identities: IdentityResolver | null;
   /** Lista para o seletor "Entrar como"; `null` em produção. */
   readonly devIdentities: (() => Promise<DevIdentity[]>) | null;
@@ -53,6 +53,10 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
       });
     case "Unauthenticated":
       return new ORPCError("UNAUTHORIZED");
+    case "TwoFactorRequired":
+      return new ORPCError("TWO_FACTOR_REQUIRED", { status: 403 });
+    case "Forbidden":
+      return new ORPCError("FORBIDDEN");
     case "NotFound":
       return new ORPCError("NOT_FOUND");
     case "Unavailable":
@@ -80,13 +84,12 @@ const noIdentity: IdentityResolver = { resolve: async () => null };
 export const tenantOf = (deps: TenancyDeps, headers: Headers) => {
   const environment = environmentFrom(headers);
   return Effect.gen(function* () {
-    const identity = yield* identify(deps.identities ?? noIdentity, headers.get(tenantHeaders.devUser) ?? undefined);
+    const identity = yield* identify(deps.identities ?? noIdentity, headers);
     return yield* resolveTenant(deps.store, identity, headers.get(tenantHeaders.workspace) ?? undefined, environment);
   });
 };
 
-export const identityOf = (deps: TenancyDeps, headers: Headers) =>
-  identify(deps.identities ?? noIdentity, headers.get(tenantHeaders.devUser) ?? undefined);
+export const identityOf = (deps: TenancyDeps, headers: Headers) => identify(deps.identities ?? noIdentity, headers);
 
 export const toNote = (n: NoteRecord): Note => ({
   id: n.id,

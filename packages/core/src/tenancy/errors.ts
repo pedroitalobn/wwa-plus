@@ -9,4 +9,10 @@ export class NotFound extends Data.TaggedError("NotFound")<{}> {}
 /** O armazenamento não respondeu. `cause` fica só para log, nunca para a tela. */
 export class Unavailable extends Data.TaggedError("Unavailable")<{ readonly cause: unknown }> {}
 
-export type TenancyError = Unauthenticated | NotFound | Unavailable;
+/** A organização exige 2FA e a pessoa ainda não ligou (spec 003). */
+export class TwoFactorRequired extends Data.TaggedError("TwoFactorRequired")<{}> {}
+
+/** Membro sem permissão para a ação (até `authz.can()`, spec 004). */
+export class Forbidden extends Data.TaggedError("Forbidden")<{}> {}
+
+export type TenancyError = Unauthenticated | NotFound | Unavailable | TwoFactorRequired | Forbidden;

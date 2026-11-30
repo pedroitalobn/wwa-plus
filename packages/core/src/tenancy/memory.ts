@@ -10,9 +10,16 @@ import type {
 } from "./types.ts";
 
 export interface MemorySeed {
-  readonly users: readonly { id: string; name: string; email: string }[];
+  readonly users: readonly { id: string; name: string; email: string; twoFactorEnabled?: boolean }[];
   readonly enterprises: readonly { id: string; partnerId: string; name: string }[];
-  readonly organizations: readonly { id: string; enterpriseId: string; name: string; members: readonly string[] }[];
+  readonly organizations: readonly {
+    id: string;
+    enterpriseId: string;
+    name: string;
+    members: readonly string[];
+    owners?: readonly string[];
+    requireTwoFactor?: boolean;
+  }[];
   readonly workspaces: readonly {
     id: string;
     organizationId: string;
@@ -45,6 +52,9 @@ interface StoredAudit extends AuditRecord {
  */
 export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () => new Date()): TenancyStore {
   const notes: StoredNote[] = [];
+  const requireTwoFactor = new Map(seed.organizations.map((o) => [o.id, o.requireTwoFactor === true]));
+  const orgAudit: { organizationId: string; action: string; actorId: string }[] = [];
+  const twoFactorOf = (userId: string) => seed.users.find((u) => u.id === userId)?.twoFactorEnabled === true;
   const audit: StoredAudit[] = [];
   const proxies: StoredProxy[] = [];
   let seq = 0;
@@ -73,6 +83,8 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           return {
             id: o.id,
             name: o.name,
+            role: (o.owners ?? []).includes(userId) ? ("owner" as const) : ("member" as const),
+            requireTwoFactor: requireTwoFactor.get(o.id) === true,
             enterprise: { id: o.enterpriseId, name: enterprise?.name ?? "" },
             workspaces: seed.workspaces
               .filter((w) => w.organizationId === o.id && w.archived !== true)
@@ -80,19 +92,39 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
               .map((w) => ({ id: w.id, name: w.name, slug: w.slug })),
           };
         });
-      return { user, organizations };
+      return {
+        user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: twoFactorOf(user.id) },
+        organizations,
+      };
     },
-    async placement(userId, workspaceId): Promise<WorkspacePlacement | null> {
+    async setRequireTwoFactor(userId, organizationId, required) {
+      const organization = seed.organizations.find((o) => o.id === organizationId);
+      if (organization === undefined || !organization.members.includes(userId)) return null;
+      if (!(organization.owners ?? []).includes(userId)) return "forbidden";
+      requireTwoFactor.set(organizationId, required);
+      orgAudit.push({
+        organizationId,
+        actorId: userId,
+        action: required ? "organization.two_factor_required" : "organization.two_factor_optional",
+      });
+      return "ok";
+    },
+    async placement(userId, workspaceId) {
       const workspace = seed.workspaces.find((w) => w.id === workspaceId && w.archived !== true);
       if (workspace === undefined || !isMember(userId, workspace.organizationId)) return null;
       const organization = seed.organizations.find((o) => o.id === workspace.organizationId);
       const enterprise = seed.enterprises.find((e) => e.id === organization?.enterpriseId);
       if (organization === undefined || enterprise === undefined) return null;
-      return {
+      const placement: WorkspacePlacement = {
         partnerId: enterprise.partnerId,
         enterpriseId: enterprise.id,
         organizationId: organization.id,
         workspaceId: workspace.id,
+      };
+      return {
+        ...placement,
+        requireTwoFactor: requireTwoFactor.get(organization.id) === true,
+        twoFactorEnabled: twoFactorOf(userId),
       };
     },
     async inTenant(ctx, work) {

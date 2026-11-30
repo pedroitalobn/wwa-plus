@@ -14,11 +14,13 @@ const id = z.uuid();
 const isoDate = z.iso.datetime({ offset: true });
 
 export const reach = z.object({
-  user: z.object({ id, name: z.string(), email: z.string() }),
+  user: z.object({ id, name: z.string(), email: z.string(), twoFactorEnabled: z.boolean() }),
   organizations: z.array(
     z.object({
       id,
       name: z.string(),
+      role: z.enum(["owner", "member"]),
+      requireTwoFactor: z.boolean(),
       enterprise: z.object({ id, name: z.string() }),
       workspaces: z.array(z.object({ id, name: z.string(), slug: z.string() })),
     }),
@@ -64,6 +66,13 @@ export type DevIdentity = z.infer<typeof devIdentity>;
 
 export const tenancyContract = {
   context: oc.output(reach),
+};
+
+/** Política da organização (spec 003): só a dona muda; `FORBIDDEN` para membro, `NOT_FOUND` para quem não é membro. */
+export const organizationsContract = {
+  setRequireTwoFactor: oc
+    .input(z.object({ organizationId: z.string(), required: z.boolean() }))
+    .output(z.object({ organizationId: z.string(), requireTwoFactor: z.boolean() })),
 };
 
 export const notesContract = {

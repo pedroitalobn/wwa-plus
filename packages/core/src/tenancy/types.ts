@@ -21,10 +21,17 @@ export interface TenantContext {
 export type WorkspacePlacement = Pick<TenantContext, "partnerId" | "enterpriseId" | "organizationId" | "workspaceId">;
 
 export interface Reach {
-  readonly user: { readonly id: string; readonly name: string; readonly email: string };
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly twoFactorEnabled: boolean;
+  };
   readonly organizations: readonly {
     readonly id: string;
     readonly name: string;
+    readonly role: "owner" | "member";
+    readonly requireTwoFactor: boolean;
     readonly enterprise: { readonly id: string; readonly name: string };
     readonly workspaces: readonly { readonly id: string; readonly name: string; readonly slug: string }[];
   }[];
@@ -79,13 +86,37 @@ export interface TenantTx {
 export interface TenancyStore {
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
-  /** Posição do workspace na hierarquia, se a pessoa é membro da organização dele e ele está ativo. */
-  placement(userId: string, workspaceId: string): Promise<WorkspacePlacement | null>;
+  /**
+   * Posição do workspace na hierarquia, se a pessoa é membro da organização dele e ele está ativo, com a política de 2FA da
+   * organização e se a pessoa tem 2FA.
+   */
+  placement(
+    userId: string,
+    workspaceId: string,
+  ): Promise<(WorkspacePlacement & { requireTwoFactor: boolean; twoFactorEnabled: boolean }) | null>;
+  /**
+   * Muda a política de 2FA da organização. `forbidden` se a pessoa é membro sem ser dona; `null` se não é membro (ou não existe).
+   * Audita na mesma transação.
+   */
+  setRequireTwoFactor(userId: string, organizationId: string, required: boolean): Promise<"ok" | "forbidden" | null>;
   /** Roda `work` numa transação com o contexto de tenant aplicado; desfaz tudo se `work` falhar. */
   inTenant<A>(context: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A>;
 }
 
-/** Porta da identidade: transforma o que veio no pedido numa pessoa conhecida. */
+/** Porta da identidade: transforma os cabeçalhos do pedido (cookie de sessão, identidade de desenvolvimento) numa pessoa. */
 export interface IdentityResolver {
-  resolve(hint: string | undefined): Promise<Identity | null>;
+  resolve(headers: Headers): Promise<Identity | null>;
+}
+
+/** O primeiro resolvedor que reconhecer a pessoa vence (sessão antes da identidade de desenvolvimento). */
+export function firstIdentity(...resolvers: readonly IdentityResolver[]): IdentityResolver {
+  return {
+    async resolve(headers) {
+      for (const resolver of resolvers) {
+        const identity = await resolver.resolve(headers);
+        if (identity !== null) return identity;
+      }
+      return null;
+    },
+  };
 }

@@ -10,9 +10,16 @@ import {
   listNotes,
   removeNote,
   resolveTenant,
+  setRequireTwoFactor,
   updateNote,
 } from "./programs.ts";
-import type { EnvironmentName, Identity, IdentityResolver, TenancyStore } from "./types.ts";
+import {
+  type EnvironmentName,
+  firstIdentity,
+  type Identity,
+  type IdentityResolver,
+  type TenancyStore,
+} from "./types.ts";
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.result(effect));
 const ok = async <A, E>(effect: Effect.Effect<A, E>): Promise<A> => {
@@ -31,16 +38,26 @@ const ctx = (store: TenancyStore, who: Identity, workspace: string, env: Environ
   ok(resolveTenant(store, who, workspace, env));
 
 describe("identify", () => {
-  const resolver: IdentityResolver = { resolve: async (hint) => (hint === "ok" ? ana : null) };
+  const resolver: IdentityResolver = { resolve: async (h) => (h.get("x-teste") === "ok" ? ana : null) };
+  const headers = (value?: string) => new Headers(value === undefined ? {} : { "x-teste": value });
   it("recusa sem identidade", async () => {
-    expect(await failTag(identify(resolver, undefined))).toBe("Unauthenticated");
+    expect(await failTag(identify(resolver, headers()))).toBe("Unauthenticated");
   });
   it("devolve a identidade", async () => {
-    expect(await ok(identify(resolver, "ok"))).toEqual(ana);
+    expect(await ok(identify(resolver, headers("ok")))).toEqual(ana);
   });
   it("vira Unavailable se o resolvedor falha", async () => {
     const broken: IdentityResolver = { resolve: async () => Promise.reject(new Error("db")) };
-    expect(await failTag(identify(broken, "ok"))).toBe("Unavailable");
+    expect(await failTag(identify(broken, headers("ok")))).toBe("Unavailable");
+  });
+  it("firstIdentity usa a sessão antes da identidade de desenvolvimento", async () => {
+    const session: IdentityResolver = {
+      resolve: async (h) => (h.has("cookie") ? { userId: DEV_IDS.bruno, via: "session" } : null),
+    };
+    const dev: IdentityResolver = { resolve: async () => ana };
+    const both = firstIdentity(session, dev);
+    expect(await ok(identify(both, new Headers({ cookie: "s=1" })))).toEqual({ userId: DEV_IDS.bruno, via: "session" });
+    expect(await ok(identify(both, new Headers()))).toEqual(ana);
   });
 });
 
@@ -121,5 +138,44 @@ describe("anotações", () => {
     const a = await ctx(store, ana, DEV_IDS.atendimento);
     const broken: TenancyStore = { ...store, inTenant: () => Promise.reject(new Error("conexão")) };
     expect(await failTag(listNotes(broken, a))).toBe("Unavailable");
+  });
+});
+
+describe("2FA obrigatório na organização (spec 003)", () => {
+  it("só a dona muda a política; não membro é NotFound; membro sem 2FA perde o acesso", async () => {
+    const seed = {
+      ...DEV_SEED,
+      users: [...DEV_SEED.users, { id: DEV_IDS.partner, name: "Carla", email: "carla@alfa.example" }],
+      organizations: DEV_SEED.organizations.map((o) =>
+        o.id === DEV_IDS.alfaVarejo ? { ...o, members: [DEV_IDS.ana, DEV_IDS.partner] } : o,
+      ),
+    };
+    const store = createMemoryTenancyStore(seed);
+    const carla: Identity = { userId: DEV_IDS.partner, via: "session" };
+    expect(await failTag(setRequireTwoFactor(store, carla, DEV_IDS.alfaVarejo, true))).toBe("Forbidden");
+    expect(await failTag(setRequireTwoFactor(store, bruno, DEV_IDS.alfaVarejo, true))).toBe("NotFound");
+    expect(await ok(setRequireTwoFactor(store, ana, DEV_IDS.alfaVarejo, true))).toEqual({
+      organizationId: DEV_IDS.alfaVarejo,
+      requireTwoFactor: true,
+    });
+    expect(await failTag(resolveTenant(store, carla, DEV_IDS.atendimento, "live"))).toBe("TwoFactorRequired");
+    expect(await failTag(resolveTenant(store, ana, DEV_IDS.atendimento, "live"))).toBe("TwoFactorRequired");
+    expect(await ok(resolveTenant(store, ana, DEV_IDS.operacoes, "live"))).toMatchObject({
+      organizationId: DEV_IDS.alfaLogistica,
+    });
+    const reach = await ok(getReach(store, ana));
+    expect(reach.organizations.map((o) => [o.name, o.role, o.requireTwoFactor])).toEqual([
+      ["Alfa Logística", "owner", false],
+      ["Alfa Varejo", "owner", true],
+    ]);
+    expect(reach.user.twoFactorEnabled).toBe(false);
+  });
+  it("quem tem 2FA continua entrando", async () => {
+    const seed = { ...DEV_SEED, users: DEV_SEED.users.map((u) => ({ ...u, twoFactorEnabled: true })) };
+    const store = createMemoryTenancyStore(seed);
+    await ok(setRequireTwoFactor(store, ana, DEV_IDS.alfaVarejo, true));
+    expect(await ok(resolveTenant(store, ana, DEV_IDS.atendimento, "live"))).toMatchObject({
+      workspaceId: DEV_IDS.atendimento,
+    });
   });
 });

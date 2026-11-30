@@ -9,8 +9,8 @@
 
 ## Phase 2: Foundational
 
-- [ ] T003 Migração `0003_auth.sql`: colunas novas em `users`, tabelas de auth, papel `wwa_auth` com política em `users`, `organizations.require_two_factor`, `organization_members.role`, `security_events`, `organization_audit_log`; semente com donos
-- [ ] T004 Core `packages/core/src/identity/`: `IdentityResolver` por cabeçalhos, `EmailSender`, `TwoFactorRequired`, `resolveTenant` com política de 2FA; ajustar spec 002 (resolver, testes)
+- [x] T003 Migração `0003_auth.sql`: colunas novas em `users`, tabelas de auth, papel `wwa_auth` com política em `users`, `organizations.require_two_factor`, `organization_members.role`, `security_events`, `organization_audit_log`; semente com donos
+- [x] T004 Core `packages/core/src/identity/`: `IdentityResolver` por cabeçalhos, `EmailSender`, `TwoFactorRequired`, `resolveTenant` com política de 2FA; ajustar spec 002 (resolver, testes)
 - [ ] T005 Provedor `auth/better-auth`: instância (e-mail e senha com confirmação, two-factor, passkey, Google e Microsoft opcionais, limites), resolver de sessão, ganchos de auditoria; `email/dev-outbox`
 - [ ] T006 `db:migrate` garante o login do serviço de auth fora de produção
 

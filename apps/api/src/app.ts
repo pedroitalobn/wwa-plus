@@ -16,6 +16,7 @@ import {
   type SecretBox,
   type StatusConfig,
   scrapePage,
+  setRequireTwoFactor,
   type TenancyError,
   type TenantContext,
   testProxyProfile,
@@ -99,6 +100,17 @@ export function createApp(deps: AppDeps): Hono {
             workspaces: o.workspaces.map((w) => ({ ...w })),
           })),
         }));
+      }),
+    },
+    organizations: {
+      setRequireTwoFactor: os.organizations.setRequireTwoFactor.handler(({ context, input }) => {
+        const t = needTenancy();
+        return runOrThrow(
+          Effect.flatMap(identityOf(t, context.headers), (identity) =>
+            setRequireTwoFactor(t.store, identity, input.organizationId, input.required),
+          ),
+          log,
+        );
       }),
     },
     notes: {

@@ -129,6 +129,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(tables.map((t) => t.table)).toEqual([
         "audit_log",
         "notes",
+        "organization_audit_log",
         "organization_members",
         "proxy_profiles",
         "workspaces",
@@ -232,9 +233,11 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       });
     });
     it("identidade de desenvolvimento só para pessoas cadastradas", async () => {
-      expect(await tenancy.devIdentities.resolve(DEV_IDS.ana)).toEqual({ userId: DEV_IDS.ana, via: "dev" });
-      expect(await tenancy.devIdentities.resolve("00000000-0000-4000-8000-00000000ffff")).toBeNull();
-      expect(await tenancy.devIdentities.resolve("nao-uuid")).toBeNull();
+      const dev = (id: string) => new Headers({ "x-wwa-dev-user": id });
+      expect(await tenancy.devIdentities.resolve(dev(DEV_IDS.ana))).toEqual({ userId: DEV_IDS.ana, via: "dev" });
+      expect(await tenancy.devIdentities.resolve(dev("00000000-0000-4000-8000-00000000ffff"))).toBeNull();
+      expect(await tenancy.devIdentities.resolve(dev("nao-uuid"))).toBeNull();
+      expect(await tenancy.devIdentities.resolve(new Headers())).toBeNull();
       const people = await listDevIdentities(ownerUrl);
       expect(people.map((p) => [p.name, p.organizations])).toEqual([
         ["Ana Alfa", ["Alfa Logística", "Alfa Varejo"]],
@@ -328,6 +331,59 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await expect(
         store.inTenant(ctx, (tx) => tx.insertProxyProfile(profile("Claro", false, "usuario:senha"))),
       ).rejects.toThrow();
+    });
+  });
+
+  describe("2FA obrigatório (spec 003)", () => {
+    it("só a dona muda a política, fica auditado, e quem não tem 2FA perde o acesso ao workspace", async () => {
+      expect(await store.setRequireTwoFactor(DEV_IDS.bruno, DEV_IDS.alfaVarejo, true)).toBeNull();
+      expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaLogistica, true)).toBe("ok");
+      const blocked = await store.placement(DEV_IDS.ana, DEV_IDS.operacoes);
+      expect(blocked).toMatchObject({ requireTwoFactor: true, twoFactorEnabled: false });
+      const reach = await store.reach(DEV_IDS.ana);
+      expect(reach?.organizations.find((o) => o.id === DEV_IDS.alfaLogistica)).toMatchObject({
+        role: "owner",
+        requireTwoFactor: true,
+      });
+      const audit = await asApp<{ action: string }>("select action from organization_audit_log", {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaLogistica,
+      });
+      expect(audit.map((a) => a.action)).toEqual(["organization.two_factor_required"]);
+      expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaLogistica, false)).toBe("ok");
+    });
+
+    it("membro que não é dono não consegue mudar a política nem pelo banco", async () => {
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      await admin.query("update organization_members set role = 'member' where user_id = $1 and organization_id = $2", [
+        DEV_IDS.ana,
+        DEV_IDS.alfaVarejo,
+      ]);
+      await admin.end();
+      try {
+        expect(await store.setRequireTwoFactor(DEV_IDS.ana, DEV_IDS.alfaVarejo, true)).toBe("forbidden");
+        const updated = await asApp(
+          "update organizations set require_two_factor = true where id = $1 returning id",
+          { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaVarejo },
+          [DEV_IDS.alfaVarejo],
+        );
+        expect(updated).toEqual([]);
+      } finally {
+        const fix = new pg.Client({ connectionString: ownerUrl });
+        await fix.connect();
+        await fix.query("update organization_members set role = 'owner' where user_id = $1 and organization_id = $2", [
+          DEV_IDS.ana,
+          DEV_IDS.alfaVarejo,
+        ]);
+        await fix.end();
+      }
+    });
+
+    it("a aplicação não lê as tabelas de auth", async () => {
+      await expect(asApp("select * from sessions")).rejects.toThrow(/permission denied/);
+      await expect(asApp("select * from accounts")).rejects.toThrow(/permission denied/);
+      await expect(asApp("select * from two_factors")).rejects.toThrow(/permission denied/);
     });
   });
 });

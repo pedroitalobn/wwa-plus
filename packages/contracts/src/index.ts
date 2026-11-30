@@ -1,5 +1,5 @@
 import { systemContract } from "./system.ts";
-import { auditContract, devContract, notesContract, tenancyContract } from "./tenancy.ts";
+import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
 import { proxiesContract, webContract } from "./web.ts";
 
 export * from "./desktop.ts";
@@ -11,6 +11,7 @@ export * from "./web.ts";
 export const contract = {
   system: systemContract,
   tenancy: tenancyContract,
+  organizations: organizationsContract,
   notes: notesContract,
   audit: auditContract,
   dev: devContract,

@@ -51,3 +51,15 @@ join lateral (
   select user_id from organization_members where organization_id = w.organization_id order by user_id limit 1
 ) m on true
 where not exists (select 1 from notes n where n.workspace_id = w.id);
+
+-- Spec 003: pessoas da semente com e-mail confirmado e donos das organizações.
+update users set email_verified = true
+where id in ('00000000-0000-4000-8000-00000000aaaa', '00000000-0000-4000-8000-00000000bbbb') and not email_verified;
+
+update organization_members set role = 'owner'
+where role <> 'owner'
+  and (organization_id, user_id) in (
+    ('00000000-0000-4000-8000-0000000000a1'::uuid, '00000000-0000-4000-8000-00000000aaaa'::uuid),
+    ('00000000-0000-4000-8000-0000000000a2'::uuid, '00000000-0000-4000-8000-00000000aaaa'::uuid),
+    ('00000000-0000-4000-8000-0000000000b1'::uuid, '00000000-0000-4000-8000-00000000bbbb'::uuid)
+  );

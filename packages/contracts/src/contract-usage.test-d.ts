@@ -55,10 +55,12 @@ type ExpectedAuditEntry = {
 };
 
 type ExpectedReach = {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   organizations: {
     id: string;
     name: string;
+    role: "owner" | "member";
+    requireTwoFactor: boolean;
     enterprise: { id: string; name: string };
     workspaces: { id: string; name: string; slug: string }[];
   }[];
