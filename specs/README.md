@@ -247,6 +247,12 @@ marco M2 as frentes andam juntas.
 | 152 | **Fila de mensagens e conversas paralelas** (direcionar ou enfileirar, fila editável com motivo, várias conversas por agente com limite e justiça por organização, cadeia de quem pediu) | 033, 066 | MVP (E3) |
 | 153 | **Operação de SaaS** (página de status pública, canary e liberação gradual de releases, "O que há de novo" no idioma, estados vazios com amostras) | 008, 049 | v0.2 |
 
+### Voz · ver [docs/40](../docs/40-voz-e-motor-de-fala.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 154 | **Motor de fala WWA+** (Whisper na nossa GPU em lote e tempo real, detecção de voz, síntese aberta, vocabulário da empresa, roteamento entre motor próprio, conta conectada ao agente e aparelho, franquia por plano, uso no painel) | 006, 142 | MVP (E4 transcrição · E5 síntese) |
+| 155 | **Voz nos agentes** (áudios dos canais, ditado, respostas em áudio; depois conversa ao vivo, reuniões e ligações, Falar com o WWA+, Whisper local no desktop) | 154, 063 | MVP (E4–E5) · v0.2 · v1 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

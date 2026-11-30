@@ -7,9 +7,11 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 | # | Pergunta | Explicação | Origem |
 |---|---|---|---|
 | 4 | **Merchant of record** dos parceiros white-label | Quem aparece como **vendedor oficial** na fatura do cliente final e responde por impostos, estornos e chargebacks quando um parceiro revende o WWA+: (a) a **WWA** vende e repassa comissão ao parceiro, ou (b) o **parceiro** vende com a própria conta de pagamento e paga a WWA no atacado. Recomendação: (a) no início, por ser mais simples e seguro | ADR 024 |
-| 8 | **Aprovar as ADRs 078 a 097** | 078: a API pública de tarefas segue o padrão aberto UHP (formato da Responses API), então sistemas que já falam esse formato ligam num agente WWA+ sem integração nova. 079: toda tarefa tem "concluído quando" e as ações são liberadas pelo **preço de desfazer**, nunca por nota de confiança do modelo; para mensagens a clientes, pagamentos e notas fiscais, a pessoa assina a regra da classe de ação, não cada ação. 080: agentes e skills escritos uma vez e exportados para qualquer harness. 081: selo **Verificado** da Galeria medido por juiz determinístico. 082: servidor MCP desde a etapa E2. 083: fábrica de conhecimento com Curador. 084: interface com o design system WWA, componentes do shadcn, 21st.dev e AI Elements redesenhados e agentes animados próprios. 085: artefatos e mini apps em três níveis, com runtime isolado e capacidades aprovadas. 086: Time ao vivo com Órbita, Escritório e Lista, só com eventos reais. 087: Gateway MCP único, Composio atrás de adaptador e MCP remoto com OAuth plug and play. 088: times de modelos prontos e revisão cruzada entre fornecedores com consenso. 089: agentes como membros do time, com função e responsável humano. 090: fila de atenção única e Ilha do desktop. 091: Galeria como vitrine única, com conexões, versões revisadas e páginas públicas. 092: criação fluida de agentes e workflows, sem terminal no caminho padrão. 093: Ajustes por hierarquia e as telas de gestão que faltavam. 094: sala limpa para funcionalidades de terceiros, com o REA só onde os termos permitem. 095: OpenMausBot (núcleo Apache) como segunda base candidata do desktop. 096: busca única, adicionar skill em segundos e o Batedor com curadoria humana. 097: lições do OpenBot mapeado (protocolo versionado, cadeia de quem pediu, conteúdo remoto bloqueado, SSO na v0.2). Recomendação: aprovar as vinte | HarnessRouter (doc 05) |
+| 9 | **Aprovar a ADR 098** (motor de fala próprio) | Transcrição com Whisper na nossa nuvem e síntese aberta, cobradas em créditos com franquia por plano; a pessoa pode usar a conta de modelo conectada ao agente ou o Whisper no próprio computador. Recomendação: aprovar | Doc 40 |
 
 ## Referências que não consegui ler
+
+
 
 | # | Referência | O que fazer |
 |---|---|---|
@@ -21,6 +23,13 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 
 - Construção: começa pela etapa **E1** (spec 001 → `/speckit-plan` → `/speckit-tasks` → código), quando você encerrar as referências.
 - Jurídico: rascunho em [juridico/01-termos-dos-provedores.md](juridico/01-termos-dos-provedores.md) (aprovado preparar; falta revisão de advogado).
+
+## Resolvidas em 30/11/2026
+
+ADRs 078 a 097 aprovadas em bloco (UHP, doutrina harness/loop/grafo, fonte única com adaptadores, selo Verificado, servidor MCP na E2,
+fábrica de conhecimento, interface WWA, artefatos e mini apps, Time ao vivo, Gateway MCP, times de modelos e revisão cruzada, agentes como
+membros, fila de atenção e Ilha, Galeria única, criação fluida, Ajustes por hierarquia, sala limpa, OpenMausBot como base candidata, Batedor
+e lições do OpenBot).
 
 ## Resolvidas em 29/11/2026
 

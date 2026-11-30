@@ -228,7 +228,7 @@ App separado (`apps/admin`), em domínio próprio, para o **time interno do oper
 - **Identidade**: nome, avatar (upload ou gerado por IA), cor, cargo/função ("Ana, consultora de vendas"), assinatura.
 - **Estilo**: tom de voz (formal, próximo, técnico…), uso de emojis, tamanho das respostas, idioma(s) e regionalismo, presets de personalidade.
 - **Comportamento**: saudação, mensagem fora do horário, horários de atendimento, frases proibidas, quando transferir.
-- **Voz**: voz de TTS (gênero, sotaque, velocidade) para ligações e áudios de WhatsApp.
+- **Voz**: voz de TTS (gênero, sotaque, velocidade) para ligações e áudios de WhatsApp, pelo motor de fala próprio ou pela conta conectada (doc [40](40-voz-e-motor-de-fala.md)).
 - **Por canal**: perfil diferente por canal quando fizer sentido (ex.: nome de exibição e foto do perfil comercial no WhatsApp).
 - Preview ao vivo no playground e versionamento junto com o agente; packs definem padrões e o cliente sobrescreve.
 
