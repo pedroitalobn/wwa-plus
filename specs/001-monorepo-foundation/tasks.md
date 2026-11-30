@@ -109,10 +109,10 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **Independent Test**: um PR com erro de formatação, de tipo ou teste falhando é bloqueado; um PR que muda um pacote só reverifica ele e os dependentes.
 
-- [ ] T033 [P] [US4] `check-deps` em `tools/harness/src/check-deps.ts` com testes (recusa `*`, `latest` e URLs soltas nos `package.json`) e script `check:deps`
-- [ ] T034 [P] [US4] Configuração do Turborepo para `typecheck`, `test` e `dev` com dependências entre pacotes e cache em `turbo.json`
-- [ ] T035 [US4] Workflow `.github/workflows/ci.yml`: matriz Linux, macOS e Windows; `pnpm install --frozen-lockfile`; `pnpm validate` (com `--affected` nos PRs); Gitleaks; `pnpm audit --audit-level high`; Playwright no Linux
-- [ ] T036 [US4] Atualizar `validate` na raiz para incluir todos os verificadores (`check:manifests`, `check:boundaries`, `check:i18n`, `check:deps`, `check:context`)
+- [x] T033 [P] [US4] `check-deps` em `tools/harness/src/check-deps.ts` com testes (recusa `*`, `latest` e URLs soltas nos `package.json`) e script `check:deps`
+- [x] T034 [P] [US4] Configuração do Turborepo para `typecheck`, `test` e `dev` com dependências entre pacotes e cache em `turbo.json`
+- [x] T035 [US4] Workflow `.github/workflows/ci.yml`: matriz Linux, macOS e Windows; `pnpm install --frozen-lockfile`; `pnpm validate` (com `--affected` nos PRs); Gitleaks; `pnpm audit --audit-level high`; Playwright no Linux
+- [x] T036 [US4] Atualizar `validate` na raiz para incluir todos os verificadores (`check:manifests`, `check:boundaries`, `check:i18n`, `check:deps`, `check:context`)
 
 **Checkpoint**: US1 a US4.
 
@@ -124,10 +124,10 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **Independent Test**: um `<p>Olá</p>` num componente é apontado com arquivo e linha; apagar uma chave do `es` falha nos tipos e no verificador; trocar o idioma muda todos os textos e o formato de data.
 
-- [ ] T037 [P] [US5] Testes do verificador em `tools/harness/src/i18n-check.test.ts` (texto entre tags, atributos `title`, `aria-label`, `placeholder` e `alt` com texto, chaves faltando entre catálogos)
-- [ ] T038 [US5] Verificador em `tools/harness/src/i18n-check.ts` e `tools/harness/src/check-i18n.ts` com script `check:i18n`
-- [ ] T039 [US5] Completar os catálogos en e es para todas as telas e mensagens da CLI e do `pnpm dev` em `packages/i18n/src/catalog.*.ts`
-- [ ] T040 [US5] Teste ponta a ponta trocando o idioma da tela de status em `apps/web/e2e/status.e2e.ts` (pt-BR, en, es)
+- [x] T037 [P] [US5] Testes do verificador em `tools/harness/src/i18n-check.test.ts` (texto entre tags, atributos `title`, `aria-label`, `placeholder` e `alt` com texto, chaves faltando entre catálogos)
+- [x] T038 [US5] Verificador em `tools/harness/src/i18n-check.ts` e `tools/harness/src/check-i18n.ts` com script `check:i18n`
+- [x] T039 [US5] Completar os catálogos en e es para todas as telas e mensagens da CLI e do `pnpm dev` em `packages/i18n/src/catalog.*.ts`
+- [x] T040 [US5] Teste ponta a ponta trocando o idioma da tela de status em `apps/web/e2e/status.e2e.ts` (pt-BR, en, es)
 
 **Checkpoint**: US1 a US5.
 
@@ -139,11 +139,11 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **Independent Test**: um agente cria um pacote novo só com as instruções e passa em todas as checagens na primeira tentativa.
 
-- [ ] T041 [P] [US6] Instruções por área: `packages/adapters/AGENTS.md`, `apps/desktop/AGENTS.md`, `packages/contracts/AGENTS.md` e regras com `paths:` em `.claude/rules/adapters.md`, `.claude/rules/desktop.md`, `.claude/rules/contracts.md`, `.claude/rules/i18n.md`, `.claude/rules/testing.md`
-- [ ] T042 [P] [US6] Exemplos canônicos em `examples/` (contrato, provedor, programa Effect, teste, texto i18n) com `examples/README.md`
-- [ ] T043 [P] [US6] Comandos `/prime-backend`, `/prime-web`, `/prime-desktop` e `/validate` em `.claude/commands/`
-- [ ] T044 [US6] `check-context` em `tools/harness/src/check-context.ts` com testes (AGENTS.md da raiz até 500 linhas, por área até 150) e script `check:context`
-- [ ] T045 [US6] Atualizar `AGENTS.md` da raiz com a estrutura real, os comandos novos e o fluxo de specs
+- [x] T041 [P] [US6] Instruções por área: `packages/adapters/AGENTS.md`, `apps/desktop/AGENTS.md`, `packages/contracts/AGENTS.md` e regras com `paths:` em `.claude/rules/adapters.md`, `.claude/rules/desktop.md`, `.claude/rules/contracts.md`, `.claude/rules/i18n.md`, `.claude/rules/testing.md`
+- [x] T042 [P] [US6] Exemplos canônicos em `examples/` (contrato, provedor, programa Effect, teste, texto i18n) com `examples/README.md`
+- [x] T043 [P] [US6] Comandos `/prime-backend`, `/prime-web`, `/prime-desktop` e `/validate` em `.claude/commands/`
+- [x] T044 [US6] `check-context` em `tools/harness/src/check-context.ts` com testes (AGENTS.md da raiz até 500 linhas, por área até 150) e script `check:context`
+- [x] T045 [US6] Atualizar `AGENTS.md` da raiz com a estrutura real, os comandos novos e o fluxo de specs
 
 **Checkpoint**: todas as histórias.
 
