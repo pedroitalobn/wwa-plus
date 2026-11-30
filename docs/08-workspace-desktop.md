@@ -135,6 +135,15 @@ fala JSON-RPC por stdio em qualquer linguagem e pode contribuir configurações 
 > O navegador embutido é um dos motivos para Electron (Chromium + CDP); o Tauri usa o WebView do sistema e não oferece o
 > mesmo controle no macOS.
 
+## Extensão de navegador (v0.2)
+Painel lateral do WWA+ no Chrome e no Edge, que funciona como cliente (chat, aprovações, fila de atenção). A pessoa pode **compartilhar uma
+aba** com um agente para ele agir com o login dela, com interruptor visível, escopo da aba, aprovação pelos portões e registro na auditoria.
+
+## CLIs dos provedores e atualizações
+- Os CLIs de provedores (Claude Code, Codex e outros) são baixados, verificados, fixados por versão e atualizados à parte do app, com uma
+  **lista de bloqueio remota** de versões que quebraram.
+- O próprio desktop atualiza em **liberação gradual** (uma fração dos usuários primeiro, depois todos), com janela de recuperação.
+
 ## Mensagens entre agentes
 
 - Todo agente recebe um **servidor MCP `team`** embutido: listar agentes visíveis, enviar mensagem, responder, reagir,

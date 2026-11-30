@@ -150,6 +150,9 @@ Alertas em 50/80/100%; dashboard de consumo por organização, agente, modelo, c
 (Stripe, Asaas, Pagar.me, Mercado Pago, Efí…), com **roteamento por regra** (método, moeda, parceiro), **failover** e **troca de provedor** sem migrar
 assinaturas. PIX, **Pix Automático** (recorrência), boleto e cartão; faturamento por fatura/boleto com prazo para Enterprise. Ver ADR 024. Upgrade/downgrade com pró-rata, cupons, trial com créditos, notas fiscais (NFS-e) via integração.
 
+**Crescimento direto:** cupons, indicação com recompensa em créditos e códigos de crédito para clientes diretos, sem conflito com o canal
+de parceiros white-label.
+
 ## F5 · API robusta com modo sandbox
 
 **API pública**

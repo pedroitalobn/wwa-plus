@@ -64,6 +64,15 @@ Capacidade não declarada não existe para o app. Mudar o manifesto pede nova ap
   renderizar nativos).
 - Erro técnico nunca vai para a tela do visitante.
 
+## Tabelas da organização
+
+Além do banco próprio de cada mini app, a organização tem **tabelas compartilhadas** que agentes, mini apps e pessoas usam juntos
+(controles, listas, cadastros simples, como "clientes em atraso negociados" ou "pedidos de compra"):
+- cada tabela tem **dono da estrutura** (só ele muda colunas), permissões por time e departamento (doc 06 F3) e auditoria de cada mudança;
+- exclusão lógica, versões das linhas e exportação para planilha;
+- agentes acessam pelo Gateway (doc 33) com o preço de desfazer de cada ação (inserir e editar com limpeza; apagar em lote sem desfazer);
+- não substitui o ERP nem o CRM: o que é sistema de registro fica na origem (doc 07); a tabela é para o que ainda não tem casa.
+
 ## Ciclo de vida
 
 ```

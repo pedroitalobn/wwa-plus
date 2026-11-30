@@ -27,6 +27,13 @@ O time é o dono do produto e o Claude (ADR 075). O contexto se perde entre sess
 - Um **verificador de deriva** (`pnpm garden`) aponta links quebrados, docs desatualizados em relação ao código e arquivos de contexto acima
   do limite.
 
+**Guardas no CI** (ideias do OpenBot, doc 39):
+- migrações **congeladas**: uma migração já lançada nunca muda, e o CI confere contra a última versão;
+- testes de **preservação de dados** para cada esquema lançado;
+- **orçamento de bytes** do contexto que a plataforma injeta nos agentes (instruções, descrições de tools), com catraca que só deixa baixar;
+- regras de lint com exemplos positivos e negativos;
+- RTL e direção por parágrafo prontos na base de interface desde a E1 (doc 14).
+
 ### Exemplos são obrigatórios
 - Pasta `examples/` com **um exemplo canônico por padrão** do projeto: um contrato oRPC, um adaptador de provedor, uma migration com RLS,
   um serviço Effect, um teste, um texto i18n. Novo código copia o padrão do exemplo, não inventa.

@@ -124,6 +124,11 @@ ele percebe que uma coluna do ERP foi renomeada, acha a certa na hora e **sinali
 com ele o cabeçalho que agora vale para todos os documentos. À noite, o Curador vê o sinal e o rastro da conversa e atualiza o guia de
 acesso (nova coluna) e a skill de relatórios (novo cabeçalho). No dia seguinte, ninguém precisa corrigir de novo.
 
+### Como cada site funciona
+
+Quando um agente aprende a usar um site ou sistema web (onde fica cada coisa, que passos funcionam), isso vira **conhecimento amarrado ao
+domínio** e é reaproveitado na próxima vez que qualquer agente com permissão abrir aquele site, pelo mesmo caminho do Curador.
+
 ### Como começar e como medir
 
 - No onboarding, cada área começa por **um fluxo recorrente** (fechar o caixa, responder dúvidas de prazo): observar onde o agente trava e

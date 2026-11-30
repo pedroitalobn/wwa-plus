@@ -33,11 +33,17 @@ O "esquecer" do titular (LGPD/GDPR) apaga em todas as memórias; edição por pe
 Um calendário com todas as rotinas e escutas, por agente, time e departamento: próximas execuções, histórico com uma **nota de cada
 execução** e o "concluído quando" (doc 28), pausar, rodar agora e editar em linguagem natural ("toda segunda às 8h"). Ao mudar o fuso do
 workspace, a agenda pergunta se as rotinas acompanham o novo fuso.
+- **Políticas de rotina**: o que fazer com execuções perdidas (rodar uma vez ao voltar, pular ou rodar todas) e com conta de modelo no limite
+  (esperar, usar o modelo reserva ou avisar); rotinas que não acharam novidade **ficam caladas** e só registram a execução.
+- **Feed de calendário (ICS)** para ver as rotinas no Google Calendar ou no Outlook.
 
 ### Uso de modelos
 O custo de modelo é pago pelo cliente direto ao provedor (ADR 074), então o WWA+ mostra quanto está sendo gasto, **separado dos créditos de
 plataforma**: tokens e custo estimado por provedor, modelo, agente, time e pessoa, por dia e por semana; o modelo que de fato respondeu (doc 22);
 alertas e teto de gasto por agente e por time. Valores de API aparecem claramente como **estimativa**, convertidos para a moeda do workspace.
+
+Inclui também **uso e custo por skill** (quantas vezes foi carregada, tokens), que alimenta o Curador e o diagnóstico de skills que pesam
+e não ajudam (doc 24).
 
 ### Biblioteca de arquivos e armazenamento
 Todos os arquivos e artefatos que a pessoa pode ver, num lugar só: busca, mosaico, grade e lista, recentes, favoritos, pastas, por agente e
@@ -48,6 +54,9 @@ workspace e agente, com o limite do plano.
 - O cofre guarda, além de chaves e tokens, **logins de sites**, **dados de contato** e **cartões**, escolhendo quais agentes podem usar cada
   item; o agente nunca vê o valor: o runtime preenche direto no navegador (doc 03 P6). Pagar com cartão é sempre ação **sem desfazer**,
   com aprovação.
+- **Códigos 2FA (TOTP)** guardados no cofre para o agente preencher sem ver, e conectores com os gerenciadores de senha que a empresa já usa
+  (1Password, Bitwarden e afins), reduzindo os momentos em que o agente precisa que alguém assuma o navegador.
+- Importar itens do cofre por planilha (CSV) e um cartão seguro para o agente pedir um item que falta.
 - Cada agente pode ter um **perfil de navegador** próprio, com os sites em que está logado; trocar de perfil avisa que os logins ficam no
   perfil antigo.
 
@@ -58,7 +67,8 @@ pôde trazer. Credenciais nunca vêm no pacote: as conexões são refeitas pelo 
 
 ### Exportar e importar a organização
 Um pacote com agentes, skills, workflows, Cérebro, constituição, apps e arquivos para levar da WWA+ Cloud para o self-host, de volta, ou para
-backup. Credenciais e segredos nunca saem; histórico e auditoria vão junto quando o admin escolhe.
+backup. Credenciais e segredos nunca saem; histórico e auditoria vão junto quando o admin escolhe. Também dá para **copiar a configuração
+entre workspaces** (agentes, workflows, constituição) e promover do ambiente de teste para produção (doc 06 F5).
 
 ### Tela remota de ambientes
 Ver e assumir a tela de um ambiente da WWA+ Cloud ou de um host (doc 12), por exemplo para concluir um passo que o agente não consegue,

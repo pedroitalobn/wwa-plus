@@ -52,6 +52,9 @@ Agente de Cobrança  ·  a pedido de Marina (ou: rotina criada por Marina)  ·  
 
 Assim ninguém precisa adivinhar por que algo aconteceu, e a responsabilidade é sempre de uma pessoa.
 
+Quando um agente delega a outro, a **cadeia de quem pediu** segue junto e limita o que o último pode fazer ao direito da pessoa que
+começou (doc 09).
+
 ## Verificar o que os agentes fizeram por mim
 
 | Visão | Para quem | O que mostra |

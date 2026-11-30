@@ -123,8 +123,10 @@ O fechamento **ENTREGUE / PRECISA CONFERIR / BLOQUEADO** vira padrão em todo o 
   (cada etapa do Run ou do "concluído quando"), na voz e no nome dele; trabalho **rápido** recebe só a resposta.
 - As mensagens de progresso de harnesses de terceiros (Claude Code, Codex, Hermes) chegam pelo vocabulário canônico (doc 09) e aparecem
   **como palavras do próprio agente**, não como log técnico.
+- Cada passo em andamento tem um **rótulo humano** ("conferindo o extrato"), e em canais externos (WhatsApp, Slack, Teams) uma única
+  mensagem "trabalhando nisso" é atualizada em vez de várias mensagens.
 - As mesmas linhas alimentam a Ilha, a fila de atenção (doc 35) e o Time ao vivo (doc 32); no modo TV só aparecem os estados.
-- Ideia confirmada pelo OpenBot 1.2.3 ("Bots tell you what they're doing").
+- Ideia confirmada pelo anúncio do OpenBot 1.2.3 (o repositório estava na 0.81.2) ("Bots tell you what they're doing").
 
 ## Padrões que pioram o modelo (e o linter da constituição)
 

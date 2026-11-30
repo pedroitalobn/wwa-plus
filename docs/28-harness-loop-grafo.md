@@ -44,6 +44,12 @@ concluído quando: toda linha do extrato tem lançamento casado ou está na list
 O campo mais importante é **concluído quando**. Sem ele o agente resolve uma versão mais fácil da tarefa e diz que terminou. Uma tarefa sem
 "concluído quando" verificável não passa da autonomia N1, e o brief do agente ([27](27-engenharia-de-contexto.md)) perde nota de prontidão.
 
+### Cartão de plano antes de trabalho longo
+
+Para tarefas longas, o agente mostra antes um **cartão de plano**: as etapas, o "concluído quando", as conexões e o custo estimado. A pessoa
+aprova, ajusta ou deixa começar sozinho depois de uma contagem regressiva (configurável por agente e por time de modelos); durante o
+trabalho o plano vira checklist, e etapas abertas no fim fazem o agente continuar ou escalar.
+
 ### Escrever cada regra duas vezes
 
 Regra só em texto é seguida por um tempo e um dia é ignorada. Toda regra importante existe **duas vezes**:

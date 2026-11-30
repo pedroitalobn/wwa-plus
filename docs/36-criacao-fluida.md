@@ -45,6 +45,7 @@ Publicar ─ entra como membro do time de Finanças, com responsável (doc 34), 
   - **A partir de um documento**: manual, procedimento ou planilha da empresa viram skill e regras do agente;
   - **Me observe fazendo** (v0.2): a pessoa faz a tarefa uma vez (no chat com o agente ou no navegador do desktop) e o agente propõe a
     skill ou o workflow a partir do que viu.
+- **Primeiras tarefas**: todo agente recém-publicado sugere três primeiras tarefas da área para a pessoa experimentar na hora.
 - **Editar depois** é conversar com o próprio agente ou com o Chefe: cada mudança aparece como **antes e depois** em frases, passa pelo
   linter da constituição (doc 22) e pode ser desfeita.
 
@@ -72,6 +73,8 @@ Ativar ─ com os portões pelo preço de desfazer (doc 28) e a escuta ligada
   nomes de negócio ("pedido", "nota fiscal", "cliente"), e o tipo (texto, arquivo, imagem) só aparece se não casar.
 - **Avisos em palavras**: um passo que pode repetir para sempre mostra "este passo pode repetir sem parar: defina um limite"; uma seta que
   não carrega nada mostra "estes dois passos podem rodar juntos" (teste do início antecipado, doc 28).
+- **Várias pessoas editando**: os cartões mostram quem está olhando e editando cada passo, e as edições se juntam sem perder trabalho
+  (coerente com o diferencial "o time trabalha junto", doc 19).
 - **Ver código** é um botão do modo desenvolvedor; o grafo completo de nós existe para quem quiser, no visualizador (spec 112).
 
 ## Como medimos

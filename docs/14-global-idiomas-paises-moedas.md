@@ -5,6 +5,9 @@
 
 ## Idiomas: pt-BR, en e es no dia 1
 
+A base de interface já nasce pronta para idiomas da direita para a esquerda (RTL) e direção por parágrafo, sem custo agora e sem
+reescrita depois, mesmo que os idiomas RTL só venham mais tarde.
+
 | Camada | Como |
 |---|---|
 | **Interface** (web, desktop, celular, CLI, e-mails, docs) | Catálogos de mensagens em **pt-BR, en e es** desde a spec 001; nenhum texto visível fora do catálogo; CI bloqueia chave faltando em qualquer um dos três |

@@ -256,7 +256,7 @@ e design system revisados pelo núcleo para que as três frentes não divirjam.
 ### v1.0: "enterprise e qualquer lugar"
 - Desktop nas lojas (Mac App Store, Microsoft Store), modelos locais, computer use, host gerenciado
 - **Self-host** (Docker Compose / Helm) e nuvem dedicada
-- SSO/SCIM, auditoria avançada, chaves do cliente, residência de dados
+- Auditoria avançada, chaves do cliente, residência de dados (SSO e SCIM foram antecipados para a v0.2)
 - Voz, Meta Business Agent, Packs 8–12, marketplace aberto a parceiros, white-label
 - SDK Python, compatibilidade com skills do formato OpenClaw (verificadas); o servidor MCP do WWA+ foi antecipado para a etapa E2
 

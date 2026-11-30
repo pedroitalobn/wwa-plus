@@ -59,6 +59,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 36. [Criação fluida](docs/36-criacao-fluida.md): agentes e workflows nascem de uma frase, com cartão de prévia, até 3 perguntas, teste e publicação; nada de terminal no caminho padrão
 37. [Ajustes e telas de gestão](docs/37-ajustes-e-telas-de-gestao.md): estrutura de Ajustes por hierarquia, agenda, uso de modelos, biblioteca de arquivos, cofre ampliado, importar e exportar
 38. [Buscar, adicionar e o Batedor](docs/38-buscar-adicionar-e-batedor.md): busca única de agentes e skills, adicionar skill em segundos e o agente que garimpa o mercado
+39. [OpenBot mapeado](docs/39-openbot-mapeado.md): arquitetura do OpenBot em sala limpa, como replicar cada módulo no WWA+ e a cobertura de tudo o que ele já lançou
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

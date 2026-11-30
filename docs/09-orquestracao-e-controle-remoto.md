@@ -128,6 +128,24 @@ Em código, T3 Code e Orca isolam trabalhos paralelos com Git Worktree. Para tar
 | **Revisor obrigatório** (maker-checker) para Tasks sensíveis | Um agente valida o trabalho de outro antes da aprovação humana |
 | **Execução comparativa** (a mesma Task em dois agentes) | Escolher o melhor resultado em tarefas críticas |
 
+### Mensagens que chegam com o agente ocupado
+- **Direcionar ou enfileirar**: uma mensagem nova entra no turno em andamento (quando o harness permite direcionar) ou espera na fila;
+  cada agente tem um padrão e a pessoa pode trocar na hora.
+- A **fila é visível e editável**: editar, reordenar, enviar agora, apagar ou transformar a mensagem numa nova conversa paralela; quando
+  não deu para direcionar, aparece o motivo em palavras.
+- Um agente pode ter **várias conversas em paralelo**, dentro de um limite de concorrência por agente e por organização (justiça entre
+  organizações no agendador), com arquivo e busca de conversas.
+
+### Cadeia de quem pediu
+Cada delegação entre agentes carrega a **cadeia de quem pediu** (pessoas e agentes por trás do pedido). Uma ferramenta chamada no fim da
+cadeia nunca passa do direito da **pessoa que começou** a cadeia (doc [34](34-agentes-como-membros.md)), o que evita o "assistente confuso"
+(um agente com mais permissão fazendo por outro o que este não poderia).
+
+### Protocolo entre clientes e host
+O protocolo que web, desktop, celular e extensão usam para falar com a nuvem e com hosts tem **versões congeladas** com testes de
+compatibilidade, **negociação de capacidades** (o cliente esconde o que o host não anuncia) e **janela de suporte de 60 dias** para versões
+antigas, para que clientes desatualizados continuem funcionando enquanto atualizam (ideia do OpenBot, doc [39](39-openbot-mapeado.md)).
+
 ### Estado e recuperação
 
 - **Observar → Atualizar fatos → Derivar** (Agent Orchestrator): status exibido (trabalhando, precisa de você, falhou) é **calculado na

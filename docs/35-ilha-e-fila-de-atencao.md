@@ -36,6 +36,11 @@ celular ao mesmo tempo.
   reuniões e gravações; a organização pode também mandar mostrar só estados, sem conteúdo (como o modo TV, doc [32](32-time-ao-vivo.md)).
 - Respeita o **modo foco / não perturbe** do sistema e o expediente da pessoa: só aprovações urgentes furam, se a pessoa quiser.
 
+## Doca de agentes (opcional)
+
+Uma faixa fina na borda da tela com os agentes do time (avatar animado e estado), mostrando quem espera a pessoa; clicar abre uma caixa de
+envio rápida para aquele agente. Desligada por padrão; quem trabalha o dia inteiro com agentes pode ligar.
+
 ## Ajustes
 
 Ligar e desligar, mostrar ou não quando ociosa, tamanho (largura e altura), em quais telas aparece (inclusive monitores externos), quais

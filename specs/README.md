@@ -239,6 +239,14 @@ marco M2 as frentes andam juntas.
 | 148 | **Adicionar skill e busca unificada** (pedido, link, arquivo ou Galeria → cartão com custo de contexto e verificações → experimentar → ativar; busca em linguagem natural na empresa, Galeria e mercado; política para não verificados) | 137, 045 | MVP (E5) |
 | 149 | **Batedor** (curadoria contínua com fila no backoffice; busca sob demanda; licença, segurança, conversão, testes, curadoria humana, acompanhamento da origem) | 148, 115 | MVP (E5 sob demanda) · v0.2 |
 
+### Lacunas do OpenBot · ver [docs/39](../docs/39-openbot-mapeado.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 150 | **Extensão de navegador** (painel lateral no Chrome e no Edge; compartilhar aba com o agente com interruptor, escopo e portões) | 037, 038 | v0.2 |
+| 151 | **Tabelas da organização** (dono da estrutura, permissões por time, auditoria, versões, exportação; acesso pelo Gateway) | 084, 127 | MVP (E6) |
+| 152 | **Fila de mensagens e conversas paralelas** (direcionar ou enfileirar, fila editável com motivo, várias conversas por agente com limite e justiça por organização, cadeia de quem pediu) | 033, 066 | MVP (E3) |
+| 153 | **Operação de SaaS** (página de status pública, canary e liberação gradual de releases, "O que há de novo" no idioma, estados vazios com amostras) | 008, 049 | v0.2 |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
@@ -290,5 +298,5 @@ marco M2 as frentes andam juntas.
 | 025 | **Evals e regressão** | v0.2 |
 | 026 | **Desktop v0.2**: chats compartilhados, rotinas no host, host headless, relay para web/mobile, inventário e kill switch | v0.2 |
 | 027 | **Self-host e licenciamento** (Compose/Helm, chave de licença, entitlements) | v1 |
-| 028 | **SSO/SCIM e governança enterprise** | v1 |
+| 028 | **SSO/SCIM e governança enterprise** (OIDC e SAML com Entra, Okta e Google; SCIM que desliga a pessoa; antecipado para a v0.2 porque compradores corporativos pedem na primeira reunião) | v0.2 |
 | 029 | **Escrita via API com aprovação, CDC, modo analista** | v1 |

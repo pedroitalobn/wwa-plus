@@ -41,7 +41,7 @@ Galeria de conexões ─► "Conectar" ─► login no sistema (janela de OAuth)
 - **Adicionar pelo chat**: a pessoa pede a qualquer agente "conecte o servidor MCP https://…/mcp"; o agente mostra o cartão da conexão e a
   pessoa aprova, com as mesmas regras de admin. **Chaves só são digitadas no formulário seguro**, nunca na conversa; se alguém colar uma
   chave no chat, ela é mascarada, não vai para o modelo nem para o histórico, e o WWA+ sugere trocá-la. Servidores que recebem a chave num
-  **cabeçalho próprio** (não só `Authorization`) são suportados no mesmo formulário (ideia confirmada pelo OpenBot 1.2.3).
+  **cabeçalho próprio** (não só `Authorization`) são suportados no mesmo formulário (ideia confirmada pelo anúncio do OpenBot 1.2.3).
 - O agente também pode **propor** a conexão quando precisa dela ("Finanças precisa ler o Omie para conciliar"): aparece um cartão e a pessoa
   confirma; o agente nunca instala nada sozinho (doc 19).
 - Dá para aprovar uma conexão pelo celular.
@@ -60,6 +60,9 @@ conecta só com a URL:
 
 Servidores sem OAuth recebem chave ou cabeçalho pelo mesmo campo validado. Servidores que pedem dados extras na hora (elicitação) mostram a
 pergunta para a pessoa, nunca para o modelo decidir sozinho.
+
+Quando o agente roda num host remoto ou na WWA+ Cloud, o **login acontece no navegador da pessoa** e o retorno do OAuth é repassado com
+segurança ao lugar onde o agente roda (o token nunca passa pelo aparelho da pessoa em texto aberto).
 
 ### Composio e white-label
 
@@ -82,6 +85,7 @@ conexões pelo Context Fabric como um servidor MCP único ([17](17-contexto-comp
 | **Ferramentas certas para cada agente** | Cada agente recebe só os conjuntos de tools que precisa; o resto se acha por busca (`buscar_ferramentas`); nomes com prefixo da conexão para não colidir |
 | **Fixação de definições** | Na aprovação, o gateway guarda a impressão (hash) do nome, descrição e esquema de cada tool; se o servidor mudar a definição, a tool vai para **quarentena** até alguém revisar (defesa contra troca silenciosa) |
 | **Conteúdo não confiável** | Descrições e respostas de tools são marcadas como dado, nunca como instrução; descrições passam por verificação de injeção de prompt antes da aprovação |
+| **Conteúdo remoto nas respostas** | Imagens, fontes e links externos em respostas de agentes e artefatos **não carregam por padrão** (evita vazamento por URL); a pessoa libera por resposta ou a organização libera domínios confiáveis |
 | **Saída de dados** | Limites de tamanho; mascaramento opcional de dados pessoais; servidores locais só falam com os destinos permitidos |
 | **Confiabilidade** | Tempo limite, novas tentativas com idempotência, disjuntor por conexão, cache de leituras, saúde verificada periodicamente |
 | **Rastro e custo** | Trace W3C, recibo assinado de toda ação com efeito, custo por chamada e por conexão no painel de consumo |
