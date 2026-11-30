@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
+  createBetterAuth,
   createCrawl4aiScraper,
+  createDevOutbox,
   createLocalSecretBox,
   createNatsHealth,
   createPostgresHealth,
@@ -9,7 +11,9 @@ import {
   listDevIdentities,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
+import { firstIdentity } from "@wwa/core";
 import { createApp } from "./app.ts";
+import { verificationEmail } from "./emails.ts";
 
 const env = process.env;
 const port = Number(env.WWA_API_PORT ?? 4310);
@@ -42,11 +46,35 @@ const web =
       }
     : undefined;
 
+// Auth (spec 003): login próprio do serviço de auth, segredo obrigatório em produção, e-mails pela caixa de saída de desenvolvimento
+// até o provedor de produção ser escolhido (docs/99 #12).
+const authSecret = env.WWA_AUTH_SECRET ?? (production ? "" : "segredo-de-desenvolvimento-troque-no-.env-0000");
+if (authSecret.length < 32) throw new Error("WWA_AUTH_SECRET precisa ter 32 caracteres ou mais");
+if (production) throw new Error("provedor de e-mail de produção ainda não escolhido (docs/99 #12)");
+const outbox = createDevOutbox({ log });
+const oauth = (prefix: "GOOGLE" | "MICROSOFT") =>
+  env[`${prefix}_CLIENT_ID`] && env[`${prefix}_CLIENT_SECRET`]
+    ? { clientId: env[`${prefix}_CLIENT_ID`] ?? "", clientSecret: env[`${prefix}_CLIENT_SECRET`] ?? "" }
+    : undefined;
+const auth = createBetterAuth({
+  connectionString: env.AUTH_DATABASE_URL ?? "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa",
+  publicUrl: env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`,
+  secret: authSecret,
+  production,
+  email: outbox.sender,
+  verificationEmail,
+  google: oauth("GOOGLE"),
+  microsoft: oauth("MICROSOFT"),
+  clientIpHeader: env.WWA_CLIENT_IP_HEADER ?? "x-forwarded-for",
+});
+
 const app = createApp({
+  auth,
+  devOutbox: outbox,
   ...(web ? { web } : {}),
   tenancy: {
     store: tenancy.store,
-    identities: production ? null : tenancy.devIdentities,
+    identities: production ? auth.sessions : firstIdentity(auth.sessions, tenancy.devIdentities),
     devIdentities: production ? null : () => listDevIdentities(ownerUrl),
   },
   ports: [createPostgresHealth(appUrl), createNatsHealth(env.NATS_URL ?? "nats://localhost:4223")],

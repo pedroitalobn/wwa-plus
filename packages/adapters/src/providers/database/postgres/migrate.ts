@@ -86,10 +86,15 @@ export async function runSql(connectionString: string, file: SqlFile): Promise<v
 }
 
 /**
- * Fora de produção: garante o login da aplicação (usuário e senha de `appConnectionString`) como membro de `wwa_app`.
+ * Fora de produção: garante o login (usuário e senha de `appConnectionString`) como membro de `group` (`wwa_app` para a API,
+ * `wwa_auth` para o serviço de auth).
  * Em produção, quem opera cria o login com senha do cofre.
  */
-export async function ensureAppLogin(ownerConnectionString: string, appConnectionString: string): Promise<string> {
+export async function ensureAppLogin(
+  ownerConnectionString: string,
+  appConnectionString: string,
+  group: "wwa_app" | "wwa_auth" = "wwa_app",
+): Promise<string> {
   const url = new URL(appConnectionString);
   const user = decodeURIComponent(url.username);
   const password = decodeURIComponent(url.password);
@@ -101,7 +106,7 @@ export async function ensureAppLogin(ownerConnectionString: string, appConnectio
     const literal = (await client.query<{ q: string }>("select quote_literal($1) as q", [password])).rows[0]?.q ?? "''";
     if (!exists) await client.query(`create role ${user} login nobypassrls password ${literal}`);
     else await client.query(`alter role ${user} login nobypassrls password ${literal}`);
-    await client.query(`grant wwa_app to ${user}`);
+    await client.query(`grant ${group} to ${user}`);
   } finally {
     await client.end();
   }

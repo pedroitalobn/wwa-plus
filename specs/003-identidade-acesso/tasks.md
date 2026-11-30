@@ -4,19 +4,19 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Dependências travadas (`better-auth`, `@better-auth/passkey` nos adaptadores; `@simplewebauthn/browser` no SDK); better-auth na lista de fornecedores de `tools/harness/src/boundaries.ts`
-- [ ] T002 Variáveis `AUTH_DATABASE_URL`, `WWA_AUTH_SECRET` (gerada), `WWA_PUBLIC_URL`, `GOOGLE_*`, `MICROSOFT_*` em `tools/dev/src/env.ts`
+- [x] T001 Dependências travadas (`better-auth`, `@better-auth/passkey` nos adaptadores; `@simplewebauthn/browser` no SDK); better-auth na lista de fornecedores de `tools/harness/src/boundaries.ts`
+- [x] T002 Variáveis `AUTH_DATABASE_URL`, `WWA_AUTH_SECRET` (gerada), `WWA_PUBLIC_URL`, `GOOGLE_*`, `MICROSOFT_*` em `tools/dev/src/env.ts`
 
 ## Phase 2: Foundational
 
 - [x] T003 Migração `0003_auth.sql`: colunas novas em `users`, tabelas de auth, papel `wwa_auth` com política em `users`, `organizations.require_two_factor`, `organization_members.role`, `security_events`, `organization_audit_log`; semente com donos
 - [x] T004 Core `packages/core/src/identity/`: `IdentityResolver` por cabeçalhos, `EmailSender`, `TwoFactorRequired`, `resolveTenant` com política de 2FA; ajustar spec 002 (resolver, testes)
-- [ ] T005 Provedor `auth/better-auth`: instância (e-mail e senha com confirmação, two-factor, passkey, Google e Microsoft opcionais, limites), resolver de sessão, ganchos de auditoria; `email/dev-outbox`
-- [ ] T006 `db:migrate` garante o login do serviço de auth fora de produção
+- [x] T005 Provedor `auth/better-auth`: instância (e-mail e senha com confirmação, two-factor, passkey, Google e Microsoft opcionais, limites), resolver de sessão, ganchos de auditoria; `email/dev-outbox`
+- [x] T006 `db:migrate` garante o login do serviço de auth fora de produção
 
 ## Phase 3: US1 - Conta por e-mail (P1) 🎯
 
-- [ ] T007 [US1] API monta `/api/auth/*`; `dev.emails` (caixa de saída, só fora de produção); testes com Postgres real (cadastro, confirmação, login, mensagem igual para e-mail inexistente)
+- [x] T007 [US1] API monta `/api/auth/*`; `dev.emails` (caixa de saída, só fora de produção); testes com Postgres real (cadastro, confirmação, login, mensagem igual para e-mail inexistente)
 - [ ] T008 [US1] Cliente de auth no SDK e telas de entrar, criar conta e confirmar e-mail; a sessão substitui o "Entrar como" quando existe
 
 ## Phase 4: US2 - Passkey, Google, Microsoft (P1)

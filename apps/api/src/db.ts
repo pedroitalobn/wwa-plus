@@ -23,7 +23,11 @@ async function main(): Promise<number> {
         puladas: String(report.skipped.length),
       }),
     );
-    if (!production) console.log(t("db.loginApp", { usuario: await ensureAppLogin(ownerUrl, appUrl) }));
+    if (!production) {
+      console.log(t("db.loginApp", { usuario: await ensureAppLogin(ownerUrl, appUrl, "wwa_app") }));
+      const authUrl = env.AUTH_DATABASE_URL ?? "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa";
+      console.log(t("db.loginAuth", { usuario: await ensureAppLogin(ownerUrl, authUrl, "wwa_auth") }));
+    }
     return 0;
   }
   if (command === "seed") {

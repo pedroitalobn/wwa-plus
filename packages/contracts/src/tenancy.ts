@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { devEmailsContract } from "./auth.ts";
 
 /** Cabeçalhos com que as superfícies dizem onde operam (spec 002, contracts/tenancy-api.md). */
 export const tenantHeaders = {
@@ -97,4 +98,5 @@ export const auditContract = {
 /** Só fora de produção, até a spec 003 (contracts/dev-identity.md). */
 export const devContract = {
   identities: oc.output(z.array(devIdentity)),
+  emails: devEmailsContract,
 };

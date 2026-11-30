@@ -15,7 +15,7 @@ export function loadEnv(): Record<string, string> {
   }
   // Token do worker e chave mestra do cofre: aleatórios, gerados na primeira vez (também em .env antigos).
   const generated = withGeneratedSecrets(readFileSync(".env", "utf8"), (key) =>
-    key === "WWA_SECRETS_KEY" ? randomBytes(32).toString("base64") : randomBytes(24).toString("hex"),
+    key === "WWA_SECRETS_KEY" ? randomBytes(32).toString("base64") : randomBytes(32).toString("hex"),
   );
   if (generated.added.length > 0) {
     writeFileSync(".env", generated.text);

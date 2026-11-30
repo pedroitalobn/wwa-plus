@@ -9,11 +9,11 @@ export default defineConfig({
   server: {
     port: Number(process.env.WWA_WEB_PORT ?? 5310),
     strictPort: true,
-    proxy: { "/rpc": apiUrl },
+    proxy: { "/rpc": apiUrl, "/api": apiUrl },
   },
   preview: {
     port: Number(process.env.WWA_WEB_PORT ?? 5310),
     strictPort: true,
-    proxy: { "/rpc": apiUrl },
+    proxy: { "/rpc": apiUrl, "/api": apiUrl },
   },
 });

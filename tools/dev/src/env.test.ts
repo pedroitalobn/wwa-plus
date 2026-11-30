@@ -30,16 +30,18 @@ describe("nodeIsSupported", () => {
 describe("withGeneratedSecrets", () => {
   it("acrescenta só os segredos que faltam e não mexe no resto", () => {
     const first = withGeneratedSecrets("A=1\n", (key) => `gerado-${key}`);
-    expect(first.added).toEqual(["WWA_SCRAPER_TOKEN", "WWA_SECRETS_KEY"]);
+    expect(first.added).toEqual(["WWA_SCRAPER_TOKEN", "WWA_SECRETS_KEY", "WWA_AUTH_SECRET"]);
     expect(parseEnv(first.text)).toEqual({
       A: "1",
       WWA_SCRAPER_TOKEN: "gerado-WWA_SCRAPER_TOKEN",
       WWA_SECRETS_KEY: "gerado-WWA_SECRETS_KEY",
+      WWA_AUTH_SECRET: "gerado-WWA_AUTH_SECRET",
     });
     expect(withGeneratedSecrets(first.text, () => "outro")).toEqual({ text: first.text, added: [] });
   });
   it("o .env padrão não traz segredos fixos", () => {
     expect(Object.keys(DEFAULT_ENV)).not.toContain("WWA_SECRETS_KEY");
     expect(Object.keys(DEFAULT_ENV)).not.toContain("WWA_SCRAPER_TOKEN");
+    expect(Object.keys(DEFAULT_ENV)).not.toContain("WWA_AUTH_SECRET");
   });
 });

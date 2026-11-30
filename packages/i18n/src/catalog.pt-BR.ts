@@ -80,12 +80,16 @@ export const ptBR = {
   "db.semeado":
     "Semente de desenvolvimento aplicada: Grupo Alfa (Alfa Varejo e Alfa Logística) e Beta, com Ana Alfa e Bruno Beta.",
   "db.loginApp": "Login da aplicação {usuario} pronto (membro de wwa_app, sem acesso que ignore o RLS).",
+  "db.loginAuth": "Login do serviço de auth {usuario} pronto (membro de wwa_auth).",
   "db.erro.conexao":
     "Não consegui conectar ao banco. Confira se ele está rodando (pnpm dev sobe um com Docker) e o DATABASE_URL no .env.",
   "db.erro.producao": "A semente de desenvolvimento não roda em produção.",
   "db.erro.migracaoAlterada":
     "A migração {migracao} já foi aplicada e o arquivo mudou. Crie uma migração nova em vez de editar a antiga.",
   "db.erro.uso": "Uso: node src/db.ts migrate | seed",
+  "email.verificacao.assunto": "Confirme seu e-mail no WWA+",
+  "email.verificacao.texto":
+    "Olá, {nome}.\n\nPara ativar sua conta no WWA+, abra o link abaixo:\n{url}\n\nSe não foi você, ignore este e-mail.",
   "nav.workspace": "Workspace",
   "nav.status": "Status",
   "contexto.entrarComo": "Entrar como",

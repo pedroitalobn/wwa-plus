@@ -83,12 +83,16 @@ export const es: Catalog = {
   "db.semeado":
     "Semilla de desarrollo aplicada: Grupo Alfa (Alfa Varejo y Alfa Logística) y Beta, con Ana Alfa y Bruno Beta.",
   "db.loginApp": "Login de la aplicación {usuario} listo (miembro de wwa_app, sin acceso que ignore el RLS).",
+  "db.loginAuth": "Login del servicio de auth {usuario} listo (miembro de wwa_auth).",
   "db.erro.conexao":
     "No pude conectar a la base de datos. Verifica que esté en marcha (pnpm dev levanta una con Docker) y el DATABASE_URL en .env.",
   "db.erro.producao": "La semilla de desarrollo no se ejecuta en producción.",
   "db.erro.migracaoAlterada":
     "La migración {migracao} ya se aplicó y el archivo cambió. Crea una migración nueva en lugar de editar la antigua.",
   "db.erro.uso": "Uso: node src/db.ts migrate | seed",
+  "email.verificacao.assunto": "Confirma tu correo en WWA+",
+  "email.verificacao.texto":
+    "Hola, {nome}.\n\nPara activar tu cuenta en WWA+, abre el enlace de abajo:\n{url}\n\nSi no fuiste tú, ignora este correo.",
   "nav.workspace": "Workspace",
   "nav.status": "Estado",
   "contexto.entrarComo": "Entrar como",

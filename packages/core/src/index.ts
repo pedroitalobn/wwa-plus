@@ -1,3 +1,4 @@
+export * from "./identity/index.ts";
 export {
   checkSystemStatus,
   type DatabaseHealth,

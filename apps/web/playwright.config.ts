@@ -42,7 +42,12 @@ export default defineConfig({
     {
       command: "node ../api/src/main.ts",
       url: `http://localhost:${apiPort}/health`,
-      env: { WWA_API_PORT: String(apiPort), WWA_ENV: "test", ...scraperEnv },
+      env: {
+        WWA_API_PORT: String(apiPort),
+        WWA_ENV: "test",
+        WWA_PUBLIC_URL: `http://localhost:${webPort}`,
+        ...scraperEnv,
+      },
       reuseExistingServer: !process.env.CI,
     },
     {

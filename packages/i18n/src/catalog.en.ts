@@ -79,12 +79,16 @@ export const en: Catalog = {
   "db.semeado":
     "Development seed applied: Grupo Alfa (Alfa Varejo and Alfa Logística) and Beta, with Ana Alfa and Bruno Beta.",
   "db.loginApp": "Application login {usuario} ready (member of wwa_app, with no access that bypasses RLS).",
+  "db.loginAuth": "Auth service login {usuario} ready (member of wwa_auth).",
   "db.erro.conexao":
     "Could not connect to the database. Check that it is running (pnpm dev starts one with Docker) and DATABASE_URL in .env.",
   "db.erro.producao": "The development seed does not run in production.",
   "db.erro.migracaoAlterada":
     "Migration {migracao} was already applied and the file changed. Create a new migration instead of editing the old one.",
   "db.erro.uso": "Usage: node src/db.ts migrate | seed",
+  "email.verificacao.assunto": "Confirm your email on WWA+",
+  "email.verificacao.texto":
+    "Hi, {nome}.\n\nTo activate your WWA+ account, open the link below:\n{url}\n\nIf this wasn't you, ignore this email.",
   "nav.workspace": "Workspace",
   "nav.status": "Status",
   "contexto.entrarComo": "Sign in as",
