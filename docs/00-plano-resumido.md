@@ -1,7 +1,7 @@
 # 00 · O plano do WWA+ resumido (29/11/2026)
 
-Fotografia do plano no fim da fase de referências. Os detalhes estão nos docs 01 a 29; as decisões, nas ADRs 001 a 083
-([04](04-arquitetura.md)); o backlog, nas specs 001 a 117 ([specs/README.md](../specs/README.md)); o que depende do dono do produto,
+Fotografia do plano no fim da fase de referências (atualizada em 30/11/2026). Os detalhes estão nos docs 01 a 40; as decisões, nas
+ADRs 001 a 098 ([04](04-arquitetura.md)); o backlog, nas specs 001 a 155 ([specs/README.md](../specs/README.md)); o que depende do dono do produto,
 no [99](99-perguntas-pendentes.md).
 
 ## O que é
