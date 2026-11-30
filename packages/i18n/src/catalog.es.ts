@@ -265,6 +265,7 @@ export const es: Catalog = {
   "permissao.organization.security": "Seguridad de la organización (2FA obligatorio)",
   "permissao.teams.manage": "Gestionar departamentos y equipos",
   "permissao.visibility.all": "Ver el trabajo de todos en el workspace",
+  "permissao.billing.manage": "Ver y gestionar plan, créditos y pagos",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (sin permisos)",
   "diretorio.titulo": "Departamentos y equipos",

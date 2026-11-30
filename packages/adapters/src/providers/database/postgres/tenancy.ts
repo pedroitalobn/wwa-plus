@@ -22,6 +22,7 @@ import {
   type TenantTx,
 } from "@wwa/core";
 import pg from "pg";
+import { billingOps } from "./billing.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -519,6 +520,41 @@ export function createPostgresTenancy(
       });
     },
 
+    inBilling(userId, organizationId, work) {
+      if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
+      return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
+        const org = (
+          await c.query<{ partner_id: string; enterprise_id: string }>(
+            `select o.partner_id, o.enterprise_id from organizations o
+               join organization_members m on m.organization_id = o.id and m.user_id = wwa_ctx_uuid('user_id')
+              where o.id = $1`,
+            [organizationId],
+          )
+        ).rows[0];
+        if (org === undefined) return null;
+        const ops = billingOps(c, organizationId);
+        return work({
+          ...ops.tx,
+          async appendAudit(entry) {
+            await c.query(
+              `insert into organization_audit_log (partner_id, enterprise_id, organization_id, actor_id, action, target_type,
+                                                   target_id, data)
+               values ($1, $2, $3, wwa_ctx_uuid('user_id'), $4, $5, $6, $7)`,
+              [
+                org.partner_id,
+                org.enterprise_id,
+                organizationId,
+                entry.action,
+                entry.targetType,
+                entry.targetId,
+                JSON.stringify(entry.data ?? {}),
+              ],
+            );
+          },
+        });
+      });
+    },
+
     inDirectory<A>(userId: string, organizationId: string, work: (tx: DirectoryTx) => Promise<A>): Promise<A | null> {
       if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
       return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
@@ -851,6 +887,20 @@ export function createPostgresTenancy(
           async deleteProxyProfile(id) {
             const r = await c.query(`delete from proxy_profiles where ${scope} and id = $4`, [...scopeArgs, id]);
             return r.rowCount === 1;
+          },
+          chargeCredits(input) {
+            return billingOps(c, ctx.organizationId).charge({
+              ...input,
+              actorId: ctx.userId,
+              workspaceId: ctx.workspaceId,
+            });
+          },
+          refundCredits(input) {
+            return billingOps(c, ctx.organizationId).refund({
+              ...input,
+              actorId: ctx.userId,
+              workspaceId: ctx.workspaceId,
+            });
           },
           async listNotes(limit) {
             const r = await c.query<NoteRow>(

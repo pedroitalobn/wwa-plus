@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   "organization.security",
   "teams.manage",
   "visibility.all",
+  "billing.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -27,7 +28,7 @@ export const SYSTEM_ROLES = {
   operator: ["notes.read", "notes.write", "web.scrape"],
   analyst: ["notes.read", "audit.read", "members.read"],
   viewer: ["notes.read"],
-  billing: ["members.read"],
+  billing: ["members.read", "billing.manage"],
 } as const satisfies Record<string, readonly Permission[]>;
 
 export type SystemRoleKey = keyof typeof SYSTEM_ROLES;

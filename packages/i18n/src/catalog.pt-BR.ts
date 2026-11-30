@@ -262,6 +262,7 @@ export const ptBR = {
   "permissao.organization.security": "Segurança da organização (2FA obrigatório)",
   "permissao.teams.manage": "Gerir departamentos e times",
   "permissao.visibility.all": "Ver o trabalho de todos no workspace",
+  "permissao.billing.manage": "Ver e gerir plano, créditos e pagamentos",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (nenhuma permissão)",
   "diretorio.titulo": "Departamentos e times",

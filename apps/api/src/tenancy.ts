@@ -47,6 +47,8 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
         : new ORPCError("BAD_REQUEST");
     case "Conflict":
       return new ORPCError("CONFLICT");
+    case "CreditsExhausted":
+      return new ORPCError("CREDITS_EXHAUSTED", { status: 402 });
     case "ScrapeFailed":
       if (error.code === "UNAVAILABLE") return new ORPCError("SERVICE_UNAVAILABLE");
       return new ORPCError(error.code === "TIMEOUT" ? "SCRAPE_TIMEOUT" : error.code, {

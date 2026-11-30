@@ -1,6 +1,8 @@
 import type { Permission, RoleRef } from "../authz/catalog.ts";
 import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
+import { DEFAULT_PLANS, FREE_CYCLE_MS } from "../billing/plans.ts";
+import { type BillingAccount, type BillingTx, type LedgerEntry, RATES } from "../billing/types.ts";
 import type {
   Department,
   DirectoryMember,
@@ -125,6 +127,74 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     return teams.some((t) => led.has(t.departmentId) && theirTeams.has(t.id));
   };
 
+  // Cobrança (spec 005): conta por organização criada na primeira leitura, ledger só de inserção.
+  const accounts = new Map<string, BillingAccount & { subscriptionId: string | null }>();
+  const ledger: (LedgerEntry & { organizationId: string; cycleStart: number; reference: string })[] = [];
+  const planOf = (key: string) => DEFAULT_PLANS.find((p) => p.key === key) ?? DEFAULT_PLANS[0];
+  const balanceOf = (organizationId: string, cycleStart: Date) =>
+    ledger
+      .filter((e) => e.organizationId === organizationId && e.cycleStart === cycleStart.getTime())
+      .reduce((sum, e) => sum + e.amount, 0);
+  const post = (
+    organizationId: string,
+    cycleStart: Date,
+    entry: { kind: LedgerEntry["kind"]; amount: number; reason: string; reference: string; actorId: string | null },
+  ) => {
+    if (ledger.some((e) => e.organizationId === organizationId && e.reference === entry.reference)) return false;
+    ledger.push({ id: nextId(), createdAt: now(), organizationId, cycleStart: cycleStart.getTime(), ...entry });
+    return true;
+  };
+  /** Garante a conta (titular: uma dona) e vira o ciclo vencido do Free, expirando o saldo e concedendo o novo. */
+  const accountOf = (organizationId: string) => {
+    let account = accounts.get(organizationId);
+    if (account === undefined) {
+      const org = seed.organizations.find((o) => o.id === organizationId);
+      const holder = org?.owners?.[0] ?? org?.members[0] ?? "";
+      const start = now();
+      account = {
+        organizationId,
+        planKey: "free",
+        holderUserId: holder,
+        status: "active",
+        provider: null,
+        cycleStart: start,
+        cycleEnd: new Date(start.getTime() + FREE_CYCLE_MS),
+        subscriptionId: null,
+      };
+      accounts.set(organizationId, account);
+      post(organizationId, start, {
+        kind: "grant",
+        amount: planOf("free")?.creditsPerCycle ?? 0,
+        reason: "plan.free",
+        reference: `cycle:${start.toISOString()}`,
+        actorId: null,
+      });
+    }
+    while (account.planKey === "free" && now().getTime() >= account.cycleEnd.getTime()) {
+      const left = balanceOf(organizationId, account.cycleStart);
+      if (left > 0) {
+        post(organizationId, account.cycleStart, {
+          kind: "expire",
+          amount: -left,
+          reason: "cycle.expired",
+          reference: `expire:${account.cycleStart.toISOString()}`,
+          actorId: null,
+        });
+      }
+      const start: Date = account.cycleEnd;
+      account = { ...account, cycleStart: start, cycleEnd: new Date(start.getTime() + FREE_CYCLE_MS) };
+      accounts.set(organizationId, account);
+      post(organizationId, start, {
+        kind: "grant",
+        amount: planOf("free")?.creditsPerCycle ?? 0,
+        reason: "plan.free",
+        reference: `cycle:${start.toISOString()}`,
+        actorId: null,
+      });
+    }
+    return account;
+  };
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -146,6 +216,86 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           .filter((a) => a.organizationId === organizationId && a.userId === userId)
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
       };
+    },
+    async inBilling(userId, organizationId, work) {
+      if (!isMemberOf(userId, organizationId)) return null;
+      const tx: BillingTx = {
+        async view(ledgerLimit) {
+          const account = accountOf(organizationId);
+          const { subscriptionId: _s, ...publicAccount } = account;
+          return {
+            account: publicAccount,
+            plans: DEFAULT_PLANS,
+            balance: balanceOf(organizationId, account.cycleStart),
+            ledger: ledger
+              .filter((e) => e.organizationId === organizationId)
+              .slice(-ledgerLimit)
+              .reverse()
+              .map(({ organizationId: _o, cycleStart: _c, reference: _r, ...e }) => e),
+          };
+        },
+        async applySubscription(input) {
+          const current = accountOf(organizationId);
+          if (ledger.some((e) => e.organizationId === organizationId && e.reference === input.reference)) return false;
+          const left = balanceOf(organizationId, current.cycleStart);
+          if (left > 0) {
+            post(organizationId, current.cycleStart, {
+              kind: "expire",
+              amount: -left,
+              reason: "cycle.replaced",
+              reference: `expire:${input.reference}`,
+              actorId: null,
+            });
+          }
+          accounts.set(organizationId, {
+            ...current,
+            planKey: input.planKey,
+            holderUserId: input.holderUserId,
+            status: "active",
+            provider: input.provider,
+            cycleStart: input.cycleStart,
+            cycleEnd: input.cycleEnd,
+            subscriptionId: input.subscriptionId,
+          });
+          const credits = planOf(input.planKey)?.creditsPerCycle ?? 0;
+          if (credits > 0) {
+            post(organizationId, input.cycleStart, {
+              kind: "grant",
+              amount: credits,
+              reason: `plan.${input.planKey}`,
+              reference: input.reference,
+              actorId: null,
+            });
+          }
+          return true;
+        },
+        async cancelSubscription({ reference }) {
+          const current = accountOf(organizationId);
+          if (current.planKey === "free") return false;
+          const start = now();
+          accounts.set(organizationId, {
+            ...current,
+            planKey: "free",
+            status: "active",
+            provider: null,
+            subscriptionId: null,
+            cycleStart: start,
+            cycleEnd: new Date(start.getTime() + FREE_CYCLE_MS),
+          });
+          post(organizationId, start, {
+            kind: "grant",
+            amount: planOf("free")?.creditsPerCycle ?? 0,
+            reason: "plan.free",
+            reference,
+            actorId: null,
+          });
+          return true;
+        },
+        async appendAudit(entry) {
+          orgAudit.push({ organizationId, actorId: userId, action: entry.action });
+        },
+      };
+      return work(tx);
     },
     async inDirectory(userId, organizationId, work) {
       if (!isMemberOf(userId, organizationId)) return null;
@@ -435,6 +585,32 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           if (index < 0) return false;
           pendingProxies.splice(index, 1);
           return true;
+        },
+        async chargeCredits(input) {
+          const account = accountOf(ctx.organizationId);
+          const cost = RATES[input.resource] * input.units;
+          if (balanceOf(ctx.organizationId, account.cycleStart) < cost) return "exhausted";
+          post(ctx.organizationId, account.cycleStart, {
+            kind: "consume",
+            amount: -cost,
+            reason: input.resource,
+            reference: input.reference,
+            actorId: ctx.userId,
+          });
+          return "ok";
+        },
+        async refundCredits(input) {
+          const original = ledger.find(
+            (e) => e.organizationId === ctx.organizationId && e.reference === input.reference && e.kind === "consume",
+          );
+          if (original === undefined) return;
+          post(ctx.organizationId, new Date(original.cycleStart), {
+            kind: "refund",
+            amount: -original.amount,
+            reason: input.resource,
+            reference: `refund:${input.reference}`,
+            actorId: ctx.userId,
+          });
         },
         async listNotes(limit) {
           return pendingNotes

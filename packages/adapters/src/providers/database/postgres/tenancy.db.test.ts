@@ -3,6 +3,8 @@ import {
   addToTeam,
   assignFunction,
   authorize,
+  type CheckoutResult,
+  confirmCheckout,
   createDepartment,
   createFunction,
   createNote,
@@ -13,15 +15,20 @@ import {
   deleteFunction,
   deleteRole,
   deleteTeam,
+  getBilling,
   getDirectory,
+  handleProviderEvent,
   listAccess,
   listNotes,
   myPermissions,
+  type PaymentProvider,
   ProxyNameTaken,
   removeFromTeam,
   removeNote,
   resolveAuthorizedTenant,
+  scrapePage,
   setRequireTwoFactor,
+  startCheckout,
   type TenancyStore,
   type TenantContext,
   unassignFunction,
@@ -31,6 +38,7 @@ import { loadDevSeed, loadMigrations } from "@wwa/db";
 import { Effect } from "effect";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { billingOps } from "./billing.ts";
 import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "./migrate.ts";
 import { createPostgresTenancy, listDevIdentities, type PostgresTenancy } from "./tenancy.ts";
 
@@ -168,6 +176,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
         "audit_log",
+        "billing_accounts",
+        "credit_ledger",
         "departments",
         "function_assignments",
         "job_function_roles",
@@ -738,6 +748,161 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         await okOf(deleteDepartment(store, ana, org, dept.id));
         await asApp("delete from members where id = $1", settings, [agent?.id]);
       }
+    });
+  });
+  describe("cobrança e créditos (spec 005)", () => {
+    const ana = { userId: DEV_IDS.ana, via: "dev" as const };
+    const org = DEV_IDS.alfaVarejo;
+    const scraper = {
+      scrape: async ({ url }: { url: string }) => ({
+        url,
+        finalUrl: url,
+        status: 200,
+        title: "t",
+        markdown: "m",
+        truncated: false,
+        links: { internal: [], external: [] },
+        durationMs: 1,
+      }),
+      testProxy: async () => ({ status: 200, durationMs: 1, sample: "" }),
+    };
+    const box = { seal: async (v: string) => v, open: async (v: string) => v };
+    const scrape = async (userId: string) =>
+      tagOf(
+        scrapePage(
+          { store, scraper, box },
+          await okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "web.scrape")),
+          { url: "https://example.com", proxyProfileId: null, timeoutMs: 5000 },
+        ),
+      );
+
+    it("a organização ganha a conta Free na primeira leitura; raspar debita; sem saldo, recusa (débitos simultâneos em fila)", async () => {
+      const first = await okOf(getBilling(store, ana, org));
+      expect(first.account).toMatchObject({ planKey: "free", holderUserId: DEV_IDS.ana });
+      const before = first.balance;
+      expect(await scrape(CAIO)).toBe("Success");
+      const after = await okOf(getBilling(store, ana, org));
+      expect(after.balance).toBe(before - 1);
+      expect(after.ledger[0]).toMatchObject({ kind: "consume", amount: -1, reason: "web.scrape", actorId: CAIO });
+
+      // Deixa 1 crédito (ajuste pelo dono) e dispara três raspagens ao mesmo tempo: só uma passa.
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        const acc = (
+          await admin.query<{ id: string; cycle_start: Date }>(
+            "select id, cycle_start from billing_accounts where organization_id = $1",
+            [org],
+          )
+        ).rows[0];
+        await admin.query(
+          `insert into credit_ledger (organization_id, account_id, cycle_start, kind, amount, reason, reference)
+           values ($1, $2, $3, 'adjust', $4, 'teste', $5)`,
+          [org, acc?.id, acc?.cycle_start, 1 - after.balance, `teste:${Date.now()}`],
+        );
+      } finally {
+        await admin.end();
+      }
+      // Dois débitos disputando o último crédito: o segundo espera o primeiro (a conta é travada) e é recusado.
+      const open = async () => {
+        const client = new pg.Client({ connectionString: appUrl });
+        await client.connect();
+        await client.query("begin");
+        await client.query("select set_config('wwa.user_id', $1, true), set_config('wwa.organization_id', $2, true)", [
+          CAIO,
+          org,
+        ]);
+        return client;
+      };
+      const one = await open();
+      const two = await open();
+      const charge = (client: pg.Client, ref: string) =>
+        billingOps(client as unknown as pg.PoolClient, org).charge({
+          resource: "web.scrape",
+          units: 1,
+          reference: ref,
+          actorId: CAIO,
+          workspaceId: DEV_IDS.atendimento,
+        });
+      try {
+        expect(await charge(one, `corrida:${Date.now()}:1`)).toBe("ok");
+        const racing = charge(two, `corrida:${Date.now()}:2`);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await one.query("commit");
+        expect(await racing).toBe("exhausted");
+        await two.query("commit");
+      } finally {
+        await one.end();
+        await two.end();
+      }
+      expect((await okOf(getBilling(store, ana, org))).balance).toBe(0);
+      expect(await scrape(DUDA)).toBe("CreditsExhausted");
+    });
+
+    it("ledger imutável para a aplicação; outra organização não lê a cobrança", async () => {
+      const settings = { user_id: DEV_IDS.ana, organization_id: org };
+      await expect(asApp("update credit_ledger set amount = 1000", settings)).rejects.toThrow(/permission denied/);
+      await expect(asApp("delete from credit_ledger", settings)).rejects.toThrow(/permission denied/);
+      expect(
+        await asApp("select id from billing_accounts where organization_id = $1", { user_id: DEV_IDS.bruno }, [org]),
+      ).toEqual([]);
+      expect(await asApp("select id from credit_ledger", { user_id: DEV_IDS.bruno })).toEqual([]);
+    });
+
+    it("assinar o Pro aplica plano, titular e créditos uma vez só, mesmo com retorno e aviso da mesma fatura", async () => {
+      const start = new Date("2026-12-01T00:00:00Z");
+      const end = new Date("2027-01-01T00:00:00Z");
+      const meta = { organizationId: DEV_IDS.alfaLogistica, planKey: "pro", holderUserId: DEV_IDS.ana };
+      const paid: CheckoutResult = {
+        status: "paid",
+        metadata: meta,
+        customerId: "cus_t",
+        subscriptionId: "sub_t",
+        cycleStart: start,
+        cycleEnd: end,
+      };
+      const provider: PaymentProvider = {
+        id: "simulated",
+        createCheckout: async () => ({ sessionId: "cs_t", url: "https://pay.test/cs_t" }),
+        getCheckout: async (id) => (id === "cs_t" ? paid : null),
+        parseEvent: async (_raw, sig) =>
+          sig === "ok"
+            ? {
+                id: "evt_t",
+                type: "renewed",
+                metadata: meta,
+                customerId: "cus_t",
+                subscriptionId: "sub_t",
+                cycleStart: start,
+                cycleEnd: end,
+              }
+            : null,
+      };
+      const logistica = DEV_IDS.alfaLogistica;
+      await okOf(
+        startCheckout(store, provider, ana, logistica, {
+          planKey: "pro",
+          holderEmail: "ana@alfa.example",
+          successUrl: "https://app/ok",
+          cancelUrl: "https://app/no",
+        }),
+      );
+      expect(await okOf(confirmCheckout(store, provider, ana, logistica, "cs_t"))).toEqual({
+        status: "paid",
+        applied: true,
+      });
+      expect(await okOf(handleProviderEvent(store, provider, "{}", "ok"))).toBe("applied");
+      expect(await okOf(confirmCheckout(store, provider, ana, logistica, "cs_t"))).toEqual({
+        status: "paid",
+        applied: false,
+      });
+      expect(await okOf(handleProviderEvent(store, provider, "{}", "forjada"))).toBe("invalid");
+      const view = await okOf(getBilling(store, ana, logistica));
+      expect(view.account).toMatchObject({ planKey: "pro", provider: "simulated", status: "active" });
+      expect(view.account.cycleStart.toISOString()).toBe(start.toISOString());
+      expect(view.balance).toBe(2000);
+      expect(view.ledger.filter((e) => e.kind === "grant" && e.amount === 2000)).toHaveLength(1);
+      expect(await tagOf(confirmCheckout(store, provider, ana, org, "cs_t"))).toBe("NotFound"); // checkout de outra organização
     });
   });
 });

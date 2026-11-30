@@ -162,7 +162,7 @@ describe("authz.me e authz.catalog", () => {
     const { as } = await setup();
     const caio = as({ devUserId: CAIO });
     expect(await caio.authz.me({ organizationId: ORG, workspaceId: DEV_IDS.atendimento })).toEqual({
-      permissions: ["members.read"],
+      permissions: ["billing.manage", "members.read"],
     });
     expect((await as({ devUserId: DEV_IDS.ana }).authz.me({ organizationId: ORG })).permissions).toEqual(
       [...PERMISSIONS].sort(),

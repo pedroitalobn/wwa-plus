@@ -1,4 +1,5 @@
 import type { AccessStore } from "../authz/types.ts";
+import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 
@@ -84,10 +85,17 @@ export interface TenantTx {
   deleteNote(id: string): Promise<boolean>;
   appendAudit(entry: NewAudit): Promise<void>;
   listAudit(limit: number): Promise<AuditRecord[]>;
+  /**
+   * Debita créditos de plataforma da conta da organização pela tabela de tarifas (spec 005). `exhausted` se o saldo do ciclo não cobre;
+   * nada é lançado. A referência dá idempotência.
+   */
+  chargeCredits(input: { resource: RatedResource; units: number; reference: string }): Promise<"ok" | "exhausted">;
+  /** Devolve um débito feito com a mesma referência (o recurso falhou). */
+  refundCredits(input: { resource: RatedResource; reference: string }): Promise<void>;
 }
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
-export interface TenancyStore extends AccessStore, DirectoryStore {
+export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore {
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**

@@ -1,4 +1,5 @@
 export * from "./authz/index.ts";
+export * from "./billing/index.ts";
 export * from "./directory/index.ts";
 export * from "./identity/index.ts";
 export {
