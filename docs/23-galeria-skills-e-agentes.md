@@ -16,6 +16,40 @@
 | **Listener** | Escuta pronta | "Nova menção da marca", "Novo lead no formulário" |
 | **Constituição setorial** | Conduta pronta por setor (doc 18) | "Clínicas (CFM)", "Varejo (CDC)" |
 | **Context Pack** | Mapeamento de sistema para o Modelo Canônico (doc 07) | "Omie", "Uniq" |
+| **Time por cenário** | Agentes + roteiro + handoffs para um cenário (abaixo) | "Fechar o mês" |
+| **Mini app e tipo de artefato** | Ferramenta interativa ou modelo de entrega (doc [31](31-artefatos-e-mini-apps.md)) | "Simulador de proposta", "Relatório do mês" |
+| **Conexão** | Sistema ou servidor MCP para conectar: nativos, Composio, Pipedream, MCP (doc [33](33-integracoes-e-mcp.md)) | "Omie", "Notion (MCP)", "Google Drive" |
+
+## Uma vitrine só
+
+Como no marketplace do OpenBot (ideias), tudo o que se instala no WWA+ fica num lugar só, com a mesma busca, os mesmos cartões e as mesmas
+regras de confiança. A diferença é que o WWA+ organiza a vitrine pelo **jeito da empresa**, não pelo jeito de quem programa.
+
+| Aba | O que tem |
+|---|---|
+| **Agentes** | Agentes prontos por área, com as skills, rotinas, conexões e autonomia que trazem |
+| **Times** | Times por cenário (Completo, Sprint, Micro) |
+| **Skills** | Procedimentos que ensinam uma tarefa ou uma ferramenta a qualquer agente |
+| **Apps** | Mini apps, tipos de artefato e telas da empresa |
+| **Conexões** | O catálogo de sistemas e servidores MCP do doc 33 (é o mesmo catálogo, não uma cópia) |
+| **Workflows e escutas** | Processos em código e listeners prontos |
+| **Conduta** | Constituições setoriais e regras de área |
+
+- **Filtros pelas 18 áreas** da empresa (com a forma e a cor de cada uma), por setor (varejo, clínicas, indústria, serviços), por país e
+  idioma, por selo e por "funciona com o que já conectei".
+- **Experimentar sem instalar**: uma skill pode ser testada direto numa conversa com um agente do sandbox; um agente ou app mostra antes as
+  **execuções gravadas** (sem gastar tokens).
+- **Seus itens × todos**: a aba mostra primeiro o que a empresa já tem, com "atualização disponível".
+- **Atualizar sem perder o que é seu**: quando o original muda, a tela mostra o que mudou e, para cada parte que a empresa alterou, deixa
+  escolher **manter a minha** ou **trocar pela nova** (com um agente ajudando a mesclar quando dá).
+- **Cada versão é um pacote fechado**: arquivos com impressão (hash), estado de revisão (pendente, aprovado, recusado com o motivo) e quem
+  revisou; a empresa instala uma versão aprovada, nunca "a última" sem revisão.
+- **Recibo de instalação**: quem instalou, qual versão, em qual organização, com quais permissões aprovadas (auditoria).
+- **Páginas públicas** de cada item oficial e de parceiros (com cartão de compartilhamento para redes e WhatsApp), que servem de vitrine
+  comercial e de busca para quem ainda não é cliente; o botão leva para "replicar" depois do cadastro.
+- **Perfil de quem publica**: WWA, parceiros e, depois, a comunidade, com os itens, as instalações e os selos.
+- **Itens privados** da Enterprise e da organização ("Da sua empresa", biblioteca do time, doc 19) ficam na mesma vitrine, visíveis só para
+  quem pode.
 
 ## Replicar em vez de construir
 
@@ -116,6 +150,6 @@ Os demais agentes e Packs (atendimento, cobrança, agendamento, pós-venda, RH, 
 
 | Fase | Entrega |
 |---|---|
-| **MVP** | Galeria com itens oficiais; replicar com perguntas de setup e teste no sandbox; agentes **Social media manager**, **Agendador de conteúdo**, **Criador de vídeos curtos**, **Prospector** e **SDR**; biblioteca privada da empresa |
-| **v0.2** | Extrator de leads na web, Vendedor assistente, Higienizador de CRM, posts e carrosséis, blog e newsletter; parceiros verificados; avaliações e métricas agregadas; mescla assistida de atualizações |
+| **MVP** | Galeria com itens oficiais numa **vitrine só** (abas, filtros por área, experimentar, versões revisadas, recibos de instalação, atualização com manter ou trocar); replicar com perguntas de setup e teste no sandbox; agentes **Social media manager**, **Agendador de conteúdo**, **Criador de vídeos curtos**, **Prospector** e **SDR**; biblioteca privada da empresa |
+| **v0.2** | Páginas públicas com cartão de compartilhamento e perfis de quem publica; extrator de leads na web, Vendedor assistente, Higienizador de CRM, posts e carrosséis, blog e newsletter; parceiros verificados; avaliações e métricas agregadas; mescla assistida de atualizações |
 | **v1** | Comunidade com revisão, itens pagos com repasse a parceiros, constituições setoriais na Galeria |

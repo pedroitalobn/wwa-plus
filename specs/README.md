@@ -122,6 +122,7 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 094 | **Galeria e replicar** (catálogo, cards, teste no sandbox, fork para a organização, setup, conexões, selos, segurança, mescla de atualizações) | 017, 084, 078 | MVP · v0.2 |
+| 137 | **Vitrine única da Galeria** (abas Agentes, Times, Skills, Apps, Conexões, Workflows e Conduta; filtros por área, setor e país; experimentar antes de instalar; versões com hash e revisão; recibos de instalação; manter ou trocar ao atualizar; depois páginas públicas e perfis de quem publica) | 094, 129 | MVP · v0.2 |
 | 095 | **Agentes de conteúdo e social media** (vídeos curtos no modelo MoneyPrinterTurbo, social media manager, agendador de conteúdo; depois posts, carrosséis, blog e newsletter) | 094, 057 | MVP · v0.2 |
 | 096 | **Agentes de prospecção e vendas** (Prospector, SDR; depois extrator de leads na web, vendedor assistente, higienizador de CRM) com regras de conduta embutidas | 094, 064 | MVP · v0.2 |
 

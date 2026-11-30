@@ -93,6 +93,8 @@ conexões pelo Context Fabric como um servidor MCP único ([17](17-contexto-comp
 
 ## Catálogo
 
+O catálogo de conexões é a **aba Conexões da Galeria** (doc [23](23-galeria-skills-e-agentes.md)): mesma vitrine, mesmos cartões e selos dos agentes, skills e apps.
+
 - Alimentado pelos conectores nativos, pelos catálogos do Composio e do Pipedream e por um **espelho curado do registro oficial de MCP**
   (registry.modelcontextprotocol.io, com `server.json` e namespaces verificados); o produto consome o espelho, não o registro direto, como o
   próprio registro recomenda.

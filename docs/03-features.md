@@ -114,6 +114,7 @@ Antes dos pilares abaixo, duas bases são obrigatórias desde o primeiro dia:
 - **SDK:** criar e chamar agentes, embutir chat, receber webhooks.
 
 ### P11 · Marketplace de Packs
+- A Galeria é a **vitrine única** de agentes, times, skills, apps, conexões, workflows e conduta (doc [23](23-galeria-skills-e-agentes.md)).
 - Packs oficiais WWA, de parceiros e da comunidade, com instalação em 1 clique.
 - Packs parametrizáveis (perguntas de setup) e atualizáveis (semver, changelog, migração).
 - Monetização para parceiros (revenue share), selo de verificação.
