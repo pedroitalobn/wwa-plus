@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-web",
+  "private": true,
+  "type": "module",
+  "description": "App web (SPA React) usado no navegador e dentro do desktop",
+  "wwa": {
+    "owner": "frente-web",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

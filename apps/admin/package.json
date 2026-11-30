@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-admin",
+  "private": true,
+  "type": "module",
+  "description": "Backoffice da WWA (esqueleto; ganha funcionalidade na spec 008)",
+  "wwa": {
+    "owner": "frente-web",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

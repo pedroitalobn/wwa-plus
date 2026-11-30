@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/core",
+  "private": true,
+  "type": "module",
+  "description": "Domínio e portas: lógica de negócio em Effect, sem fornecedor nem plataforma",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

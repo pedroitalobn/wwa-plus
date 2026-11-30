@@ -24,6 +24,46 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7))
 
+  apps/admin: {}
+
+  apps/api: {}
+
+  apps/cli: {}
+
+  apps/connector: {}
+
+  apps/desktop: {}
+
+  apps/mobile: {}
+
+  apps/web: {}
+
+  apps/worker: {}
+
+  packages/adapters: {}
+
+  packages/authz: {}
+
+  packages/billing: {}
+
+  packages/config: {}
+
+  packages/context: {}
+
+  packages/contracts: {}
+
+  packages/core: {}
+
+  packages/db: {}
+
+  packages/i18n: {}
+
+  packages/runtime: {}
+
+  packages/sdk: {}
+
+  packages/ui: {}
+
   tools/harness:
     devDependencies:
       '@types/node':

@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/adapters",
+  "private": true,
+  "type": "module",
+  "description": "Implementações de fornecedores, só em src/providers/<família>/<id>/",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/contracts",
+  "private": true,
+  "type": "module",
+  "description": "Contratos compartilhados (oRPC + Zod): a fonte única dos formatos entre superfícies",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/context",
+  "private": true,
+  "type": "module",
+  "description": "Camada de contexto da empresa e Cérebro (esqueleto; specs 012 e 097)",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

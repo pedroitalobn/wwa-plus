@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-api",
+  "private": true,
+  "type": "module",
+  "description": "API do WWA+: contratos oRPC sobre Hono, com a lógica no core",
+  "wwa": {
+    "owner": "frente-cloud",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

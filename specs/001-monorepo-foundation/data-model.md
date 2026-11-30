@@ -31,7 +31,7 @@ Cada app e pacote declara no `package.json`:
 |---|---|---|
 | `name` | `package.json` | `@wwa/<nome>` |
 | `description` | `package.json` | Propósito em uma linha |
-| `wwa.owner` | `package.json` | `nucleo-plataforma`, `frente-desktop`, `frente-web` ou `frente-cloud` |
+| `wwa.owner` | `package.json` | `nucleo-plataforma`, `frente-desktop`, `frente-web`, `frente-cloud` ou `frente-mobile` |
 | `wwa.kind` | `package.json` | `app` ou `package` |
 
 O verificador `check-manifests` recusa app ou pacote sem esses campos.

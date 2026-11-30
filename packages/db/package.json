@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/db",
+  "private": true,
+  "type": "module",
+  "description": "Esquema, migrações e acesso ao Postgres com RLS (esqueleto; spec 002)",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

@@ -1,0 +1,87 @@
+/* Tokens do design system WWA (doc 30 e skill wwa-design). Roxo = data-theme="dark" (padrão); Papel = data-theme="light". */
+:root {
+  --font-display: "General Sans", "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "General Sans", "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-em: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-display: 72px;
+  --text-heading: 40px;
+  --text-subheading: 22px;
+  --text-body: 16px;
+  --text-body-sm: 14px;
+  --text-caption: 12px;
+  --text-label: 11px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --radius-element: 8px;
+  --radius-input: 14px;
+  --radius-component: 20px;
+  --radius-container: 28px;
+  --radius-pill: 999px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 200ms;
+  --duration-slow: 700ms;
+}
+:root,
+[data-theme="dark"] {
+  --background: #07060c;
+  --surface1: #0e0b18;
+  --surface2: #14101f;
+  --surface3: #1e1a2c;
+  --border: #1e1a2c;
+  --border-visible: #2b263b;
+  --text1: #f2eef8;
+  --text2: #9890ae;
+  --text3: #8e86a3;
+  --accent: #b9a4ff;
+  --accent-hover: #c9b6ff;
+  --on-accent: #120a2a;
+  --accent-subtle: #1b1238;
+  --success: #3ccb91;
+  --success-bg: #0c3b2a;
+  --warning: #f0a93b;
+  --warning-bg: #3d2608;
+  --error: #ff6f82;
+  --error-bg: #3e0f19;
+  --shadow-1: 0 12px 32px -18px rgba(0, 0, 0, 0.6);
+  --em-color: transparent;
+  --em-bg: linear-gradient(95deg, #9c7bff, #c9b6ff 40%, #ffd9f2 70%, #b9a4ff);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --background: #f4f1ea;
+  --surface1: #ffffff;
+  --surface2: #ebe7e1;
+  --surface3: #ddd8d4;
+  --border: #ddd8d4;
+  --border-visible: #c4bec8;
+  --text1: #120a2a;
+  --text2: #5d5870;
+  --text3: #6a6380;
+  --accent: #5b2bd9;
+  --accent-hover: #3a12b8;
+  --on-accent: #ffffff;
+  --accent-subtle: #f3eeff;
+  --success: #127a52;
+  --success-bg: #e6f7ef;
+  --warning: #9a5a00;
+  --warning-bg: #fff4e0;
+  --error: #c02a41;
+  --error-bg: #ffecee;
+  --shadow-1: 0 12px 32px -20px rgba(42, 12, 143, 0.28);
+  --em-color: #5b2bd9;
+  --em-bg: none;
+  color-scheme: light;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

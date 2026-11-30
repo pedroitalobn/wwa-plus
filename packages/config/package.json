@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/config",
+  "private": true,
+  "type": "module",
+  "description": "Configurações compartilhadas de TypeScript e presets das ferramentas",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    "./tsconfig.node.json": "./tsconfig.node.json",
+    "./tsconfig.react.json": "./tsconfig.react.json"
+  }
+}

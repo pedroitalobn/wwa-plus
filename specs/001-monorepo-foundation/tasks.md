@@ -21,12 +21,12 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **Purpose**: o esqueleto do workspace com todos os apps e pacotes da FR-001, passando nas checagens.
 
-- [ ] T001 Ligar `erasableSyntaxOnly`, `jsx: react-jsx` e `lib` DOM opcional por pacote em `tsconfig.base.json`; criar `packages/config` com `tsconfig.node.json` e `tsconfig.react.json` que estendem a base (`packages/config/package.json`, `packages/config/tsconfig.*.json`)
-- [ ] T002 [P] Criar os esqueletos dos apps `admin`, `mobile`, `worker` e `connector` com `package.json` (`@wwa/app-<nome>`, `description`, `wwa.owner`, `wwa.kind: app`, scripts `typecheck` e `test`), `tsconfig.json` e `src/index.ts` mínimo (`apps/admin/`, `apps/mobile/`, `apps/worker/`, `apps/connector/`) — data-model.md AppManifest.description, AppManifest.wwa.owner
-- [ ] T003 [P] Criar os esqueletos dos pacotes `runtime`, `authz`, `billing`, `context` e `db` no mesmo formato (`packages/<nome>/`) — data-model.md PackageManifest.description, PackageManifest.wwa.owner
-- [ ] T004 [P] Criar os pacotes base `packages/contracts`, `packages/core`, `packages/adapters` (com `src/providers/` e `src/shared/`), `packages/i18n`, `packages/ui` e `packages/sdk` com manifest, `tsconfig.json` e `src/index.ts`
-- [ ] T005 Criar os apps base `apps/api`, `apps/web`, `apps/desktop` e `apps/cli` com manifest e `tsconfig.json`
-- [ ] T006 Rodar `pnpm install` e confirmar que `pnpm typecheck` e `pnpm test` passam com todos os esqueletos (`pnpm-lock.yaml`)
+- [x] T001 Ligar `erasableSyntaxOnly`, `jsx: react-jsx` e `lib` DOM opcional por pacote em `tsconfig.base.json`; criar `packages/config` com `tsconfig.node.json` e `tsconfig.react.json` que estendem a base (`packages/config/package.json`, `packages/config/tsconfig.*.json`)
+- [x] T002 [P] Criar os esqueletos dos apps `admin`, `mobile`, `worker` e `connector` com `package.json` (`@wwa/app-<nome>`, `description`, `wwa.owner`, `wwa.kind: app`, scripts `typecheck` e `test`), `tsconfig.json` e `src/index.ts` mínimo (`apps/admin/`, `apps/mobile/`, `apps/worker/`, `apps/connector/`) — data-model.md AppManifest.description, AppManifest.wwa.owner
+- [x] T003 [P] Criar os esqueletos dos pacotes `runtime`, `authz`, `billing`, `context` e `db` no mesmo formato (`packages/<nome>/`) — data-model.md PackageManifest.description, PackageManifest.wwa.owner
+- [x] T004 [P] Criar os pacotes base `packages/contracts`, `packages/core`, `packages/adapters` (com `src/providers/` e `src/shared/`), `packages/i18n`, `packages/ui` e `packages/sdk` com manifest, `tsconfig.json` e `src/index.ts`
+- [x] T005 Criar os apps base `apps/api`, `apps/web`, `apps/desktop` e `apps/cli` com manifest e `tsconfig.json`
+- [x] T006 Rodar `pnpm install` e confirmar que `pnpm typecheck` e `pnpm test` passam com todos os esqueletos (`pnpm-lock.yaml`)
 
 ---
 
@@ -34,10 +34,10 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 **⚠️ CRITICAL**: nenhuma história começa antes desta fase.
 
-- [ ] T007 Implementar `check-manifests` em `tools/harness/src/check-manifests.ts` (todo app e pacote com `description` e `wwa.owner`; FR-002) com testes em `tools/harness/src/manifests.test.ts` e script `check:manifests` no `package.json` da raiz
-- [ ] T008 [P] Implementar o núcleo do i18n em `packages/i18n/src/` (`catalog.pt-BR.ts` como referência e tipo, `catalog.en.ts`, `catalog.es.ts`, `createTranslator(locale)` com interpolação `{nome}`, plural `{one, other}`, fallback pt-BR, `resolveLocale(input)` para `pt-BR`/`en`/`es`, `formatDate` e `formatNumber` com `Intl`) — data-model.md MessageCatalog
-- [ ] T009 [P] Testes do i18n em `packages/i18n/src/i18n.test.ts` (interpolação, plural, fallback, resolução de locale, datas por locale)
-- [ ] T010 [P] Tokens do design system WWA em `packages/ui/src/tokens.css` (modos Roxo `data-theme="dark"` e Papel `data-theme="light"`, tipografia, raios, sombras, movimento, doc 30) e `packages/ui/src/index.ts`
+- [x] T007 Implementar `check-manifests` em `tools/harness/src/check-manifests.ts` (todo app e pacote com `description` e `wwa.owner`; FR-002) com testes em `tools/harness/src/manifests.test.ts` e script `check:manifests` no `package.json` da raiz
+- [x] T008 [P] Implementar o núcleo do i18n em `packages/i18n/src/` (`catalog.pt-BR.ts` como referência e tipo, `catalog.en.ts`, `catalog.es.ts`, `createTranslator(locale)` com interpolação `{nome}`, plural `{one, other}`, fallback pt-BR, `resolveLocale(input)` para `pt-BR`/`en`/`es`, `formatDate` e `formatNumber` com `Intl`) — data-model.md MessageCatalog
+- [x] T009 [P] Testes do i18n em `packages/i18n/src/i18n.test.ts` (interpolação, plural, fallback, resolução de locale, datas por locale)
+- [x] T010 [P] Tokens do design system WWA em `packages/ui/src/tokens.css` (modos Roxo `data-theme="dark"` e Papel `data-theme="light"`, tipografia, raios, sombras, movimento, doc 30) e `packages/ui/src/index.ts`
 
 **Checkpoint**: workspace verde, manifests verificados, i18n e tokens disponíveis.
 

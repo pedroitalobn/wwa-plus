@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/ui",
+  "private": true,
+  "type": "module",
+  "description": "Design system WWA: tokens Roxo e Papel, componentes base e useT",
+  "wwa": {
+    "owner": "frente-web",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

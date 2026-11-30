@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/i18n",
+  "private": true,
+  "type": "module",
+  "description": "Catálogos pt-BR, en e es, tradução e formatação por locale",
+  "wwa": {
+    "owner": "nucleo-plataforma",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

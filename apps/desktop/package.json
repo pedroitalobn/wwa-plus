@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-desktop",
+  "private": true,
+  "type": "module",
+  "description": "App desktop Electron: host local, ponte tipada e a mesma SPA do web",
+  "wwa": {
+    "owner": "frente-desktop",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

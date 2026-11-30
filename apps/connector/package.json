@@ -1,0 +1,14 @@
+{
+  "name": "@wwa/app-connector",
+  "private": true,
+  "type": "module",
+  "description": "WWA Connector, túnel só de saída para dados da empresa (esqueleto; doc 07)",
+  "wwa": {
+    "owner": "frente-cloud",
+    "kind": "app"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}
