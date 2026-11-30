@@ -47,3 +47,27 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Próximo passo**
 - Feature `E1-001`: rodar `/speckit-plan` na spec 001, depois `/speckit-tasks` e implementar o monorepo com os apps de exemplo.
+
+## 2026-11-30 · Sessão de código 1 (spec 001, histórias 1 e parte da fundação)
+
+**Feito**
+- ADR 098 aprovada; plano técnico da spec 001 (`plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`) e `tasks.md`.
+- T001–T025: esqueleto dos 8 apps e 12 pacotes com propósito e dono (`check:manifests`); i18n pt-BR/en/es sem dependências; tokens WWA;
+  contrato `system.status` (oRPC + Zod); core em Effect com portas de saúde; provedores Postgres e NATS só em `adapters/providers`; API Hono;
+  SDK tipado; web React + TanStack; CLI `wwa status`; desktop Electron com ponte tipada; `compose.yaml`; `pnpm dev`, `dev:stop`, `dev:reset`;
+  Playwright ponta a ponta.
+
+**Verificado aqui (Linux, sem Docker)**
+- `pnpm validate` verde; `pnpm e2e` verde (status vindo da API real, três idiomas, dois modos).
+- API contra um Postgres 16 real na porta 5433: banco `ok`, mensageria `unavailable` (não há NATS nesta sessão), geral `degraded`.
+- `pnpm wwa status` (texto, `--json`, `--lang`, código 1 degradado, 2 sem API).
+- Desktop aberto sob Xvfb com Playwright: mostra o status, `window.wwa.getRuntimeInfo()` responde, `require` não existe na interface.
+- `pnpm dev --sem-servicos`: sobe API e web, pula o desktop sem tela, e a mensagem de porta ocupada aparece em pt-BR.
+
+**Não verificado**
+- `pnpm dev` com Docker (compose com Postgres e NATS), macOS e Windows: fica para o CI (US4) e para uma máquina com Docker. Por isso a
+  feature `E1-001` continua `"passes": false`.
+
+**Próximo**
+- Spec 001, histórias 2 a 6 (T026–T048): contrato `system.echo` e testes de contrato, verificador de fronteiras, CI, verificador de i18n,
+  convenções por área.
