@@ -53,6 +53,20 @@ O fluxo continua sendo o Spec Kit (spec → plan → tasks → implement), com t
 | **Select** | Comandos de *prime* por subsistema (`/prime-backend`, `/prime-web`, `/prime-desktop`, `/prime-harness`) carregam só o necessário |
 | **Compress** | Sessão longa: compactar com foco ou passar para uma sessão nova com um resumo de handoff |
 
+### Trabalho longo em sessões (método do guia de agentes do Avid)
+Adotado em 30/11/2026, a partir do guia "Agents, agentic engineering, and harness engineering" (Avid, avidlive.ai):
+- **Sessão inicializadora** (feita): `AGENTS.md`, `init.sh` determinístico, `progress.md` e `features.json` com as features ponta a ponta,
+  todas começando como não passando.
+- **Sessão de código** (todas as seguintes): ler `progress.md`, `AGENTS.md`, `features.json` e o `git log`; rodar `./init.sh`; pegar **uma**
+  feature; implementar pelo fluxo do Spec Kit; verificar como uma pessoa; commitar citando o id; registrar no `progress.md`. Uma feature por
+  sessão, árvore sempre compilando.
+- **O modelo decide, o harness garante**: o que precisa ser sempre ou nunca vira regra que a máquina aplica (`.claude/settings.json` com
+  negações e hook de parada que exige `pnpm validate`; CI com as mesmas checagens), não só texto aqui.
+- **A lista de features não encolhe**: o `check:features` recusa feature apagada; só se marca passando com verificação real.
+- **Revisor separado** antes de mesclar (lentes: dinheiro, auth e APIs, interface travada, fidelidade à spec, excesso de engenharia); nunca
+  mesclar automaticamente branch de agente; checagens do CI só endurecem.
+- Na construção do produto, o mesmo método vale para os agentes dos clientes (docs 28 e 36).
+
 ### Comandos do repositório
 - `/prime-*` (carregar contexto de um subsistema), `/validate` (roda todos os portões, como o "ultimate validate"), e os do Spec Kit.
 - Sub-agentes de projeto: **analista do código** (entende padrões antes de mudar) e **validador** (confere a etapa contra a spec e os portões).

@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Edit(./**/secrets/**)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(rm -rf /:*)",
+      "Bash(pnpm run deploy:prod:*)",
+      "Bash(pnpm run migrate:prod:*)"
+    ],
+    "ask": [
+      "Edit(./.github/workflows/**)",
+      "Edit(./.claude/settings.json)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && [ -d node_modules ] && pnpm -s validate >/dev/null 2>&1 || { [ -d node_modules ] && echo 'pnpm validate falhou: rode pnpm validate e corrija antes de parar.' >&2 && exit 2; exit 0; }"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && echo 'Lembrete pós-compactação: releia AGENTS.md e progress.md; uma feature por sessão; nunca apague testes nem features.' && tail -n 25 progress.md"
+          }
+        ]
+      }
+    ]
+  }
+}

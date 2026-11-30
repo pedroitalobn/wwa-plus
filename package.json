@@ -1,0 +1,25 @@
+{
+  "name": "wwa-plus",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check:features": "node tools/harness/src/check-features.ts features.json",
+    "check:links": "node tools/harness/src/check-links.ts",
+    "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:features && pnpm check:links"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^22.20.7",
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

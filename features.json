@@ -1,0 +1,464 @@
+[
+  {
+    "id": "E1-001",
+    "category": "E1",
+    "description": "Monorepo com apps de exemplo (API, web, desktop, CLI) que sobem com um comando e mostram o status do sistema vindo da API (spec 001)",
+    "steps": [
+      "Clonar o repositório numa máquina limpa e rodar ./init.sh",
+      "Rodar o comando de desenvolvimento documentado no AGENTS.md",
+      "Abrir o web e o desktop e ver o status do sistema vindo da API",
+      "Rodar `wwa status` na CLI e ver o mesmo status"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E1-002",
+    "category": "E1",
+    "description": "CI que roda lint, tipos, testes, fronteiras e i18n em macOS, Windows e Linux com o mesmo resultado do `pnpm validate` local",
+    "steps": [
+      "Abrir um PR com uma mudança válida e ver o CI verde nos três sistemas",
+      "Abrir um PR que importa o banco direto na UI e ver o CI recusar com dica de correção"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E1-003",
+    "category": "E1",
+    "description": "Interface em pt-BR, inglês e espanhol desde o início, sem texto solto fora dos catálogos",
+    "steps": [
+      "Trocar o idioma no app de exemplo e ver todos os textos mudarem",
+      "Adicionar um texto solto num componente e ver o CI recusar"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E1-004",
+    "category": "E1",
+    "description": "Tenancy Parceiro → Enterprise → Organização → Workspace com ambientes live e test isolados por RLS (spec 002)",
+    "steps": [
+      "Criar duas organizações com dados próprios",
+      "Entrar como usuário da organização A e confirmar que nenhuma tela ou rota da API mostra dados da B",
+      "Alternar entre live e test e ver dados separados"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E1-005",
+    "category": "E1",
+    "description": "Cadastro, login e sessões com auth próprio (e-mail, Google, Microsoft, passkey) e 2FA configurável (spec 003)",
+    "steps": [
+      "Criar conta por e-mail e confirmar",
+      "Entrar com Google e com passkey",
+      "Ligar 2FA obrigatório na organização e ver o pedido no próximo login"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E1-006",
+    "category": "E1",
+    "description": "Funções que agrupam roles, escopos e `authz.can` usado por API, UI e CLI (spec 004)",
+    "steps": [
+      "Criar a função Supervisor com roles customizados",
+      "Atribuir a uma pessoa e ver as telas e rotas liberadas e bloqueadas conforme a função"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E1-007",
+    "category": "E1",
+    "description": "Diretório de membros com pessoas e agentes no mesmo modelo, times e departamentos com visibilidade (spec 133, modelo)",
+    "steps": [
+      "Criar departamentos e times e colocar pessoas",
+      "Entrar como membro de um time e ver só o que a régua de visibilidade permite"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-001",
+    "category": "E2",
+    "description": "Planos Free e pagos em dólar com titular do plano e créditos de plataforma dentro da assinatura (spec 005)",
+    "steps": [
+      "Assinar um plano pago em ambiente de teste",
+      "Ver o ledger de créditos debitar ao usar um recurso de plataforma",
+      "Ver o limite do plano Free bloquear além da franquia"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-002",
+    "category": "E2",
+    "description": "Conectar a conta de modelo do cliente em um passo (chave validada ou login oficial) e usar no agente (specs 054, 055)",
+    "steps": [
+      "Colar uma chave de API e ver a validação na hora",
+      "Fazer login por código de dispositivo pelo celular",
+      "Rodar um agente de teste usando essa credencial"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-003",
+    "category": "E2",
+    "description": "Model gateway agnóstico com esforço por papel, modelo que respondeu registrado e times de modelos (specs 006, 092, 131)",
+    "steps": [
+      "Escolher o time Equilibrado num agente",
+      "Rodar uma tarefa e ver no rastro o modelo e o esforço de cada papel",
+      "Trocar para Econômico e ver o custo estimado mudar"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-004",
+    "category": "E2",
+    "description": "API pública com sandbox, versão por data, chaves com escopo, idempotência e webhooks assinados (spec 007)",
+    "steps": [
+      "Criar uma chave wwa_test com escopo de leitura",
+      "Chamar a API e ver erro de permissão numa escrita",
+      "Repetir uma escrita com a mesma Idempotency-Key e ver um só efeito"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-005",
+    "category": "E2",
+    "description": "API de tarefas compatível com o UHP (`/v1/responses` com agent_id, SSE, continuação, arquivos) com suíte de conformidade no CI (spec 107)",
+    "steps": [
+      "Enviar uma tarefa por curl com stream e ver os eventos",
+      "Continuar com previous_response_id",
+      "Ver a suíte de conformidade passar no CI"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-006",
+    "category": "E2",
+    "description": "Servidor MCP do WWA+ com OAuth e código de pareamento, conjuntos Manual, Agentes, Tarefas, Inbox e Emergência (spec 116)",
+    "steps": [
+      "Conectar o servidor MCP num cliente MCP por OAuth",
+      "Listar agentes e executar uma tarefa pelo cliente",
+      "Pedir uma ação sem desfazer e ver virar pedido de aprovação, nunca executar"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E2-007",
+    "category": "E2",
+    "description": "Backoffice básico com funções de staff, tenants, planos, catálogo de modelos e impersonação auditada (spec 008)",
+    "steps": ["Entrar como staff e ver a lista de organizações", "Impersonar com motivo e ver o registro na auditoria"],
+    "passes": false
+  },
+  {
+    "id": "E2-008",
+    "category": "E2",
+    "description": "Uso de modelos estimado por provedor, modelo e agente, separado dos créditos (spec 142, base)",
+    "steps": ["Rodar tarefas com dois agentes", "Ver os tokens e o custo estimado por agente e por provedor"],
+    "passes": false
+  },
+  {
+    "id": "E3-001",
+    "category": "E3",
+    "description": "WWA+ Harness básico com execuções duráveis que sobrevivem a reinício (specs 010, 041)",
+    "steps": [
+      "Iniciar uma tarefa longa",
+      "Reiniciar o serviço no meio",
+      "Ver a tarefa continuar do ponto em que parou"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-002",
+    "category": "E3",
+    "description": "Contrato de tarefa com 'concluído quando' e fechamento ENTREGUE · PRECISA CONFERIR · BLOQUEADO com evidência (specs 093, 110)",
+    "steps": [
+      "Pedir uma tarefa com critério verificável",
+      "Ver o fechamento ENTREGUE só com evidência anexada",
+      "Forçar uma falha repetida e ver o BLOQUEADO escalar para a pessoa"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-003",
+    "category": "E3",
+    "description": "Portões pelo preço de desfazer com recibo assinado de toda ação com efeito (spec 111)",
+    "steps": [
+      "Pedir uma ação sem desfazer e ver o pedido de aprovação",
+      "Aprovar e ver o recibo assinado na auditoria",
+      "Recusar e ver que nada rodou"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-004",
+    "category": "E3",
+    "description": "Governor e Supervisor com orçamento, detecção de loop e feedback esperado × visto (specs 042, 043)",
+    "steps": [
+      "Criar uma tarefa que repete o mesmo erro",
+      "Ver a escalada no segundo resultado igual",
+      "Ver o teto de gasto parar uma tarefa"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-005",
+    "category": "E3",
+    "description": "Cérebro em wiki viva com recibos e motor de recuperação (specs 097, 101)",
+    "steps": [
+      "Enviar documentos da empresa",
+      "Ver páginas por entidade com recibo de cada fato",
+      "Perguntar algo e ver a resposta citar a página"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-006",
+    "category": "E3",
+    "description": "Fábrica de conhecimento: agentes sinalizam lacunas e o Curador atualiza skills, wiki e guias (spec 117)",
+    "steps": [
+      "Fazer um agente esbarrar num dado errado e sinalizar",
+      "Rodar o Curador e ver a página ou o guia corrigido com recibo"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-007",
+    "category": "E3",
+    "description": "Revisão cruzada entre fornecedores com regra de consenso nas ações sem desfazer (spec 132)",
+    "steps": [
+      "Configurar revisão cruzada",
+      "Rodar uma entrega com discordância entre revisores",
+      "Ver PRECISA CONFERIR com os apontamentos lado a lado"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-008",
+    "category": "E3",
+    "description": "Fila de mensagens editável, direcionar ou enfileirar e várias conversas por agente com cadeia de quem pediu (spec 152)",
+    "steps": [
+      "Mandar mensagem com o agente ocupado e ver a fila",
+      "Reordenar e enviar agora",
+      "Delegar entre agentes e ver que a ferramenta final respeita o direito de quem começou"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E4-001",
+    "category": "E4",
+    "description": "Integração Uniq: conectar a conta e usar WhatsApp e canais como provedor, sem código da Uniq no WWA+ (specs 063–065)",
+    "steps": [
+      "Conectar uma conta Uniq por OAuth",
+      "Receber uma mensagem de WhatsApp de teste e ver o agente responder",
+      "Desligar a conexão e ver o canal parar"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E4-002",
+    "category": "E4",
+    "description": "Transcrição de áudios recebidos pelo motor de fala próprio (spec 154)",
+    "steps": ["Enviar um áudio de WhatsApp para o agente", "Ver a transcrição na conversa e a resposta ao conteúdo"],
+    "passes": false
+  },
+  {
+    "id": "E4-003",
+    "category": "E4",
+    "description": "Inbox, aprovações e handoff para pessoa (spec 015)",
+    "steps": ["Ver uma conversa no inbox", "Assumir a conversa e responder como pessoa", "Devolver ao agente"],
+    "passes": false
+  },
+  {
+    "id": "E4-004",
+    "category": "E4",
+    "description": "Fila de atenção única: resolver em um lugar e sumir de todos (spec 135)",
+    "steps": ["Gerar um pedido de aprovação", "Aprovar pelo celular", "Ver o item sumir do inbox web na hora"],
+    "passes": false
+  },
+  {
+    "id": "E4-005",
+    "category": "E4",
+    "description": "Gateway MCP com MCP remoto por OAuth plug and play e fixação de definições (spec 127)",
+    "steps": [
+      "Conectar um servidor MCP só com a URL",
+      "Ver as tools com o preço de desfazer",
+      "Mudar a descrição de uma tool no servidor e ver a quarentena"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E4-006",
+    "category": "E4",
+    "description": "Composio e Pipedream atrás de adaptador com tela de consentimento da marca (spec 128)",
+    "steps": [
+      "Conectar um app pelo Composio",
+      "Ver a tela de consentimento com a marca WWA+ ou do parceiro",
+      "Usar a tool num agente"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E4-007",
+    "category": "E4",
+    "description": "Catálogo e tela de conexões com saúde, alertas e saída de pessoas (specs 129, 057)",
+    "steps": ["Ver o estado de cada conexão", "Desligar uma pessoa e ver as conexões pessoais dela caírem"],
+    "passes": false
+  },
+  {
+    "id": "E5-001",
+    "category": "E5",
+    "description": "Time base: Chefe e as 7 áreas do MVP mais os transversais como membros com responsável (specs 102, 103, 133)",
+    "steps": [
+      "Concluir o onboarding",
+      "Ver os agentes nos departamentos, cada um com função e responsável",
+      "Pedir algo amplo ao Chefe e ver a divisão entre áreas"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E5-002",
+    "category": "E5",
+    "description": "Criação de agente em conversa: frase, cartão de prévia, até 3 perguntas, teste e publicação (spec 138)",
+    "steps": [
+      "Descrever um agente numa frase",
+      "Responder as perguntas sugeridas",
+      "Testar e publicar em menos de 3 minutos"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E5-003",
+    "category": "E5",
+    "description": "Galeria como vitrine única com replicar, experimentar e versões revisadas (specs 094, 137)",
+    "steps": ["Procurar um agente por área", "Experimentar sem instalar", "Replicar e ver o recibo de instalação"],
+    "passes": false
+  },
+  {
+    "id": "E5-004",
+    "category": "E5",
+    "description": "Adicionar skill por pedido, link, arquivo ou Galeria e busca única; Batedor sob demanda (specs 148, 149)",
+    "steps": [
+      "Colar o link de uma skill e ver o cartão com licença e custo de contexto",
+      "Ativar num agente em menos de 30 segundos",
+      "Pedir ao Batedor uma skill e ver candidatos marcados como não verificados"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E5-005",
+    "category": "E5",
+    "description": "Artefatos de tipo com versões, comentários por trecho e exportação para formatos de escritório (spec 121)",
+    "steps": ["Pedir um relatório ao agente", "Comentar um trecho e ver a nova versão", "Exportar em PDF e PPTX"],
+    "passes": false
+  },
+  {
+    "id": "E5-006",
+    "category": "E5",
+    "description": "Onboarding que sugere o time e as conexões a partir do site e do CNPJ (spec 105)",
+    "steps": ["Criar uma organização informando site e CNPJ", "Ver as áreas e conexões sugeridas"],
+    "passes": false
+  },
+  {
+    "id": "E5-007",
+    "category": "E5",
+    "description": "Visões Feito para mim, Meus agentes e página do time com pessoas e agentes (spec 134)",
+    "steps": [
+      "Pedir tarefas a agentes",
+      "Abrir Feito para mim e ver tudo com evidência",
+      "Abrir a página do time e ver pessoas e agentes lado a lado"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E5-008",
+    "category": "E5",
+    "description": "Agentes animados com expressões ligadas ao estado real (spec 119)",
+    "steps": [
+      "Abrir a tela de controle",
+      "Ver a expressão mudar de Trabalhando para Aguardando você quando o agente pede aprovação"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E5-009",
+    "category": "E5",
+    "description": "Ditado e respostas em áudio (spec 155, MVP)",
+    "steps": [
+      "Falar no microfone do campo de mensagem e ver o texto",
+      "Ver o agente responder em áudio a um áudio de cliente"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E6-001",
+    "category": "E6",
+    "description": "Workflow descrito em linguagem natural com cartões editáveis e simulação sem efeitos (spec 139)",
+    "steps": ["Descrever um processo numa frase", "Editar um cartão", "Simular com dados de exemplo e ativar"],
+    "passes": false
+  },
+  {
+    "id": "E6-002",
+    "category": "E6",
+    "description": "Mini apps com runtime isolado, capacidades aprovadas e publicação externa com aprovação (specs 122, 123)",
+    "steps": [
+      "Pedir um mini app ao agente",
+      "Aprovar as capacidades",
+      "Publicar um link externo e ver o pedido de aprovação e a checagem de dados sensíveis"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E6-003",
+    "category": "E6",
+    "description": "Time ao vivo com Órbita, Lista e modo TV, só com eventos reais (spec 125)",
+    "steps": [
+      "Abrir o Time ao vivo com agentes trabalhando",
+      "Ver as trocas entre agentes como linhas",
+      "Ligar o modo TV e ver só números e estados"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E6-004",
+    "category": "E6",
+    "description": "Constituição da empresa com compilador de política e Laboratório de conduta (specs 073, 074)",
+    "steps": [
+      "Escrever uma regra da empresa",
+      "Ver a verificação gerada",
+      "Rodar o Laboratório e ver a regra bloquear um cenário adversarial"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E6-005",
+    "category": "E6",
+    "description": "Painéis de ROI e consumo, agenda dos agentes e biblioteca de arquivos (specs 141, 142, 143)",
+    "steps": [
+      "Ver o ROI por área",
+      "Abrir a agenda e ver a nota de cada execução",
+      "Achar um arquivo de agente na biblioteca"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E6-006",
+    "category": "E6",
+    "description": "Tabelas da organização compartilhadas por agentes, mini apps e pessoas (spec 151)",
+    "steps": ["Criar uma tabela", "Fazer um agente inserir linhas", "Ver a auditoria e a permissão por time"],
+    "passes": false
+  },
+  {
+    "id": "E6-007",
+    "category": "E6",
+    "description": "Estrutura de Ajustes por hierarquia com padrões dos agentes e tela de memória (spec 147)",
+    "steps": [
+      "Entrar como membro e como admin e ver seções diferentes",
+      "Mudar o padrão dos agentes e ver um agente novo seguir"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E6-008",
+    "category": "E6",
+    "description": "Mapa Vivo básico com as lentes conhecimento e trabalho e visão em lista (spec 100)",
+    "steps": ["Abrir o Mapa Vivo", "Clicar num cliente e ver o que se sabe e quais agentes trabalham nele"],
+    "passes": false
+  }
+]
