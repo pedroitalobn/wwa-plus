@@ -15,9 +15,11 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.25",
     "@nats-io/transport-node": "^3.5.0",
     "@wwa/core": "workspace:*",
     "@wwa/db": "workspace:*",
+    "better-auth": "1.7.25",
     "pg": "^8.23.1"
   },
   "devDependencies": {
