@@ -112,3 +112,20 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Próximo**
 - Spec 003 (identidade e acesso: auth próprio, E1-005), que substitui a identidade de desenvolvimento.
+
+## 2026-11-30 · Sessão de código 4 (merge do #1 e raspagem com proxies, spec 156)
+
+**Feito**
+- PR pedroitalobn/wwa-plus#1 mesclado na `main` depois de corrigir três achados reais da revisão do Codex (variáveis do `.env` no
+  Turborepo, loop na barra de contexto sem workspace, e2e de tenancy que pulava no CI).
+- Pedido do dono do produto: raspagem e navegação com proxies personalizados. Plano (doc 41, ADR 099 em proposta, spec 156, E2-009,
+  `docs/99` #8 a #10) e implementação inteira da spec 156 (detalhes em `specs/156-raspagem-proxies/progress.md`). PR
+  pedroitalobn/wwa-plus#2 em rascunho.
+
+**Verificado**
+- **E2-009**: raspagem pela tela, API e CLI; perfil com usuário e senha testado e usado (pedidos no registro do proxy de teste); senha
+  cifrada no banco; destino interno recusado; no CI (run 46406692718) o worker raspou `example.com` e os 7 e2e passaram.
+
+**Próximo**
+- Spec 003 (identidade e acesso, E1-005) com Better Auth 1.7.25 (MIT). Login com Google e Microsoft depende de apps OAuth do dono do
+  produto (registrar em `docs/99` ao chegar lá).

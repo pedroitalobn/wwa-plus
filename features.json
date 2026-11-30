@@ -162,7 +162,7 @@
       "Cadastrar um perfil de proxy com usuário e senha, testar e ver a raspagem sair por ele",
       "Tentar raspar um endereço interno e ver a recusa"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-001",
