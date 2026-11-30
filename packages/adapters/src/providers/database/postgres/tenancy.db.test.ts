@@ -658,6 +658,44 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await okOf(removeNote(store, await ctx(CAIO), note.id));
     });
 
+    it("mudanças de pai simultâneas não fecham ciclo (a segunda espera a primeira e é recusada)", async () => {
+      // Com B abaixo de C: uma transação põe A abaixo de B enquanto outra põe C abaixo de A (A → B → C → A). Os locks de linha das FKs
+      // não bastam aqui (a checagem de ciclo da segunda roda antes de ela esperar); o lock da organização no gatilho serializa.
+      const stamp = Date.now();
+      const c = await okOf(createDepartment(store, ana, org, { name: `C ${stamp}`, parentId: null }));
+      const b = await okOf(createDepartment(store, ana, org, { name: `B ${stamp}`, parentId: c.id }));
+      const a = await okOf(createDepartment(store, ana, org, { name: `A ${stamp}`, parentId: null }));
+      const open = async () => {
+        const client = new pg.Client({ connectionString: appUrl });
+        await client.connect();
+        await client.query("begin");
+        await client.query("select set_config('wwa.user_id', $1, true), set_config('wwa.organization_id', $2, true)", [
+          DEV_IDS.ana,
+          org,
+        ]);
+        return client;
+      };
+      const first = await open();
+      const second = await open();
+      try {
+        await first.query("update departments set parent_id = $2 where id = $1", [a.id, b.id]);
+        const racing = second.query("update departments set parent_id = $2 where id = $1", [c.id, a.id]);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await first.query("commit");
+        await expect(racing).rejects.toThrow(/departamento em ciclo/);
+        await second.query("rollback");
+      } finally {
+        await first.end();
+        await second.end();
+      }
+      const dir = await okOf(getDirectory(store, ana, org));
+      expect(dir.departments.find((d) => d.id === c.id)?.parentId).toBeNull();
+      await okOf(updateDepartment(store, ana, org, { id: a.id, parentId: null }));
+      await okOf(deleteDepartment(store, ana, org, a.id));
+      await okOf(deleteDepartment(store, ana, org, b.id));
+      await okOf(deleteDepartment(store, ana, org, c.id));
+    });
+
     it("agente precisa de responsável e não lidera; outra organização não lê nem escreve", async () => {
       const settings = { user_id: DEV_IDS.ana, organization_id: org };
       const insertAgent = (responsible: string | null) =>

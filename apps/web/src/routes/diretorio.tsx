@@ -204,7 +204,9 @@ function CreateForms(props: {
   };
   const deptLabel = (id: string) => {
     const path: string[] = [];
-    for (let at = d.departments.find((x) => x.id === id); at !== undefined; ) {
+    const seen = new Set<string>(); // o banco recusa ciclos; isto só garante que a tela nunca trava
+    for (let at = d.departments.find((x) => x.id === id); at !== undefined && !seen.has(at.id); ) {
+      seen.add(at.id);
       path.unshift(at.name);
       const parent = at.parentId;
       at = parent === null ? undefined : d.departments.find((x) => x.id === parent);

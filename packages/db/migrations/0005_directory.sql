@@ -116,6 +116,9 @@ declare
   cursor_id uuid := new.parent_id;
   depth int := 0;
 begin
+  -- Mudanças de pai na mesma organização em fila: sem isso, A→B e B→A simultâneos leriam o pai antigo um do outro e fechariam um
+  -- ciclo. Em READ COMMITTED a consulta abaixo, depois do lock, já enxerga o que a outra transação gravou.
+  perform pg_advisory_xact_lock(hashtextextended('wwa.departments:' || new.organization_id::text, 0));
   while cursor_id is not null loop
     if cursor_id = new.id then
       raise exception 'departamento em ciclo' using errcode = '23514', constraint = 'departments_no_cycle';
