@@ -66,7 +66,7 @@ marco M2 as frentes andam juntas.
 ### Frente A · WWA+ Desktop (MVP) · ver [docs/08](../docs/08-workspace-desktop.md)
 | # | Spec | Depende de |
 |---|---|---|
-| 030 | **Shell desktop e host local**: Electron, preload tipado, SQLite, projeções, login na organização e políticas básicas | 001, 002, 003 |
+| 030 | **Shell desktop e host local** (começa com spike: reaproveitar do OpenMausBot, dos pacotes do t3code ou construir, módulo a módulo; ADR 095): Electron, preload tipado, SQLite, projeções, login na organização e políticas básicas | 001, 002, 003 |
 | 031 | **Drivers de agente**: contrato, Claude (Agent SDK), Codex (App Server), ACP (registro, detecção, download verificado), runtime WWA+ | 030, 006 |
 | 032 | **Workspace e conversa por agente**: pasta, criação por prompt, memória, compactação, níveis de permissão, broker | 031 |
 | 033 | **Filas locais e transferência de arquivos** | 032 |

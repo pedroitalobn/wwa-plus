@@ -367,6 +367,27 @@ OpenCode, Antigravity CLI, GitHub Copilot e Pi). Python nas ferramentas.
 Exportação de agentes e skills para outros harnesses (doc 17), invariantes do nosso repositório (doc 27), selo **Verificado** da Galeria
 (doc 23), portões e recibos assinados (doc 28). O WWA+ é TypeScript: aproveitamos o desenho, não o código Python.
 
+## Como replicamos funcionalidades de terceiros (sala limpa)
+
+Ver uma funcionalidade boa num produto e querer no WWA+ é normal; o cuidado é **como** trazer:
+
+| Origem | O que pode | Como |
+|---|---|---|
+| **Código MIT, Apache-2.0 ou BSD** (t3code, Hermes, Orca, HarnessRouter, núcleo do OpenMausBot e outros) | Reaproveitar código | Com atribuição, licença e `NOTICE` preservados e registro em `THIRD_PARTY.md`; nunca as marcas |
+| **Código com licença não comercial ou source-available** (OpenBot, `enterprise/` do OpenMausBot) | Só ideias e comportamento | Ler para entender o que a funcionalidade faz; escrever uma **especificação funcional** com as próprias palavras; implementar a partir da especificação, sem copiar código, nomes internos ou textos |
+| **Produtos fechados** | Só comportamento observável, se os termos de uso permitirem | Usar o produto normalmente, documentar o comportamento e, quando os termos permitirem, analisar com ferramentas como o **REA** |
+
+### REA ([morluto/rea](https://github.com/morluto/rea)) · MIT
+"Reverse Engineer Anything": um servidor MCP que liga o agente a ferramentas de análise de binários nativos, apps JavaScript e Electron,
+assemblies .NET e sites (com Hopper, Ghidra, IDA ou Kuna), rodando localmente; também monta ambientes de agente (AgentEnv) de aplicações web
+para treino e avaliação. No WWA+:
+- **Para que serve**: entender **como** uma funcionalidade de um produto funciona e transformar isso em especificação funcional (o que faz,
+  estados, bordas, erros), e montar ambientes de teste de aplicações web para o Laboratório e a fábrica de adaptadores (docs 18 e 28).
+- **Regras**: só em produtos cujos termos de uso permitam; a saída é **especificação**, nunca código reconstruído; quem analisa não
+  implementa a mesma parte sem passar pela especificação; nada de contornar proteção, licença ou autenticação.
+- **No caso do OpenBot** o código já é público, então o REA não é necessário: a especificação sai da leitura do comportamento (docs,
+  textos de interface, changelog), e a implementação segue a regra da linha acima.
+
 ## Hermes × OpenBot × t3code
 
 | Recurso | Hermes Agent | OpenBot | t3code |
@@ -556,6 +577,21 @@ localmente) com personalidade, modelo, computador na nuvem e apps conectados. El
 5. **CLI headless para scripts e CI**: `team apply team.yaml`, `run "Bot" "tarefa" --export ./out`, saída `--json` e exit codes.
    Confirma o desenho do `wwa` (agents as code).
 6. **Previews HTML de cada tela** versionados no repo para revisar UX antes de implementar.
+
+### Base de código reutilizável (revisto em 30/11/2026)
+O OpenMausBot se apresenta como **a alternativa open source ao Grok Bot** (e a Meta Muse, OpenAI dots e Cue by Manus): bots num app de chat,
+cada um com personalidade, modelo, **computador na nuvem** e apps conectados, rodando Claude ou Codex por baixo. É o mesmo espaço de produto
+do OpenBot, com uma diferença decisiva: **o núcleo é Apache-2.0**, então o WWA+ pode reaproveitar código, e não só ideias.
+- **Pode**: usar, modificar e distribuir o código fora de `enterprise/`, mantendo `LICENSE` e `NOTICE` e registrando a origem em `THIRD_PARTY.md`.
+- **Não pode**: usar `enterprise/` em produção (licença própria com chave; white-label e hospedagem para terceiros exigem contrato) nem as
+  marcas OpenMausBot e MausBot nem o mascote (a Apache não concede marca).
+- **Tamanho e stack** (dez/2026): cerca de 10 mil arquivos, TypeScript estrito, React 19, Electron (macOS, Windows, Ubuntu), servidor Node,
+  relay, companion, conector, telas de prévia em HTML (onboarding, inbox, cartões de pergunta, relay do celular, medidor de uso, armazenamento,
+  "emprestar" e "mover" computador, apps locais, mascote).
+- **Como entra no WWA+**: é a **segunda base técnica candidata** para a frente desktop, ao lado dos pacotes do t3code (ADR 026). A spec do
+  shell desktop (030) começa com um spike que decide, módulo a módulo, entre reaproveitar do OpenMausBot (núcleo Apache), dos pacotes do
+  t3code (MIT) ou construir (ADR 095). Os módulos de "bots num app de chat" que o OpenBot também tem (computador por bot, cartões de pergunta,
+  relay do celular, uso, armazenamento, mover entre máquinas) são os primeiros a avaliar, porque o OpenBot só pode servir de ideia.
 
 ## Codync ([leepokai/Codync](https://github.com/leepokai/Codync)) · Apache-2.0
 

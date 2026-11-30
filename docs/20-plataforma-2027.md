@@ -133,7 +133,7 @@ separado do computador**:
 - Apps rodam isolados (sandbox no navegador e no desktop) e acessam dados **só pelas APIs da plataforma**, com as permissões de quem usa.
 - Versões e rollback no filesystem; mudanças feitas por agentes passam por revisão quando o app é compartilhado com o time.
 - Atualizações do app padrão são **mescladas** com o fork da empresa, com ajuda de um agente.
-- Apps fazem parte dos **Packs** e da biblioteca do time (doc 19).
+- Apps fazem parte dos **Packs** e do acervo do time (doc 19).
 - Artefatos e mini apps produzidos pelos agentes (três níveis, runtime isolado com capacidades declaradas, publicação externa com aprovação) estão no doc [31](31-artefatos-e-mini-apps.md); um mini app adotado pelo time é promovido a app da empresa.
 
 ## Ordem de construção

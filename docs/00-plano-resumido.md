@@ -37,7 +37,7 @@ confiança do modelo.
 - **Global desde o nascimento**: pt-BR, inglês e espanhol; Brasil, EUA e Europa; multimoeda ([14](14-global-idiomas-paises-moedas.md)).
 - **Uniq.chat integrada como provedor, nunca fundida**: WhatsApp (oficial e não oficial via whatsmeow), canais, contexto e ações via
   API, webhooks e MCP ([15](15-uniq-no-fluxo.md), [16](16-conta-uniq-conectada.md)).
-- **t3code só como pacotes** (MIT); **OpenBot só ideias** (licença não comercial); código de terceiros só MIT, Apache ou BSD, com atribuição.
+- **t3code só como pacotes** (MIT); **OpenBot só ideias** (licença não comercial); **OpenMausBot** (núcleo Apache-2.0) como segunda base candidata do desktop; código de terceiros só MIT, Apache ou BSD, com atribuição; o resto passa por sala limpa (ADR 094).
 - Sem Obsidian: markdown por baixo, com exportação completa.
 
 ## Arquitetura em uma tela
@@ -90,7 +90,7 @@ Spec-Driven Development com o Spec Kit (constituição v0.8.0, 14 artigos) e eng
 
 ## O que falta para começar
 
-- Aprovar as **ADRs 078 a 093** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
+- Aprovar as **ADRs 078 a 095** e decidir o **merchant of record** dos parceiros ([99](99-perguntas-pendentes.md)).
 - Três referências que não consegui ler (post do ethanlinai, memcontext.in, Inspector do Zenox): opcionais.
 - Revisão jurídica do rascunho de termos dos provedores ([juridico/01](juridico/01-termos-dos-provedores.md)).
 - **O comando para construir**: começa na E1 (spec 001 → plano → tarefas → código).
