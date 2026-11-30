@@ -51,18 +51,18 @@ description: "Tarefas da spec 001 · Fundação do monorepo do WWA+"
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] Teste do programa de status com portas falsas em `packages/core/src/status.test.ts` (todas ok → `ok`; uma fora → `degraded`; todas fora → `down`; dependência lenta vira `unavailable` em 2 s) — data-model.md SystemStatus.overall, DependencyHealth.state, DependencyHealth.latencyMs
-- [ ] T012 [P] [US1] Testes de conformidade offline dos provedores em `packages/adapters/src/providers/database/postgres/postgres.test.ts` e `packages/adapters/src/providers/messaging/nats/nats.test.ts` (endereço inexistente → `unavailable` sem lançar exceção)
-- [ ] T013 [P] [US1] Teste da API em `apps/api/src/app.test.ts` chamando `system.status` pelo app Hono em memória com portas falsas
+- [x] T011 [P] [US1] Teste do programa de status com portas falsas em `packages/core/src/status.test.ts` (todas ok → `ok`; uma fora → `degraded`; todas fora → `down`; dependência lenta vira `unavailable` em 2 s) — data-model.md SystemStatus.overall, DependencyHealth.state, DependencyHealth.latencyMs
+- [x] T012 [P] [US1] Testes de conformidade offline dos provedores em `packages/adapters/src/providers/database/postgres/postgres.test.ts` e `packages/adapters/src/providers/messaging/nats/nats.test.ts` (endereço inexistente → `unavailable` sem lançar exceção)
+- [x] T013 [P] [US1] Teste da API em `apps/api/src/app.test.ts` chamando `system.status` pelo app Hono em memória com portas falsas
 
 ### Implementation for User Story 1
 
-- [ ] T014 [US1] Contrato `system.status` em `packages/contracts/src/system.ts` com Zod e `@orpc/contract` — data-model.md SystemStatus.name, SystemStatus.version, SystemStatus.environment, SystemStatus.checkedAt, SystemStatus.dependencies, DependencyHealth.kind
-- [ ] T015 [US1] Portas `DatabaseHealth` e `MessagingHealth` e o programa Effect `checkSystemStatus` em `packages/core/src/status.ts` (tempo limite de 2 s por dependência)
-- [ ] T016 [P] [US1] Provedor Postgres (`pg`, `SELECT 1`) em `packages/adapters/src/providers/database/postgres/index.ts`
-- [ ] T017 [P] [US1] Provedor NATS (conectar e `flush`) em `packages/adapters/src/providers/messaging/nats/index.ts`
-- [ ] T018 [US1] API em `apps/api/src/app.ts` (Hono + `RPCHandler` do oRPC em `/rpc`, `GET /health`) e `apps/api/src/main.ts` (configuração por variáveis de ambiente com padrões, porta 4310, logs estruturados)
-- [ ] T019 [US1] Cliente tipado em `packages/sdk/src/client.ts` (`createWwaClient({ baseUrl })` com `RPCLink`)
+- [x] T014 [US1] Contrato `system.status` em `packages/contracts/src/system.ts` com Zod e `@orpc/contract` — data-model.md SystemStatus.name, SystemStatus.version, SystemStatus.environment, SystemStatus.checkedAt, SystemStatus.dependencies, DependencyHealth.kind
+- [x] T015 [US1] Portas `DatabaseHealth` e `MessagingHealth` e o programa Effect `checkSystemStatus` em `packages/core/src/status.ts` (tempo limite de 2 s por dependência)
+- [x] T016 [P] [US1] Provedor Postgres (`pg`, `SELECT 1`) em `packages/adapters/src/providers/database/postgres/index.ts`
+- [x] T017 [P] [US1] Provedor NATS (conectar e `flush`) em `packages/adapters/src/providers/messaging/nats/index.ts`
+- [x] T018 [US1] API em `apps/api/src/app.ts` (Hono + `RPCHandler` do oRPC em `/rpc`, `GET /health`) e `apps/api/src/main.ts` (configuração por variáveis de ambiente com padrões, porta 4310, logs estruturados)
+- [x] T019 [US1] Cliente tipado em `packages/sdk/src/client.ts` (`createWwaClient({ baseUrl })` com `RPCLink`)
 - [ ] T020 [US1] Web em `apps/web/` (Vite, `index.html`, `src/main.tsx`, `src/router.tsx` com TanStack Router, `src/routes/status.tsx` com TanStack Query e o cliente do SDK, gancho `useT` de `packages/ui`, tokens WWA, seletor de idioma e de modo; porta 5310)
 - [ ] T021 [US1] CLI em `apps/cli/src/main.ts` (`wwa status`, `--json`, `--api`, `--lang`, códigos de saída do contrato em `contracts/cli.md`) e script `wwa` na raiz
 - [ ] T022 [US1] Desktop em `apps/desktop/` (`src/main/index.ts` como host com `BrowserWindow` seguro, `src/preload/index.ts` expondo `DesktopBridge` via `contextBridge`, carregando o servidor do Vite do web em desenvolvimento) e contrato em `packages/contracts/src/desktop.ts` — data-model.md DesktopBridge

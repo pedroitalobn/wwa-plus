@@ -1,2 +1,2 @@
-// Implementações de fornecedores, só em src/providers/<família>/<id>/
-export {};
+export { createPostgresHealth } from "./providers/database/postgres/index.ts";
+export { createNatsHealth } from "./providers/messaging/nats/index.ts";

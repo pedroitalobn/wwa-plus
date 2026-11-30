@@ -1,2 +1,10 @@
-// Domínio e portas: lógica de negócio em Effect, sem fornecedor nem plataforma
-export {};
+export {
+  checkSystemStatus,
+  type DatabaseHealth,
+  DEFAULT_TIMEOUT_MS,
+  type HealthPort,
+  type MessagingHealth,
+  overallOf,
+  runSystemStatus,
+  type StatusConfig,
+} from "./status.ts";

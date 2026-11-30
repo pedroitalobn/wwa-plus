@@ -13,5 +13,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@wwa/contracts": "workspace:*",
+    "effect": "^4.1.7"
   }
 }
