@@ -262,6 +262,7 @@ export const en: Catalog = {
   "permissao.teams.manage": "Manage departments and teams",
   "permissao.visibility.all": "See everyone's work in the workspace",
   "permissao.billing.manage": "View and manage plan, credits and payments",
+  "permissao.api_keys.manage": "Create and revoke API keys",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (no permissions)",
   "diretorio.titulo": "Departments and teams",

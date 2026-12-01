@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   "teams.manage",
   "visibility.all",
   "billing.manage",
+  "api_keys.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -24,7 +25,15 @@ export const isPermission = (value: string): value is Permission => (PERMISSIONS
 export const SYSTEM_ROLES = {
   owner: [...PERMISSIONS],
   admin: [...PERMISSIONS],
-  builder: ["notes.read", "notes.write", "audit.read", "web.scrape", "proxies.manage", "members.read"],
+  builder: [
+    "notes.read",
+    "notes.write",
+    "audit.read",
+    "web.scrape",
+    "proxies.manage",
+    "members.read",
+    "api_keys.manage",
+  ],
   operator: ["notes.read", "notes.write", "web.scrape"],
   analyst: ["notes.read", "audit.read", "members.read"],
   viewer: ["notes.read"],

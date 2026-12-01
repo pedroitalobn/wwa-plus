@@ -1,6 +1,7 @@
 import {
   AccessNameTaken,
   type AccessTx,
+  type ApiKeyRecord,
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
@@ -17,6 +18,7 @@ import {
   type ProxyProfileRecord,
   type Reach,
   type RoleRef,
+  sha256Hex,
   type TenancyStore,
   type TenantContext,
   type TenantTx,
@@ -119,6 +121,32 @@ const toAssignment = (r: AssignmentRow): Assignment => ({
   functionId: r.function_id,
   scope: toScope(r),
   createdAt: r.created_at,
+});
+
+interface ApiKeyRow {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  environment: EnvironmentName;
+  created_by: string;
+  created_at: Date;
+  last_used_at: Date | null;
+  revoked_at: Date | null;
+}
+
+const API_KEY_COLUMNS = "id, name, prefix, scopes, environment, created_by, created_at, last_used_at, revoked_at";
+
+const toApiKey = (r: ApiKeyRow): ApiKeyRecord => ({
+  id: r.id,
+  name: r.name,
+  prefix: r.prefix,
+  scopes: r.scopes,
+  environment: r.environment,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+  lastUsedAt: r.last_used_at,
+  revokedAt: r.revoked_at,
 });
 
 export interface PostgresTenancy {
@@ -520,6 +548,44 @@ export function createPostgresTenancy(
       });
     },
 
+    async resolveApiKey(secret) {
+      if (!/^wwa_(live|test)_[0-9A-Za-z]{20,80}$/.test(secret)) return null;
+      const hash = await sha256Hex(secret);
+      const key = await transaction(
+        {},
+        async (c) =>
+          (
+            await c.query<{
+              id: string;
+              user_id: string;
+              organization_id: string;
+              workspace_id: string;
+              environment: EnvironmentName;
+              scopes: string[];
+            }>("select * from wwa_api_key_lookup($1)", [hash])
+          ).rows[0],
+      );
+      if (key === undefined) return null;
+      // Último uso, já com o contexto da chave (o RLS de api_keys exige workspace e ambiente).
+      await transaction(
+        {
+          user_id: key.user_id,
+          organization_id: key.organization_id,
+          workspace_id: key.workspace_id,
+          environment: key.environment,
+        },
+        (c) => c.query("update api_keys set last_used_at = now() where id = $1", [key.id]),
+      );
+      return {
+        id: key.id,
+        userId: key.user_id,
+        organizationId: key.organization_id,
+        workspaceId: key.workspace_id,
+        environment: key.environment,
+        scopes: key.scopes,
+      };
+    },
+
     inBilling(userId, organizationId, work) {
       if (!UUID.test(userId) || !UUID.test(organizationId)) return Promise.resolve(null);
       return transaction({ user_id: userId, organization_id: organizationId }, async (c) => {
@@ -887,6 +953,93 @@ export function createPostgresTenancy(
           async deleteProxyProfile(id) {
             const r = await c.query(`delete from proxy_profiles where ${scope} and id = $4`, [...scopeArgs, id]);
             return r.rowCount === 1;
+          },
+          async listApiKeys() {
+            const r = await c.query<ApiKeyRow>(
+              `select ${API_KEY_COLUMNS} from api_keys where ${scope} order by created_at desc, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toApiKey);
+          },
+          async insertApiKey(input) {
+            const r = await c.query<ApiKeyRow>(
+              `insert into api_keys (partner_id, enterprise_id, organization_id, workspace_id, environment, name, prefix, secret_hash,
+                                     scopes, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${API_KEY_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.name,
+                input.prefix,
+                input.secretHash,
+                input.scopes,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toApiKey(row);
+          },
+          async revokeApiKey(id) {
+            const r = await c.query(
+              `update api_keys set revoked_at = now() where ${scope} and id = $4 and revoked_at is null`,
+              [...scopeArgs, id],
+            );
+            return r.rowCount === 1;
+          },
+          async idempotencyBegin(input) {
+            // Apaga registros vencidos (24 h) desta chave antes de decidir.
+            await c.query(
+              `delete from idempotency_records where ${scope} and api_key_id = $4 and created_at < now() - interval '24 hours'`,
+              [...scopeArgs, input.apiKeyId],
+            );
+            const inserted = await c.query(
+              `insert into idempotency_records (partner_id, enterprise_id, organization_id, workspace_id, environment, api_key_id,
+                                                idempotency_key, request_hash)
+               values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (api_key_id, idempotency_key) do nothing`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.apiKeyId,
+                input.key,
+                input.requestHash,
+              ],
+            );
+            if (inserted.rowCount === 1) return { state: "new" as const };
+            const found = (
+              await c.query<{
+                request_hash: string;
+                status: string;
+                response_status: number | null;
+                response_body: unknown;
+              }>(
+                `select request_hash, status, response_status, response_body from idempotency_records
+                  where ${scope} and api_key_id = $4 and idempotency_key = $5`,
+                [...scopeArgs, input.apiKeyId, input.key],
+              )
+            ).rows[0];
+            if (found === undefined || found.request_hash !== input.requestHash) return { state: "conflict" as const };
+            if (found.status !== "done" || found.response_status === null) return { state: "pending" as const };
+            return { state: "replay" as const, status: found.response_status, body: found.response_body };
+          },
+          async idempotencyFinish(input) {
+            await c.query(
+              `update idempotency_records set status = 'done', response_status = $6, response_body = $7
+                where ${scope} and api_key_id = $4 and idempotency_key = $5`,
+              [...scopeArgs, input.apiKeyId, input.key, input.status, JSON.stringify(input.body ?? null)],
+            );
+          },
+          async idempotencyAbandon(input) {
+            await c.query(
+              `delete from idempotency_records where ${scope} and api_key_id = $4 and idempotency_key = $5 and status = 'pending'`,
+              [...scopeArgs, input.apiKeyId, input.key],
+            );
           },
           chargeCredits(input) {
             return billingOps(c, ctx.organizationId).charge({

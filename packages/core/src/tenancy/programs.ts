@@ -48,8 +48,17 @@ export const resolveTenant = (
   environment: EnvironmentName,
 ) =>
   Effect.gen(function* () {
-    if (!isUuid(workspaceId)) return yield* Effect.fail(new NotFound());
-    const placement = yield* attempt(() => store.placement(identity.userId, workspaceId));
+    // Chave de API presa a um workspace e ambiente: pedir outro é como pedir um que não existe.
+    const pinned = identity.apiKey;
+    if (
+      pinned !== undefined &&
+      ((workspaceId !== undefined && workspaceId !== pinned.workspaceId) || environment !== pinned.environment)
+    ) {
+      return yield* Effect.fail(new NotFound());
+    }
+    const target = pinned?.workspaceId ?? workspaceId;
+    if (!isUuid(target)) return yield* Effect.fail(new NotFound());
+    const placement = yield* attempt(() => store.placement(identity.userId, target));
     if (placement === null) return yield* Effect.fail(new NotFound());
     if (placement.requireTwoFactor && !placement.twoFactorEnabled) return yield* Effect.fail(new TwoFactorRequired());
     const context: TenantContext = {

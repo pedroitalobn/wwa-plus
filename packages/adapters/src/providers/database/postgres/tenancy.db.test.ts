@@ -5,6 +5,7 @@ import {
   authorize,
   type CheckoutResult,
   confirmCheckout,
+  createApiKey,
   createDepartment,
   createFunction,
   createNote,
@@ -26,6 +27,7 @@ import {
   removeFromTeam,
   removeNote,
   resolveAuthorizedTenant,
+  revokeApiKey,
   scrapePage,
   setRequireTwoFactor,
   startCheckout,
@@ -175,11 +177,13 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       ).rows[0];
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
+        "api_keys",
         "audit_log",
         "billing_accounts",
         "credit_ledger",
         "departments",
         "function_assignments",
+        "idempotency_records",
         "job_function_roles",
         "job_functions",
         "members",
@@ -903,6 +907,91 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(view.balance).toBe(2000);
       expect(view.ledger.filter((e) => e.kind === "grant" && e.amount === 2000)).toHaveLength(1);
       expect(await tagOf(confirmCheckout(store, provider, ana, org, "cs_t"))).toBe("NotFound"); // checkout de outra organização
+    });
+  });
+  describe("chaves de API e idempotência (spec 007)", () => {
+    it("a chave guarda só o hash, fica presa ao workspace e ambiente, e revogar ou sair da organização a desliga", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(store, { userId: CAIO, via: "dev" }, DEV_IDS.atendimento, "test", "notes.read"),
+      );
+      const { key, secret } = await okOf(createApiKey(store, ctx, { name: "Integração", scopes: ["notes.read"] }));
+      expect(secret).toMatch(/^wwa_test_[0-9A-Za-z]{43}$/);
+      expect(key.prefix).toBe(secret.slice(0, 16));
+      const raw = await asApp<{ secret_hash: string }>(
+        "select secret_hash from api_keys where id = $1",
+        { user_id: CAIO, organization_id: DEV_IDS.alfaVarejo, workspace_id: DEV_IDS.atendimento, environment: "test" },
+        [key.id],
+      );
+      expect(raw[0]?.secret_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(raw[0]?.secret_hash).not.toContain(secret);
+      expect(await store.resolveApiKey(secret)).toEqual({
+        id: key.id,
+        userId: CAIO,
+        organizationId: DEV_IDS.alfaVarejo,
+        workspaceId: DEV_IDS.atendimento,
+        environment: "test",
+        scopes: ["notes.read"],
+      });
+      expect(await store.resolveApiKey(`${secret.slice(0, -1)}x`)).toBeNull();
+      // O ambiente live do mesmo workspace não vê a chave.
+      expect(
+        await asApp("select id from api_keys", {
+          user_id: CAIO,
+          organization_id: DEV_IDS.alfaVarejo,
+          workspace_id: DEV_IDS.atendimento,
+          environment: "live",
+        }),
+      ).toEqual([]);
+
+      const second = await okOf(createApiKey(store, ctx, { name: "Outra", scopes: ["notes.read"] }));
+      await okOf(revokeApiKey(store, ctx, second.key.id));
+      expect(await store.resolveApiKey(second.secret)).toBeNull();
+
+      // Quem criou sai da organização: a chave para de funcionar.
+      const EVA = "00000000-0000-4000-8000-00000000eeee";
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        await admin.query("insert into users (id, email, name) values ($1, 'eva@alfa.example', 'Eva Temporária')", [
+          EVA,
+        ]);
+        await admin.query("insert into organization_members (organization_id, user_id) values ($1, $2)", [
+          DEV_IDS.alfaVarejo,
+          EVA,
+        ]);
+        const evaCtx = await okOf(
+          resolveAuthorizedTenant(store, { userId: EVA, via: "dev" }, DEV_IDS.atendimento, "test", "notes.read"),
+        );
+        const eva = await okOf(createApiKey(store, evaCtx, { name: "Da Eva", scopes: ["notes.read"] }));
+        expect((await store.resolveApiKey(eva.secret))?.userId).toBe(EVA);
+        await admin.query("delete from organization_members where user_id = $1", [EVA]);
+        expect(await store.resolveApiKey(eva.secret)).toBeNull();
+      } finally {
+        await admin.query("delete from organization_members where user_id = $1", [EVA]);
+        await admin.query("delete from users where id = $1", [EVA]);
+        await admin.end();
+      }
+    });
+
+    it("idempotência: nova, repetida devolve a resposta, corpo diferente é conflito, em andamento também", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "notes.write"),
+      );
+      const { key } = await okOf(createApiKey(store, ctx, { name: "Idem", scopes: ["notes.write"] }));
+      const hashA = "a".repeat(64);
+      const hashB = "b".repeat(64);
+      const begin = (k: string, h: string) =>
+        store.inTenant(ctx, (tx) => tx.idempotencyBegin({ apiKeyId: key.id, key: k, requestHash: h }));
+      expect(await begin("k1", hashA)).toEqual({ state: "new" });
+      expect(await begin("k1", hashA)).toEqual({ state: "pending" });
+      expect(await begin("k1", hashB)).toEqual({ state: "conflict" });
+      await store.inTenant(ctx, (tx) =>
+        tx.idempotencyFinish({ apiKeyId: key.id, key: "k1", status: 201, body: { id: "n1" } }),
+      );
+      expect(await begin("k1", hashA)).toEqual({ state: "replay", status: 201, body: { id: "n1" } });
+      expect(await begin("k2", hashA)).toEqual({ state: "new" });
+      await store.inTenant(ctx, (tx) => tx.idempotencyAbandon({ apiKeyId: key.id, key: "k2" }));
+      expect(await begin("k2", hashA)).toEqual({ state: "new" });
     });
   });
 });

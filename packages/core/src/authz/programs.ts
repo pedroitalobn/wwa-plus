@@ -28,6 +28,10 @@ export const authorize = (access: AccessStore, identity: Identity, permission: P
     });
     if (!grants.isMember) return yield* Effect.fail(new NotFound());
     if (!can(grants, permission, scope)) return yield* Effect.fail(new Forbidden());
+    // Chave de API: o escopo da chave limita o que a pessoa pode (interseção a cada pedido, spec 007).
+    if (identity.apiKey !== undefined && !identity.apiKey.scopes.includes(permission)) {
+      return yield* Effect.fail(new Forbidden());
+    }
     return grants;
   });
 
@@ -40,7 +44,8 @@ export const myPermissions = (access: AccessStore, identity: Identity, scope: Au
       catch: unavailable,
     });
     if (!grants.isMember) return yield* Effect.fail(new NotFound());
-    return [...effectivePermissions(grants, scope)].sort();
+    const scopes = identity.apiKey?.scopes;
+    return [...effectivePermissions(grants, scope)].filter((p) => scopes === undefined || scopes.includes(p)).sort();
   });
 
 const inOrg = <A>(

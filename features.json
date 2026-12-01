@@ -143,20 +143,14 @@
     "id": "E2-007",
     "category": "E2",
     "description": "Backoffice básico com funções de staff, tenants, planos, catálogo de modelos e impersonação auditada (spec 008)",
-    "steps": [
-      "Entrar como staff e ver a lista de organizações",
-      "Impersonar com motivo e ver o registro na auditoria"
-    ],
+    "steps": ["Entrar como staff e ver a lista de organizações", "Impersonar com motivo e ver o registro na auditoria"],
     "passes": false
   },
   {
     "id": "E2-008",
     "category": "E2",
     "description": "Uso de modelos estimado por provedor, modelo e agente, separado dos créditos (spec 142, base)",
-    "steps": [
-      "Rodar tarefas com dois agentes",
-      "Ver os tokens e o custo estimado por agente e por provedor"
-    ],
+    "steps": ["Rodar tarefas com dois agentes", "Ver os tokens e o custo estimado por agente e por provedor"],
     "passes": false
   },
   {
@@ -294,32 +288,21 @@
     "id": "E4-002",
     "category": "E4",
     "description": "Transcrição de áudios recebidos pelo motor de fala próprio (spec 154)",
-    "steps": [
-      "Enviar um áudio de WhatsApp para o agente",
-      "Ver a transcrição na conversa e a resposta ao conteúdo"
-    ],
+    "steps": ["Enviar um áudio de WhatsApp para o agente", "Ver a transcrição na conversa e a resposta ao conteúdo"],
     "passes": false
   },
   {
     "id": "E4-003",
     "category": "E4",
     "description": "Inbox, aprovações e handoff para pessoa (spec 015)",
-    "steps": [
-      "Ver uma conversa no inbox",
-      "Assumir a conversa e responder como pessoa",
-      "Devolver ao agente"
-    ],
+    "steps": ["Ver uma conversa no inbox", "Assumir a conversa e responder como pessoa", "Devolver ao agente"],
     "passes": false
   },
   {
     "id": "E4-004",
     "category": "E4",
     "description": "Fila de atenção única: resolver em um lugar e sumir de todos (spec 135)",
-    "steps": [
-      "Gerar um pedido de aprovação",
-      "Aprovar pelo celular",
-      "Ver o item sumir do inbox web na hora"
-    ],
+    "steps": ["Gerar um pedido de aprovação", "Aprovar pelo celular", "Ver o item sumir do inbox web na hora"],
     "passes": false
   },
   {
@@ -348,10 +331,7 @@
     "id": "E4-007",
     "category": "E4",
     "description": "Catálogo e tela de conexões com saúde, alertas e saída de pessoas (specs 129, 057)",
-    "steps": [
-      "Ver o estado de cada conexão",
-      "Desligar uma pessoa e ver as conexões pessoais dela caírem"
-    ],
+    "steps": ["Ver o estado de cada conexão", "Desligar uma pessoa e ver as conexões pessoais dela caírem"],
     "passes": false
   },
   {
@@ -380,11 +360,7 @@
     "id": "E5-003",
     "category": "E5",
     "description": "Galeria como vitrine única com replicar, experimentar e versões revisadas (specs 094, 137)",
-    "steps": [
-      "Procurar um agente por área",
-      "Experimentar sem instalar",
-      "Replicar e ver o recibo de instalação"
-    ],
+    "steps": ["Procurar um agente por área", "Experimentar sem instalar", "Replicar e ver o recibo de instalação"],
     "passes": false
   },
   {
@@ -402,21 +378,14 @@
     "id": "E5-005",
     "category": "E5",
     "description": "Artefatos de tipo com versões, comentários por trecho e exportação para formatos de escritório (spec 121)",
-    "steps": [
-      "Pedir um relatório ao agente",
-      "Comentar um trecho e ver a nova versão",
-      "Exportar em PDF e PPTX"
-    ],
+    "steps": ["Pedir um relatório ao agente", "Comentar um trecho e ver a nova versão", "Exportar em PDF e PPTX"],
     "passes": false
   },
   {
     "id": "E5-006",
     "category": "E5",
     "description": "Onboarding que sugere o time e as conexões a partir do site e do CNPJ (spec 105)",
-    "steps": [
-      "Criar uma organização informando site e CNPJ",
-      "Ver as áreas e conexões sugeridas"
-    ],
+    "steps": ["Criar uma organização informando site e CNPJ", "Ver as áreas e conexões sugeridas"],
     "passes": false
   },
   {
@@ -454,11 +423,7 @@
     "id": "E6-001",
     "category": "E6",
     "description": "Workflow descrito em linguagem natural com cartões editáveis e simulação sem efeitos (spec 139)",
-    "steps": [
-      "Descrever um processo numa frase",
-      "Editar um cartão",
-      "Simular com dados de exemplo e ativar"
-    ],
+    "steps": ["Descrever um processo numa frase", "Editar um cartão", "Simular com dados de exemplo e ativar"],
     "passes": false
   },
   {
@@ -509,11 +474,7 @@
     "id": "E6-006",
     "category": "E6",
     "description": "Tabelas da organização compartilhadas por agentes, mini apps e pessoas (spec 151)",
-    "steps": [
-      "Criar uma tabela",
-      "Fazer um agente inserir linhas",
-      "Ver a auditoria e a permissão por time"
-    ],
+    "steps": ["Criar uma tabela", "Fazer um agente inserir linhas", "Ver a auditoria e a permissão por time"],
     "passes": false
   },
   {
@@ -530,10 +491,7 @@
     "id": "E6-008",
     "category": "E6",
     "description": "Mapa Vivo básico com as lentes conhecimento e trabalho e visão em lista (spec 100)",
-    "steps": [
-      "Abrir o Mapa Vivo",
-      "Clicar num cliente e ver o que se sabe e quais agentes trabalham nele"
-    ],
+    "steps": ["Abrir o Mapa Vivo", "Clicar num cliente e ver o que se sabe e quais agentes trabalham nele"],
     "passes": false
   },
   {

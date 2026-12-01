@@ -8,7 +8,17 @@ export type EnvironmentName = "live" | "test";
 /** Quem faz o pedido. Nesta spec vem da identidade de desenvolvimento; na 003, da sessão. */
 export interface Identity {
   readonly userId: string;
-  readonly via: "dev" | "session";
+  readonly via: "dev" | "session" | "api_key";
+  /**
+   * Chave de API (spec 007): permissões que a chave permite (a pessoa nunca passa disso; `authorize` intersecta) e o workspace e o
+   * ambiente a que ela está presa.
+   */
+  readonly apiKey?: {
+    readonly id: string;
+    readonly scopes: readonly string[];
+    readonly workspaceId: string;
+    readonly environment: EnvironmentName;
+  };
 }
 
 /** Onde o pedido opera, resolvido no servidor depois de conferir a membresia (spec 002, data-model.md). */
@@ -85,6 +95,20 @@ export interface TenantTx {
   deleteNote(id: string): Promise<boolean>;
   appendAudit(entry: NewAudit): Promise<void>;
   listAudit(limit: number): Promise<AuditRecord[]>;
+  /** Chaves de API do workspace e ambiente do contexto (spec 007); nunca devolvem o hash. */
+  listApiKeys(): Promise<ApiKeyRecord[]>;
+  insertApiKey(input: {
+    name: string;
+    prefix: string;
+    secretHash: string;
+    scopes: readonly string[];
+  }): Promise<ApiKeyRecord>;
+  revokeApiKey(id: string): Promise<boolean>;
+  /** Marca o início de uma escrita idempotente; diz se é nova, repetida (com a resposta guardada), em andamento ou conflitante. */
+  idempotencyBegin(input: { apiKeyId: string; key: string; requestHash: string }): Promise<IdempotencyBegin>;
+  idempotencyFinish(input: { apiKeyId: string; key: string; status: number; body: unknown }): Promise<void>;
+  /** Desfaz o registro `pending` quando a operação falhou antes de ter resposta. */
+  idempotencyAbandon(input: { apiKeyId: string; key: string }): Promise<void>;
   /**
    * Debita créditos de plataforma da conta da organização pela tabela de tarifas (spec 005). `exhausted` se o saldo do ciclo não cobre;
    * nada é lançado. A referência dá idempotência.
@@ -95,7 +119,7 @@ export interface TenantTx {
 }
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
-export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore {
+export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver {
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**
@@ -116,6 +140,36 @@ export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore 
 }
 
 /** Porta da identidade: transforma os cabeçalhos do pedido (cookie de sessão, identidade de desenvolvimento) numa pessoa. */
+export interface ApiKeyRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly prefix: string;
+  readonly scopes: readonly string[];
+  readonly environment: EnvironmentName;
+  readonly createdBy: string;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date | null;
+  readonly revokedAt: Date | null;
+}
+
+export type IdempotencyBegin =
+  | { readonly state: "new" }
+  | { readonly state: "replay"; readonly status: number; readonly body: unknown }
+  | { readonly state: "pending" }
+  | { readonly state: "conflict" };
+
+/** Resolve uma chave de API pelo segredo (o provedor guarda só o hash). `null` se não existe, foi revogada ou o criador saiu. */
+export interface ApiKeyResolver {
+  resolveApiKey(secret: string): Promise<{
+    readonly id: string;
+    readonly userId: string;
+    readonly organizationId: string;
+    readonly workspaceId: string;
+    readonly environment: EnvironmentName;
+    readonly scopes: readonly string[];
+  } | null>;
+}
+
 export interface IdentityResolver {
   resolve(headers: Headers): Promise<Identity | null>;
 }

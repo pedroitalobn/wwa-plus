@@ -1,3 +1,4 @@
+import { sha256Hex } from "../apikeys/programs.ts";
 import type { Permission, RoleRef } from "../authz/catalog.ts";
 import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
@@ -13,6 +14,7 @@ import type {
 } from "../directory/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type {
+  ApiKeyRecord,
   AuditRecord,
   NoteRecord,
   Reach,
@@ -195,6 +197,10 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     return account;
   };
 
+  // Chaves de API e idempotência (spec 007).
+  const apiKeys: (ApiKeyRecord & { secretHash: string; organizationId: string; workspaceId: string })[] = [];
+  const idempotency = new Map<string, { requestHash: string; status: number | null; body: unknown }>();
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -215,6 +221,19 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
         assignments: assignments
           .filter((a) => a.organizationId === organizationId && a.userId === userId)
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
+      };
+    },
+    async resolveApiKey(secret) {
+      const hash = await sha256Hex(secret);
+      const key = apiKeys.find((k) => k.secretHash === hash && k.revokedAt === null);
+      if (key === undefined || !isMemberOf(key.createdBy, key.organizationId)) return null;
+      return {
+        id: key.id,
+        userId: key.createdBy,
+        organizationId: key.organizationId,
+        workspaceId: key.workspaceId,
+        environment: key.environment,
+        scopes: key.scopes,
       };
     },
     async inBilling(userId, organizationId, work) {
@@ -585,6 +604,68 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           if (index < 0) return false;
           pendingProxies.splice(index, 1);
           return true;
+        },
+        async listApiKeys() {
+          return apiKeys
+            .filter(
+              (k) =>
+                k.organizationId === ctx.organizationId &&
+                k.workspaceId === ctx.workspaceId &&
+                k.environment === ctx.environment,
+            )
+            .map(({ secretHash: _h, organizationId: _o, workspaceId: _w, ...k }) => k)
+            .reverse();
+        },
+        async insertApiKey(input) {
+          const key = {
+            id: nextId(),
+            name: input.name,
+            prefix: input.prefix,
+            scopes: [...input.scopes],
+            environment: ctx.environment,
+            createdBy: ctx.userId,
+            createdAt: now(),
+            lastUsedAt: null,
+            revokedAt: null,
+            secretHash: input.secretHash,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+          };
+          apiKeys.push(key);
+          const { secretHash: _h, organizationId: _o, workspaceId: _w, ...visible } = key;
+          return visible;
+        },
+        async revokeApiKey(id) {
+          const index = apiKeys.findIndex(
+            (k) =>
+              k.id === id &&
+              k.workspaceId === ctx.workspaceId &&
+              k.environment === ctx.environment &&
+              k.revokedAt === null,
+          );
+          const key = apiKeys[index];
+          if (key === undefined) return false;
+          apiKeys[index] = { ...key, revokedAt: now() };
+          return true;
+        },
+        async idempotencyBegin(input) {
+          const id = `${input.apiKeyId}:${input.key}`;
+          const found = idempotency.get(id);
+          if (found === undefined) {
+            idempotency.set(id, { requestHash: input.requestHash, status: null, body: null });
+            return { state: "new" };
+          }
+          if (found.requestHash !== input.requestHash) return { state: "conflict" };
+          if (found.status === null) return { state: "pending" };
+          return { state: "replay", status: found.status, body: found.body };
+        },
+        async idempotencyFinish(input) {
+          const id = `${input.apiKeyId}:${input.key}`;
+          const found = idempotency.get(id);
+          if (found !== undefined) idempotency.set(id, { ...found, status: input.status, body: input.body });
+        },
+        async idempotencyAbandon(input) {
+          idempotency.delete(`${input.apiKeyId}:${input.key}`);
         },
         async chargeCredits(input) {
           const account = accountOf(ctx.organizationId);
