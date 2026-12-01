@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AREAS, type Area, agentState, areaOrDefault, areaSwatch, type RunStatusLike } from "@wwa/agents-render";
 import { formatDate, formatNumber, type Locale, type MessageKey } from "@wwa/i18n";
-import type { AgentRun } from "@wwa/sdk";
+import type { Agent, AgentRun } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { useReach } from "../context-bar.tsx";
@@ -76,13 +78,14 @@ function Agents({ canManage }: { canManage: boolean }) {
   const [name, setName] = useState("");
   const [instructions, setInstructions] = useState("");
   const [model, setModel] = useState("simulated/scripted");
+  const [area, setArea] = useState<Area>("atendimento");
   const [agentId, setAgentId] = useState("");
   const [task, setTask] = useState("");
   const [budget, setBudget] = useState("");
   const [criterionTool, setCriterionTool] = useState("check");
   const [criterionText, setCriterionText] = useState("");
   const create = useMutation({
-    mutationFn: () => api.agents.create({ name, instructions, model }),
+    mutationFn: () => api.agents.create({ name, instructions, model, area }),
     onSuccess: async (a) => {
       setName("");
       setInstructions("");
@@ -129,6 +132,8 @@ function Agents({ canManage }: { canManage: boolean }) {
 
   return (
     <>
+      <TeamNow agents={agents.data?.agents ?? []} runs={runs.data ?? []} />
+
       {canManage ? (
         <form onSubmit={submitAgent} className={card}>
           <h2 className="m-0 text-xl font-medium">{t("agentes.novo")}</h2>
@@ -141,6 +146,21 @@ function Agents({ canManage }: { canManage: boolean }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("agentes.area")}
+            <select
+              data-testid="agente-area"
+              className={input}
+              value={area}
+              onChange={(e) => setArea(areaOrDefault(e.target.value))}
+            >
+              {AREAS.map((a) => (
+                <option key={a} value={a}>
+                  {t(`area.${a}` as MessageKey)}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
             {t("agentes.instrucoes")}
@@ -277,6 +297,78 @@ function Agents({ canManage }: { canManage: boolean }) {
         </ul>
       </div>
     </>
+  );
+}
+
+const TEAM_LIMIT = 12;
+
+/** Faixa "Seu time agora" (spec 119): cada agente com a forma da área e a expressão do estado real, sempre com o estado em texto. */
+function TeamNow({ agents, runs }: { agents: Agent[]; runs: AgentRun[] }) {
+  const { t } = usePreferences();
+  // Aprovação concedida = Combinado por alguns segundos: a execução saiu de "aguardando aprovação" para a fila ou o trabalho.
+  const seen = useRef(new Map<string, RunStatusLike>());
+  const agreed = useRef(new Map<string, number>());
+  const now = Date.now();
+  for (const r of runs) {
+    const before = seen.current.get(r.id);
+    if (before === "awaiting_approval" && (r.status === "running" || r.status === "queued")) {
+      agreed.current.set(r.id, now + 4000);
+    }
+    seen.current.set(r.id, r.status);
+  }
+  const previous = (id: string): RunStatusLike | null =>
+    (agreed.current.get(id) ?? 0) > now ? "awaiting_approval" : null;
+  // Os mais recentes primeiro (ordem da API); acima de 12, o resto fica atrás de "Ver todos".
+  const [all, setAll] = useState(false);
+  const shown = all ? agents : agents.slice(0, TEAM_LIMIT);
+
+  return (
+    <div className={card}>
+      <h2 className="m-0 text-xl font-medium">{t("agentes.time.titulo")}</h2>
+      {agents.length === 0 && <p className="m-0 text-[var(--text2)]">{t("agentes.time.vazio")}</p>}
+      <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
+        {shown.map((a) => {
+          const area = areaOrDefault(a.area);
+          const { state, expression } = agentState(
+            runs.filter((r) => r.agentId === a.id),
+            previous,
+          );
+          const label = t(`estado.${state}` as MessageKey);
+          return (
+            <li
+              key={a.id}
+              data-testid="time-agente"
+              data-agent={a.id}
+              className="flex w-36 flex-col items-center gap-1 rounded-[20px] bg-[var(--surface2)] px-3 pt-2 pb-3 text-center"
+            >
+              <AgentAvatar
+                area={area}
+                expression={expression}
+                label={t("agentes.avatar", { nome: a.name, estado: label })}
+                still={shown.length > TEAM_LIMIT}
+              />
+              <span className="w-full truncate font-medium">{a.name}</span>
+              <span data-testid="time-agente-estado" data-state={state} className="text-sm text-[var(--text2)]">
+                {label}
+              </span>
+              <span className="flex items-center gap-1 text-xs text-[var(--text3)]">
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-2 rotate-45"
+                  style={{ background: areaSwatch(area) }}
+                />
+                {t(`area.${area}` as MessageKey)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {agents.length > TEAM_LIMIT && (
+        <button type="button" data-testid="time-todos" className={secondary} onClick={() => setAll(!all)}>
+          {all ? t("agentes.time.menos") : t("agentes.time.todos", { n: String(agents.length) })}
+        </button>
+      )}
+    </div>
   );
 }
 

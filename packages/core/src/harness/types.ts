@@ -233,6 +233,8 @@ export interface AgentRecord {
   readonly maxConcurrency: number;
   /** Membro do diretório (tipo agente) que representa o agente nos times (spec 134). */
   readonly memberId: string | null;
+  /** Área do time base (spec 119): define a forma e a cor do agente. */
+  readonly area: AgentArea;
   readonly createdAt: Date;
 }
 
@@ -280,6 +282,30 @@ export interface RunDetail extends RunRecord {
     readonly at: Date;
   }[];
 }
+
+/** As 18 áreas do time base (doc 26, spec 119). */
+export const AGENT_AREAS = [
+  "chefe",
+  "atendimento",
+  "vendas",
+  "comercial",
+  "financas",
+  "inteligencia",
+  "marketing",
+  "logistica",
+  "rh",
+  "juridico",
+  "ti",
+  "compras",
+  "administrativo",
+  "sucesso",
+  "producao",
+  "contabil",
+  "projetos",
+  "qualidade",
+] as const;
+export type AgentArea = (typeof AGENT_AREAS)[number];
+export const isAgentArea = (value: string): value is AgentArea => (AGENT_AREAS as readonly string[]).includes(value);
 
 /** Modelos oferecidos nesta fase (os provedores reais entram com a spec 006). */
 export const MODEL_CATALOG = ["simulated/scripted"] as const;

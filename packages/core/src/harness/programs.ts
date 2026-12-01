@@ -4,7 +4,7 @@ import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts"
 import { Conflict } from "../web/errors.ts";
 import { usdToMicros } from "./pricing.ts";
 import { DEFAULT_TOOLS } from "./tools.ts";
-import { type DoneWhen, MODEL_CATALOG } from "./types.ts";
+import { type DoneWhen, isAgentArea, MODEL_CATALOG } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const inTenant = <A>(store: TenancyStore, ctx: TenantContext, work: (tx: TenantTx) => Promise<A>) =>
@@ -14,7 +14,7 @@ const inTenant = <A>(store: TenancyStore, ctx: TenantContext, work: (tx: TenantT
 export const createAgent = (
   store: TenancyStore,
   ctx: TenantContext,
-  input: { name: string; instructions: string; model: string },
+  input: { name: string; instructions: string; model: string; area?: string | null | undefined },
 ) =>
   Effect.gen(function* () {
     const name = input.name.trim();
@@ -22,13 +22,15 @@ export const createAgent = (
     if (input.instructions.length > 20000) return yield* Effect.fail(new InvalidInput({ field: "instructions" }));
     if (!(MODEL_CATALOG as readonly string[]).includes(input.model))
       return yield* Effect.fail(new InvalidInput({ field: "model" }));
+    const area = input.area ?? "atendimento";
+    if (!isAgentArea(area)) return yield* Effect.fail(new InvalidInput({ field: "area" }));
     return yield* inTenant(store, ctx, async (tx) => {
-      const agent = await tx.insertAgent({ name, instructions: input.instructions, model: input.model });
+      const agent = await tx.insertAgent({ name, instructions: input.instructions, model: input.model, area });
       await tx.appendAudit({
         action: "agent.created",
         targetType: "agent",
         targetId: agent.id,
-        data: { model: agent.model },
+        data: { model: agent.model, area: agent.area },
       });
       return agent;
     });

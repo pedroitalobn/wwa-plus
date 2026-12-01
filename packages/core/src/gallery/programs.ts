@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { DEFAULT_TOOLS } from "../harness/tools.ts";
+import { isAgentArea } from "../harness/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
 import { Conflict } from "../web/errors.ts";
@@ -69,6 +70,7 @@ export const installGalleryVersion = (
         name,
         instructions: version.package.instructions,
         model: version.package.model,
+        area: isAgentArea(item.area) ? item.area : "atendimento",
       });
       const permissions = version.package.tools.map((tool) => ({
         tool,

@@ -41,6 +41,7 @@ import {
   installGalleryVersion,
   latestApproved,
   listAccess,
+  listAgents,
   listApprovals,
   listGallery,
   listInbox,
@@ -2023,6 +2024,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       const r = await okOf(
         installGalleryVersion(store, ctx, { versionId: latest?.id ?? "", name: "Atendente da Galeria" }),
       );
+      // O agente replicado herda a área do item (spec 119).
+      expect(r.agent.area).toBe("atendimento");
       expect(r.receipt).toMatchObject({
         version: "1.1.0",
         packageHash: latest?.packageHash,
@@ -2054,6 +2057,17 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         createAgent(store, ana, { name: `Visões ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
       );
       expect(agent.memberId).not.toBeNull();
+      expect(agent.area).toBe("atendimento");
+      const finance = await okOf(
+        createAgent(store, ana, {
+          name: `Área ${Date.now()}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "financas",
+        }),
+      );
+      expect(finance.area).toBe("financas");
+      expect((await okOf(listAgents(store, ana))).find((a) => a.id === finance.id)?.area).toBe("financas");
       const member = await asApp<{ kind: string; responsible_user_id: string; name: string }>(
         "select kind, responsible_user_id, name from members where id = $1",
         { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaVarejo },

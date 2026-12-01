@@ -17,6 +17,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
+    "@wwa/agents-render": "workspace:*",
     "@wwa/i18n": "workspace:*",
     "@wwa/sdk": "workspace:*",
     "@wwa/ui": "workspace:*",

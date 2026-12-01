@@ -200,6 +200,7 @@ const toAgent = (a: AgentRecord) => ({
   name: a.name,
   instructions: a.instructions,
   model: a.model,
+  area: a.area,
   createdAt: a.createdAt.toISOString(),
 });
 const toRun = (r: RunRecord) => ({

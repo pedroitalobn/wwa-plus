@@ -1,6 +1,7 @@
 import {
   AccessNameTaken,
   type AccessTx,
+  type AgentArea,
   type AgentRecord,
   type ApiKeyRecord,
   type Assignment,
@@ -175,9 +176,10 @@ interface AgentRow {
   model: string;
   max_concurrency: number;
   member_id: string | null;
+  area: AgentArea;
   created_at: Date;
 }
-const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, created_at";
+const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, created_at";
 const toAgent = (r: AgentRow): AgentRecord => ({
   id: r.id,
   name: r.name,
@@ -185,6 +187,7 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   model: r.model,
   maxConcurrency: r.max_concurrency,
   memberId: r.member_id,
+  area: r.area,
   createdAt: r.created_at,
 });
 
@@ -1477,8 +1480,8 @@ export function createPostgresTenancy(
           async insertAgent(input) {
             const r = await c.query<AgentRow>(
               `insert into agents (partner_id, enterprise_id, organization_id, workspace_id, environment, name, instructions, model,
-                                   created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${AGENT_COLUMNS}`,
+                                   created_by, area)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${AGENT_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1489,6 +1492,7 @@ export function createPostgresTenancy(
                 input.instructions,
                 input.model,
                 ctx.userId,
+                input.area,
               ],
             );
             const row = r.rows[0];

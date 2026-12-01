@@ -2,11 +2,35 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 /** Agentes do workspace e ambiente selecionados (spec 010). Criar exige `agents.manage`; listar e executar, `agents.run`. */
+/** As 18 áreas do time base (spec 119): definem a forma e a cor do agente. */
+export const agentArea = z.enum([
+  "chefe",
+  "atendimento",
+  "vendas",
+  "comercial",
+  "financas",
+  "inteligencia",
+  "marketing",
+  "logistica",
+  "rh",
+  "juridico",
+  "ti",
+  "compras",
+  "administrativo",
+  "sucesso",
+  "producao",
+  "contabil",
+  "projetos",
+  "qualidade",
+]);
+export type AgentArea = z.infer<typeof agentArea>;
+
 export const agent = z.object({
   id: z.uuid(),
   name: z.string(),
   instructions: z.string(),
   model: z.string(),
+  area: agentArea,
   createdAt: z.iso.datetime({ offset: true }),
 });
 
@@ -116,6 +140,7 @@ export const agentsContract = {
         name: z.string().trim().min(1).max(80),
         instructions: z.string().max(20000),
         model: z.string().min(3).max(120),
+        area: agentArea.nullable().optional(),
       }),
     )
     .output(agent),

@@ -1,5 +1,6 @@
 export type {
   Agent,
+  AgentArea,
   AgentRun,
   AgentRunEvent,
   AgentStats,

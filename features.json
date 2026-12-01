@@ -407,7 +407,7 @@
       "Abrir a tela de controle",
       "Ver a expressão mudar de Trabalhando para Aguardando você quando o agente pede aprovação"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-009",

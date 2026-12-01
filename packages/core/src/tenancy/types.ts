@@ -3,6 +3,7 @@ import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
 import type {
+  AgentArea,
   AgentRecord,
   ApprovalRecord,
   ConversationRecord,
@@ -128,7 +129,7 @@ export interface TenantTx {
   idempotencyFinish(input: { apiKeyId: string; key: string; status: number; body: unknown }): Promise<void>;
   /** Agentes e execuções (spec 010). */
   listAgents(): Promise<AgentRecord[]>;
-  insertAgent(input: { name: string; instructions: string; model: string }): Promise<AgentRecord>;
+  insertAgent(input: { name: string; instructions: string; model: string; area: AgentArea }): Promise<AgentRecord>;
   /** `null` se o agente não existe neste workspace e ambiente. */
   insertRun(input: {
     agentId: string;

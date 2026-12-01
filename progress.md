@@ -296,3 +296,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - **E5-007** passa (core, banco, API e e2e no navegador).
 
+
+## 2026-12-01 · Sessão de código 11 (spec 119, agentes animados)
+
+**Feito**
+- Spec 119 na fase E5-008: pacote `@wwa/agents-render` (18 formas por área, cores OKLCH, 12 expressões de LED), área do agente e a faixa
+  "Seu time agora" com a expressão ligada ao estado real. Detalhes em `specs/119-agentes-animados/progress.md`.
+
+**Verificado**
+- **E5-008** passa (pacote, banco, API e e2e no navegador).

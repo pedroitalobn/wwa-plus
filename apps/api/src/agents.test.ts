@@ -1,5 +1,8 @@
 import { ORPCError } from "@orpc/client";
+import { AREAS } from "@wwa/agents-render";
+import { agentArea } from "@wwa/contracts";
 import {
+  AGENT_AREAS,
   createMemoryTenancyStore,
   createReceiptSigner,
   createSimulatedModel,
@@ -89,6 +92,28 @@ describe("agentes e execuções pela API (spec 010)", () => {
     expect(await codeOf(bruno.runs.get({ id: run.id }))).toBe("NOT_FOUND");
     expect(await codeOf(bruno.runs.start({ agentId: agent.id, input: "oi" }))).toBe("NOT_FOUND");
     expect(await bruno.runs.list()).toEqual([]);
+  });
+
+  it("área do agente (spec 119): padrão Atendimento, escolhida ao criar; a lista do contrato é a do núcleo e a do renderer", async () => {
+    const { ana } = setup();
+    expect(agentArea.options).toEqual([...AGENT_AREAS]);
+    expect(agentArea.options).toEqual([...AREAS]);
+    expect((await ana.agents.create({ name: "Sem área", instructions: "", model: "simulated/scripted" })).area).toBe(
+      "atendimento",
+    );
+    const finance = await ana.agents.create({
+      name: "Caixa",
+      instructions: "",
+      model: "simulated/scripted",
+      area: "financas",
+    });
+    expect(finance.area).toBe("financas");
+    expect((await ana.agents.list()).agents.find((a) => a.id === finance.id)?.area).toBe("financas");
+    expect(
+      await codeOf(
+        ana.agents.create({ name: "X", instructions: "", model: "simulated/scripted", area: "nave" as "financas" }),
+      ),
+    ).toBe("BAD_REQUEST");
   });
 
   it("cancelar na fila encerra sem o trabalhador pegar", async () => {

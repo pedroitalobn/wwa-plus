@@ -35,6 +35,8 @@ export { createSimulatedModel } from "./simulated.ts";
 export { checkTool, DEFAULT_TOOLS, delegateTool, listMembersTool, sendEmailTool, waitTool } from "./tools.ts";
 export {
   type ActionReceipt,
+  AGENT_AREAS,
+  type AgentArea,
   type AgentRecord,
   type ApprovalRecord,
   type ChainLink,
@@ -46,6 +48,7 @@ export {
   type Evidence,
   type HarnessTool,
   type InboxItem,
+  isAgentArea,
   type JournalEvent,
   LeaseLost,
   MODEL_CATALOG,
