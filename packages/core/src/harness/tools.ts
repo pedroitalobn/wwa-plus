@@ -26,4 +26,20 @@ export const waitTool: HarnessTool = {
   },
 };
 
-export const DEFAULT_TOOLS: readonly HarnessTool[] = [waitTool];
+/**
+ * Ferramenta de teste: confere um item e devolve ESPERADO × VISTO (doc 28). É determinística: o mesmo item dá sempre o mesmo resultado,
+ * como uma conciliação que não fecha por causa de algo que o agente não enxerga. Serve para exercitar o Supervisor (spec 043).
+ */
+export const checkTool: HarnessTool = {
+  spec: {
+    name: "check",
+    description: "Confere um item e devolve o esperado e o visto.",
+    parameters: { type: "object", properties: { item: { type: "string" } }, required: ["item"] },
+  },
+  async run(args) {
+    const item = String(args.item ?? "item").slice(0, 80);
+    return `FALHOU ${item} · ESPERADO diferença 0,00 · VISTO diferença 1.250,00`;
+  },
+};
+
+export const DEFAULT_TOOLS: readonly HarnessTool[] = [waitTool, checkTool];

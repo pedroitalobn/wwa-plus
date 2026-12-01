@@ -40,9 +40,31 @@ export interface HarnessTool {
   run(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<string>;
 }
 
+/** Uso de um turno do modelo; `costMicros` é o custo estimado em micro-dólares pela tabela de preços (spec 043). */
+export interface TurnUsage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly costMicros: number;
+}
+
+/** Por que a execução parou e precisa da pessoa (spec 043): teto de gasto ou o mesmo resultado duas vezes. */
+export type Escalation =
+  | { readonly reason: "budget"; readonly spentMicros: number; readonly budgetMicros: number }
+  | {
+      readonly reason: "repeated_result";
+      readonly tool: string;
+      readonly arguments: Readonly<Record<string, unknown>>;
+      readonly result: string;
+      readonly attempts: number;
+    };
+
 /** Evento do diário. A ordem (`seq`) é a do banco; o kernel só lê `kind` e `data`. */
 export type JournalEvent =
-  | { readonly seq: number; readonly kind: "model_turn"; readonly data: { readonly turn: ModelTurn } }
+  | {
+      readonly seq: number;
+      readonly kind: "model_turn";
+      readonly data: { readonly turn: ModelTurn; readonly usage?: TurnUsage };
+    }
   | {
       readonly seq: number;
       readonly kind: "tool_result";
@@ -61,6 +83,8 @@ export interface ClaimedRun {
   readonly instructions: string;
   readonly input: string;
   readonly maxSteps: number;
+  /** Teto de gasto da execução em micro-dólares (null = sem teto além dos passos máximos). */
+  readonly budgetMicros: number | null;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
@@ -73,7 +97,12 @@ export interface RunQueue {
   finish(
     runId: string,
     token: number,
-    outcome: { status: "completed" | "failed" | "canceled"; output: string | null; error: string | null },
+    outcome: {
+      status: "completed" | "failed" | "canceled" | "escalated";
+      output: string | null;
+      error: string | null;
+      escalation?: Escalation;
+    },
   ): Promise<void>;
 }
 
@@ -91,7 +120,7 @@ export interface AgentRecord {
   readonly createdAt: Date;
 }
 
-export type RunStatus = "queued" | "running" | "completed" | "failed" | "canceled";
+export type RunStatus = "queued" | "running" | "completed" | "failed" | "canceled" | "escalated";
 
 export interface RunRecord {
   readonly id: string;
@@ -101,6 +130,9 @@ export interface RunRecord {
   readonly output: string | null;
   readonly error: string | null;
   readonly claims: number;
+  readonly budgetMicros: number | null;
+  readonly spentMicros: number;
+  readonly escalation: Escalation | null;
   readonly createdAt: Date;
   readonly finishedAt: Date | null;
 }

@@ -162,6 +162,9 @@ const toRun = (r: RunRecord) => ({
   output: r.output,
   error: r.error,
   claims: r.claims,
+  budgetMicros: r.budgetMicros,
+  spentMicros: r.spentMicros,
+  escalation: r.escalation === null ? null : { ...r.escalation },
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });

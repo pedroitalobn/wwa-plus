@@ -116,7 +116,7 @@ export interface TenantTx {
   listAgents(): Promise<AgentRecord[]>;
   insertAgent(input: { name: string; instructions: string; model: string }): Promise<AgentRecord>;
   /** `null` se o agente não existe neste workspace e ambiente. */
-  insertRun(input: { agentId: string; input: string }): Promise<RunRecord | null>;
+  insertRun(input: { agentId: string; input: string; budgetMicros: number | null }): Promise<RunRecord | null>;
   listRuns(limit: number): Promise<RunRecord[]>;
   getRun(id: string): Promise<RunDetail | null>;
   requestCancel(id: string): Promise<boolean>;

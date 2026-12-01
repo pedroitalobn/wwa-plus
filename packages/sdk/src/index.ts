@@ -29,6 +29,7 @@ export type {
   ProxyProfile,
   ProxyTestResult,
   Reach,
+  RunEscalation,
   ScrapeResult,
   StaffAuditEntry,
   StaffOrganization,

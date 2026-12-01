@@ -1,4 +1,5 @@
 import { nextStep } from "./kernel.ts";
+import { turnUsage } from "./pricing.ts";
 import { type ClaimedRun, type HarnessTool, LeaseLost, type ModelProvider, type RunQueue } from "./types.ts";
 
 export interface RunnerDeps {
@@ -17,7 +18,7 @@ export interface RunnerDeps {
 export async function executeRun(
   deps: RunnerDeps,
   claim: ClaimedRun,
-): Promise<"completed" | "failed" | "canceled" | "lost"> {
+): Promise<"completed" | "failed" | "canceled" | "escalated" | "lost"> {
   const abort = new AbortController();
   // Estado do aluguel atualizado pela renovação em segundo plano.
   const lease: { state: "ok" | "lost" | "canceled" } = { state: "ok" };
@@ -41,7 +42,23 @@ export async function executeRun(
     await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
     for (let guard = 0; guard < 10_000; guard += 1) {
       if (lease.state !== "ok") break;
-      const step = nextStep({ instructions: claim.instructions, task: claim.input, journal, maxSteps: claim.maxSteps });
+      const step = nextStep({
+        instructions: claim.instructions,
+        task: claim.input,
+        journal,
+        maxSteps: claim.maxSteps,
+        budgetMicros: claim.budgetMicros,
+      });
+      if (step.action === "escalate") {
+        deps.log?.({ level: "info", msg: "execução escalada", run: claim.runId, reason: step.escalation.reason });
+        await deps.queue.finish(claim.runId, claim.token, {
+          status: "escalated",
+          output: null,
+          error: null,
+          escalation: step.escalation,
+        });
+        return "escalated";
+      }
       if (step.action === "finish" || step.action === "fail") {
         await deps.queue.finish(claim.runId, claim.token, {
           status: step.action === "finish" ? "completed" : "failed",
@@ -59,13 +76,14 @@ export async function executeRun(
           });
           return "failed";
         }
-        const { turn } = await provider.complete({
+        const { turn, usage } = await provider.complete({
           model: claim.model.slice(provider.id.length + 1),
           messages: step.messages,
           tools: deps.tools.map((t) => t.spec),
         });
-        const seq = await deps.queue.append(claim.runId, claim.token, "model_turn", { turn });
-        journal.push({ seq, kind: "model_turn", data: { turn } });
+        const data = { turn, usage: turnUsage(claim.model, usage) };
+        const seq = await deps.queue.append(claim.runId, claim.token, "model_turn", data);
+        journal.push({ seq, kind: "model_turn", data });
         continue;
       }
       for (const call of step.calls) {

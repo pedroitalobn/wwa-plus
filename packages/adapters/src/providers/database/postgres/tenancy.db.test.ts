@@ -15,6 +15,7 @@ import {
   createSimulatedModel,
   createTeam,
   createWebhookEndpoint,
+  DEFAULT_TOOLS,
   DEV_IDS,
   deleteDepartment,
   deleteFunction,
@@ -1269,5 +1270,76 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect((await okOf(getRun(store, ctx, run.id))).status).toBe("canceled");
       expect(await store.runs.claim("C", 5)).toBeNull();
     });
+  });
+
+  describe("Governor e Supervisor (spec 043)", () => {
+    const ctxRun = () =>
+      okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+    const deps = () => ({
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "G",
+      leaseSeconds: 5,
+    });
+
+    it("o banco soma o gasto de cada turno; no teto a execução escala; a aplicação não mexe no gasto", async () => {
+      const ctx = await ctxRun();
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Teto ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const run = await okOf(
+        startRun(store, ctx, { agentId: agent.id, input: "Faça 20 passos de 0 segundos", budgetUsd: 0.002 }),
+      );
+      expect(run).toMatchObject({ budgetMicros: 2000, spentMicros: 0, escalation: null });
+      expect(await runOnce(deps())).toBe(true);
+      const detail = await okOf(getRun(store, ctx, run.id));
+      const costs = detail.events
+        .filter((e) => e.kind === "model_turn")
+        .map((e) => (e.data as { usage: { costMicros: number } }).usage.costMicros);
+      expect(detail.spentMicros).toBe(costs.reduce((a, b) => a + b, 0));
+      expect(detail.status).toBe("escalated");
+      expect(detail.escalation).toEqual({ reason: "budget", spentMicros: detail.spentMicros, budgetMicros: 2000 });
+      expect(detail.spentMicros).toBeGreaterThanOrEqual(2000);
+      expect(costs.reduce((a, b) => a + b, 0) - (costs.at(-1) ?? 0)).toBeLessThan(2000);
+
+      const settings = {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "test",
+      };
+      await expect(asApp("update agent_runs set spent_micros = 0 where id = $1", settings, [run.id])).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(
+        asApp("update agent_runs set status = 'escalated' where id = $1", settings, [run.id]),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it("o mesmo resultado duas vezes escala; quem retoma depois da queda decide igual", async () => {
+      const ctx = await ctxRun();
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Conferente ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const run = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Confira o saldo em 5 tentativas" }));
+      const dying: RunQueue = { ...store.runs, finish: async () => undefined };
+      const claim = await store.runs.claim("A", 5);
+      expect(claim?.runId).toBe(run.id);
+      if (claim === null) return;
+      expect(await executeRun({ ...deps(), queue: dying, worker: "A" }, claim)).toBe("escalated");
+      expect((await okOf(getRun(store, ctx, run.id))).status).toBe("running");
+      await new Promise((resolve) => setTimeout(resolve, 5500));
+      expect(await runOnce(deps())).toBe(true);
+      const detail = await okOf(getRun(store, ctx, run.id));
+      expect(detail).toMatchObject({
+        status: "escalated",
+        claims: 2,
+        escalation: { reason: "repeated_result", tool: "check", arguments: { item: "o saldo" }, attempts: 2 },
+      });
+      expect(detail.events.filter((e) => e.kind === "model_turn")).toHaveLength(2);
+    }, 20_000);
   });
 });

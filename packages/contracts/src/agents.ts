@@ -10,7 +10,19 @@ export const agent = z.object({
   createdAt: z.iso.datetime({ offset: true }),
 });
 
-export const runStatus = z.enum(["queued", "running", "completed", "failed", "canceled"]);
+export const runStatus = z.enum(["queued", "running", "completed", "failed", "canceled", "escalated"]);
+
+/** Por que a execução parou e precisa da pessoa (spec 043). Valores em micro-dólares. */
+export const runEscalation = z.discriminatedUnion("reason", [
+  z.object({ reason: z.literal("budget"), spentMicros: z.number().int(), budgetMicros: z.number().int() }),
+  z.object({
+    reason: z.literal("repeated_result"),
+    tool: z.string(),
+    arguments: z.record(z.string(), z.unknown()),
+    result: z.string(),
+    attempts: z.number().int(),
+  }),
+]);
 
 export const agentRun = z.object({
   id: z.uuid(),
@@ -21,6 +33,10 @@ export const agentRun = z.object({
   error: z.string().nullable(),
   /** Quantas vezes um trabalhador pegou a execução (mais de 1 = retomada depois de uma queda). */
   claims: z.number().int(),
+  /** Teto de gasto e gasto estimado, em micro-dólares (spec 043). */
+  budgetMicros: z.number().int().nullable(),
+  spentMicros: z.number().int(),
+  escalation: runEscalation.nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   finishedAt: z.iso.datetime({ offset: true }).nullable(),
 });
@@ -35,6 +51,7 @@ export const agentRunEvent = z.object({
 export type Agent = z.infer<typeof agent>;
 export type AgentRun = z.infer<typeof agentRun>;
 export type AgentRunEvent = z.infer<typeof agentRunEvent>;
+export type RunEscalation = z.infer<typeof runEscalation>;
 
 export const agentsContract = {
   list: oc.output(z.object({ agents: z.array(agent), models: z.array(z.string()) })),
@@ -51,7 +68,16 @@ export const agentsContract = {
 
 export const runsContract = {
   list: oc.output(z.array(agentRun)),
-  start: oc.input(z.object({ agentId: z.string(), input: z.string().trim().min(1).max(20000) })).output(agentRun),
+  start: oc
+    .input(
+      z.object({
+        agentId: z.string(),
+        input: z.string().trim().min(1).max(20000),
+        /** Teto de gasto em dólares (opcional): a execução para e escala ao alcançá-lo. */
+        budgetUsd: z.number().positive().max(1000).nullable().optional(),
+      }),
+    )
+    .output(agentRun),
   get: oc.input(z.object({ id: z.string() })).output(agentRun.extend({ events: z.array(agentRunEvent) })),
   cancel: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
 };

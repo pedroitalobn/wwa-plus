@@ -100,4 +100,34 @@ describe("agentes e execuções pela API (spec 010)", () => {
     ).toBe("NOT_FOUND");
     expect(await codeOf(ana.runs.get({ id: "nao-e-uuid" }))).toBe("NOT_FOUND");
   });
+
+  it("Governor e Supervisor (spec 043): teto e resultado repetido escalam; teto fora da faixa é BAD_REQUEST", async () => {
+    const { store, ana } = setup();
+    const deps = {
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "t",
+      leaseSeconds: 5,
+    };
+    const agent = await ana.agents.create({ name: "Conferente", instructions: "", model: "simulated/scripted" });
+
+    const capped = await ana.runs.start({ agentId: agent.id, input: "Faça 20 passos de 0 segundos", budgetUsd: 0.01 });
+    expect(capped).toMatchObject({ budgetMicros: 10_000, spentMicros: 0, escalation: null });
+    await runOnce(deps);
+    const stopped = await ana.runs.get({ id: capped.id });
+    expect(stopped.status).toBe("escalated");
+    expect(stopped.escalation).toEqual({ reason: "budget", spentMicros: stopped.spentMicros, budgetMicros: 10_000 });
+
+    const loop = await ana.runs.start({ agentId: agent.id, input: "Confira o saldo em 4 tentativas" });
+    await runOnce(deps);
+    expect(await ana.runs.get({ id: loop.id })).toMatchObject({
+      status: "escalated",
+      escalation: { reason: "repeated_result", tool: "check", attempts: 2 },
+    });
+
+    for (const budgetUsd of [0, -1, 1001]) {
+      expect(await codeOf(ana.runs.start({ agentId: agent.id, input: "x", budgetUsd }))).toBe("BAD_REQUEST");
+    }
+  });
 });

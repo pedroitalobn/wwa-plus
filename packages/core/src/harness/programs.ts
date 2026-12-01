@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
+import { usdToMicros } from "./pricing.ts";
 import { MODEL_CATALOG } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,19 +35,27 @@ export const createAgent = (
 export const listAgents = (store: TenancyStore, ctx: TenantContext) => inTenant(store, ctx, (tx) => tx.listAgents());
 
 /** Põe uma execução na fila (quem chama já passou por `agents.run`); o trabalhador pega e executa. */
-export const startRun = (store: TenancyStore, ctx: TenantContext, input: { agentId: string; input: string }) =>
+export const startRun = (
+  store: TenancyStore,
+  ctx: TenantContext,
+  input: { agentId: string; input: string; budgetUsd?: number | null | undefined },
+) =>
   Effect.gen(function* () {
     if (!UUID.test(input.agentId)) return yield* Effect.fail(new NotFound());
     const text = input.input.trim();
     if (text.length < 1 || text.length > 20000) return yield* Effect.fail(new InvalidInput({ field: "input" }));
+    // Teto de gasto da execução (spec 043): de US$ 0,000001 a US$ 1.000, guardado em micro-dólares inteiros.
+    const budgetMicros = input.budgetUsd == null ? null : usdToMicros(input.budgetUsd);
+    if (budgetMicros !== null && !(Number.isFinite(budgetMicros) && budgetMicros >= 1 && budgetMicros <= 1_000_000_000))
+      return yield* Effect.fail(new InvalidInput({ field: "budgetUsd" }));
     const run = yield* inTenant(store, ctx, async (tx) => {
-      const created = await tx.insertRun({ agentId: input.agentId, input: text });
+      const created = await tx.insertRun({ agentId: input.agentId, input: text, budgetMicros });
       if (created !== null) {
         await tx.appendAudit({
           action: "run.started",
           targetType: "run",
           targetId: created.id,
-          data: { agentId: input.agentId },
+          data: { agentId: input.agentId, budgetMicros },
         });
       }
       return created;

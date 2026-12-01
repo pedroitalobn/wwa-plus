@@ -78,6 +78,9 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   output: r.output,
   error: r.error,
   claims: r.claims,
+  budgetMicros: r.budgetMicros,
+  spentMicros: r.spentMicros,
+  escalation: r.escalation,
   createdAt: r.createdAt,
   finishedAt: r.finishedAt,
 });
@@ -297,6 +300,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           instructions: agent?.instructions ?? "",
           input: r.input,
           maxSteps: r.maxSteps,
+          budgetMicros: r.budgetMicros,
         };
       },
       async journal(runId, token) {
@@ -308,7 +312,13 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
       async append(runId, token, kind, data) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
         const seq = runEvents.filter((e) => e.runId === runId).length + 1;
-        runEvents.push({ runId, seq, kind, data: JSON.parse(JSON.stringify(data)), at: now() });
+        const stored = JSON.parse(JSON.stringify(data ?? {}));
+        runEvents.push({ runId, seq, kind, data: stored, at: now() });
+        // Como o banco: o custo de cada turno do modelo soma no gasto da execução (spec 043).
+        const cost = kind === "model_turn" ? Number(stored?.usage?.costMicros ?? 0) : 0;
+        const index = runBy(runId);
+        const r = runs[index];
+        if (cost > 0 && r !== undefined) runs[index] = { ...r, spentMicros: r.spentMicros + Math.floor(cost) };
         return seq;
       },
       async heartbeat(runId, token, leaseSeconds) {
@@ -328,6 +338,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           status: outcome.status,
           output: outcome.output,
           error: outcome.error,
+          escalation: outcome.status === "escalated" ? (outcome.escalation ?? null) : null,
           finishedAt: now(),
           leaseUntil: 0,
         };
@@ -867,6 +878,9 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
             output: null,
             error: null,
             claims: 0,
+            budgetMicros: input.budgetMicros,
+            spentMicros: 0,
+            escalation: null,
             createdAt: now(),
             finishedAt: null,
             maxSteps: 50,

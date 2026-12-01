@@ -9,6 +9,7 @@ import {
   type Department,
   type DirectoryTx,
   type EnvironmentName,
+  type Escalation,
   type Grants,
   type Identity,
   type IdentityResolver,
@@ -178,10 +179,14 @@ interface RunRow {
   output: string | null;
   error: string | null;
   claims: number;
+  budget_micros: string | null;
+  spent_micros: string;
+  escalation: Escalation | null;
   created_at: Date;
   finished_at: Date | null;
 }
-const RUN_COLUMNS = "id, agent_id, input, status, output, error, claims, created_at, finished_at";
+const RUN_COLUMNS =
+  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, created_at, finished_at";
 const toRun = (r: RunRow): RunRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -190,6 +195,9 @@ const toRun = (r: RunRow): RunRecord => ({
   output: r.output,
   error: r.error,
   claims: r.claims,
+  budgetMicros: r.budget_micros === null ? null : Number(r.budget_micros),
+  spentMicros: Number(r.spent_micros),
+  escalation: r.escalation,
   createdAt: r.created_at,
   finishedAt: r.finished_at,
 });
@@ -634,6 +642,7 @@ export function createPostgresTenancy(
               instructions: string;
               input: string;
               max_steps: number;
+              budget_micros: string | null;
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -645,6 +654,7 @@ export function createPostgresTenancy(
                 instructions: r.instructions,
                 input: r.input,
                 maxSteps: r.max_steps,
+                budgetMicros: r.budget_micros === null ? null : Number(r.budget_micros),
               };
         });
       },
@@ -684,12 +694,13 @@ export function createPostgresTenancy(
       async finish(runId, token, outcome) {
         await leased(() =>
           transaction({}, (c) =>
-            c.query("select wwa_run_finish($1, $2, $3, $4, $5)", [
+            c.query("select wwa_run_finish($1, $2, $3, $4, $5, $6)", [
               runId,
               token,
               outcome.status,
               outcome.output,
               outcome.error,
+              outcome.escalation === undefined ? null : JSON.stringify(outcome.escalation),
             ]),
           ),
         );
@@ -1262,8 +1273,9 @@ export function createPostgresTenancy(
             ]);
             if (agent.rowCount !== 1) return null;
             const r = await c.query<RunRow>(
-              `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8) returning ${RUN_COLUMNS}`,
+              `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
+                                       budget_micros)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${RUN_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1273,6 +1285,7 @@ export function createPostgresTenancy(
                 input.agentId,
                 input.input,
                 ctx.userId,
+                input.budgetMicros,
               ],
             );
             const row = r.rows[0];
