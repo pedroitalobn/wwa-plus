@@ -10,6 +10,7 @@ import { SignInPage } from "./routes/entrar.tsx";
 import { GalleryPage } from "./routes/galeria.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
 import { LivingMapPage } from "./routes/mapa.tsx";
+import { AgendaPage, LibraryPage, PanelPage } from "./routes/painel.tsx";
 import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
@@ -50,6 +51,9 @@ const defaultsRoute = createRoute({
   component: AgentDefaultsPage,
 });
 const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/painel", component: PanelPage });
+const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
+const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/biblioteca", component: LibraryPage });
 const mapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/mapa", component: LivingMapPage });
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ao-vivo", component: LiveTeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
@@ -74,6 +78,9 @@ export const router = createRouter({
     doneForMeRoute,
     liveRoute,
     mapRoute,
+    panelRoute,
+    agendaRoute,
+    libraryRoute,
     settingsRoute,
     defaultsRoute,
     memoryRoute,

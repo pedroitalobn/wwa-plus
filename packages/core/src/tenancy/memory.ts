@@ -23,6 +23,7 @@ import {
   type RunDetail,
   type RunRecord,
 } from "../harness/types.ts";
+import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
@@ -143,6 +144,7 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   conversationId: r.conversationId,
   parentRunId: r.parentRunId,
   requesterChain: r.requesterChain,
+  routineId: r.routineId,
   createdAt: r.createdAt,
   finishedAt: r.finishedAt,
 });
@@ -308,6 +310,25 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const orgTables: StoredTable[] = [];
   const tableRows: StoredRow[] = [];
   const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  // Painéis, agenda e biblioteca (specs 141, 142 e 143).
+  const baselines = new Map<string, RoiBaseline>();
+  const routines: (RoutineRecord & RunScope & { deleted: boolean })[] = [];
+  const files: (FileRecord & RunScope & { deleted: boolean })[] = [];
+  const toRoutine = ({
+    organizationId: _o,
+    workspaceId: _w,
+    environment: _e,
+    deleted: _d,
+    ...r
+  }: (typeof routines)[number]) => r;
+  const toFileMeta = ({
+    organizationId: _o,
+    workspaceId: _w,
+    environment: _e,
+    deleted: _d,
+    content: _c,
+    ...f
+  }: (typeof files)[number]): FileMeta => f;
   // Mapa Vivo (spec 100).
   const mapEntities: (MapEntity & RunScope)[] = [];
   const mapFacts: (MapFact & RunScope)[] = [];
@@ -360,6 +381,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     requesterChain: readonly { kind: "person" | "agent"; id: string }[];
     budgetMicros: number | null;
     doneWhen: { tool: string; contains: string } | null;
+    routineId?: string | null;
   }) => {
     const run = {
       id: nextId(),
@@ -378,6 +400,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       conversationId: input.conversationId,
       parentRunId: input.parentRunId,
       requesterChain: input.requesterChain,
+      routineId: input.routineId ?? null,
       createdAt: now(),
       finishedAt: null,
       maxSteps: 50,
@@ -582,6 +605,72 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async dueRoutines(limit) {
+        const t = now().getTime();
+        return routines
+          .filter((r) => !r.deleted && !r.paused && r.nextRunAt.getTime() <= t)
+          .sort((a, b) => a.nextRunAt.getTime() - b.nextRunAt.getTime())
+          .slice(0, limit)
+          .map((r) => ({
+            id: r.id,
+            kind: r.kind,
+            atTime: r.atTime,
+            weekday: r.weekday,
+            everyHours: r.everyHours,
+            timezone: r.timezone,
+            nextRunAt: r.nextRunAt,
+          }));
+      },
+      async fireRoutine(id, expected, next) {
+        const i = routines.findIndex((r) => r.id === id);
+        const rt = routines[i];
+        if (
+          rt === undefined ||
+          rt.deleted ||
+          rt.paused ||
+          rt.nextRunAt.getTime() !== expected.getTime() ||
+          next <= expected
+        )
+          return null;
+        const agent = agents.find((a) => a.id === rt.agentId);
+        const scope = { organizationId: rt.organizationId, workspaceId: rt.workspaceId, environment: rt.environment };
+        const run = newRun({
+          scope,
+          agentId: rt.agentId,
+          input: rt.task,
+          createdBy: rt.createdBy,
+          conversationId: null,
+          parentRunId: null,
+          requesterChain: [{ kind: "person", id: rt.createdBy }],
+          budgetMicros: agent?.runBudgetMicros ?? agentDefaults.get(scopeKey(scope))?.runBudgetMicros ?? null,
+          doneWhen: rt.doneWhen,
+          routineId: rt.id,
+        });
+        routines[i] = { ...rt, nextRunAt: next };
+        return run.id;
+      },
+      async saveFile(runId, token, name, mime, content) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const body = content.slice(0, 200_000);
+        const file = {
+          id: nextId(),
+          agentId: r.agentId,
+          runId: r.id,
+          name: name.trim().slice(0, 200),
+          mime,
+          content: body,
+          sizeBytes: new TextEncoder().encode(body).length,
+          createdAt: now(),
+          organizationId: r.organizationId,
+          workspaceId: r.workspaceId,
+          environment: r.environment,
+          deleted: false,
+        };
+        files.push(file);
+        return file.id;
       },
       async mapPropose(runId, token, p) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -1428,11 +1517,96 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             requesterChain: [{ kind: "person", id: ctx.userId }],
             budgetMicros: input.budgetMicros,
             doneWhen: input.doneWhen,
+            routineId: input.routineId ?? null,
           });
           return toRunRecord(run);
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async listUsage(since) {
+          return runs
+            .filter((r) => scoped(r) && r.createdAt >= since)
+            .map((r) => {
+              let inputTokens = 0;
+              let outputTokens = 0;
+              for (const e of runEvents) {
+                if (e.runId !== r.id || e.kind !== "model_turn") continue;
+                const usage = (e.data as { usage?: { inputTokens?: number; outputTokens?: number } }).usage;
+                inputTokens += usage?.inputTokens ?? 0;
+                outputTokens += usage?.outputTokens ?? 0;
+              }
+              return {
+                runId: r.id,
+                agentId: r.agentId,
+                status: r.status,
+                closing: r.closing,
+                spentMicros: r.spentMicros,
+                inputTokens,
+                outputTokens,
+                createdAt: r.createdAt,
+              };
+            });
+        },
+        async listRoiBaselines() {
+          const prefix = `${scopeKey(ctx)}|`;
+          return [...baselines.entries()].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v);
+        },
+        async setRoiBaseline(input) {
+          baselines.set(`${scopeKey(ctx)}|${input.area}`, input);
+        },
+        async listRoutines() {
+          return routines.filter((r) => scoped(r) && !r.deleted).map(toRoutine);
+        },
+        async insertRoutine(input) {
+          if (!agents.some((a) => a.id === input.agentId && scoped(a))) return null;
+          const routine = {
+            id: nextId(),
+            ...input,
+            paused: false,
+            createdBy: ctx.userId,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+            deleted: false,
+          };
+          routines.push(routine);
+          return toRoutine(routine);
+        },
+        async updateRoutine(id, patch) {
+          const i = routines.findIndex((r) => r.id === id && scoped(r) && !r.deleted);
+          const r = routines[i];
+          if (r !== undefined) routines[i] = { ...r, ...patch };
+        },
+        async deleteRoutine(id) {
+          const i = routines.findIndex((r) => r.id === id && scoped(r));
+          const r = routines[i];
+          if (r !== undefined) routines[i] = { ...r, deleted: true };
+        },
+        async listFiles(filter) {
+          const q = filter.query?.toLowerCase() ?? null;
+          return files
+            .filter(
+              (f) =>
+                scoped(f) &&
+                !f.deleted &&
+                (filter.agentId === null || f.agentId === filter.agentId) &&
+                (q === null || f.name.toLowerCase().includes(q) || f.content.toLowerCase().includes(q)),
+            )
+            .reverse()
+            .map(toFileMeta);
+        },
+        async getFile(id) {
+          const f = files.find((x) => x.id === id && scoped(x) && !x.deleted);
+          return f === undefined ? null : { ...toFileMeta(f), content: f.content };
+        },
+        async deleteFile(id) {
+          const i = files.findIndex((x) => x.id === id && scoped(x) && !x.deleted);
+          const f = files[i];
+          if (f === undefined) return false;
+          files[i] = { ...f, deleted: true };
+          return true;
         },
         async listMapEntities() {
           return mapEntities.filter(scoped).map(stripScope);

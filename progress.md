@@ -341,3 +341,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E6-008** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (specs 141–143, painéis, agenda e biblioteca)
+
+**Feito**
+- Fase E6-005: ROI por área com linha de base, consumo de modelos por agente e por dia, agenda com rotinas disparadas pelo trabalhador e
+  a nota de cada execução, e a biblioteca de arquivos dos agentes. Detalhes em `specs/141-paineis-agenda-biblioteca/progress.md`.
+
+**Verificado**
+- **E6-005** passa (núcleo, banco, API e e2e no navegador).

@@ -17,6 +17,7 @@ import {
   type EnvironmentName,
   type Escalation,
   type Evidence,
+  type FileMeta,
   type GalleryInstallationRecord,
   type GalleryVersionRecord,
   type Grants,
@@ -40,6 +41,8 @@ import {
   type QueuedMessageRecord,
   type Reach,
   type RoleRef,
+  type RoutineKind,
+  type RoutineRecord,
   type RunRecord,
   type RunStatus,
   type StaffRole,
@@ -188,6 +191,58 @@ interface AgentRow {
   created_at: Date;
 }
 const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+interface RoutineDb {
+  id: string;
+  agent_id: string;
+  task: string;
+  kind: RoutineKind;
+  at_time: string | null;
+  weekday: number | null;
+  every_hours: number | null;
+  timezone: string;
+  next_run_at: Date;
+  paused: boolean;
+  done_when: DoneWhen | null;
+  created_by: string;
+  created_at: Date;
+}
+const ROUTINE_COLUMNS =
+  "id, agent_id, task, kind, at_time, weekday, every_hours, timezone, next_run_at, paused, done_when, created_by, created_at";
+const toRoutine = (r: RoutineDb): RoutineRecord => ({
+  id: r.id,
+  agentId: r.agent_id,
+  task: r.task,
+  kind: r.kind,
+  atTime: r.at_time,
+  weekday: r.weekday,
+  everyHours: r.every_hours,
+  timezone: r.timezone,
+  nextRunAt: r.next_run_at,
+  paused: r.paused,
+  doneWhen: r.done_when,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+});
+interface FileDb {
+  id: string;
+  agent_id: string;
+  run_id: string | null;
+  name: string;
+  mime: string;
+  size_bytes: number;
+  created_at: Date;
+}
+const FILE_COLUMNS = "id, agent_id, run_id, name, mime, size_bytes, created_at";
+const toFileMeta = (r: FileDb): FileMeta => ({
+  id: r.id,
+  agentId: r.agent_id,
+  runId: r.run_id,
+  name: r.name,
+  mime: r.mime,
+  sizeBytes: r.size_bytes,
+  createdAt: r.created_at,
+});
+
 interface ReceiptDb {
   status: "accepted" | "proposed" | "rejected";
   source_kind: "person" | "agent";
@@ -461,12 +516,13 @@ interface RunRow {
   conversation_id: string | null;
   parent_run_id: string | null;
   requester_chain: ChainLink[];
+  routine_id: string | null;
   created_at: Date;
   finished_at: Date | null;
 }
 const RUN_COLUMNS =
   "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, " +
-  "conversation_id, parent_run_id, requester_chain, created_at, finished_at";
+  "conversation_id, parent_run_id, requester_chain, routine_id, created_at, finished_at";
 const toRun = (r: RunRow): RunRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -484,6 +540,7 @@ const toRun = (r: RunRow): RunRecord => ({
   conversationId: r.conversation_id,
   parentRunId: r.parent_run_id,
   requesterChain: r.requester_chain,
+  routineId: r.routine_id,
   createdAt: r.created_at,
   finishedAt: r.finished_at,
 });
@@ -1018,6 +1075,54 @@ export function createPostgresTenancy(
               task,
             ]);
             return r.rows[0]?.id ?? null;
+          }),
+        );
+      },
+      async dueRoutines(limit) {
+        return transaction({}, async (c) => {
+          const r = await c.query<{
+            id: string;
+            kind: RoutineKind;
+            at_time: string | null;
+            weekday: number | null;
+            every_hours: number | null;
+            timezone: string;
+            next_run_at: Date;
+          }>("select * from wwa_routines_due($1)", [limit]);
+          return r.rows.map((x) => ({
+            id: x.id,
+            kind: x.kind,
+            atTime: x.at_time,
+            weekday: x.weekday,
+            everyHours: x.every_hours,
+            timezone: x.timezone,
+            nextRunAt: x.next_run_at,
+          }));
+        });
+      },
+      async fireRoutine(id, expected, next) {
+        return transaction({}, async (c) => {
+          const r = await c.query<{ id: string | null }>("select wwa_routine_fire($1, $2, $3) as id", [
+            id,
+            expected,
+            next,
+          ]);
+          return r.rows[0]?.id ?? null;
+        });
+      },
+      saveFile(runId, token, name, mime, content) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ id: string }>("select wwa_run_save_file($1, $2, $3, $4, $5) as id", [
+              runId,
+              token,
+              name,
+              mime,
+              content,
+            ]);
+            const id = r.rows[0]?.id;
+            if (id === undefined) throw new Error("arquivo sem id");
+            return id;
           }),
         );
       },
@@ -1674,8 +1779,8 @@ export function createPostgresTenancy(
             }
             const r = await c.query<RunRow>(
               `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
-                                       budget_micros, done_when, conversation_id)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${RUN_COLUMNS}`,
+                                       budget_micros, done_when, conversation_id, routine_id)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${RUN_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1688,6 +1793,7 @@ export function createPostgresTenancy(
                 input.budgetMicros,
                 input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
                 conversationId,
+                input.routineId ?? null,
               ],
             );
             const row = r.rows[0];
@@ -1712,6 +1818,143 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async listUsage(since) {
+            const r = await c.query<{
+              id: string;
+              agent_id: string;
+              status: RunStatus;
+              closing: Closing | null;
+              spent_micros: string;
+              created_at: Date;
+              input_tokens: string;
+              output_tokens: string;
+            }>(
+              `select r.id, r.agent_id, r.status, r.closing, r.spent_micros, r.created_at,
+                      coalesce(sum((e.data -> 'usage' ->> 'inputTokens')::bigint), 0) as input_tokens,
+                      coalesce(sum((e.data -> 'usage' ->> 'outputTokens')::bigint), 0) as output_tokens
+                 from agent_runs r
+                 left join agent_run_events e on e.run_id = r.id and e.kind = 'model_turn'
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3 and r.created_at >= $4
+                group by r.id`,
+              [...scopeArgs, since],
+            );
+            return r.rows.map((x) => ({
+              runId: x.id,
+              agentId: x.agent_id,
+              status: x.status,
+              closing: x.closing,
+              spentMicros: Number(x.spent_micros),
+              inputTokens: Number(x.input_tokens),
+              outputTokens: Number(x.output_tokens),
+              createdAt: x.created_at,
+            }));
+          },
+          async listRoiBaselines() {
+            const r = await c.query<{ area: AgentArea; minutes_per_delivery: number; hourly_cost_micros: string }>(
+              `select area, minutes_per_delivery, hourly_cost_micros from roi_baselines where ${scope} order by area`,
+              scopeArgs,
+            );
+            return r.rows.map((x) => ({
+              area: x.area,
+              minutesPerDelivery: x.minutes_per_delivery,
+              hourlyCostMicros: Number(x.hourly_cost_micros),
+            }));
+          },
+          async setRoiBaseline(input) {
+            await c.query(
+              `insert into roi_baselines (partner_id, enterprise_id, organization_id, workspace_id, environment, area, minutes_per_delivery, hourly_cost_micros, updated_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               on conflict (workspace_id, environment, area)
+               do update set minutes_per_delivery = excluded.minutes_per_delivery,
+                             hourly_cost_micros = excluded.hourly_cost_micros, updated_by = excluded.updated_by, updated_at = now()`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.area,
+                input.minutesPerDelivery,
+                input.hourlyCostMicros,
+                ctx.userId,
+              ],
+            );
+          },
+          async listRoutines() {
+            const r = await c.query<RoutineDb>(
+              `select ${ROUTINE_COLUMNS} from agent_routines where ${scope} and deleted_at is null order by next_run_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toRoutine);
+          },
+          async insertRoutine(input) {
+            const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
+              ...scopeArgs,
+              input.agentId,
+            ]);
+            if (agent.rowCount !== 1) return null;
+            const r = await c.query<RoutineDb>(
+              `insert into agent_routines (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, task, kind, at_time, weekday, every_hours, timezone,
+                                           next_run_at, done_when, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning ${ROUTINE_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.agentId,
+                input.task,
+                input.kind,
+                input.atTime,
+                input.weekday,
+                input.everyHours,
+                input.timezone,
+                input.nextRunAt,
+                input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toRoutine(row);
+          },
+          async updateRoutine(id, patch) {
+            await c.query(
+              `update agent_routines set paused = $5, next_run_at = $6 where ${scope} and id = $4 and deleted_at is null`,
+              [...scopeArgs, id, patch.paused, patch.nextRunAt],
+            );
+          },
+          async deleteRoutine(id) {
+            await c.query(`update agent_routines set deleted_at = now() where ${scope} and id = $4`, [
+              ...scopeArgs,
+              id,
+            ]);
+          },
+          async listFiles(filter) {
+            const r = await c.query<FileDb>(
+              `select ${FILE_COLUMNS} from agent_files
+                where ${scope} and deleted_at is null and ($4::uuid is null or agent_id = $4)
+                  and ($5::text is null or name ilike '%' || $5 || '%' or content ilike '%' || $5 || '%')
+                order by created_at desc, id limit 500`,
+              [...scopeArgs, filter.agentId, filter.query],
+            );
+            return r.rows.map(toFileMeta);
+          },
+          async getFile(id) {
+            const r = await c.query<FileDb & { content: string }>(
+              `select ${FILE_COLUMNS}, content from agent_files where ${scope} and deleted_at is null and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : { ...toFileMeta(row), content: row.content };
+          },
+          async deleteFile(id) {
+            const r = await c.query(
+              `update agent_files set deleted_at = now() where ${scope} and id = $4 and deleted_at is null`,
+              [...scopeArgs, id],
+            );
+            return (r.rowCount ?? 0) > 0;
           },
           async listMapEntities() {
             const r = await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(

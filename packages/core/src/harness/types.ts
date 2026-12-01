@@ -1,4 +1,5 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
+import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
 import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
@@ -45,6 +46,8 @@ export interface ToolContext {
   remember(content: string): Promise<string>;
   /** Propõe uma entidade, um fato ou uma ligação no Mapa Vivo (spec 100). */
   mapPropose(proposal: MapProposal): Promise<MapProposeResult>;
+  /** Salva um arquivo do agente na biblioteca (spec 143); devolve o id. */
+  saveFile(name: string, mime: string, content: string): Promise<string>;
 }
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
@@ -210,6 +213,11 @@ export interface RunQueue {
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
   /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
   delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
+  /** Rotinas vencidas e o disparo de uma vez (agenda, spec 141); `null` se outra já disparou. */
+  dueRoutines(limit: number): Promise<DueRoutine[]>;
+  fireRoutine(id: string, expected: Date, next: Date): Promise<string | null>;
+  /** Salva um arquivo como o agente da execução (spec 143). */
+  saveFile(runId: string, token: number, name: string, mime: string, content: string): Promise<string>;
   /** Propõe no Mapa Vivo como o agente da execução (spec 100). */
   mapPropose(runId: string, token: number, proposal: MapProposal): Promise<MapProposeResult>;
   /** Guarda uma memória do agente da execução (spec 147); devolve o id. */
@@ -291,6 +299,8 @@ export interface RunRecord {
   readonly conversationId: string | null;
   readonly parentRunId: string | null;
   readonly requesterChain: readonly ChainLink[];
+  /** Rotina da agenda que gerou a execução (spec 141). */
+  readonly routineId: string | null;
   readonly createdAt: Date;
   readonly finishedAt: Date | null;
 }

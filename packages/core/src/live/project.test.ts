@@ -30,6 +30,7 @@ const run = (over: Partial<RunRecord> & Pick<RunRecord, "id" | "agentId" | "stat
   conversationId: null,
   parentRunId: null,
   requesterChain: [{ kind: "person", id: ANA }],
+  routineId: null,
   createdAt: ago(5),
   finishedAt: null,
   ...over,

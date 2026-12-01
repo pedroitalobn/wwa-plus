@@ -39,6 +39,7 @@ export {
   listMembersTool,
   mapProposeTool,
   rememberTool,
+  saveFileTool,
   sendEmailTool,
   tableInsertTool,
   waitTool,

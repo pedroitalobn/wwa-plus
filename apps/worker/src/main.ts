@@ -7,6 +7,7 @@ import {
   createSimulatedModel,
   DEFAULT_TOOLS,
   DEV_RECEIPTS_SEED,
+  fireDueRoutines,
   type Permission,
   runOnce,
 } from "@wwa/core";
@@ -65,6 +66,11 @@ let running = true;
 async function loop(slot: number) {
   while (running) {
     try {
+      // Agenda (spec 141): só o primeiro laço dispara as rotinas vencidas; cada vez dispara uma só, mesmo com vários trabalhadores.
+      if (slot === 0) {
+        const fired = await fireDueRoutines(deps.queue);
+        if (fired > 0) log({ level: "info", msg: "rotinas disparadas", fired });
+      }
       const worked = await runOnce(deps);
       if (!worked) await new Promise((resolve) => setTimeout(resolve, pollMs));
     } catch (error) {

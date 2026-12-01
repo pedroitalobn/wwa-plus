@@ -3,11 +3,13 @@ import {
   addEntity,
   addMemory,
   addToTeam,
+  agenda,
   assignFunction,
   authorize,
   type CheckoutResult,
   type ClaimedRun,
   cancelRun,
+  changeRoutine,
   changeRow,
   confirmCheckout,
   createAgent,
@@ -18,6 +20,7 @@ import {
   createNote,
   createReceiptSigner,
   createRole,
+  createRoutine,
   createSimulatedModel,
   createTable,
   createTeam,
@@ -35,10 +38,12 @@ import {
   dispatchWebhooks,
   doneForMe,
   executeRun,
+  fireDueRoutines,
   forgetEverywhere,
   getBilling,
   getConversation,
   getDirectory,
+  getFile,
   getGalleryItem,
   getMap,
   getRun,
@@ -46,11 +51,13 @@ import {
   type HarnessTool,
   handleProviderEvent,
   hmacHex,
+  insights,
   installGalleryVersion,
   latestApproved,
   listAccess,
   listAgents,
   listApprovals,
+  listFiles,
   listGallery,
   listInbox,
   listMemories,
@@ -237,7 +244,9 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(tables.map((t) => t.table)).toEqual([
         "agent_conversations",
         "agent_defaults",
+        "agent_files",
         "agent_memories",
+        "agent_routines",
         "agent_run_events",
         "agent_runs",
         "agents",
@@ -267,6 +276,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "organization_audit_log",
         "organization_members",
         "proxy_profiles",
+        "roi_baselines",
         "roles",
         "run_approvals",
         "team_memberships",
@@ -2066,6 +2076,65 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("painéis, agenda e biblioteca (specs 141, 142 e 143)", () => {
+    it("rotina vencida dispara uma vez pelo banco, o agente salva o arquivo e o consumo traz os tokens", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+      const stamp = Date.now();
+      const agent = await okOf(
+        createAgent(store, ana, {
+          name: `Rotineiro ${stamp}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "projetos",
+        }),
+      );
+      const routine = await okOf(
+        createRoutine(store, ana, {
+          agentId: agent.id,
+          task: `Salve o arquivo nota-${stamp}.txt com: Fechamento ${stamp}`,
+          kind: "hourly",
+          atTime: null,
+          weekday: null,
+          everyHours: 1,
+          timezone: "UTC",
+          doneWhen: null,
+        }),
+      );
+      // Vence agora: o trabalhador dispara uma vez só, mesmo chamando de novo.
+      const past = new Date(Date.now() - 60_000);
+      await store.inTenant(ana, (tx) => tx.updateRoutine(routine.id, { paused: false, nextRunAt: past }));
+      expect(await fireDueRoutines(store.runs)).toBeGreaterThanOrEqual(1);
+      expect(await fireDueRoutines(store.runs)).toBe(0);
+      const view = await okOf(agenda(store, ana));
+      const fired = view.runs.filter((r) => r.routineId === routine.id);
+      expect(fired).toHaveLength(1);
+      expect(view.routines.find((r) => r.id === routine.id)?.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "R",
+        leaseSeconds: 5,
+        receipts,
+      };
+      for (let i = 0; i < 8 && (await okOf(getRun(store, ana, fired[0]?.id ?? ""))).status !== "completed"; i++)
+        await runOnce(deps);
+      const library = await okOf(listFiles(store, ana, { agentId: agent.id, query: null }));
+      expect(library.files).toMatchObject([{ name: `nota-${stamp}.txt`, mime: "text/plain", runId: fired[0]?.id }]);
+      expect((await okOf(getFile(store, ana, library.files[0]?.id ?? ""))).content).toBe(`Fechamento ${stamp}`);
+
+      const panel = await okOf(insights(store, ana, 1));
+      const mine = panel.byAgent.find((a) => a.agentId === agent.id);
+      expect(mine?.runs).toBe(1);
+      expect(mine?.inputTokens).toBeGreaterThan(0);
+      await okOf(changeRoutine(store, ana, { id: routine.id, action: "delete" }));
     });
   });
 

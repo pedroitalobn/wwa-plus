@@ -13,11 +13,13 @@ import {
   addLink,
   addMemory,
   addToTeam,
+  agenda,
   assignFunction,
   authorize,
   type BillingView,
   type ConversationRecord,
   cancelRun,
+  changeRoutine,
   changeRow,
   checkAllMcp,
   confirmCheckout,
@@ -32,6 +34,7 @@ import {
   createNote,
   createProxyProfile,
   createRole,
+  createRoutine,
   createTable,
   createTeam,
   createWebhookEndpoint,
@@ -40,6 +43,7 @@ import {
   decideApproval,
   decideProposal,
   deleteDepartment,
+  deleteFile,
   deleteFunction,
   deleteMemory,
   deleteRole,
@@ -47,6 +51,7 @@ import {
   deleteWebhookEndpoint,
   doneForMe,
   editQueuedMessage,
+  type FileMeta,
   finishMcpAuthorization,
   forgetEverywhere,
   type GalleryInstallationRecord,
@@ -56,6 +61,7 @@ import {
   getBilling,
   getConversation,
   getDirectory,
+  getFile,
   getGalleryItem,
   getMap,
   getReach,
@@ -65,6 +71,7 @@ import {
   type HealthPort,
   handleProviderEvent,
   type Identity,
+  insights,
   installGalleryVersion,
   type LiveTeam,
   latestApproved,
@@ -74,6 +81,7 @@ import {
   listAssignments,
   listAudit,
   listConversations,
+  listFiles,
   listFunctions,
   listGallery,
   listGalleryInstallations,
@@ -105,6 +113,7 @@ import {
   PERMISSIONS,
   type ProxyProfileRecord,
   type QueuedMessageRecord,
+  type RoutineRecord,
   type RunDetail,
   type RunRecord,
   redeliverWebhook,
@@ -116,6 +125,7 @@ import {
   removeQueuedMessage,
   replyAsPerson,
   revokeApiKey,
+  runRoutineNow,
   runSystemStatus,
   type SecretBox,
   type SignedReceipt,
@@ -128,6 +138,7 @@ import {
   setAgentBudget,
   setAgentDefaults,
   setRequireTwoFactor,
+  setRoiBaseline,
   setTableAccess,
   setVisibilityRule,
   startCheckout,
@@ -270,6 +281,20 @@ const toLive = (l: LiveTeam) => ({
   })),
   indicators: { ...l.indicators },
 });
+const toRoutine = (r: RoutineRecord) => ({
+  ...r,
+  nextRunAt: r.nextRunAt.toISOString(),
+  createdAt: r.createdAt.toISOString(),
+});
+const toFile = (f: FileMeta) => ({
+  id: f.id,
+  agentId: f.agentId,
+  runId: f.runId,
+  name: f.name,
+  mime: f.mime,
+  sizeBytes: f.sizeBytes,
+  createdAt: f.createdAt.toISOString(),
+});
 const toRun = (r: RunRecord) => ({
   id: r.id,
   agentId: r.agentId,
@@ -287,6 +312,7 @@ const toRun = (r: RunRecord) => ({
   conversationId: r.conversationId,
   parentRunId: r.parentRunId,
   requesterChain: r.requesterChain.map((link) => ({ ...link })),
+  routineId: r.routineId,
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });
@@ -914,6 +940,65 @@ export function createApp(deps: AppDeps): Hono {
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
       ),
+    },
+    insights: {
+      panel: os.insights.panel.handler(async ({ context, input }) =>
+        inTenant("insights.panel", context.headers, (t) => (ctx) => insights(t.store, ctx, input.days)),
+      ),
+      setBaseline: os.insights.setBaseline.handler(async ({ context, input }) => {
+        await inTenant("insights.setBaseline", context.headers, (t) => (ctx) => setRoiBaseline(t.store, ctx, input));
+        return { area: input.area };
+      }),
+    },
+    agenda: {
+      get: os.agenda.get.handler(async ({ context }) => {
+        const a = await inTenant("agenda.get", context.headers, (t) => (ctx) => agenda(t.store, ctx));
+        return { routines: a.routines.map(toRoutine), runs: a.runs.map(toRun) };
+      }),
+      create: os.agenda.create.handler(async ({ context, input }) =>
+        toRoutine(
+          await inTenant(
+            "agenda.create",
+            context.headers,
+            (t) => (ctx) =>
+              createRoutine(t.store, ctx, {
+                agentId: input.agentId,
+                task: input.task,
+                kind: input.kind,
+                atTime: input.atTime ?? null,
+                weekday: input.weekday ?? null,
+                everyHours: input.everyHours ?? null,
+                timezone: input.timezone,
+                doneWhen: input.doneWhen ?? null,
+              }),
+          ),
+        ),
+      ),
+      change: os.agenda.change.handler(async ({ context, input }) => {
+        await inTenant("agenda.change", context.headers, (t) => (ctx) => changeRoutine(t.store, ctx, input));
+        return { id: input.id };
+      }),
+      runNow: os.agenda.runNow.handler(async ({ context, input }) =>
+        toRun(await inTenant("agenda.runNow", context.headers, (t) => (ctx) => runRoutineNow(t.store, ctx, input.id))),
+      ),
+    },
+    files: {
+      list: os.files.list.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "files.list",
+          context.headers,
+          (t) => (ctx) => listFiles(t.store, ctx, { agentId: input.agentId ?? null, query: input.query ?? null }),
+        );
+        return { files: r.files.map(toFile), storage: r.storage };
+      }),
+      get: os.files.get.handler(async ({ context, input }) => {
+        const f = await inTenant("files.get", context.headers, (t) => (ctx) => getFile(t.store, ctx, input.id));
+        return { ...toFile(f), content: f.content };
+      }),
+      remove: os.files.remove.handler(async ({ context, input }) => {
+        await inTenant("files.remove", context.headers, (t) => (ctx) => deleteFile(t.store, ctx, input.id));
+        return { id: input.id };
+      }),
     },
     map: {
       get: os.map.get.handler(async ({ context }) => {

@@ -170,6 +170,8 @@ export async function executeRun(
             deps.queue.tableInsert(claim.runId, claim.token, table, values),
           remember: (content: string) => deps.queue.remember(claim.runId, claim.token, content),
           mapPropose: (proposal: MapProposal) => deps.queue.mapPropose(claim.runId, claim.token, proposal),
+          saveFile: (name: string, mime: string, content: string) =>
+            deps.queue.saveFile(claim.runId, claim.token, name, mime, content),
         };
         const output =
           tool === undefined

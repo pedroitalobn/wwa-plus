@@ -15,6 +15,7 @@ import type {
   RunRecord,
   UndoPrice,
 } from "../harness/types.ts";
+import type { FileMeta, FileRecord, RoiBaseline, RoutineKind, RoutineRecord, UsageRow } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
@@ -140,6 +141,8 @@ export interface TenantTx {
     budgetMicros: number | null;
     doneWhen: DoneWhen | null;
     conversationId?: string | null;
+    /** Rotina que gerou a execução (agenda, spec 141). */
+    routineId?: string | null;
   }): Promise<RunRecord | null>;
   /** Conversas e fila de mensagens (spec 152). */
   listConversations(agentId: string | null): Promise<ConversationRecord[]>;
@@ -229,6 +232,28 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Painéis, agenda e biblioteca (specs 141, 142 e 143). */
+  listUsage(since: Date): Promise<UsageRow[]>;
+  listRoiBaselines(): Promise<RoiBaseline[]>;
+  setRoiBaseline(input: RoiBaseline): Promise<void>;
+  listRoutines(): Promise<RoutineRecord[]>;
+  /** `null` se o agente não existe neste workspace e ambiente. */
+  insertRoutine(input: {
+    agentId: string;
+    task: string;
+    kind: RoutineKind;
+    atTime: string | null;
+    weekday: number | null;
+    everyHours: number | null;
+    timezone: string;
+    nextRunAt: Date;
+    doneWhen: DoneWhen | null;
+  }): Promise<RoutineRecord | null>;
+  updateRoutine(id: string, patch: { paused: boolean; nextRunAt: Date }): Promise<void>;
+  deleteRoutine(id: string): Promise<void>;
+  listFiles(filter: { agentId: string | null; query: string | null }): Promise<FileMeta[]>;
+  getFile(id: string): Promise<FileRecord | null>;
+  deleteFile(id: string): Promise<boolean>;
   /** Mapa Vivo (spec 100): pessoas afirmam direto (aceito); propostas de agentes vêm pela execução. */
   listMapEntities(): Promise<MapEntity[]>;
   listMapFacts(): Promise<MapFact[]>;

@@ -90,6 +90,8 @@ export const agentRun = z.object({
   conversationId: z.uuid().nullable(),
   parentRunId: z.uuid().nullable(),
   requesterChain: z.array(z.object({ kind: z.enum(["person", "agent"]), id: z.uuid() })),
+  /** Rotina da agenda que gerou a execução (spec 141). */
+  routineId: z.uuid().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   finishedAt: z.iso.datetime({ offset: true }).nullable(),
 });

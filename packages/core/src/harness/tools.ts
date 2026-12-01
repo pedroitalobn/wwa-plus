@@ -177,6 +177,29 @@ export const mapProposeTool: HarnessTool = {
   },
 };
 
+/** Salva um arquivo de texto do agente na biblioteca (spec 143). Desfazer em um clique: apagar na biblioteca. */
+export const saveFileTool: HarnessTool = {
+  spec: {
+    name: "save_file",
+    description: "Salva um arquivo de texto (relatório, planilha CSV, nota) na biblioteca de arquivos da empresa.",
+    parameters: {
+      type: "object",
+      properties: { name: { type: "string" }, content: { type: "string" } },
+      required: ["name", "content"],
+    },
+    undo: "one_click",
+  },
+  async run(args, _signal, context) {
+    const name = typeof args.name === "string" ? args.name.trim().slice(0, 200) : "";
+    const content = typeof args.content === "string" ? args.content.slice(0, 200_000) : "";
+    if (name === "") return "Arquivo sem nome.";
+    const lower = name.toLowerCase();
+    const mime = lower.endsWith(".csv") ? "text/csv" : lower.endsWith(".md") ? "text/markdown" : "text/plain";
+    await context.saveFile(name, mime, content);
+    return `Arquivo ${name} salvo na biblioteca.`;
+  },
+};
+
 export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   waitTool,
   checkTool,
@@ -186,4 +209,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   tableInsertTool,
   rememberTool,
   mapProposeTool,
+  saveFileTool,
 ];

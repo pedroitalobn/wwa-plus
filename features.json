@@ -468,7 +468,7 @@
       "Abrir a agenda e ver a nota de cada execução",
       "Achar um arquivo de agente na biblioteca"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-006",

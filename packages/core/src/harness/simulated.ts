@@ -108,6 +108,25 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Salve o arquivo resumo.md com: texto" (spec 143).
+      const file = /salve\s+o\s+arquivo\s+(\S+)\s+com:\s*([\s\S]+)$/iu.exec(task);
+      if (file !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou salvar o arquivo.",
+            calls: [
+              {
+                id: "arquivo-1",
+                name: "save_file",
+                arguments: { name: file[1] ?? "", content: (file[2] ?? "").trim() },
+              },
+            ],
+          },
+          usage,
+        };
+      }
       // "Lembre que o cliente X prefere boleto" (spec 147).
       const memo = /^\s*lembr[ea]\s+que\s+(.+)$/iu.exec(task);
       if (memo !== null) {

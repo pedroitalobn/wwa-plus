@@ -56,6 +56,15 @@ const KNOWN_ACTIONS = [
   "map.proposed",
   "map.proposal_accepted",
   "map.proposal_rejected",
+  "roi.baseline_set",
+  "routine.created",
+  "routine.paused",
+  "routine.resumed",
+  "routine.deleted",
+  "routine.run_now",
+  "routine.fired",
+  "file.saved",
+  "file.deleted",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

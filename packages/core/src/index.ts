@@ -5,6 +5,7 @@ export * from "./directory/index.ts";
 export * from "./gallery/index.ts";
 export * from "./harness/index.ts";
 export * from "./identity/index.ts";
+export * from "./insights/index.ts";
 export * from "./live/index.ts";
 export * from "./map/index.ts";
 export * from "./mcp/index.ts";
