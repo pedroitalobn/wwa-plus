@@ -2,6 +2,7 @@ import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
+import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
 
 export type EnvironmentName = "live" | "test";
 
@@ -107,6 +108,18 @@ export interface TenantTx {
   /** Marca o início de uma escrita idempotente; diz se é nova, repetida (com a resposta guardada), em andamento ou conflitante. */
   idempotencyBegin(input: { apiKeyId: string; key: string; requestHash: string }): Promise<IdempotencyBegin>;
   idempotencyFinish(input: { apiKeyId: string; key: string; status: number; body: unknown }): Promise<void>;
+  /** Webhooks de saída (spec 007). */
+  listWebhookEndpoints(): Promise<WebhookEndpointRecord[]>;
+  insertWebhookEndpoint(input: {
+    url: string;
+    events: readonly string[];
+    secretSealed: string;
+  }): Promise<WebhookEndpointRecord>;
+  deleteWebhookEndpoint(id: string): Promise<boolean>;
+  listWebhookDeliveries(limit: number): Promise<WebhookDeliveryRecord[]>;
+  redeliverWebhook(id: string): Promise<boolean>;
+  /** Põe o evento na fila de cada endpoint ativo que o assina, na mesma transação da mudança (outbox). */
+  enqueueWebhookEvent(input: { type: string; data: unknown }): Promise<void>;
   /** Desfaz o registro `pending` quando a operação falhou antes de ter resposta. */
   idempotencyAbandon(input: { apiKeyId: string; key: string }): Promise<void>;
   /**
@@ -120,6 +133,8 @@ export interface TenantTx {
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
 export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver {
+  /** Fila de entregas de webhooks para o despachante (todos os tenants). */
+  readonly webhooks: WebhookQueue;
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**

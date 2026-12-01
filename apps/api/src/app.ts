@@ -16,11 +16,13 @@ import {
   createProxyProfile,
   createRole,
   createTeam,
+  createWebhookEndpoint,
   DEFAULT_MEMBER_ROLE,
   deleteDepartment,
   deleteFunction,
   deleteRole,
   deleteTeam,
+  deleteWebhookEndpoint,
   getBilling,
   getDirectory,
   getReach,
@@ -35,10 +37,12 @@ import {
   listNotes,
   listProxyProfiles,
   listRoles,
+  listWebhooks,
   myPermissions,
   type PaymentProvider,
   PERMISSIONS,
   type ProxyProfileRecord,
+  redeliverWebhook,
   removeFromTeam,
   removeNote,
   removeProxyProfile,
@@ -61,6 +65,8 @@ import {
   updateDepartment,
   updateNote,
   type WebError,
+  type WebhookDeliveryRecord,
+  type WebhookEndpointRecord,
   type WebScraper,
 } from "@wwa/core";
 import { Effect } from "effect";
@@ -102,6 +108,8 @@ export interface AppDeps {
     readonly publicUrl: string;
     readonly simulated?: { pay(sessionId: string): boolean; abandon(sessionId: string): boolean };
   };
+  /** Webhooks de saída (spec 007): cofre para o segredo de assinatura e se aceita destino interno (só fora de produção). */
+  readonly webhooks?: { readonly box: SecretBox; readonly allowInternal: boolean };
   /** Raspagem e cofre (spec 156). Sem eles, web.* e proxies.* respondem SERVICE_UNAVAILABLE. */
   readonly web?: { readonly scraper: WebScraper; readonly box: SecretBox };
 }
@@ -138,6 +146,19 @@ const toApiKey = (k: ApiKeyRecord) => ({
   createdAt: k.createdAt.toISOString(),
   lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
   revokedAt: k.revokedAt?.toISOString() ?? null,
+});
+
+const toEndpoint = (e: WebhookEndpointRecord) => ({
+  id: e.id,
+  url: e.url,
+  events: [...e.events],
+  active: e.active,
+  createdAt: e.createdAt.toISOString(),
+});
+const toDelivery = (d: WebhookDeliveryRecord) => ({
+  ...d,
+  createdAt: d.createdAt.toISOString(),
+  deliveredAt: d.deliveredAt?.toISOString() ?? null,
 });
 
 const toBillingView = (v: BillingView) => ({
@@ -504,6 +525,34 @@ export function createApp(deps: AppDeps): Hono {
       }),
       revoke: os.apiKeys.revoke.handler(({ context, input }) =>
         inTenant("apiKeys.revoke", context.headers, (t) => (ctx) => revokeApiKey(t.store, ctx, input.id)),
+      ),
+    },
+    webhooks: {
+      list: os.webhooks.list.handler(async ({ context }) => {
+        const r = await inTenant("webhooks.list", context.headers, (t) => (ctx) => listWebhooks(t.store, ctx));
+        return { endpoints: r.endpoints.map(toEndpoint), deliveries: r.deliveries.map(toDelivery) };
+      }),
+      create: os.webhooks.create.handler(async ({ context, input }) => {
+        const hooks = deps.webhooks;
+        const created = await inTenant(
+          "webhooks.create",
+          context.headers,
+          (t) => (ctx) =>
+            hooks === undefined
+              ? Effect.fail(new Unavailable({ cause: "sem cofre para webhooks" }))
+              : createWebhookEndpoint(
+                  { store: t.store, box: hooks.box, allowInternal: hooks.allowInternal },
+                  ctx,
+                  input,
+                ),
+        );
+        return { endpoint: toEndpoint(created.endpoint), secret: created.secret };
+      }),
+      remove: os.webhooks.remove.handler(({ context, input }) =>
+        inTenant("webhooks.remove", context.headers, (t) => (ctx) => deleteWebhookEndpoint(t.store, ctx, input.id)),
+      ),
+      redeliver: os.webhooks.redeliver.handler(({ context, input }) =>
+        inTenant("webhooks.redeliver", context.headers, (t) => (ctx) => redeliverWebhook(t.store, ctx, input.id)),
       ),
     },
     members: {

@@ -107,6 +107,7 @@ export const createNote = (store: TenancyStore, context: TenantContext, input: {
   inTenant(store, context, async (tx) => {
     const note = await tx.insertNote(input);
     await tx.appendAudit({ action: "note.created", targetType: "note", targetId: note.id });
+    await tx.enqueueWebhookEvent({ type: "note.created", data: note });
     return note;
   });
 
@@ -127,6 +128,7 @@ export const updateNote = (
             targetId: id,
             data: { fields: Object.keys(patch).sort() },
           });
+          await tx.enqueueWebhookEvent({ type: "note.updated", data: note });
           return note;
         }),
       )
@@ -138,6 +140,7 @@ export const removeNote = (store: TenancyStore, context: TenantContext, id: stri
         inTenant(store, context, async (tx) => {
           if (!(await tx.deleteNote(id))) return MISSING;
           await tx.appendAudit({ action: "note.deleted", targetType: "note", targetId: id });
+          await tx.enqueueWebhookEvent({ type: "note.deleted", data: { id } });
           return { id };
         }),
       )

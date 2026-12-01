@@ -13,10 +13,10 @@
 
 ## Phase 3: Webhooks assinados (a feature E2-004 promete)
 
-- [ ] T007 Webhooks de saída: endpoints por workspace e ambiente (URL, eventos, segredo no cofre), envio com `WWA-Signature`
+- [x] T007 Webhooks de saída: endpoints por workspace e ambiente (URL, eventos, segredo no cofre), envio com `WWA-Signature`
   (HMAC-SHA256 com carimbo de tempo), novas tentativas com espera crescente, registro de entregas e reenvio manual; guarda SSRF no destino
-- [ ] T008 Tela dos webhooks na tela de API e teste ponta a ponta com um receptor local
+- [x] T008 Tela dos webhooks na tela de API e teste ponta a ponta com um receptor local
 
 ## Phase 4: Polish
 
-- [ ] T006 `progress.md`, `features.json` (E2-004) só com verificação real
+- [x] T006 `progress.md`, `features.json` (E2-004) só com verificação real

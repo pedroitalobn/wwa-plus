@@ -4,6 +4,7 @@ import {
   createBetterAuth,
   createCrawl4aiScraper,
   createDevOutbox,
+  createHttpWebhookSender,
   createLocalSecretBox,
   createNatsHealth,
   createPostgresHealth,
@@ -13,7 +14,7 @@ import {
   listDevIdentities,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
-import { firstIdentity } from "@wwa/core";
+import { dispatchWebhooks, firstIdentity } from "@wwa/core";
 import { createApp } from "./app.ts";
 import { verificationEmail } from "./emails.ts";
 
@@ -88,7 +89,28 @@ const billing =
 if (env.WWA_PAYMENTS === "stripe" && !env.WWA_STRIPE_SECRET_KEY)
   throw new Error("WWA_STRIPE_SECRET_KEY é obrigatória com WWA_PAYMENTS=stripe");
 
+// Webhooks de saída (spec 007): cofre para o segredo de assinatura e o despachante que envia as entregas vencidas.
+const webhookBox = secretsKey ? createLocalSecretBox(secretsKey) : undefined;
+const webhooks = webhookBox ? { box: webhookBox, allowInternal: !production } : undefined;
+if (webhookBox) {
+  const sender = createHttpWebhookSender({ allowInternal: !production });
+  let running = false;
+  setInterval(
+    () => {
+      if (running) return;
+      running = true;
+      dispatchWebhooks({ queue: tenancy.store.webhooks, box: webhookBox, sender })
+        .catch((error: unknown) => log({ level: "error", msg: "despachante de webhooks falhou", error: String(error) }))
+        .finally(() => {
+          running = false;
+        });
+    },
+    Number(env.WWA_WEBHOOK_INTERVAL_MS ?? 2000),
+  ).unref();
+}
+
 const app = createApp({
+  ...(webhooks ? { webhooks } : {}),
   ...(billing ? { billing } : {}),
   auth,
   devOutbox: outbox,

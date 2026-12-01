@@ -115,7 +115,7 @@
       "Chamar a API e ver erro de permissão numa escrita",
       "Repetir uma escrita com a mesma Idempotency-Key e ver um só efeito"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E2-005",

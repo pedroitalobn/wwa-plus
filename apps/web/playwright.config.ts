@@ -11,7 +11,6 @@ const scraperEnv = withScraper
   ? {
       WWA_SCRAPER_URL: `http://127.0.0.1:${scraperPort}`,
       WWA_SCRAPER_TOKEN: scraperToken,
-      WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
     }
   : {};
 
@@ -46,6 +45,9 @@ export default defineConfig({
         WWA_API_PORT: String(apiPort),
         WWA_ENV: "test",
         WWA_PUBLIC_URL: `http://localhost:${webPort}`,
+        // Cofre de teste: perfis de proxy e segredos de webhook (só valores de teste).
+        WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
+        WWA_WEBHOOK_INTERVAL_MS: "500",
         ...scraperEnv,
       },
       reuseExistingServer: !process.env.CI,

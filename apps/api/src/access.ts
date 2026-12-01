@@ -57,6 +57,10 @@ export const ROUTE_ACCESS = {
   "apiKeys.list": "api_keys.manage",
   "apiKeys.create": "api_keys.manage",
   "apiKeys.revoke": "api_keys.manage",
+  "webhooks.list": "api_keys.manage",
+  "webhooks.create": "api_keys.manage",
+  "webhooks.remove": "api_keys.manage",
+  "webhooks.redeliver": "api_keys.manage",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

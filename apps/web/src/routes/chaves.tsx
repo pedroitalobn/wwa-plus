@@ -32,7 +32,13 @@ export function ApiKeysPage() {
   if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
   else if (workspace === undefined || !ready) body = null;
   else if (!can("api_keys.manage")) body = <Plain text={t("erro.semPermissao")} />;
-  else body = <Keys />;
+  else
+    body = (
+      <>
+        <Keys />
+        <Webhooks />
+      </>
+    );
 
   return (
     <section className="flex flex-col gap-6" data-testid="chaves">
@@ -165,5 +171,131 @@ function Keys() {
         <code className="break-all rounded-[14px] bg-[var(--surface2)] px-4 py-3 text-sm">{example}</code>
       </div>
     </>
+  );
+}
+
+const WEBHOOK_EVENTS = ["note.created", "note.updated", "note.deleted"] as const;
+
+/** Webhooks de saída do workspace e ambiente selecionados (spec 007): endereço, eventos, segredo uma vez e entregas. */
+function Webhooks() {
+  const { t, locale } = usePreferences();
+  const selection = useSelection();
+  const client = useQueryClient();
+  const scope = [selection.devUserId, selection.workspaceId, selection.environment];
+  const hooks = useQuery({
+    queryKey: ["webhooks", ...scope],
+    queryFn: () => api.webhooks.list(),
+    retry: false,
+    refetchInterval: 2000,
+  });
+  const [url, setUrl] = useState("");
+  const [events, setEvents] = useState<string[]>(["note.created"]);
+  const [secret, setSecret] = useState<string | null>(null);
+  const refresh = () => client.invalidateQueries({ queryKey: ["webhooks"] });
+  const create = useMutation({
+    mutationFn: () => api.webhooks.create({ url, events }),
+    onSuccess: async (r) => {
+      setSecret(r.secret);
+      setUrl("");
+      await refresh();
+    },
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api.webhooks.remove({ id }), onSuccess: refresh });
+  const redeliver = useMutation({ mutationFn: (id: string) => api.webhooks.redeliver({ id }), onSuccess: refresh });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (url.trim() !== "" && events.length > 0) create.mutate();
+  };
+  const failure = create.error ?? remove.error ?? redeliver.error ?? hooks.error;
+  const eventLabel = (e: string) => t(`evento.${e}` as MessageKey);
+
+  return (
+    <div className={card} data-testid="webhooks">
+      <h2 className="m-0 text-xl font-medium">{t("webhooks.titulo")}</h2>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+          {t("webhooks.url")}
+          <input
+            data-testid="webhook-url"
+            className={input}
+            type="url"
+            value={url}
+            maxLength={2048}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+        </label>
+        <fieldset className="m-0 flex flex-wrap gap-x-5 gap-y-2 border-0 p-0">
+          <legend className="mb-2 text-sm text-[var(--text2)]">{t("webhooks.eventos")}</legend>
+          {WEBHOOK_EVENTS.map((e) => (
+            <label key={e} className="flex items-center gap-2 text-[var(--text1)]">
+              <input
+                type="checkbox"
+                checked={events.includes(e)}
+                onChange={(ev) => setEvents(ev.target.checked ? [...events, e] : events.filter((x) => x !== e))}
+              />
+              {eventLabel(e)}
+            </label>
+          ))}
+        </fieldset>
+        <button
+          type="submit"
+          data-testid="webhook-criar"
+          className={primary}
+          disabled={create.isPending || url.trim() === "" || events.length === 0}
+        >
+          {t("webhooks.criar")}
+        </button>
+        {secret && (
+          <div className="flex flex-col gap-2 rounded-[14px] bg-[var(--warning-bg)] px-4 py-3 text-[var(--warning)]">
+            <span>{t("webhooks.segredo")}</span>
+            <code data-testid="webhook-segredo" className="break-all text-[var(--text1)]">
+              {secret}
+            </code>
+          </div>
+        )}
+      </form>
+      {failure && (
+        <p role="alert" className="m-0 text-[var(--error)]">
+          {t(errorKey(failure))}
+        </p>
+      )}
+      {hooks.data?.endpoints.length === 0 && <p className="m-0 text-[var(--text2)]">{t("webhooks.vazio")}</p>}
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {hooks.data?.endpoints.map((e) => (
+          <li key={e.id} data-testid="webhook" className={row}>
+            <div className="flex min-w-0 flex-col gap-1">
+              <code className="break-all text-sm">{e.url}</code>
+              <span className="text-xs text-[var(--text3)]">{e.events.map(eventLabel).join(", ")}</span>
+            </div>
+            <button type="button" className={secondary} onClick={() => remove.mutate(e.id)}>
+              {t("acessos.remover")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {(hooks.data?.deliveries.length ?? 0) > 0 && (
+        <>
+          <h3 className="m-0 text-base font-medium">{t("webhooks.entregas")}</h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {hooks.data?.deliveries.map((d) => (
+              <li key={d.id} data-testid="webhook-entrega" className={row}>
+                <span>
+                  {eventLabel(d.eventType)} · {t(`webhooks.status.${d.status}` as MessageKey)}
+                  {d.lastStatusCode === null ? "" : ` · HTTP ${d.lastStatusCode}`}
+                </span>
+                <span className="flex items-center gap-3 text-xs text-[var(--text3)]">
+                  {t("webhooks.tentativas", { n: d.attempts })} · {formatDate(d.createdAt, locale)}
+                  {(d.status === "failed" || d.status === "delivered") && (
+                    <button type="button" className={secondary} onClick={() => redeliver.mutate(d.id)}>
+                      {t("webhooks.reenviar")}
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }

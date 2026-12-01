@@ -11,16 +11,20 @@ import {
   createNote,
   createRole,
   createTeam,
+  createWebhookEndpoint,
   DEV_IDS,
   deleteDepartment,
   deleteFunction,
   deleteRole,
   deleteTeam,
+  dispatchWebhooks,
   getBilling,
   getDirectory,
   handleProviderEvent,
+  hmacHex,
   listAccess,
   listNotes,
+  listWebhooks,
   myPermissions,
   type PaymentProvider,
   ProxyNameTaken,
@@ -194,6 +198,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "roles",
         "team_memberships",
         "teams",
+        "webhook_deliveries",
+        "webhook_endpoints",
         "workspaces",
       ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
@@ -992,6 +998,67 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(await begin("k2", hashA)).toEqual({ state: "new" });
       await store.inTenant(ctx, (tx) => tx.idempotencyAbandon({ apiKeyId: key.id, key: "k2" }));
       expect(await begin("k2", hashA)).toEqual({ state: "new" });
+    });
+  });
+  describe("webhooks assinados (spec 007)", () => {
+    const box = {
+      seal: async (v: string) => `v1.${Buffer.from(v).toString("base64url")}.selo`,
+      open: async (v: string) => Buffer.from(v.split(".")[1] ?? "", "base64url").toString(),
+    };
+
+    it("o evento entra na fila na mesma transação da anotação; o despachante assina, entrega e registra; falha espera", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "notes.write"),
+      );
+      const { secret } = await okOf(
+        createWebhookEndpoint({ store, box, allowInternal: false }, ctx, {
+          url: "https://hooks.example.com/wwa",
+          events: ["note.created"],
+        }),
+      );
+      // Transação que falha depois de criar a anotação: nem a anotação nem a entrega ficam.
+      await expect(
+        store.inTenant(ctx, async (tx) => {
+          const n = await tx.insertNote({ title: "Desfeita", body: "" });
+          await tx.enqueueWebhookEvent({ type: "note.created", data: n });
+          throw new Error("falhou depois");
+        }),
+      ).rejects.toThrow();
+      const note = await okOf(createNote(store, ctx, { title: "Com webhook", body: "" }));
+      const sent: { body: string; signature: string }[] = [];
+      let reply = 500;
+      const sender = {
+        send: async (i: { body: string; headers: Readonly<Record<string, string>> }) => {
+          sent.push({ body: i.body, signature: i.headers["wwa-signature"] ?? "" });
+          return { status: reply };
+        },
+      };
+      expect(await dispatchWebhooks({ queue: store.webhooks, box, sender })).toBe(1);
+      expect(await dispatchWebhooks({ queue: store.webhooks, box, sender })).toBe(0); // espera 1 min
+      const body = JSON.parse(sent[0]?.body ?? "{}") as { type: string; data: { id: string } };
+      expect(body).toMatchObject({ type: "note.created", data: { id: note.id } });
+      const [t, v1] = (sent[0]?.signature ?? "").split(",").map((p) => p.split("=")[1]);
+      expect(v1).toBe(await hmacHex(secret, `${t}.${sent[0]?.body}`));
+      let view = await okOf(listWebhooks(store, ctx));
+      expect(view.deliveries[0]).toMatchObject({ status: "pending", attempts: 1, lastStatusCode: 500 });
+
+      // Reenvio manual e entrega.
+      reply = 200;
+      await store.inTenant(ctx, (tx) => tx.redeliverWebhook(view.deliveries[0]?.id ?? ""));
+      expect(await dispatchWebhooks({ queue: store.webhooks, box, sender })).toBe(1);
+      view = await okOf(listWebhooks(store, ctx));
+      expect(view.deliveries[0]).toMatchObject({ status: "delivered", attempts: 2, lastStatusCode: 200 });
+      expect(view.deliveries.filter((d) => d.eventType === "note.created")).toHaveLength(1);
+
+      // Outra organização não vê endpoints nem entregas.
+      expect(
+        await asApp("select id from webhook_deliveries", {
+          user_id: DEV_IDS.bruno,
+          organization_id: DEV_IDS.betaServicos,
+          workspace_id: DEV_IDS.suporte,
+          environment: "test",
+        }),
+      ).toEqual([]);
     });
   });
 });

@@ -338,6 +338,22 @@ export const ptBR = {
   "chaves.nuncaUsada": "Nunca usada",
   "chaves.documentacao": "Documentação OpenAPI",
   "chaves.exemplo": "Exemplo",
+  "webhooks.titulo": "Webhooks",
+  "webhooks.url": "Endereço que recebe",
+  "webhooks.eventos": "Eventos",
+  "webhooks.criar": "Adicionar webhook",
+  "webhooks.segredo": "Use este segredo para conferir o cabeçalho WWA-Signature. Ele não aparece de novo.",
+  "webhooks.vazio": "Nenhum webhook neste ambiente.",
+  "webhooks.entregas": "Entregas recentes",
+  "webhooks.tentativas": "Tentativas: {n}",
+  "webhooks.reenviar": "Reenviar",
+  "webhooks.status.pending": "Na fila",
+  "webhooks.status.sending": "Enviando",
+  "webhooks.status.delivered": "Entregue",
+  "webhooks.status.failed": "Falhou",
+  "evento.note.created": "Anotação criada",
+  "evento.note.updated": "Anotação alterada",
+  "evento.note.deleted": "Anotação apagada",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

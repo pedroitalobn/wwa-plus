@@ -71,3 +71,52 @@ test("chave wwa_test de leitura lê pela API, escrita é recusada, Idempotency-K
   await expect(page.getByTestId("chave").filter({ hasText: `Leitura ${stamp}` })).toContainText("Revogada");
   expect((await page.request.get(`${API}/v1/notes`, { headers: auth(reader) })).status()).toBe(401);
 });
+
+test("webhook assinado: a anotação criada chega ao receptor com WWA-Signature que confere", async ({ page }) => {
+  const { createServer } = await import("node:http");
+  const { createHmac } = await import("node:crypto");
+  const received: { body: string; signature: string; event: string }[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => {
+      body += c;
+    });
+    req.on("end", () => {
+      received.push({ body, signature: String(req.headers["wwa-signature"]), event: String(req.headers["wwa-event"]) });
+      res.writeHead(204).end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as { port: number }).port;
+  try {
+    const stamp = Date.now();
+    await page.goto("/");
+    await page.getByTestId("dev-user").selectOption({ label: "Ana Alfa" });
+    await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · E-commerce" });
+    await page.getByTestId("env-test").click();
+    await page.getByTestId("nav-api").click();
+    const url = `http://127.0.0.1:${port}/hook-${stamp}`;
+    await page.getByTestId("webhook-url").fill(url);
+    await page.getByTestId("webhook-criar").click();
+    await expect(page.getByTestId("webhook").filter({ hasText: url })).toHaveCount(1);
+    const secret = (await page.getByTestId("webhook-segredo").textContent()) ?? "";
+    expect(secret).toMatch(/^whsec_/);
+
+    const title = `Com webhook ${stamp}`;
+    await page.getByTestId("nav-workspace").click();
+    await page.getByTestId("note-title").fill(title);
+    await page.getByTestId("note-create").click();
+    await expect.poll(() => received.filter((r) => r.body.includes(title)).length, { timeout: 15_000 }).toBe(1);
+    const hit = received.find((r) => r.body.includes(title));
+    const [t, v1] = (hit?.signature ?? "").split(",").map((p) => p.split("=")[1]);
+    expect(v1).toBe(createHmac("sha256", secret).update(`${t}.${hit?.body}`).digest("hex"));
+    expect(hit?.event).toBe("note.created");
+
+    await page.getByTestId("nav-api").click();
+    await expect(page.getByTestId("webhook-entrega").first()).toContainText("Anotação criada · Entregue · HTTP 204");
+    await page.getByTestId("webhook").filter({ hasText: url }).getByRole("button").click();
+    await expect(page.getByTestId("webhook").filter({ hasText: url })).toHaveCount(0);
+  } finally {
+    server.close();
+  }
+});

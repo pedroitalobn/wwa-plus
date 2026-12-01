@@ -129,6 +129,10 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "apiKeys.list": undefined,
   "apiKeys.create": { name: "k", scopes: ["notes.read"] },
   "apiKeys.revoke": { id: SOME_ID },
+  "webhooks.list": undefined,
+  "webhooks.create": { url: "https://hooks.example.com/x", events: ["note.created"] },
+  "webhooks.remove": { id: SOME_ID },
+  "webhooks.redeliver": { id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

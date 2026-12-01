@@ -189,3 +189,19 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Bloqueado**
 - **E2-001** não passa ainda: assinar em modo de teste da Stripe precisa da chave de teste no ambiente (o dono do produto a cadastra nas
   configurações do ambiente; esta sessão não consegue pedir a credencial).
+
+## 2026-12-01 · Sessão de código 9 (plano de hosts e spec 007, API pública)
+
+**Feito**
+- Pedido do dono do produto: plano de **hosts da organização compartilhados**, **VPS plug and play** e **Auditoria e Uso** (doc 42,
+  ADR 100 em proposta, specs 157–159, features E3-009, E3-010 e E6-009, `docs/99` #15).
+- Spec 007 na fase E2-004: chaves de API com escopo, REST em `/v1` com OpenAPI, idempotência, versão por data e webhooks assinados.
+  Detalhes em `specs/007-api-publica/progress.md`.
+
+**Verificado**
+- **E2-004**: banco, API e e2e no navegador (chave de leitura, 403 na escrita, uma só anotação com a mesma Idempotency-Key, webhook
+  assinado chegando a um receptor local).
+
+**Próximo**
+- E2-005 a E2-008 dependem do harness (E3-001) e de uma chave de modelo de IA para verificar; ver a ordem no `progress.md` da spec 007
+  e as pendências do dono do produto (chave da Stripe e chave de um provedor de modelo).

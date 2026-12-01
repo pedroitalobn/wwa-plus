@@ -548,6 +548,36 @@ export function createPostgresTenancy(
       });
     },
 
+    webhooks: {
+      claim(batch) {
+        return transaction({}, async (c) => {
+          const r = await c.query<{
+            id: string;
+            url: string;
+            secret_sealed: string;
+            event_id: string;
+            event_type: string;
+            payload: unknown;
+            attempts: number;
+          }>("select * from wwa_webhook_claim($1)", [batch]);
+          return r.rows.map((d) => ({
+            id: d.id,
+            url: d.url,
+            secretSealed: d.secret_sealed,
+            eventId: d.event_id,
+            eventType: d.event_type,
+            payload: d.payload,
+            attempts: d.attempts,
+          }));
+        });
+      },
+      async result(id, outcome) {
+        await transaction({}, (c) =>
+          c.query("select wwa_webhook_result($1, $2, $3, $4)", [id, outcome.ok, outcome.statusCode, outcome.error]),
+        );
+      },
+    },
+
     async resolveApiKey(secret) {
       if (!/^wwa_(live|test)_[0-9A-Za-z]{20,80}$/.test(secret)) return null;
       const hash = await sha256Hex(secret);
@@ -953,6 +983,93 @@ export function createPostgresTenancy(
           async deleteProxyProfile(id) {
             const r = await c.query(`delete from proxy_profiles where ${scope} and id = $4`, [...scopeArgs, id]);
             return r.rowCount === 1;
+          },
+          async listWebhookEndpoints() {
+            const r = await c.query<{ id: string; url: string; events: string[]; active: boolean; created_at: Date }>(
+              `select id, url, events, active, created_at from webhook_endpoints where ${scope} order by created_at desc, id`,
+              scopeArgs,
+            );
+            return r.rows.map((e) => ({
+              id: e.id,
+              url: e.url,
+              events: e.events,
+              active: e.active,
+              createdAt: e.created_at,
+            }));
+          },
+          async insertWebhookEndpoint(input) {
+            const r = await c.query<{ id: string; url: string; events: string[]; active: boolean; created_at: Date }>(
+              `insert into webhook_endpoints (partner_id, enterprise_id, organization_id, workspace_id, environment, url, events,
+                                              secret_sealed, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, url, events, active, created_at`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.url,
+                input.events,
+                input.secretSealed,
+                ctx.userId,
+              ],
+            );
+            const e = r.rows[0];
+            if (e === undefined) throw new Error("insert sem retorno");
+            return { id: e.id, url: e.url, events: e.events, active: e.active, createdAt: e.created_at };
+          },
+          async deleteWebhookEndpoint(id) {
+            const r = await c.query(`delete from webhook_endpoints where ${scope} and id = $4`, [...scopeArgs, id]);
+            return r.rowCount === 1;
+          },
+          async listWebhookDeliveries(limit) {
+            const r = await c.query<{
+              id: string;
+              endpoint_id: string;
+              event_id: string;
+              event_type: string;
+              status: "pending" | "sending" | "delivered" | "failed";
+              attempts: number;
+              last_status_code: number | null;
+              last_error: string | null;
+              created_at: Date;
+              delivered_at: Date | null;
+            }>(
+              `select id, endpoint_id, event_id, event_type, status, attempts, last_status_code, last_error, created_at, delivered_at
+                 from webhook_deliveries where ${scope} order by created_at desc, id limit $4`,
+              [...scopeArgs, limit],
+            );
+            return r.rows.map((d) => ({
+              id: d.id,
+              endpointId: d.endpoint_id,
+              eventId: d.event_id,
+              eventType: d.event_type,
+              status: d.status,
+              attempts: d.attempts,
+              lastStatusCode: d.last_status_code,
+              lastError: d.last_error,
+              createdAt: d.created_at,
+              deliveredAt: d.delivered_at,
+            }));
+          },
+          async redeliverWebhook(id) {
+            const r = await c.query(
+              `update webhook_deliveries set status = 'pending', next_attempt_at = now() where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            return r.rowCount === 1;
+          },
+          async enqueueWebhookEvent(input) {
+            await c.query(
+              `insert into webhook_deliveries (partner_id, enterprise_id, organization_id, workspace_id, environment, endpoint_id,
+                                               event_id, event_type, payload)
+               select e.partner_id, e.enterprise_id, e.organization_id, e.workspace_id, e.environment, e.id, ev.id, $4,
+                      jsonb_build_object('id', ev.id, 'type', $4::text, 'createdAt', now(), 'data', $5::jsonb)
+                 from webhook_endpoints e cross join (select gen_random_uuid() as id) ev
+                where ${scope.replaceAll("organization_id", "e.organization_id").replaceAll("workspace_id", "e.workspace_id").replaceAll("environment", "e.environment")}
+                  and e.active and $4 = any(e.events)`,
+              [...scopeArgs, input.type, JSON.stringify(input.data ?? null)],
+            );
           },
           async listApiKeys() {
             const r = await c.query<ApiKeyRow>(

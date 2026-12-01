@@ -1,4 +1,4 @@
-import { apiKeysContract } from "./apikeys.ts";
+import { apiKeysContract, webhooksContract } from "./apikeys.ts";
 import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
@@ -40,6 +40,7 @@ export const contract = {
   memberships: membershipsContract,
   billing: billingContract,
   apiKeys: apiKeysContract,
+  webhooks: webhooksContract,
 };
 
 export type Contract = typeof contract;

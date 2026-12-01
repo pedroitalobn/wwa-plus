@@ -21,4 +21,4 @@ export {
   type SecretBox,
   type WebScraper,
 } from "./types.ts";
-export { isValidProxyHost, type UrlProblem, urlProblem } from "./url.ts";
+export { internalIpv4, internalIpv6, isValidProxyHost, type UrlProblem, urlProblem } from "./url.ts";

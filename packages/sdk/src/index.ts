@@ -31,6 +31,8 @@ export type {
   TeamMembership,
   TenantEnvironment,
   VisibilityRule,
+  WebhookDelivery,
+  WebhookEndpoint,
 } from "@wwa/contracts";
 export {
   type AuthClient,

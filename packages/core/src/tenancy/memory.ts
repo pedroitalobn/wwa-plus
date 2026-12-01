@@ -13,6 +13,7 @@ import type {
   VisibilityRule,
 } from "../directory/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
+import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
 import type {
   ApiKeyRecord,
   AuditRecord,
@@ -201,6 +202,12 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
   const apiKeys: (ApiKeyRecord & { secretHash: string; organizationId: string; workspaceId: string })[] = [];
   const idempotency = new Map<string, { requestHash: string; status: number | null; body: unknown }>();
 
+  // Webhooks de saída (spec 007): endpoints, entregas e a fila do despachante, com a mesma espera crescente do banco.
+  type Scoped = { organizationId: string; workspaceId: string; environment: string };
+  const endpoints: (WebhookEndpointRecord & Scoped & { secretSealed: string })[] = [];
+  const deliveries: (WebhookDeliveryRecord & Scoped & { payload: unknown; nextAttemptAt: number })[] = [];
+  const BACKOFF_MS = [60, 300, 1800, 7200, 43200, 43200].map((s) => s * 1000);
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -222,6 +229,45 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           .filter((a) => a.organizationId === organizationId && a.userId === userId)
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
       };
+    },
+    webhooks: {
+      async claim(batch) {
+        const due = deliveries
+          .filter((d) => (d.status === "pending" || d.status === "sending") && d.nextAttemptAt <= now().getTime())
+          .slice(0, batch);
+        const claimed: ClaimedDelivery[] = [];
+        for (const d of due) {
+          const endpoint = endpoints.find((e) => e.id === d.endpointId && e.active);
+          if (endpoint === undefined) continue;
+          const index = deliveries.indexOf(d);
+          deliveries[index] = { ...d, status: "sending", nextAttemptAt: now().getTime() + 60_000 };
+          claimed.push({
+            id: d.id,
+            url: endpoint.url,
+            secretSealed: endpoint.secretSealed,
+            eventId: d.eventId,
+            eventType: d.eventType,
+            payload: d.payload,
+            attempts: d.attempts,
+          });
+        }
+        return claimed;
+      },
+      async result(id, outcome) {
+        const index = deliveries.findIndex((d) => d.id === id && d.status === "sending");
+        const d = deliveries[index];
+        if (d === undefined) return;
+        const attempts = d.attempts + 1;
+        deliveries[index] = {
+          ...d,
+          attempts,
+          lastStatusCode: outcome.statusCode,
+          lastError: outcome.error,
+          status: outcome.ok ? "delivered" : attempts >= 6 ? "failed" : "pending",
+          deliveredAt: outcome.ok ? now() : null,
+          nextAttemptAt: now().getTime() + (BACKOFF_MS[Math.min(attempts, 6) - 1] ?? 43_200_000),
+        };
+      },
     },
     async resolveApiKey(secret) {
       const hash = await sha256Hex(secret);
@@ -604,6 +650,73 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           if (index < 0) return false;
           pendingProxies.splice(index, 1);
           return true;
+        },
+        async listWebhookEndpoints() {
+          return endpoints
+            .filter(scoped)
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, secretSealed: _s, ...e }) => e)
+            .reverse();
+        },
+        async insertWebhookEndpoint(input) {
+          const endpoint = {
+            id: nextId(),
+            url: input.url,
+            events: [...input.events],
+            active: true,
+            createdAt: now(),
+            secretSealed: input.secretSealed,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          endpoints.push(endpoint);
+          const { organizationId: _o, workspaceId: _w, environment: _e, secretSealed: _s, ...visible } = endpoint;
+          return visible;
+        },
+        async deleteWebhookEndpoint(id) {
+          const index = endpoints.findIndex((e) => e.id === id && scoped(e));
+          if (index < 0) return false;
+          endpoints.splice(index, 1);
+          for (let i = deliveries.length - 1; i >= 0; i -= 1)
+            if (deliveries[i]?.endpointId === id) deliveries.splice(i, 1);
+          return true;
+        },
+        async listWebhookDeliveries(limit) {
+          return deliveries
+            .filter(scoped)
+            .slice(-limit)
+            .reverse()
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, payload: _p, nextAttemptAt: _n, ...d }) => d);
+        },
+        async redeliverWebhook(id) {
+          const index = deliveries.findIndex((d) => d.id === id && scoped(d));
+          const d = deliveries[index];
+          if (d === undefined) return false;
+          deliveries[index] = { ...d, status: "pending", nextAttemptAt: now().getTime() };
+          return true;
+        },
+        async enqueueWebhookEvent(input) {
+          const eventId = globalThis.crypto.randomUUID();
+          const createdAt = now();
+          for (const e of endpoints.filter((x) => scoped(x) && x.active && x.events.includes(input.type))) {
+            deliveries.push({
+              id: nextId(),
+              endpointId: e.id,
+              eventId,
+              eventType: input.type,
+              status: "pending",
+              attempts: 0,
+              lastStatusCode: null,
+              lastError: null,
+              createdAt,
+              deliveredAt: null,
+              payload: JSON.parse(JSON.stringify({ id: eventId, type: input.type, createdAt, data: input.data })),
+              nextAttemptAt: createdAt.getTime(),
+              organizationId: ctx.organizationId,
+              workspaceId: ctx.workspaceId,
+              environment: ctx.environment,
+            });
+          }
         },
         async listApiKeys() {
           return apiKeys
