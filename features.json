@@ -485,7 +485,7 @@
       "Entrar como membro e como admin e ver seções diferentes",
       "Mudar o padrão dos agentes e ver um agente novo seguir"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-008",

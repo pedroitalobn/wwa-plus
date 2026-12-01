@@ -24,6 +24,7 @@ import {
   type RunRecord,
 } from "../harness/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
+import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
@@ -112,6 +113,16 @@ const toRow = (r: OrgTableRow): OrgTableRow => ({
   createdBy: r.createdBy,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
+});
+
+const toMemory = (m: MemoryRecord): MemoryRecord => ({
+  id: m.id,
+  agentId: m.agentId,
+  content: m.content,
+  source: m.source,
+  createdBy: m.createdBy,
+  createdAt: m.createdAt,
+  updatedAt: m.updatedAt,
 });
 
 const toRunRecord = (r: RunRecord): RunRecord => ({
@@ -296,6 +307,11 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const orgTables: StoredTable[] = [];
   const tableRows: StoredRow[] = [];
   const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  // Padrões dos agentes e memória (spec 147).
+  const agentDefaults = new Map<string, AgentDefaults>();
+  const memories: (MemoryRecord & RunScope & { deleted: boolean })[] = [];
+  const scopeKey = (s: { organizationId: string; workspaceId: string; environment: string }) =>
+    `${s.organizationId}|${s.workspaceId}|${s.environment}`;
   const COLUMN_OK = (type: string, v: unknown) =>
     type === "number" ? typeof v === "number" : type === "boolean" ? typeof v === "boolean" : typeof v === "string";
   const agentResponsible = new Map<string, string>();
@@ -546,6 +562,40 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async remember(runId, token, content) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const at = now();
+        const memory = {
+          id: nextId(),
+          agentId: r.agentId,
+          content: content.trim().slice(0, 2000),
+          source: "agent" as const,
+          createdBy: r.agentId,
+          createdAt: at,
+          updatedAt: at,
+          organizationId: r.organizationId,
+          workspaceId: r.workspaceId,
+          environment: r.environment,
+          deleted: false,
+        };
+        memories.push(memory);
+        audit.push({
+          id: nextId(),
+          actorId: r.agentId,
+          actorKind: "agent",
+          action: "memory.saved",
+          targetType: "agent_memory",
+          targetId: memory.id,
+          at,
+          environment: r.environment as EnvironmentName,
+          organizationId: r.organizationId,
+          workspaceId: r.workspaceId,
+          data: { agentId: r.agentId, runId: r.id },
+        });
+        return memory.id;
       },
       async tableInsert(runId, token, tableName, values) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -1230,6 +1280,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             id: nextId(),
             ...input,
             maxConcurrency: 2,
+            runBudgetMicros: null,
             memberId: member.id,
             createdAt: now(),
             organizationId: ctx.organizationId,
@@ -1330,6 +1381,78 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async getAgentDefaults() {
+          return agentDefaults.get(scopeKey(ctx)) ?? { area: "atendimento", runBudgetMicros: null, updatedAt: null };
+        },
+        async setAgentDefaults(input) {
+          const saved = { ...input, updatedAt: now() };
+          agentDefaults.set(scopeKey(ctx), saved);
+          return saved;
+        },
+        async setAgentRunBudget(agentId, runBudgetMicros) {
+          const i = agents.findIndex((a) => a.id === agentId && scoped(a));
+          const a = agents[i];
+          if (a === undefined) return false;
+          agents[i] = { ...a, runBudgetMicros };
+          return true;
+        },
+        async listMemories(filter) {
+          const q = filter.query?.toLowerCase() ?? null;
+          return memories
+            .filter(
+              (m) =>
+                scoped(m) &&
+                !m.deleted &&
+                (filter.agentId === null || m.agentId === filter.agentId) &&
+                (q === null || m.content.toLowerCase().includes(q)),
+            )
+            .reverse()
+            .map(toMemory);
+        },
+        async insertMemory(agentId, content) {
+          if (!agents.some((a) => a.id === agentId && scoped(a))) return null;
+          const at = now();
+          const memory = {
+            id: nextId(),
+            agentId,
+            content,
+            source: "person" as const,
+            createdBy: ctx.userId,
+            createdAt: at,
+            updatedAt: at,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+            deleted: false,
+          };
+          memories.push(memory);
+          return toMemory(memory);
+        },
+        async updateMemory(id, content) {
+          const i = memories.findIndex((m) => m.id === id && scoped(m) && !m.deleted);
+          const m = memories[i];
+          if (m === undefined) return null;
+          memories[i] = { ...m, content, updatedAt: now() };
+          return toMemory(memories[i] ?? m);
+        },
+        async deleteMemory(id) {
+          const i = memories.findIndex((m) => m.id === id && scoped(m) && !m.deleted);
+          const m = memories[i];
+          if (m === undefined) return false;
+          memories[i] = { ...m, deleted: true };
+          return true;
+        },
+        async forgetMemories(term) {
+          const q = term.toLowerCase();
+          let count = 0;
+          memories.forEach((m, i) => {
+            if (scoped(m) && !m.deleted && m.content.toLowerCase().includes(q)) {
+              memories[i] = { ...m, deleted: true };
+              count += 1;
+            }
+          });
+          return count;
         },
         async listOrgTables() {
           return orgTables.filter(scoped).map(toTable);

@@ -110,6 +110,9 @@ export function Shell() {
                   {t("nav.desenvolvedores")}
                 </Link>
               )}
+              <Link to="/ajustes" data-testid="nav-ajustes" className={link} activeProps={{ className: active }}>
+                {t("nav.ajustes")}
+              </Link>
               <Link to="/status" className={link} activeProps={{ className: active }}>
                 {t("nav.status")}
               </Link>

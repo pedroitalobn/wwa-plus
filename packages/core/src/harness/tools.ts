@@ -123,6 +123,22 @@ export const tableInsertTool: HarnessTool = {
   },
 };
 
+/** Guarda algo na memória do agente (spec 147). Desfazer em um clique: a pessoa apaga na tela de memória. */
+export const rememberTool: HarnessTool = {
+  spec: {
+    name: "remember",
+    description: "Guarda um fato na memória do agente para as próximas tarefas.",
+    parameters: { type: "object", properties: { content: { type: "string" } }, required: ["content"] },
+    undo: "one_click",
+  },
+  async run(args, _signal, context) {
+    const content = typeof args.content === "string" ? args.content.trim() : "";
+    if (content === "") return "Nada para guardar.";
+    await context.remember(content.slice(0, 2000));
+    return `Guardei na memória: ${content.slice(0, 200)}`;
+  },
+};
+
 export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   waitTool,
   checkTool,
@@ -130,4 +146,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   delegateTool,
   listMembersTool,
   tableInsertTool,
+  rememberTool,
 ];

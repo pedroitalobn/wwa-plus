@@ -7,6 +7,7 @@ import { departmentsContract, directoryContract, membershipsContract, teamsContr
 import { galleryContract } from "./gallery.ts";
 import { liveContract } from "./live.ts";
 import { mcpContract } from "./mcp.ts";
+import { memoryContract, settingsContract } from "./settings.ts";
 import { systemContract } from "./system.ts";
 import { tablesContract } from "./tables.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
@@ -25,6 +26,7 @@ export * from "./gallery.ts";
 export * from "./live.ts";
 export * from "./mcp.ts";
 export * from "./public.ts";
+export * from "./settings.ts";
 export * from "./system.ts";
 export * from "./tables.ts";
 export * from "./tenancy.ts";
@@ -64,6 +66,8 @@ export const contract = {
   views: viewsContract,
   live: liveContract,
   tables: tablesContract,
+  settings: settingsContract,
+  memory: memoryContract,
 };
 
 export type Contract = typeof contract;

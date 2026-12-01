@@ -78,14 +78,15 @@ function Agents({ canManage }: { canManage: boolean }) {
   const [name, setName] = useState("");
   const [instructions, setInstructions] = useState("");
   const [model, setModel] = useState("simulated/scripted");
-  const [area, setArea] = useState<Area>("atendimento");
+  // Vazio = o padrão do workspace (spec 147).
+  const [area, setArea] = useState<Area | "">("");
   const [agentId, setAgentId] = useState("");
   const [task, setTask] = useState("");
   const [budget, setBudget] = useState("");
   const [criterionTool, setCriterionTool] = useState("check");
   const [criterionText, setCriterionText] = useState("");
   const create = useMutation({
-    mutationFn: () => api.agents.create({ name, instructions, model, area }),
+    mutationFn: () => api.agents.create({ name, instructions, model, area: area === "" ? null : area }),
     onSuccess: async (a) => {
       setName("");
       setInstructions("");
@@ -153,8 +154,9 @@ function Agents({ canManage }: { canManage: boolean }) {
               data-testid="agente-area"
               className={input}
               value={area}
-              onChange={(e) => setArea(areaOrDefault(e.target.value))}
+              onChange={(e) => setArea(e.target.value === "" ? "" : areaOrDefault(e.target.value))}
             >
+              <option value="">{t("agentes.areaPadrao")}</option>
               {AREAS.map((a) => (
                 <option key={a} value={a}>
                   {t(`area.${a}` as MessageKey)}

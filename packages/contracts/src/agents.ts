@@ -31,6 +31,8 @@ export const agent = z.object({
   instructions: z.string(),
   model: z.string(),
   area: agentArea,
+  /** Orçamento próprio por tarefa em dólar (spec 147); `null` segue o padrão do workspace. */
+  runBudgetUsd: z.number().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 

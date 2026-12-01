@@ -167,6 +167,7 @@ export async function executeRun(
           delegate: (agentName: string, task: string) => deps.queue.delegate(claim.runId, claim.token, agentName, task),
           tableInsert: (table: string, values: Readonly<Record<string, unknown>>) =>
             deps.queue.tableInsert(claim.runId, claim.token, table, values),
+          remember: (content: string) => deps.queue.remember(claim.runId, claim.token, content),
         };
         const output =
           tool === undefined

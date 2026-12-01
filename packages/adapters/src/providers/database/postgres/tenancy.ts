@@ -27,6 +27,7 @@ import {
   type McpConnectionRecord,
   type McpToolDefinition,
   type McpToolRecord,
+  type MemoryRecord,
   type NoteRecord,
   type OffboardResult,
   type OrgTableRecord,
@@ -181,9 +182,30 @@ interface AgentRow {
   max_concurrency: number;
   member_id: string | null;
   area: AgentArea;
+  run_budget_micros: string | null;
   created_at: Date;
 }
-const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, created_at";
+const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+interface MemoryRowDb {
+  id: string;
+  agent_id: string;
+  content: string;
+  source: "agent" | "person";
+  created_by: string;
+  created_at: Date;
+  updated_at: Date;
+}
+const MEMORY_COLUMNS = "id, agent_id, content, source, created_by, created_at, updated_at";
+const toMemory = (r: MemoryRowDb): MemoryRecord => ({
+  id: r.id,
+  agentId: r.agent_id,
+  content: r.content,
+  source: r.source,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
 interface TableRowDb {
   id: string;
   name: string;
@@ -259,6 +281,7 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   maxConcurrency: r.max_concurrency,
   memberId: r.member_id,
   area: r.area,
+  runBudgetMicros: r.run_budget_micros === null ? null : Number(r.run_budget_micros),
   createdAt: r.created_at,
 });
 
@@ -969,6 +992,20 @@ export function createPostgresTenancy(
           }),
         );
       },
+      remember(runId, token, content) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ id: string }>("select wwa_run_remember($1, $2, $3) as id", [
+              runId,
+              token,
+              content,
+            ]);
+            const id = r.rows[0]?.id;
+            if (id === undefined) throw new Error("memória sem id");
+            return id;
+          }),
+        );
+      },
       tableInsert(runId, token, table, values) {
         return leased(() =>
           transaction({}, async (c) => {
@@ -1635,6 +1672,104 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async getAgentDefaults() {
+            const r = await c.query<{ area: AgentArea; run_budget_micros: string | null; updated_at: Date }>(
+              `select area, run_budget_micros, updated_at from agent_defaults where ${scope}`,
+              scopeArgs,
+            );
+            const row = r.rows[0];
+            return row === undefined
+              ? { area: "atendimento", runBudgetMicros: null, updatedAt: null }
+              : {
+                  area: row.area,
+                  runBudgetMicros: row.run_budget_micros === null ? null : Number(row.run_budget_micros),
+                  updatedAt: row.updated_at,
+                };
+          },
+          async setAgentDefaults(input) {
+            const r = await c.query<{ updated_at: Date }>(
+              `insert into agent_defaults (partner_id, enterprise_id, organization_id, workspace_id, environment, area, run_budget_micros, updated_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)
+               on conflict (workspace_id, environment)
+               do update set area = excluded.area, run_budget_micros = excluded.run_budget_micros,
+                             updated_by = excluded.updated_by, updated_at = now()
+               returning updated_at`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.area,
+                input.runBudgetMicros,
+                ctx.userId,
+              ],
+            );
+            return { ...input, updatedAt: r.rows[0]?.updated_at ?? new Date() };
+          },
+          async setAgentRunBudget(agentId, runBudgetMicros) {
+            const r = await c.query(`update agents set run_budget_micros = $5 where ${scope} and id = $4`, [
+              ...scopeArgs,
+              agentId,
+              runBudgetMicros,
+            ]);
+            return (r.rowCount ?? 0) > 0;
+          },
+          async listMemories(filter) {
+            const r = await c.query<MemoryRowDb>(
+              `select ${MEMORY_COLUMNS} from agent_memories
+                where ${scope} and deleted_at is null
+                  and ($4::uuid is null or agent_id = $4)
+                  and ($5::text is null or content ilike '%' || $5 || '%')
+                order by created_at desc, id limit 200`,
+              [...scopeArgs, filter.agentId, filter.query],
+            );
+            return r.rows.map(toMemory);
+          },
+          async insertMemory(agentId, content) {
+            const agent = await c.query(`select 1 from agents where ${scope} and id = $4`, [...scopeArgs, agentId]);
+            if ((agent.rowCount ?? 0) === 0) return null;
+            const r = await c.query<MemoryRowDb>(
+              `insert into agent_memories (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, content, source, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, 'person', $8) returning ${MEMORY_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                agentId,
+                content,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toMemory(row);
+          },
+          async updateMemory(id, content) {
+            const r = await c.query<MemoryRowDb>(
+              `update agent_memories set content = $5, updated_at = now()
+                where ${scope} and id = $4 and deleted_at is null returning ${MEMORY_COLUMNS}`,
+              [...scopeArgs, id, content],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toMemory(row);
+          },
+          async deleteMemory(id) {
+            const r = await c.query(
+              `update agent_memories set deleted_at = now() where ${scope} and id = $4 and deleted_at is null`,
+              [...scopeArgs, id],
+            );
+            return (r.rowCount ?? 0) > 0;
+          },
+          async forgetMemories(term) {
+            const r = await c.query(
+              `update agent_memories set deleted_at = now()
+                where ${scope} and deleted_at is null and content ilike '%' || $4 || '%'`,
+              [...scopeArgs, term],
+            );
+            return r.rowCount ?? 0;
           },
           async listOrgTables() {
             const r = await c.query<TableRowDb>(

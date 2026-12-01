@@ -82,6 +82,19 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Lembre que o cliente X prefere boleto" (spec 147).
+      const memo = /^\s*lembr[ea]\s+que\s+(.+)$/iu.exec(task);
+      if (memo !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou guardar na memória.",
+            calls: [{ id: "memoria-1", name: "remember", arguments: { content: (memo[1] ?? "").trim() } }],
+          },
+          usage,
+        };
+      }
       if (/liste\s+os\s+membros/i.test(task)) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
         return {

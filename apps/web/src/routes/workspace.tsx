@@ -43,6 +43,13 @@ const KNOWN_ACTIONS = [
   "table.row_inserted",
   "table.row_updated",
   "table.row_deleted",
+  "agent_defaults.updated",
+  "agent.budget_changed",
+  "memory.saved",
+  "memory.added",
+  "memory.corrected",
+  "memory.deleted",
+  "memory.forgotten",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

@@ -40,6 +40,8 @@ export interface ToolContext {
   delegate(agentName: string, task: string): Promise<string | null>;
   /** Insere uma linha numa tabela da organização como o agente (spec 151): o agente precisa estar num time com acesso de escrita. */
   tableInsert(table: string, values: Readonly<Record<string, unknown>>): Promise<TableInsertResult>;
+  /** Guarda uma memória do agente (spec 147). */
+  remember(content: string): Promise<string>;
 }
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
@@ -205,6 +207,8 @@ export interface RunQueue {
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
   /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
   delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
+  /** Guarda uma memória do agente da execução (spec 147); devolve o id. */
+  remember(runId: string, token: number, content: string): Promise<string>;
   /** Insere uma linha numa tabela da organização como o agente da execução (spec 151). */
   tableInsert(
     runId: string,
@@ -245,6 +249,8 @@ export interface AgentRecord {
   readonly memberId: string | null;
   /** Área do time base (spec 119): define a forma e a cor do agente. */
   readonly area: AgentArea;
+  /** Orçamento próprio por tarefa (spec 147); `null` segue o padrão do workspace. */
+  readonly runBudgetMicros: number | null;
   readonly createdAt: Date;
 }
 

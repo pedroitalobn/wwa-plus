@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { AccessPage } from "./routes/acessos.tsx";
 import { AgentsPage } from "./routes/agentes.tsx";
+import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/ajustes.tsx";
 import { LiveTeamPage } from "./routes/ao-vivo.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
@@ -41,6 +42,13 @@ const doneForMeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/pa
 const myAgentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/meus-agentes", component: MyAgentsPage });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/time", component: TeamPage });
 const tablesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/tabelas", component: TablesPage });
+const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes", component: SettingsPage });
+const defaultsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/ajustes/padroes",
+  component: AgentDefaultsPage,
+});
+const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ao-vivo", component: LiveTeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
@@ -63,6 +71,9 @@ export const router = createRouter({
     galleryRoute,
     doneForMeRoute,
     liveRoute,
+    settingsRoute,
+    defaultsRoute,
+    memoryRoute,
     tablesRoute,
     myAgentsRoute,
     teamRoute,

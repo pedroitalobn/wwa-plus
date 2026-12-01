@@ -16,6 +16,7 @@ import type {
   UndoPrice,
 } from "../harness/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
+import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow, TableColumn, TableHistoryEntry } from "../tables/types.ts";
 import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
@@ -227,6 +228,18 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Padrões dos agentes e memória (spec 147). */
+  getAgentDefaults(): Promise<AgentDefaults>;
+  setAgentDefaults(input: { area: AgentArea; runBudgetMicros: number | null }): Promise<AgentDefaults>;
+  /** `false` se o agente não existe neste workspace e ambiente. */
+  setAgentRunBudget(agentId: string, runBudgetMicros: number | null): Promise<boolean>;
+  listMemories(filter: { agentId: string | null; query: string | null }): Promise<MemoryRecord[]>;
+  /** `null` se o agente não existe neste workspace e ambiente. */
+  insertMemory(agentId: string, content: string): Promise<MemoryRecord | null>;
+  updateMemory(id: string, content: string): Promise<MemoryRecord | null>;
+  deleteMemory(id: string): Promise<boolean>;
+  /** Apaga (exclusão lógica) toda memória que contém o termo; devolve quantas. */
+  forgetMemories(term: string): Promise<number>;
   /** Tabelas da organização (spec 151): o armazenamento guarda; quem pode ler e escrever o núcleo decide. */
   listOrgTables(): Promise<OrgTableRecord[]>;
   getOrgTable(id: string): Promise<OrgTableRecord | null>;

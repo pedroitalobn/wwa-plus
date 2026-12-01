@@ -7,6 +7,7 @@ export * from "./harness/index.ts";
 export * from "./identity/index.ts";
 export * from "./live/index.ts";
 export * from "./mcp/index.ts";
+export * from "./settings/index.ts";
 export * from "./staff/index.ts";
 export {
   checkSystemStatus,

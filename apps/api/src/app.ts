@@ -2,12 +2,14 @@ import { implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@wwa/contracts";
 import {
+  type AgentDefaults,
   type AgentRecord,
   type ApiKeyRecord,
   type ApprovalRecord,
   type Assignment,
   acceptMcpTool,
   addColumn,
+  addMemory,
   addToTeam,
   assignFunction,
   authorize,
@@ -19,6 +21,7 @@ import {
   confirmCheckout,
   connectMcp,
   connectPersonalMcp,
+  correctMemory,
   createAgent,
   createApiKey,
   createConversation,
@@ -35,15 +38,18 @@ import {
   decideApproval,
   deleteDepartment,
   deleteFunction,
+  deleteMemory,
   deleteRole,
   deleteTeam,
   deleteWebhookEndpoint,
   doneForMe,
   editQueuedMessage,
   finishMcpAuthorization,
+  forgetEverywhere,
   type GalleryInstallationRecord,
   type GalleryItemRecord,
   type GalleryVersionRecord,
+  getAgentDefaults,
   getBilling,
   getConversation,
   getDirectory,
@@ -70,6 +76,7 @@ import {
   listInbox,
   listMcp,
   listMembers,
+  listMemories,
   listNotes,
   listProxyProfiles,
   listRoles,
@@ -81,6 +88,7 @@ import {
   type McpDeps,
   type McpGateway,
   type McpToolRecord,
+  type MemoryRecord,
   MODEL_CATALOG,
   memberActivity,
   moveQueuedMessage,
@@ -113,6 +121,8 @@ import {
   scrapePage,
   sendMessage,
   sendQueuedNow,
+  setAgentBudget,
+  setAgentDefaults,
   setRequireTwoFactor,
   setTableAccess,
   setVisibilityRule,
@@ -212,7 +222,18 @@ const toAgent = (a: AgentRecord) => ({
   instructions: a.instructions,
   model: a.model,
   area: a.area,
+  runBudgetUsd: a.runBudgetMicros === null ? null : a.runBudgetMicros / 1_000_000,
   createdAt: a.createdAt.toISOString(),
+});
+const toMemory = (m: MemoryRecord) => ({
+  ...m,
+  createdAt: m.createdAt.toISOString(),
+  updatedAt: m.updatedAt.toISOString(),
+});
+const toDefaults = (d: AgentDefaults) => ({
+  area: d.area,
+  runBudgetUsd: d.runBudgetMicros === null ? null : d.runBudgetMicros / 1_000_000,
+  updatedAt: d.updatedAt?.toISOString() ?? null,
 });
 const toTable = (t: OrgTableRecord, access: TableAccess) => ({
   id: t.id,
@@ -889,6 +910,65 @@ export function createApp(deps: AppDeps): Hono {
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
       ),
+    },
+    settings: {
+      agentDefaults: os.settings.agentDefaults.handler(async ({ context }) => {
+        const r = await inTenant(
+          "settings.agentDefaults",
+          context.headers,
+          (t) => (ctx) => getAgentDefaults(t.store, ctx),
+        );
+        return {
+          defaults: toDefaults(r.defaults),
+          agents: r.agents.map((a) => ({
+            id: a.id,
+            name: a.name,
+            area: a.area,
+            runBudgetUsd: a.runBudgetMicros === null ? null : a.runBudgetMicros / 1_000_000,
+          })),
+        };
+      }),
+      setAgentDefaults: os.settings.setAgentDefaults.handler(async ({ context, input }) =>
+        toDefaults(
+          await inTenant(
+            "settings.setAgentDefaults",
+            context.headers,
+            (t) => (ctx) => setAgentDefaults(t.store, ctx, input),
+          ),
+        ),
+      ),
+      setAgentBudget: os.settings.setAgentBudget.handler(async ({ context, input }) => {
+        await inTenant("settings.setAgentBudget", context.headers, (t) => (ctx) => setAgentBudget(t.store, ctx, input));
+        return { agentId: input.agentId };
+      }),
+    },
+    memory: {
+      list: os.memory.list.handler(async ({ context, input }) =>
+        (
+          await inTenant(
+            "memory.list",
+            context.headers,
+            (t) => (ctx) => listMemories(t.store, ctx, { agentId: input.agentId ?? null, query: input.query ?? null }),
+          )
+        ).map(toMemory),
+      ),
+      add: os.memory.add.handler(async ({ context, input }) =>
+        toMemory(await inTenant("memory.add", context.headers, (t) => (ctx) => addMemory(t.store, ctx, input))),
+      ),
+      correct: os.memory.correct.handler(async ({ context, input }) =>
+        toMemory(await inTenant("memory.correct", context.headers, (t) => (ctx) => correctMemory(t.store, ctx, input))),
+      ),
+      remove: os.memory.remove.handler(async ({ context, input }) => {
+        await inTenant("memory.remove", context.headers, (t) => (ctx) => deleteMemory(t.store, ctx, input.id));
+        return { id: input.id };
+      }),
+      forget: os.memory.forget.handler(async ({ context, input }) => ({
+        count: await inTenant(
+          "memory.forget",
+          context.headers,
+          (t) => (ctx) => forgetEverywhere(t.store, ctx, input.term),
+        ),
+      })),
     },
     tables: {
       list: os.tables.list.handler(async ({ context }) =>

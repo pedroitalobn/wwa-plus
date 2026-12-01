@@ -22,9 +22,11 @@ export const createAgent = (
     if (input.instructions.length > 20000) return yield* Effect.fail(new InvalidInput({ field: "instructions" }));
     if (!(MODEL_CATALOG as readonly string[]).includes(input.model))
       return yield* Effect.fail(new InvalidInput({ field: "model" }));
-    const area = input.area ?? "atendimento";
-    if (!isAgentArea(area)) return yield* Effect.fail(new InvalidInput({ field: "area" }));
+    const chosen = input.area ?? null;
+    if (chosen !== null && !isAgentArea(chosen)) return yield* Effect.fail(new InvalidInput({ field: "area" }));
     return yield* inTenant(store, ctx, async (tx) => {
+      // Sem área escolhida, vale o padrão do workspace (spec 147).
+      const area = chosen ?? (await tx.getAgentDefaults()).area;
       const agent = await tx.insertAgent({ name, instructions: input.instructions, model: input.model, area });
       await tx.appendAudit({
         action: "agent.created",
@@ -68,13 +70,18 @@ export const startRun = (
     )
       return yield* Effect.fail(new InvalidInput({ field: "doneWhen" }));
     const run = yield* inTenant(store, ctx, async (tx) => {
-      const created = await tx.insertRun({ agentId: input.agentId, input: text, budgetMicros, doneWhen });
+      // Sem teto no pedido: o orçamento próprio do agente ou o padrão do workspace (spec 147).
+      const budget =
+        budgetMicros ??
+        (await tx.listAgents()).find((a) => a.id === input.agentId)?.runBudgetMicros ??
+        (await tx.getAgentDefaults()).runBudgetMicros;
+      const created = await tx.insertRun({ agentId: input.agentId, input: text, budgetMicros: budget, doneWhen });
       if (created !== null) {
         await tx.appendAudit({
           action: "run.started",
           targetType: "run",
           targetId: created.id,
-          data: { agentId: input.agentId, budgetMicros, doneWhen },
+          data: { agentId: input.agentId, budgetMicros: budget, doneWhen },
         });
       }
       return created;

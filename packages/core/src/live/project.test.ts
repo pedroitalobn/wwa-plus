@@ -13,6 +13,7 @@ const agent = (id: string, name: string, area: AgentRecord["area"] = "atendiment
   maxConcurrency: 2,
   memberId: null,
   area,
+  runBudgetMicros: null,
   createdAt: ago(600),
 });
 const run = (over: Partial<RunRecord> & Pick<RunRecord, "id" | "agentId" | "status">): RunRecord => ({

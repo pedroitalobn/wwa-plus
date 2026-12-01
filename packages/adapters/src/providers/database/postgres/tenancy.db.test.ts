@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  addMemory,
   addToTeam,
   assignFunction,
   authorize,
@@ -32,6 +33,7 @@ import {
   dispatchWebhooks,
   doneForMe,
   executeRun,
+  forgetEverywhere,
   getBilling,
   getConversation,
   getDirectory,
@@ -48,6 +50,7 @@ import {
   listApprovals,
   listGallery,
   listInbox,
+  listMemories,
   listNotes,
   listRuns,
   listWebhooks,
@@ -71,6 +74,8 @@ import {
   scrapePage,
   sendMessage,
   sendQueuedNow,
+  setAgentBudget,
+  setAgentDefaults,
   setRequireTwoFactor,
   setTableAccess,
   staffAudit,
@@ -228,6 +233,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
         "agent_conversations",
+        "agent_defaults",
+        "agent_memories",
         "agent_run_events",
         "agent_runs",
         "agents",
@@ -2053,6 +2060,59 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("padrões dos agentes e memória (spec 147)", () => {
+    it("agente novo segue o padrão, orçamento acompanha, memória do agente pelo banco e esquecer", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.ecommerce, "test", "agents.run"),
+      );
+      await okOf(setAgentDefaults(store, ana, { area: "marketing", runBudgetUsd: 0.3 }));
+      const stamp = Date.now();
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Memória ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      expect(agent).toMatchObject({ area: "marketing", runBudgetMicros: null });
+      const run = await okOf(
+        startRun(store, ana, { agentId: agent.id, input: `Lembre que o cliente ${stamp} usa Pix` }),
+      );
+      expect(run.budgetMicros).toBe(300_000);
+      await okOf(setAgentBudget(store, ana, { agentId: agent.id, runBudgetUsd: 0.2 }));
+      const own = await okOf(startRun(store, ana, { agentId: agent.id, input: "Faça 1 passo de 0 segundos" }));
+      expect(own.budgetMicros).toBe(200_000);
+      await okOf(cancelRun(store, ana, own.id));
+
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "M",
+        leaseSeconds: 5,
+        receipts,
+      };
+      for (let i = 0; i < 6 && (await okOf(getRun(store, ana, run.id))).status !== "completed"; i++)
+        await runOnce(deps);
+      const memories = await okOf(listMemories(store, ana, { agentId: agent.id, query: null }));
+      expect(memories).toMatchObject([{ content: `o cliente ${stamp} usa Pix`, source: "agent" }]);
+      await okOf(addMemory(store, ana, { agentId: agent.id, content: `cliente ${stamp} prefere WhatsApp` }));
+      expect(await okOf(forgetEverywhere(store, ana, `cliente ${stamp}`))).toBe(2);
+      expect(await okOf(listMemories(store, ana, { agentId: agent.id, query: null }))).toEqual([]);
+      // Outro workspace não enxerga as memórias (RLS).
+      expect(
+        await asApp(
+          "select 1 from agent_memories where agent_id = $1",
+          {
+            user_id: DEV_IDS.ana,
+            organization_id: DEV_IDS.alfaVarejo,
+            workspace_id: DEV_IDS.atendimento,
+            environment: "test",
+          },
+          [agent.id],
+        ),
+      ).toEqual([]);
+      await okOf(setAgentDefaults(store, ana, { area: "atendimento", runBudgetUsd: null }));
     });
   });
 

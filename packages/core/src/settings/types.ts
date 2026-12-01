@@ -1,0 +1,21 @@
+/** Padrões dos agentes e memória (spec 147, fase E6-007). */
+import type { AgentArea } from "../harness/types.ts";
+
+/** O que todo agente novo segue (área) e o que os agentes "no padrão" acompanham (orçamento por tarefa). */
+export interface AgentDefaults {
+  readonly area: AgentArea;
+  readonly runBudgetMicros: number | null;
+  /** `null` enquanto ninguém mudou os padrões deste workspace e ambiente. */
+  readonly updatedAt: Date | null;
+}
+
+export interface MemoryRecord {
+  readonly id: string;
+  readonly agentId: string;
+  readonly content: string;
+  /** Quem guardou: o próprio agente (pela execução) ou uma pessoa. */
+  readonly source: "agent" | "person";
+  readonly createdBy: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}

@@ -323,3 +323,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E6-006** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 147, estrutura de Ajustes)
+
+**Feito**
+- Spec 147 na fase E6-007: Ajustes por hierarquia, padrões dos agentes (área e orçamento por tarefa, "no padrão" acompanha) e a tela de
+  memória com o "esquecer" em todas. Detalhes em `specs/147-estrutura-ajustes/progress.md`.
+
+**Verificado**
+- **E6-007** passa (núcleo, banco, API e e2e no navegador).
