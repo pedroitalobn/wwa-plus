@@ -2,3 +2,8 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tools/*"
+
+# image-size 1.x tem DoS por laço infinito (GHSA-5p2g-fcmc-qvqq, GHSA-w3rx-r6r6-pgpr). Vem só pelo pptxgenjs, que no build ESM nem carrega
+# o pacote (só mede imagens, que a exportação de artefatos não usa); a versão corrigida fecha o alerta do `pnpm audit`.
+overrides:
+  image-size: ^2.0.3
