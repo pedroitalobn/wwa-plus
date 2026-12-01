@@ -12,6 +12,7 @@ Lista única das decisões e informações que dependem do dono do produto. Atua
 | 10 | **Revisão jurídica da raspagem** | Termos de uso para raspagem e proxies (responsabilidade do cliente, `robots.txt`, dados pessoais na LGPD e na GDPR), para o advogado junto com o rascunho de [juridico/01](juridico/01-termos-dos-provedores.md) | Doc 41 |
 | 11 | **Apps OAuth do Google e da Microsoft** | O login com Google e Microsoft (feature E1-005) precisa de um app OAuth em cada provedor, criado na conta da WWA: Google Cloud Console (tela de consentimento + credencial "Aplicativo da Web") e Microsoft Entra ID (registro de aplicativo multilocatário). Preciso do **ID e do segredo do cliente** de cada um, configurados como segredos do ambiente (nunca no repositório), e dos endereços de retorno `https://<domínio>/api/auth/callback/google` e `.../microsoft`. O código fica pronto sem isso; a E1-005 só passa quando o login com Google for verificado | Spec 003 |
 | 12 | **Provedor de e-mail de produção** | Confirmação de conta, redefinição de senha e avisos precisam de um serviço de envio. Opções: Resend, Amazon SES, Postmark ou SMTP próprio. Em desenvolvimento usamos uma caixa de saída local; a troca é só um adaptador | Spec 003 |
+| 15 | **Aprovar a ADR 100** (hosts compartilhados, VPS e Auditoria e Uso) | O plano está no doc 42 e entrou nas features E3-009, E3-010 e E6-009; a ADR fica "Proposta" até você aprovar. Construção depois do harness básico (E3-001) | Pedido do dono do produto em 01/12 |
 
 ## Referências que não consegui ler
 
