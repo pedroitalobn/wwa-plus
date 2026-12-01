@@ -208,3 +208,17 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Próximo**
 - E2-005, E2-006 e E2-008 dependem do harness (E3-001) e de uma chave de modelo de IA para verificar; E2-001 da chave de teste da
   Stripe e E1-005 do app OAuth do Google (pendências do dono do produto).
+
+## 2026-12-01 · Sessão de código 10 (spec 010, execuções duráveis)
+
+**Feito**
+- Spec 010 completa (T001–T006): agentes e execuções com diário de eventos, aluguel com fencing no banco, trabalhador em `apps/worker`,
+  API `agents.*`/`runs.*` e tela "Agentes". Detalhes em `specs/010-execucoes-duraveis/progress.md`.
+
+**Verificado**
+- **E3-001** passa: tarefa longa iniciada pela tela; o trabalhador é morto no meio (SIGKILL) e outro continua do ponto em que parou,
+  sem repetir passos (banco, processo real e e2e no navegador).
+
+**Próximo**
+- E3-002/003/004/008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
+  de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google (E1-005).

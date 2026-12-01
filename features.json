@@ -173,7 +173,7 @@
       "Reiniciar o serviço no meio",
       "Ver a tarefa continuar do ponto em que parou"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-002",
