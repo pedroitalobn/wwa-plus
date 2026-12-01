@@ -429,6 +429,19 @@ export const ptBR = {
   "auditoria.approval.granted": "Aprovou uma ação sem desfazer",
   "auditoria.approval.refused": "Recusou uma ação sem desfazer",
   "auditoria.action.executed": "Executou uma ação com recibo assinado",
+  "agentes.concluidoQuando": "Concluído quando (opcional)",
+  "agentes.criterioFerramenta": "a ferramenta",
+  "agentes.criterioContem": "devolver um resultado com",
+  "agentes.semCriterio": "Sem critério: a tarefa fecha como Precisa conferir.",
+  "agentes.fechamento.delivered": "ENTREGUE",
+  "agentes.fechamento.needs_review": "PRECISA CONFERIR",
+  "agentes.fechamento.blocked": "BLOQUEADO",
+  "agentes.evidencia": "Evidência: resultado de {ferramenta}",
+  "agentes.criterio": "Concluído quando {ferramenta} devolver um resultado com “{texto}”",
+  "agentes.escalada.verification_failed": "A verificação falhou igual {n} vezes; a decisão é sua.",
+  "agentes.escalada.esperado": "Esperado",
+  "agentes.escalada.visto": "Visto",
+  "agentes.evento.verification": "Verificação falhou",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

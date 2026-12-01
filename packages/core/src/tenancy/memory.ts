@@ -88,6 +88,9 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   budgetMicros: r.budgetMicros,
   spentMicros: r.spentMicros,
   escalation: r.escalation,
+  doneWhen: r.doneWhen,
+  closing: r.closing,
+  evidence: r.evidence,
   createdAt: r.createdAt,
   finishedAt: r.finishedAt,
 });
@@ -314,6 +317,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           input: r.input,
           maxSteps: r.maxSteps,
           budgetMicros: r.budgetMicros,
+          doneWhen: r.doneWhen,
         };
       },
       async journal(runId, token) {
@@ -384,6 +388,14 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           output: outcome.output,
           error: outcome.error,
           escalation: outcome.status === "escalated" ? (outcome.escalation ?? null) : null,
+          closing:
+            outcome.status === "escalated"
+              ? "blocked"
+              : outcome.status === "completed"
+                ? (outcome.closing ?? "needs_review")
+                : null,
+          evidence:
+            outcome.status === "completed" && outcome.closing === "delivered" ? (outcome.evidence ?? null) : null,
           finishedAt: now(),
           leaseUntil: 0,
         };
@@ -926,6 +938,9 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
             budgetMicros: input.budgetMicros,
             spentMicros: 0,
             escalation: null,
+            doneWhen: input.doneWhen,
+            closing: null,
+            evidence: null,
             createdAt: now(),
             finishedAt: null,
             maxSteps: 50,

@@ -6,10 +6,13 @@ import {
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
+  type Closing,
   type Department,
   type DirectoryTx,
+  type DoneWhen,
   type EnvironmentName,
   type Escalation,
+  type Evidence,
   type Grants,
   type Identity,
   type IdentityResolver,
@@ -182,11 +185,15 @@ interface RunRow {
   budget_micros: string | null;
   spent_micros: string;
   escalation: Escalation | null;
+  done_when: DoneWhen | null;
+  closing: Closing | null;
+  evidence: Evidence | null;
   created_at: Date;
   finished_at: Date | null;
 }
 const RUN_COLUMNS =
-  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, created_at, finished_at";
+  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, " +
+  "created_at, finished_at";
 const toRun = (r: RunRow): RunRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -198,6 +205,9 @@ const toRun = (r: RunRow): RunRecord => ({
   budgetMicros: r.budget_micros === null ? null : Number(r.budget_micros),
   spentMicros: Number(r.spent_micros),
   escalation: r.escalation,
+  doneWhen: r.done_when,
+  closing: r.closing,
+  evidence: r.evidence,
   createdAt: r.created_at,
   finishedAt: r.finished_at,
 });
@@ -643,6 +653,7 @@ export function createPostgresTenancy(
               input: string;
               max_steps: number;
               budget_micros: string | null;
+              done_when: DoneWhen | null;
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -655,6 +666,7 @@ export function createPostgresTenancy(
                 input: r.input,
                 maxSteps: r.max_steps,
                 budgetMicros: r.budget_micros === null ? null : Number(r.budget_micros),
+                doneWhen: r.done_when,
               };
         });
       },
@@ -708,13 +720,15 @@ export function createPostgresTenancy(
       async finish(runId, token, outcome) {
         await leased(() =>
           transaction({}, (c) =>
-            c.query("select wwa_run_finish($1, $2, $3, $4, $5, $6)", [
+            c.query("select wwa_run_finish($1, $2, $3, $4, $5, $6, $7, $8)", [
               runId,
               token,
               outcome.status,
               outcome.output,
               outcome.error,
               outcome.escalation === undefined ? null : JSON.stringify(outcome.escalation),
+              outcome.closing ?? null,
+              outcome.evidence == null ? null : JSON.stringify(outcome.evidence),
             ]),
           ),
         );
@@ -1288,8 +1302,8 @@ export function createPostgresTenancy(
             if (agent.rowCount !== 1) return null;
             const r = await c.query<RunRow>(
               `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
-                                       budget_micros)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${RUN_COLUMNS}`,
+                                       budget_micros, done_when)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${RUN_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1300,6 +1314,7 @@ export function createPostgresTenancy(
                 input.input,
                 ctx.userId,
                 input.budgetMicros,
+                input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
               ],
             );
             const row = r.rows[0];

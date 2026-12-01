@@ -1511,4 +1511,86 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(r2.events.filter((e) => e.kind === "receipt")).toHaveLength(1);
     }, 20_000);
   });
+
+  describe("contrato de tarefa e fechamento (spec 110)", () => {
+    const doneWhen = { tool: "check", contains: "OK" };
+    const setup = async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Conciliador ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "C",
+        leaseSeconds: 5,
+      };
+      return { ctx, agent, deps };
+    };
+
+    it("ENTREGUE grava a evidência; sem critério, PRECISA CONFERIR; o banco recusa fechamento incoerente", async () => {
+      const { ctx, agent, deps } = await setup();
+      const run = await okOf(
+        startRun(store, ctx, { agentId: agent.id, input: "Confira o caixa conciliado em 1 tentativa", doneWhen }),
+      );
+      expect(run).toMatchObject({ doneWhen, closing: null, evidence: null });
+      await runOnce(deps);
+      const detail = await okOf(getRun(store, ctx, run.id));
+      expect(detail).toMatchObject({ status: "completed", closing: "delivered", evidence: { tool: "check" } });
+      expect(detail.evidence?.output).toMatch(/^OK /);
+
+      const loose = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 1 passo de 0 segundos" }));
+      await runOnce(deps);
+      expect(await okOf(getRun(store, ctx, loose.id))).toMatchObject({ closing: "needs_review", evidence: null });
+
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        await expect(
+          admin.query("update agent_runs set closing = 'delivered' where id = $1 and closing = 'needs_review'", [
+            loose.id,
+          ]),
+        ).resolves.toBeDefined();
+        await expect(
+          admin.query("update agent_runs set closing = 'blocked' where id = $1", [loose.id]),
+        ).rejects.toThrow(/agent_runs_closing_status/);
+        await expect(
+          admin.query(`update agent_runs set closing = 'needs_review', evidence = '{"tool":"x"}' where id = $1`, [
+            loose.id,
+          ]),
+        ).rejects.toThrow(/agent_runs_evidence_delivered/);
+      } finally {
+        await admin.end();
+      }
+    });
+
+    it("a mesma falha da verificação duas vezes fecha BLOQUEADO, escala e audita", async () => {
+      const { ctx, agent, deps } = await setup();
+      const run = await okOf(
+        startRun(store, ctx, { agentId: agent.id, input: "Faça 1 passo de 0 segundos", doneWhen }),
+      );
+      await runOnce(deps);
+      const detail = await okOf(getRun(store, ctx, run.id));
+      expect(detail).toMatchObject({
+        status: "escalated",
+        closing: "blocked",
+        escalation: { reason: "verification_failed", seen: "nenhum resultado de check", attempts: 2 },
+      });
+      expect(detail.events.filter((e) => e.kind === "verification")).toHaveLength(1);
+      const audit = await asApp<{ action: string }>(
+        "select action from audit_log where target_id = $1 and action = 'run.escalated'",
+        {
+          user_id: DEV_IDS.ana,
+          organization_id: DEV_IDS.alfaVarejo,
+          workspace_id: DEV_IDS.atendimento,
+          environment: "test",
+        },
+        [run.id],
+      );
+      expect(audit).toHaveLength(1);
+    });
+  });
 });

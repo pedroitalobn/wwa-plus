@@ -48,7 +48,7 @@ describe("kernel do harness (spec 010)", () => {
     ).toBe("call_model");
     expect(
       nextStep({ ...base, journal: [{ seq: 1, kind: "model_turn", data: { turn: { type: "final", text: "fim" } } }] }),
-    ).toEqual({ action: "finish", output: "fim" });
+    ).toEqual({ action: "finish", output: "fim", closing: "needs_review", evidence: null });
     expect(
       nextStep({
         ...base,

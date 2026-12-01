@@ -22,6 +22,7 @@ import {
   createTeam,
   createWebhookEndpoint,
   DEFAULT_MEMBER_ROLE,
+  DEFAULT_TOOLS,
   decideApproval,
   deleteDepartment,
   deleteFunction,
@@ -172,6 +173,9 @@ const toRun = (r: RunRecord) => ({
   budgetMicros: r.budgetMicros,
   spentMicros: r.spentMicros,
   escalation: r.escalation === null ? null : { ...r.escalation },
+  doneWhen: r.doneWhen === null ? null : { ...r.doneWhen },
+  closing: r.closing,
+  evidence: r.evidence === null ? null : { ...r.evidence },
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });
@@ -625,7 +629,11 @@ export function createApp(deps: AppDeps): Hono {
     agents: {
       list: os.agents.list.handler(async ({ context }) => {
         const agents = await inTenant("agents.list", context.headers, (t) => (ctx) => listAgents(t.store, ctx));
-        return { agents: agents.map(toAgent), models: [...MODEL_CATALOG] };
+        return {
+          agents: agents.map(toAgent),
+          models: [...MODEL_CATALOG],
+          tools: DEFAULT_TOOLS.map((tool) => ({ name: tool.spec.name, undo: tool.spec.undo ?? "none" })),
+        };
       }),
       create: os.agents.create.handler(async ({ context, input }) =>
         toAgent(await inTenant("agents.create", context.headers, (t) => (ctx) => createAgent(t.store, ctx, input))),

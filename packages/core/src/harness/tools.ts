@@ -40,6 +40,8 @@ export const checkTool: HarnessTool = {
   },
   async run(args) {
     const item = String(args.item ?? "item").slice(0, 80);
+    // Item já conciliado confere; o resto falha sempre igual (spec 110 usa os dois casos).
+    if (/conciliad[oa]/i.test(item)) return `OK ${item} · ESPERADO diferença 0,00 · VISTO diferença 0,00`;
     return `FALHOU ${item} · ESPERADO diferença 0,00 · VISTO diferença 1.250,00`;
   },
 };

@@ -21,8 +21,20 @@ export const runStatus = z.enum([
 ]);
 
 /** Por que a execução parou e precisa da pessoa (spec 043). Valores em micro-dólares. */
+/** "Concluído quando" (spec 110): o resultado de uma ferramenta contém um texto. */
+export const doneWhen = z.object({ tool: z.string().min(1).max(120), contains: z.string().trim().min(1).max(200) });
+/** Fechamento: ENTREGUE (com evidência), PRECISA CONFERIR, BLOQUEADO. */
+export const runClosing = z.enum(["delivered", "needs_review", "blocked"]);
+export const runEvidence = z.object({ tool: z.string(), callId: z.string(), output: z.string() });
+
 export const runEscalation = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal("budget"), spentMicros: z.number().int(), budgetMicros: z.number().int() }),
+  z.object({
+    reason: z.literal("verification_failed"),
+    expected: z.string(),
+    seen: z.string(),
+    attempts: z.number().int(),
+  }),
   z.object({
     reason: z.literal("repeated_result"),
     tool: z.string(),
@@ -45,6 +57,9 @@ export const agentRun = z.object({
   budgetMicros: z.number().int().nullable(),
   spentMicros: z.number().int(),
   escalation: runEscalation.nullable(),
+  doneWhen: doneWhen.nullable(),
+  closing: runClosing.nullable(),
+  evidence: runEvidence.nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   finishedAt: z.iso.datetime({ offset: true }).nullable(),
 });
@@ -83,7 +98,14 @@ export type AgentRunEvent = z.infer<typeof agentRunEvent>;
 export type RunEscalation = z.infer<typeof runEscalation>;
 
 export const agentsContract = {
-  list: oc.output(z.object({ agents: z.array(agent), models: z.array(z.string()) })),
+  list: oc.output(
+    z.object({
+      agents: z.array(agent),
+      models: z.array(z.string()),
+      /** Ferramentas do harness e o preço de desfazer de cada uma (spec 111), para o critério de conclusão (spec 110). */
+      tools: z.array(z.object({ name: z.string(), undo: z.enum(["one_click", "cleanup", "none"]) })),
+    }),
+  ),
   create: oc
     .input(
       z.object({
@@ -104,6 +126,8 @@ export const runsContract = {
         input: z.string().trim().min(1).max(20000),
         /** Teto de gasto em dólares (opcional): a execução para e escala ao alcançá-lo. */
         budgetUsd: z.number().positive().max(1000).nullable().optional(),
+        /** "Concluído quando": sem ele, a execução fecha PRECISA CONFERIR. */
+        doneWhen: doneWhen.nullable().optional(),
       }),
     )
     .output(agentRun),

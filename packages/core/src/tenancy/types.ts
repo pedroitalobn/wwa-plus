@@ -1,7 +1,7 @@
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
-import type { AgentRecord, ApprovalRecord, RunDetail, RunQueue, RunRecord } from "../harness/types.ts";
+import type { AgentRecord, ApprovalRecord, DoneWhen, RunDetail, RunQueue, RunRecord } from "../harness/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -116,7 +116,12 @@ export interface TenantTx {
   listAgents(): Promise<AgentRecord[]>;
   insertAgent(input: { name: string; instructions: string; model: string }): Promise<AgentRecord>;
   /** `null` se o agente não existe neste workspace e ambiente. */
-  insertRun(input: { agentId: string; input: string; budgetMicros: number | null }): Promise<RunRecord | null>;
+  insertRun(input: {
+    agentId: string;
+    input: string;
+    budgetMicros: number | null;
+    doneWhen: DoneWhen | null;
+  }): Promise<RunRecord | null>;
   listRuns(limit: number): Promise<RunRecord[]>;
   getRun(id: string): Promise<RunDetail | null>;
   requestCancel(id: string): Promise<boolean>;

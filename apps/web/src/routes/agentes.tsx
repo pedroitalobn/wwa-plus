@@ -71,6 +71,8 @@ function Agents({ canManage }: { canManage: boolean }) {
   const [agentId, setAgentId] = useState("");
   const [task, setTask] = useState("");
   const [budget, setBudget] = useState("");
+  const [criterionTool, setCriterionTool] = useState("check");
+  const [criterionText, setCriterionText] = useState("");
   const create = useMutation({
     mutationFn: () => api.agents.create({ name, instructions, model }),
     onSuccess: async (a) => {
@@ -83,10 +85,16 @@ function Agents({ canManage }: { canManage: boolean }) {
   const chosen = agentId !== "" ? agentId : (agents.data?.agents[0]?.id ?? "");
   const start = useMutation({
     mutationFn: () =>
-      api.runs.start({ agentId: chosen, input: task, budgetUsd: budget.trim() === "" ? null : Number(budget) }),
+      api.runs.start({
+        agentId: chosen,
+        input: task,
+        budgetUsd: budget.trim() === "" ? null : Number(budget),
+        doneWhen: criterionText.trim() === "" ? null : { tool: criterionTool, contains: criterionText.trim() },
+      }),
     onSuccess: async () => {
       setTask("");
       setBudget("");
+      setCriterionText("");
       await client.invalidateQueries({ queryKey: ["runs"] });
     },
   });
@@ -192,6 +200,35 @@ function Agents({ canManage }: { canManage: boolean }) {
                 onChange={(e) => setBudget(e.target.value)}
               />
             </label>
+            <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+              <legend className="mb-1 text-sm text-[var(--text2)]">{t("agentes.concluidoQuando")}</legend>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--text2)]">
+                <span>{t("agentes.criterioFerramenta")}</span>
+                <select
+                  data-testid="criterio-ferramenta"
+                  className={`${input} w-auto`}
+                  value={criterionTool}
+                  onChange={(e) => setCriterionTool(e.target.value)}
+                >
+                  {agents.data?.tools.map((tool) => (
+                    <option key={tool.name} value={tool.name}>
+                      {tool.name}
+                    </option>
+                  ))}
+                </select>
+                <span>{t("agentes.criterioContem")}</span>
+                <input
+                  data-testid="criterio-texto"
+                  className={`${input} w-40`}
+                  maxLength={200}
+                  value={criterionText}
+                  onChange={(e) => setCriterionText(e.target.value)}
+                />
+              </div>
+              {criterionText.trim() === "" && (
+                <span className="text-xs text-[var(--text3)]">{t("agentes.semCriterio")}</span>
+              )}
+            </fieldset>
             <button
               type="submit"
               data-testid="agente-executar"
@@ -248,6 +285,14 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
         <div className="flex min-w-0 flex-col gap-1">
           <span className="font-medium">
             {agentName} · <span data-testid="execucao-status">{t(`agentes.status.${run.status}` as MessageKey)}</span>
+            {run.closing !== null && (
+              <span
+                data-testid="execucao-fechamento"
+                className="ml-2 rounded-full bg-[var(--surface1)] px-2 py-0.5 text-xs tracking-wide"
+              >
+                {t(`agentes.fechamento.${run.closing}` as MessageKey)}
+              </span>
+            )}
           </span>
           <span className="text-xs text-[var(--text3)]">
             {formatDate(run.createdAt, locale)}
@@ -275,6 +320,22 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
         </span>
       </div>
       <p className="m-0 whitespace-pre-wrap text-sm text-[var(--text2)]">{run.input}</p>
+      {run.doneWhen !== null && (
+        <p className="m-0 text-xs text-[var(--text3)]">
+          {t("agentes.criterio", { ferramenta: run.doneWhen.tool, texto: run.doneWhen.contains })}
+        </p>
+      )}
+      {run.evidence !== null && (
+        <div
+          data-testid="execucao-evidencia"
+          className="flex flex-col gap-1 rounded-[14px] bg-[var(--surface1)] px-3 py-2"
+        >
+          <span className="text-xs text-[var(--text3)]">
+            {t("agentes.evidencia", { ferramenta: run.evidence.tool })}
+          </span>
+          <code className="break-all text-sm">{run.evidence.output}</code>
+        </div>
+      )}
       {run.output !== null && (
         <p data-testid="execucao-saida" className="m-0 whitespace-pre-wrap">
           {run.output}
@@ -293,6 +354,16 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
                 teto: usd(run.escalation.budgetMicros, locale),
               })}
             </span>
+          ) : run.escalation.reason === "verification_failed" ? (
+            <>
+              <span>{t("agentes.escalada.verification_failed", { n: run.escalation.attempts })}</span>
+              <span className="text-xs">
+                {t("agentes.escalada.esperado")}: {run.escalation.expected}
+              </span>
+              <span className="text-xs">
+                {t("agentes.escalada.visto")}: {run.escalation.seen}
+              </span>
+            </>
           ) : (
             <>
               <span>

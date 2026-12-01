@@ -53,7 +53,15 @@ describe("agentes e execuções pela API (spec 010)", () => {
   it("cria agente, põe execução na fila, o trabalhador executa e o diário aparece; outro tenant não vê", async () => {
     const { store, ana, bruno } = setup();
     const listed = await ana.agents.list();
-    expect(listed).toEqual({ agents: [], models: ["simulated/scripted"] });
+    expect(listed).toEqual({
+      agents: [],
+      models: ["simulated/scripted"],
+      tools: [
+        { name: "wait", undo: "one_click" },
+        { name: "check", undo: "one_click" },
+        { name: "send_email", undo: "none" },
+      ],
+    });
     const agent = await ana.agents.create({
       name: "Pesquisador",
       instructions: "Seja breve.",
@@ -183,5 +191,47 @@ describe("agentes e execuções pela API (spec 010)", () => {
     const r = await ana.runs.get({ id: refused.id });
     expect(r).toMatchObject({ status: "completed", output: "Não enviei: a pessoa recusou o envio." });
     expect(r.events.some((e) => e.kind === "receipt")).toBe(false);
+  });
+
+  it("contrato de tarefa (spec 110): ENTREGUE com evidência, PRECISA CONFERIR sem critério, BLOQUEADO na falha repetida", async () => {
+    const { store, ana } = setup();
+    const deps = {
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "t",
+      leaseSeconds: 5,
+    };
+    const agent = await ana.agents.create({ name: "Conciliador", instructions: "", model: "simulated/scripted" });
+    const doneWhen = { tool: "check", contains: "OK" };
+
+    const delivered = await ana.runs.start({
+      agentId: agent.id,
+      input: "Confira o caixa conciliado em 1 tentativa",
+      doneWhen,
+    });
+    expect(delivered).toMatchObject({ doneWhen, closing: null, evidence: null });
+    await runOnce(deps);
+    const d = await ana.runs.get({ id: delivered.id });
+    expect(d).toMatchObject({ status: "completed", closing: "delivered", evidence: { tool: "check" } });
+
+    const loose = await ana.runs.start({ agentId: agent.id, input: "Faça 1 passo de 0 segundos" });
+    await runOnce(deps);
+    expect(await ana.runs.get({ id: loose.id })).toMatchObject({ closing: "needs_review", evidence: null });
+
+    const blocked = await ana.runs.start({ agentId: agent.id, input: "Faça 1 passo de 0 segundos", doneWhen });
+    await runOnce(deps);
+    expect(await ana.runs.get({ id: blocked.id })).toMatchObject({
+      status: "escalated",
+      closing: "blocked",
+      escalation: { reason: "verification_failed", attempts: 2 },
+    });
+
+    for (const bad of [
+      { tool: "check", contains: " " },
+      { tool: "inexistente", contains: "x" },
+    ]) {
+      expect(await codeOf(ana.runs.start({ agentId: agent.id, input: "x", doneWhen: bad }))).toBe("BAD_REQUEST");
+    }
   });
 });

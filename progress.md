@@ -225,6 +225,10 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - Spec 111 completa: ação sem desfazer pede a assinatura de uma pessoa, recusa não roda, ação com efeito gera recibo Ed25519 auditado.
   Detalhes em `specs/111-portoes-recibos/progress.md`. **E3-003** passa (kernel, banco, API e e2e).
 
+- Spec 110 completa: "concluído quando" verificável e fechamento ENTREGUE (com evidência) · PRECISA CONFERIR · BLOQUEADO, decidido pelo
+  harness e não pelo modelo. Detalhes em `specs/110-contrato-tarefa/progress.md`. **E3-002** passa (kernel, banco, API e e2e).
+- Correção de um teste instável de chave de API (troca do último caractere do segredo podia dar o mesmo segredo).
+
 **Próximo**
-- E3-002/008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
+- E3-008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
   de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google (E1-005).

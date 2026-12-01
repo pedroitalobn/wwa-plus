@@ -74,8 +74,27 @@ export interface TurnUsage {
   readonly costMicros: number;
 }
 
+/** "Concluído quando" (spec 110): catálogo fechado nesta fase, um resultado de ferramenta que contém um texto. */
+export interface DoneWhen {
+  readonly tool: string;
+  readonly contains: string;
+}
+/** Fechamento da execução (spec 110): ENTREGUE com evidência, PRECISA CONFERIR sem como verificar, BLOQUEADO na escalada. */
+export type Closing = "delivered" | "needs_review" | "blocked";
+export interface Evidence {
+  readonly tool: string;
+  readonly callId: string;
+  readonly output: string;
+}
+
 /** Por que a execução parou e precisa da pessoa (spec 043): teto de gasto ou o mesmo resultado duas vezes. */
 export type Escalation =
+  | {
+      readonly reason: "verification_failed";
+      readonly expected: string;
+      readonly seen: string;
+      readonly attempts: number;
+    }
   | { readonly reason: "budget"; readonly spentMicros: number; readonly budgetMicros: number }
   | {
       readonly reason: "repeated_result";
@@ -126,6 +145,11 @@ export type JournalEvent =
   | { readonly seq: number; readonly kind: "receipt"; readonly data: SignedReceipt }
   | {
       readonly seq: number;
+      readonly kind: "verification";
+      readonly data: { readonly passed: false; readonly expected: string; readonly seen: string };
+    }
+  | {
+      readonly seq: number;
       readonly kind: "resumed";
       readonly data: { readonly worker: string; readonly claim: number };
     };
@@ -139,6 +163,7 @@ export interface ClaimedRun {
   readonly maxSteps: number;
   /** Teto de gasto da execução em micro-dólares (null = sem teto além dos passos máximos). */
   readonly budgetMicros: number | null;
+  readonly doneWhen: DoneWhen | null;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
@@ -158,6 +183,8 @@ export interface RunQueue {
       output: string | null;
       error: string | null;
       escalation?: Escalation;
+      closing?: Closing;
+      evidence?: Evidence | null;
     },
   ): Promise<void>;
 }
@@ -202,6 +229,9 @@ export interface RunRecord {
   readonly budgetMicros: number | null;
   readonly spentMicros: number;
   readonly escalation: Escalation | null;
+  readonly doneWhen: DoneWhen | null;
+  readonly closing: Closing | null;
+  readonly evidence: Evidence | null;
   readonly createdAt: Date;
   readonly finishedAt: Date | null;
 }

@@ -184,7 +184,7 @@
       "Ver o fechamento ENTREGUE só com evidência anexada",
       "Forçar uma falha repetida e ver o BLOQUEADO escalar para a pessoa"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-003",

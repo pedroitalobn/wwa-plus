@@ -3,7 +3,8 @@ import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
 import { Conflict } from "../web/errors.ts";
 import { usdToMicros } from "./pricing.ts";
-import { MODEL_CATALOG } from "./types.ts";
+import { DEFAULT_TOOLS } from "./tools.ts";
+import { type DoneWhen, MODEL_CATALOG } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const inTenant = <A>(store: TenancyStore, ctx: TenantContext, work: (tx: TenantTx) => Promise<A>) =>
@@ -39,7 +40,12 @@ export const listAgents = (store: TenancyStore, ctx: TenantContext) => inTenant(
 export const startRun = (
   store: TenancyStore,
   ctx: TenantContext,
-  input: { agentId: string; input: string; budgetUsd?: number | null | undefined },
+  input: {
+    agentId: string;
+    input: string;
+    budgetUsd?: number | null | undefined;
+    doneWhen?: DoneWhen | null | undefined;
+  },
 ) =>
   Effect.gen(function* () {
     if (!UUID.test(input.agentId)) return yield* Effect.fail(new NotFound());
@@ -49,14 +55,24 @@ export const startRun = (
     const budgetMicros = input.budgetUsd == null ? null : usdToMicros(input.budgetUsd);
     if (budgetMicros !== null && !(Number.isFinite(budgetMicros) && budgetMicros >= 1 && budgetMicros <= 1_000_000_000))
       return yield* Effect.fail(new InvalidInput({ field: "budgetUsd" }));
+    // "Concluído quando" (spec 110): ferramenta conhecida do harness e um texto a encontrar no resultado.
+    const doneWhen =
+      input.doneWhen == null ? null : { tool: input.doneWhen.tool, contains: input.doneWhen.contains.trim() };
+    if (
+      doneWhen !== null &&
+      (!DEFAULT_TOOLS.some((t) => t.spec.name === doneWhen.tool) ||
+        doneWhen.contains.length < 1 ||
+        doneWhen.contains.length > 200)
+    )
+      return yield* Effect.fail(new InvalidInput({ field: "doneWhen" }));
     const run = yield* inTenant(store, ctx, async (tx) => {
-      const created = await tx.insertRun({ agentId: input.agentId, input: text, budgetMicros });
+      const created = await tx.insertRun({ agentId: input.agentId, input: text, budgetMicros, doneWhen });
       if (created !== null) {
         await tx.appendAudit({
           action: "run.started",
           targetType: "run",
           targetId: created.id,
-          data: { agentId: input.agentId, budgetMicros },
+          data: { agentId: input.agentId, budgetMicros, doneWhen },
         });
       }
       return created;

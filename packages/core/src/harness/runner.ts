@@ -54,6 +54,7 @@ export async function executeRun(
         journal,
         maxSteps: claim.maxSteps,
         budgetMicros: claim.budgetMicros,
+        doneWhen: claim.doneWhen,
         undoOf: (name) => deps.tools.find((t) => t.spec.name === name)?.spec.undo ?? "none",
       });
       if (step.action === "request_approval") {
@@ -95,13 +96,25 @@ export async function executeRun(
         });
         return "escalated";
       }
-      if (step.action === "finish" || step.action === "fail") {
+      if (step.action === "finish") {
         await deps.queue.finish(claim.runId, claim.token, {
-          status: step.action === "finish" ? "completed" : "failed",
-          output: step.action === "finish" ? step.output : null,
-          error: step.action === "fail" ? step.error : null,
+          status: "completed",
+          output: step.output,
+          error: null,
+          closing: step.closing,
+          evidence: step.evidence,
         });
-        return step.action === "finish" ? "completed" : "failed";
+        return "completed";
+      }
+      if (step.action === "fail") {
+        await deps.queue.finish(claim.runId, claim.token, { status: "failed", output: null, error: step.error });
+        return "failed";
+      }
+      if (step.action === "verification_failed") {
+        const data = { passed: false as const, expected: step.expected, seen: step.seen };
+        const seq = await deps.queue.append(claim.runId, claim.token, "verification", data);
+        journal.push({ seq, kind: "verification", data });
+        continue;
       }
       if (step.action === "call_model") {
         if (provider === undefined) {

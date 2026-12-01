@@ -1,10 +1,26 @@
-import type { Escalation, JournalEvent, ModelMessage, ModelTurn, ToolCall, UndoPrice } from "./types.ts";
+import type {
+  DoneWhen,
+  Escalation,
+  Evidence,
+  JournalEvent,
+  ModelMessage,
+  ModelTurn,
+  ToolCall,
+  UndoPrice,
+} from "./types.ts";
 
 /** Próximo passo da execução, decidido só pelo diário (função pura: retomar = reler o diário). */
 export type NextStep =
   | { readonly action: "call_model"; readonly messages: readonly ModelMessage[] }
   | { readonly action: "run_tools"; readonly calls: readonly ToolCall[] }
-  | { readonly action: "finish"; readonly output: string }
+  | {
+      readonly action: "finish";
+      readonly output: string;
+      readonly closing: "delivered" | "needs_review";
+      readonly evidence: Evidence | null;
+    }
+  /** O modelo disse que terminou e o critério não passou (spec 110): ESPERADO × VISTO volta para ele. */
+  | { readonly action: "verification_failed"; readonly expected: string; readonly seen: string }
   | { readonly action: "fail"; readonly error: string }
   | { readonly action: "escalate"; readonly escalation: Escalation }
   /** Portão (spec 111): chamada sem desfazer espera a assinatura de uma pessoa. */
@@ -45,6 +61,8 @@ export function nextStep(input: {
   budgetMicros?: number | null;
   /** Preço de desfazer de cada ferramenta pelo nome (o runner devolve `none` para ferramenta desconhecida). */
   undoOf: (tool: string) => UndoPrice;
+  /** "Concluído quando" (spec 110); sem ele, o fechamento é PRECISA CONFERIR. */
+  doneWhen?: DoneWhen | null;
 }): NextStep {
   const messages: ModelMessage[] = [];
   if (input.instructions.trim() !== "") messages.push({ role: "system", content: input.instructions });
@@ -59,8 +77,11 @@ export function nextStep(input: {
   const decisions = new Map<string, { decision: "approved" | "refused"; id: string; by: string }>();
   const results = new Map<string, { output: string; refused: boolean }>();
   const receipts = new Set<string>();
+  const failures: string[] = [];
+  let verifiedAfterLastTurn = false;
   for (const event of input.journal) {
     if (event.kind === "model_turn") {
+      verifiedAfterLastTurn = false;
       turns += 1;
       lastTurn = event.data.turn;
       spentMicros += event.data.usage?.costMicros ?? 0;
@@ -70,6 +91,13 @@ export function nextStep(input: {
           ? { role: "assistant", content: lastTurn.text, calls: lastTurn.calls }
           : { role: "assistant", content: lastTurn.text },
       );
+    } else if (event.kind === "verification") {
+      verifiedAfterLastTurn = true;
+      failures.push(event.data.seen);
+      messages.push({
+        role: "user",
+        content: `VERIFICAÇÃO FALHOU · ESPERADO ${event.data.expected} · VISTO ${event.data.seen}`,
+      });
     } else if (event.kind === "approval") {
       decisions.set(event.data.callId, {
         decision: event.data.decision,
@@ -112,7 +140,27 @@ export function nextStep(input: {
       approval: d?.decision === "approved" ? { id: d.id, by: d.by } : null,
     };
   }
-  if (lastTurn?.type === "final") return { action: "finish", output: lastTurn.text };
+  if (lastTurn?.type === "final" && !verifiedAfterLastTurn) {
+    // O harness verifica, o modelo não se declara pronto (doc 28 §2).
+    const doneWhen = input.doneWhen ?? null;
+    if (doneWhen === null) return { action: "finish", output: lastTurn.text, closing: "needs_review", evidence: null };
+    let evidence: Evidence | null = null;
+    let lastSeen: string | null = null;
+    for (const [callId, r] of results) {
+      const call = calls.get(callId);
+      if (call?.name !== doneWhen.tool || r.refused) continue;
+      lastSeen = r.output;
+      if (evidence === null && r.output.includes(doneWhen.contains))
+        evidence = { tool: call.name, callId, output: r.output };
+    }
+    if (evidence !== null) return { action: "finish", output: lastTurn.text, closing: "delivered", evidence };
+    const expected = `um resultado de ${doneWhen.tool} com "${doneWhen.contains}"`;
+    const seen = lastSeen ?? `nenhum resultado de ${doneWhen.tool}`;
+    const attempts = failures.filter((f) => f === seen).length + 1;
+    if (attempts >= 2)
+      return { action: "escalate", escalation: { reason: "verification_failed", expected, seen, attempts } };
+    return { action: "verification_failed", expected, seen };
+  }
   if (repeated !== null) return { action: "escalate", escalation: repeated };
   if (lastTurn?.type === "tools") {
     const pending = lastTurn.calls.filter((c) => !done.has(c.id));
