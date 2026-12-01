@@ -1,4 +1,7 @@
 export type {
+  Agent,
+  AgentRun,
+  AgentRunEvent,
   ApiKey,
   AssignmentScope,
   AuditEntry,

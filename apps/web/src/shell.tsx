@@ -45,6 +45,11 @@ export function Shell() {
                   {t("nav.web")}
                 </Link>
               )}
+              {can("agents.run") && (
+                <Link to="/agentes" data-testid="nav-agentes" className={link} activeProps={{ className: active }}>
+                  {t("nav.agentes")}
+                </Link>
+              )}
               {(canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read"))) && (
                 <Link to="/acessos" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
                   {t("nav.acessos")}

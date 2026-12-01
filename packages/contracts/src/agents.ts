@@ -1,0 +1,57 @@
+import { oc } from "@orpc/contract";
+import { z } from "zod";
+
+/** Agentes do workspace e ambiente selecionados (spec 010). Criar exige `agents.manage`; listar e executar, `agents.run`. */
+export const agent = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  instructions: z.string(),
+  model: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+});
+
+export const runStatus = z.enum(["queued", "running", "completed", "failed", "canceled"]);
+
+export const agentRun = z.object({
+  id: z.uuid(),
+  agentId: z.uuid(),
+  input: z.string(),
+  status: runStatus,
+  output: z.string().nullable(),
+  error: z.string().nullable(),
+  /** Quantas vezes um trabalhador pegou a execução (mais de 1 = retomada depois de uma queda). */
+  claims: z.number().int(),
+  createdAt: z.iso.datetime({ offset: true }),
+  finishedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export const agentRunEvent = z.object({
+  seq: z.number().int(),
+  kind: z.string(),
+  data: z.unknown(),
+  at: z.iso.datetime({ offset: true }),
+});
+
+export type Agent = z.infer<typeof agent>;
+export type AgentRun = z.infer<typeof agentRun>;
+export type AgentRunEvent = z.infer<typeof agentRunEvent>;
+
+export const agentsContract = {
+  list: oc.output(z.object({ agents: z.array(agent), models: z.array(z.string()) })),
+  create: oc
+    .input(
+      z.object({
+        name: z.string().trim().min(1).max(80),
+        instructions: z.string().max(20000),
+        model: z.string().min(3).max(120),
+      }),
+    )
+    .output(agent),
+};
+
+export const runsContract = {
+  list: oc.output(z.array(agentRun)),
+  start: oc.input(z.object({ agentId: z.string(), input: z.string().trim().min(1).max(20000) })).output(agentRun),
+  get: oc.input(z.object({ id: z.string() })).output(agentRun.extend({ events: z.array(agentRunEvent) })),
+  cancel: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
+};

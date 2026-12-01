@@ -2,13 +2,16 @@ import { implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@wwa/contracts";
 import {
+  type AgentRecord,
   type ApiKeyRecord,
   type Assignment,
   addToTeam,
   assignFunction,
   authorize,
   type BillingView,
+  cancelRun,
   confirmCheckout,
+  createAgent,
   createApiKey,
   createDepartment,
   createFunction,
@@ -26,9 +29,11 @@ import {
   getBilling,
   getDirectory,
   getReach,
+  getRun,
   type HealthPort,
   handleProviderEvent,
   type Identity,
+  listAgents,
   listApiKeys,
   listAssignments,
   listAudit,
@@ -37,11 +42,15 @@ import {
   listNotes,
   listProxyProfiles,
   listRoles,
+  listRuns,
   listWebhooks,
+  MODEL_CATALOG,
   myPermissions,
   type PaymentProvider,
   PERMISSIONS,
   type ProxyProfileRecord,
+  type RunDetail,
+  type RunRecord,
   redeliverWebhook,
   removeFromTeam,
   removeNote,
@@ -56,6 +65,7 @@ import {
   setRequireTwoFactor,
   setVisibilityRule,
   startCheckout,
+  startRun,
   systemRoleRef,
   type TenancyError,
   type TenantContext,
@@ -135,6 +145,29 @@ const toAssignment = (a: Assignment) => ({
       ? { type: "workspace" as const, workspaceId: a.scope.workspaceId }
       : { type: "organization" as const },
   createdAt: a.createdAt.toISOString(),
+});
+
+const toAgent = (a: AgentRecord) => ({
+  id: a.id,
+  name: a.name,
+  instructions: a.instructions,
+  model: a.model,
+  createdAt: a.createdAt.toISOString(),
+});
+const toRun = (r: RunRecord) => ({
+  id: r.id,
+  agentId: r.agentId,
+  input: r.input,
+  status: r.status,
+  output: r.output,
+  error: r.error,
+  claims: r.claims,
+  createdAt: r.createdAt.toISOString(),
+  finishedAt: r.finishedAt?.toISOString() ?? null,
+});
+const toRunDetail = (r: RunDetail) => ({
+  ...toRun(r),
+  events: r.events.map((e) => ({ seq: e.seq, kind: e.kind, data: e.data, at: e.at.toISOString() })),
 });
 
 const toApiKey = (k: ApiKeyRecord) => ({
@@ -558,6 +591,29 @@ export function createApp(deps: AppDeps): Hono {
       ),
       redeliver: os.webhooks.redeliver.handler(({ context, input }) =>
         inTenant("webhooks.redeliver", context.headers, (t) => (ctx) => redeliverWebhook(t.store, ctx, input.id)),
+      ),
+    },
+    agents: {
+      list: os.agents.list.handler(async ({ context }) => {
+        const agents = await inTenant("agents.list", context.headers, (t) => (ctx) => listAgents(t.store, ctx));
+        return { agents: agents.map(toAgent), models: [...MODEL_CATALOG] };
+      }),
+      create: os.agents.create.handler(async ({ context, input }) =>
+        toAgent(await inTenant("agents.create", context.headers, (t) => (ctx) => createAgent(t.store, ctx, input))),
+      ),
+    },
+    runs: {
+      list: os.runs.list.handler(async ({ context }) =>
+        (await inTenant("runs.list", context.headers, (t) => (ctx) => listRuns(t.store, ctx))).map(toRun),
+      ),
+      start: os.runs.start.handler(async ({ context, input }) =>
+        toRun(await inTenant("runs.start", context.headers, (t) => (ctx) => startRun(t.store, ctx, input))),
+      ),
+      get: os.runs.get.handler(async ({ context, input }) =>
+        toRunDetail(await inTenant("runs.get", context.headers, (t) => (ctx) => getRun(t.store, ctx, input.id))),
+      ),
+      cancel: os.runs.cancel.handler(({ context, input }) =>
+        inTenant("runs.cancel", context.headers, (t) => (ctx) => cancelRun(t.store, ctx, input.id)),
       ),
     },
     members: {

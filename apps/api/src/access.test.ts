@@ -133,6 +133,12 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "webhooks.create": { url: "https://hooks.example.com/x", events: ["note.created"] },
   "webhooks.remove": { id: SOME_ID },
   "webhooks.redeliver": { id: SOME_ID },
+  "agents.list": undefined,
+  "agents.create": { name: "A", instructions: "", model: "simulated/scripted" },
+  "runs.list": undefined,
+  "runs.start": { agentId: SOME_ID, input: "Faça 1 passo" },
+  "runs.get": { id: SOME_ID },
+  "runs.cancel": { id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

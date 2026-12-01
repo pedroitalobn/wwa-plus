@@ -1,0 +1,267 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDate, type MessageKey } from "@wwa/i18n";
+import type { AgentRun } from "@wwa/sdk";
+import { Rich, usePreferences } from "@wwa/ui";
+import { type FormEvent, useState } from "react";
+import { api } from "../api.ts";
+import { useSession } from "../auth.ts";
+import { errorKey } from "../errors.ts";
+import { usePermissions } from "../permissions.ts";
+import { useSelection } from "../selection.ts";
+
+const card =
+  "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
+const input =
+  "w-full rounded-[14px] border border-[var(--border-visible)] bg-[var(--surface1)] px-3 py-2 text-[var(--text1)] font-[inherit]";
+const primary =
+  "h-10 cursor-pointer self-start rounded-full border-0 bg-[var(--accent)] px-5 font-medium text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-50";
+const secondary =
+  "h-8 shrink-0 cursor-pointer rounded-full border border-[var(--border-visible)] bg-transparent px-3 text-sm text-[var(--text2)] disabled:opacity-50";
+const row = "flex flex-col gap-2 rounded-[14px] bg-[var(--surface2)] px-4 py-3";
+
+/** Tela "Agentes" (spec 010): agentes do workspace e ambiente, tarefas na fila e o diário de cada execução. */
+export function AgentsPage() {
+  const { t } = usePreferences();
+  const selection = useSelection();
+  const session = useSession();
+  const { ready, can, workspace } = usePermissions();
+
+  let body: React.ReactNode = null;
+  if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
+  else if (workspace === undefined || !ready) body = null;
+  else if (!can("agents.run")) body = <Plain text={t("erro.semPermissao")} />;
+  else body = <Agents canManage={can("agents.manage")} />;
+
+  return (
+    <section className="flex flex-col gap-6" data-testid="agentes">
+      <div className="flex flex-col gap-1">
+        <h1 className="m-0 text-4xl font-medium leading-tight tracking-tight">
+          <Rich text={t("agentes.titulo")} />
+        </h1>
+        <p className="m-0 text-[var(--text2)]">{t("agentes.subtitulo")}</p>
+      </div>
+      {body}
+    </section>
+  );
+}
+
+function Plain({ text }: { text: string }) {
+  return (
+    <p role="status" className={`m-0 ${card} text-[var(--text2)]`}>
+      {text}
+    </p>
+  );
+}
+
+function Agents({ canManage }: { canManage: boolean }) {
+  const { t } = usePreferences();
+  const selection = useSelection();
+  const client = useQueryClient();
+  const scope = [selection.devUserId, selection.workspaceId, selection.environment];
+  const agents = useQuery({ queryKey: ["agents", ...scope], queryFn: () => api.agents.list(), retry: false });
+  const runs = useQuery({
+    queryKey: ["runs", ...scope],
+    queryFn: () => api.runs.list(),
+    retry: false,
+    refetchInterval: 1000,
+  });
+  const [name, setName] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [model, setModel] = useState("simulated/scripted");
+  const [agentId, setAgentId] = useState("");
+  const [task, setTask] = useState("");
+  const create = useMutation({
+    mutationFn: () => api.agents.create({ name, instructions, model }),
+    onSuccess: async (a) => {
+      setName("");
+      setInstructions("");
+      setAgentId(a.id);
+      await client.invalidateQueries({ queryKey: ["agents"] });
+    },
+  });
+  const chosen = agentId !== "" ? agentId : (agents.data?.agents[0]?.id ?? "");
+  const start = useMutation({
+    mutationFn: () => api.runs.start({ agentId: chosen, input: task }),
+    onSuccess: async () => {
+      setTask("");
+      await client.invalidateQueries({ queryKey: ["runs"] });
+    },
+  });
+  const failure = create.error ?? start.error ?? agents.error ?? runs.error;
+  const submitAgent = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim() !== "") create.mutate();
+  };
+  const submitRun = (event: FormEvent) => {
+    event.preventDefault();
+    if (chosen !== "" && task.trim() !== "") start.mutate();
+  };
+  const agentName = (id: string) => agents.data?.agents.find((a) => a.id === id)?.name ?? "";
+
+  return (
+    <>
+      {canManage ? (
+        <form onSubmit={submitAgent} className={card}>
+          <h2 className="m-0 text-xl font-medium">{t("agentes.novo")}</h2>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("agentes.nome")}
+            <input
+              data-testid="agente-nome"
+              className={input}
+              maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("agentes.instrucoes")}
+            <textarea
+              className={`${input} min-h-20`}
+              maxLength={20000}
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("agentes.modelo")}
+            <select className={input} value={model} onChange={(e) => setModel(e.target.value)}>
+              {agents.data?.models.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            data-testid="agente-criar"
+            className={primary}
+            disabled={create.isPending || name.trim() === ""}
+          >
+            {t("agentes.criar")}
+          </button>
+        </form>
+      ) : (
+        <Plain text={t("agentes.semPermissaoCriar")} />
+      )}
+
+      <form onSubmit={submitRun} className={card}>
+        {agents.data?.agents.length === 0 ? (
+          <p className="m-0 text-[var(--text2)]">{t("agentes.vazio")}</p>
+        ) : (
+          <>
+            <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("nav.agentes")}
+              <select
+                data-testid="agente-escolha"
+                className={input}
+                value={chosen}
+                onChange={(e) => setAgentId(e.target.value)}
+              >
+                {agents.data?.agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("agentes.tarefa")}
+              <textarea
+                data-testid="agente-tarefa"
+                className={`${input} min-h-20`}
+                maxLength={20000}
+                value={task}
+                onChange={(e) => setTask(e.target.value)}
+              />
+            </label>
+            <button
+              type="submit"
+              data-testid="agente-executar"
+              className={primary}
+              disabled={start.isPending || chosen === "" || task.trim() === ""}
+            >
+              {t("agentes.executar")}
+            </button>
+          </>
+        )}
+      </form>
+
+      {failure && (
+        <p role="alert" className="m-0 text-[var(--error)]">
+          {t(errorKey(failure))}
+        </p>
+      )}
+
+      <div className={card}>
+        <h2 className="m-0 text-xl font-medium">{t("agentes.execucoes")}</h2>
+        {runs.data?.length === 0 && <p className="m-0 text-[var(--text2)]">{t("agentes.semExecucoes")}</p>}
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {runs.data?.map((r) => (
+            <Run key={r.id} run={r} agentName={agentName(r.agentId)} />
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
+  const { t, locale } = usePreferences();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const active = run.status === "queued" || run.status === "running";
+  const detail = useQuery({
+    queryKey: ["run", run.id, run.status],
+    queryFn: () => api.runs.get({ id: run.id }),
+    enabled: open,
+    retry: false,
+    refetchInterval: active ? 1000 : false,
+  });
+  const cancel = useMutation({
+    mutationFn: () => api.runs.cancel({ id: run.id }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
+  });
+
+  return (
+    <li data-testid="execucao" data-status={run.status} className={row}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="font-medium">
+            {agentName} · <span data-testid="execucao-status">{t(`agentes.status.${run.status}` as MessageKey)}</span>
+          </span>
+          <span className="text-xs text-[var(--text3)]">
+            {formatDate(run.createdAt, locale)}
+            {run.claims > 1 ? ` · ${t("agentes.retomadas", { n: run.claims - 1 })}` : ""}
+          </span>
+        </div>
+        <span className="flex gap-2">
+          <button type="button" className={secondary} onClick={() => setOpen(!open)}>
+            {t("agentes.diario")}
+          </button>
+          {active && (
+            <button type="button" className={secondary} disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+              {t("agentes.cancelar")}
+            </button>
+          )}
+        </span>
+      </div>
+      <p className="m-0 whitespace-pre-wrap text-sm text-[var(--text2)]">{run.input}</p>
+      {run.output !== null && (
+        <p data-testid="execucao-saida" className="m-0 whitespace-pre-wrap">
+          {run.output}
+        </p>
+      )}
+      {run.error !== null && <p className="m-0 text-[var(--error)]">{run.error}</p>}
+      {open && (
+        <ol data-testid="execucao-diario" className="m-0 flex flex-col gap-1 pl-5 text-xs text-[var(--text3)]">
+          {detail.data?.events.map((e) => (
+            <li key={e.seq}>
+              {t(`agentes.evento.${e.kind}` as MessageKey)} · {formatDate(e.at, locale)}
+            </li>
+          ))}
+        </ol>
+      )}
+    </li>
+  );
+}

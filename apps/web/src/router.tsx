@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { AccessPage } from "./routes/acessos.tsx";
+import { AgentsPage } from "./routes/agentes.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
@@ -17,6 +18,7 @@ const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/entra
 const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/seguranca", component: SecurityPage });
 const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/acessos", component: AccessPage });
 const apiKeysRoute = createRoute({ getParentRoute: () => rootRoute, path: "/desenvolvedores", component: ApiKeysPage });
+const agentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agentes", component: AgentsPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -33,6 +35,7 @@ export const router = createRouter({
     securityRoute,
     accessRoute,
     apiKeysRoute,
+    agentsRoute,
     billingRoute,
     simulatedRoute,
     statusRoute,
