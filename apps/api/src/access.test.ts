@@ -141,6 +141,14 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "runs.cancel": { id: SOME_ID },
   "approvals.list": undefined,
   "approvals.decide": { id: SOME_ID, decision: "approved" },
+  "conversations.list": {},
+  "conversations.create": { agentId: SOME_ID, title: "T", delivery: "queue" },
+  "conversations.get": { id: SOME_ID },
+  "conversations.send": { conversationId: SOME_ID, body: "oi" },
+  "conversations.editMessage": { id: SOME_ID, body: "oi" },
+  "conversations.moveMessage": { id: SOME_ID, direction: "up" },
+  "conversations.removeMessage": { id: SOME_ID },
+  "conversations.sendNow": { id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

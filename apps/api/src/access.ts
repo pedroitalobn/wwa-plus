@@ -69,6 +69,14 @@ export const ROUTE_ACCESS = {
   "runs.cancel": "agents.run",
   "approvals.list": "agents.run",
   "approvals.decide": "agents.manage",
+  "conversations.list": "agents.run",
+  "conversations.create": "agents.run",
+  "conversations.get": "agents.run",
+  "conversations.send": "agents.run",
+  "conversations.editMessage": "agents.run",
+  "conversations.moveMessage": "agents.run",
+  "conversations.removeMessage": "agents.run",
+  "conversations.sendNow": "agents.run",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

@@ -5,6 +5,6 @@
 - [x] T002 Core `harness/`: histórico e `steer` no kernel, `delegate` e `list_members`, direito de quem começou no runner, programas de
   conversas e fila; memória; testes
 - [x] T003 Postgres e trabalhador; testes de banco
-- [ ] T004 Contrato `conversations.*` e cadeia nas execuções; testes da API
-- [ ] T005 Tela "Agentes": conversas, fila editável e cadeia; e2e
-- [ ] T006 `progress.md`, `features.json` (E3-008) só com verificação real
+- [x] T004 Contrato `conversations.*` e cadeia nas execuções; testes da API
+- [x] T005 Tela "Agentes": conversas, fila editável e cadeia; e2e
+- [x] T006 `progress.md`, `features.json` (E3-008) só com verificação real

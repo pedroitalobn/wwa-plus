@@ -5,9 +5,11 @@ import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
+import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
+import { Conversations } from "./conversas.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
@@ -30,7 +32,13 @@ export function AgentsPage() {
   if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
   else if (workspace === undefined || !ready) body = null;
   else if (!can("agents.run")) body = <Plain text={t("erro.semPermissao")} />;
-  else body = <Agents canManage={can("agents.manage")} />;
+  else
+    body = (
+      <>
+        <Agents canManage={can("agents.manage")} />
+        <Conversations />
+      </>
+    );
 
   return (
     <section className="flex flex-col gap-6" data-testid="agentes">
@@ -108,6 +116,16 @@ function Agents({ canManage }: { canManage: boolean }) {
     if (chosen !== "" && task.trim() !== "") start.mutate();
   };
   const agentName = (id: string) => agents.data?.agents.find((a) => a.id === id)?.name ?? "";
+  const me = useReach().data?.user.id;
+  // Cadeia de quem pediu (spec 152): só aparece na delegação, quando há mais de um elo.
+  const chainOf = (r: AgentRun) =>
+    r.parentRunId === null
+      ? null
+      : r.requesterChain
+          .map((l) =>
+            l.kind === "agent" ? agentName(l.id) : l.id === me ? t("agentes.cadeia.voce") : t("agentes.cadeia.pessoa"),
+          )
+          .join(" → ");
 
   return (
     <>
@@ -254,7 +272,7 @@ function Agents({ canManage }: { canManage: boolean }) {
         {runs.data?.length === 0 && <p className="m-0 text-[var(--text2)]">{t("agentes.semExecucoes")}</p>}
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {runs.data?.map((r) => (
-            <Run key={r.id} run={r} agentName={agentName(r.agentId)} />
+            <Run key={r.id} run={r} agentName={agentName(r.agentId)} chain={chainOf(r)} />
           ))}
         </ul>
       </div>
@@ -262,7 +280,7 @@ function Agents({ canManage }: { canManage: boolean }) {
   );
 }
 
-function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
+function Run({ run, agentName, chain }: { run: AgentRun; agentName: string; chain: string | null }) {
   const { t, locale } = usePreferences();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -320,6 +338,11 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
         </span>
       </div>
       <p className="m-0 whitespace-pre-wrap text-sm text-[var(--text2)]">{run.input}</p>
+      {chain !== null && (
+        <p data-testid="execucao-cadeia" className="m-0 text-xs text-[var(--text3)]">
+          {t("agentes.cadeia", { cadeia: chain })}
+        </p>
+      )}
       {run.doneWhen !== null && (
         <p className="m-0 text-xs text-[var(--text3)]">
           {t("agentes.criterio", { ferramenta: run.doneWhen.tool, texto: run.doneWhen.contains })}

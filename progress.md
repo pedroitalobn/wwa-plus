@@ -232,3 +232,19 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Próximo**
 - E3-008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
   de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google (E1-005).
+
+## 2026-12-01 · Sessão de código 11 (spec 152, fila de mensagens e cadeia de quem pediu)
+
+**Feito**
+- Spec 152 completa: conversas com agentes, fila editável com direcionar ou enfileirar, várias conversas por agente com limite e justiça
+  entre organizações, delegação com a cadeia de quem pediu limitando a ferramenta final. Detalhes em
+  `specs/152-fila-e-conversas/progress.md`.
+
+**Verificado**
+- **E3-008** passa (core, banco, API e e2e no navegador).
+
+**Próximo**
+- E3-005/006/007 dependem de modelo real para fazer sentido (wiki viva, curador, revisão entre fornecedores); E3-009/010 aguardam a
+  ADR 100 (`docs/99` #15). Pendentes do dono do produto: chave de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google
+  (E1-005) e a pergunta sobre priorizar o pacote de deploy para o Dokploy.
+

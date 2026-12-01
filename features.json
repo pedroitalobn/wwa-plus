@@ -249,7 +249,7 @@
       "Reordenar e enviar agora",
       "Delegar entre agentes e ver que a ferramenta final respeita o direito de quem começou"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-009",

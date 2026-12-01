@@ -442,6 +442,35 @@ export const ptBR = {
   "agentes.escalada.esperado": "Esperado",
   "agentes.escalada.visto": "Visto",
   "agentes.evento.verification": "Verificação falhou",
+  "conversas.titulo": "Conversas",
+  "conversas.explica":
+    "Cada mensagem vira um turno do agente. Com o agente ocupado, a mensagem entra no turno em andamento ou espera na fila.",
+  "conversas.nova": "Nova conversa",
+  "conversas.padrao": "Padrão com o agente ocupado",
+  "conversas.comOcupado": "Se o agente estiver ocupado",
+  "conversas.modo.queue": "Enfileirar",
+  "conversas.modo.steer": "Direcionar ao turno",
+  "conversas.criar": "Criar conversa",
+  "conversas.fila": "Fila",
+  "conversas.direcionando": "direcionando ao turno",
+  "conversas.subir": "Subir na fila",
+  "conversas.descer": "Descer na fila",
+  "conversas.editar": "Editar",
+  "conversas.salvar": "Salvar",
+  "conversas.enviarAgora": "Enviar agora",
+  "conversas.apagar": "Apagar",
+  "conversas.enviar": "Enviar",
+  "conversas.aviso.started": "O agente começou um turno com a sua mensagem.",
+  "conversas.aviso.steered": "Mensagem direcionada ao turno em andamento: o agente a considera no próximo passo.",
+  "conversas.aviso.queued": "O agente está ocupado: a mensagem foi para a fila.",
+  "conversas.aviso.not_running":
+    "Não deu para direcionar: o turno ainda não começou a rodar. A mensagem ficou na fila.",
+  "conversas.aviso.awaiting_approval":
+    "Não deu para direcionar: o turno espera uma aprovação. A mensagem ficou na fila.",
+  "agentes.evento.steer": "Mensagem direcionada",
+  "agentes.cadeia": "A pedido de {cadeia}",
+  "agentes.cadeia.voce": "você",
+  "agentes.cadeia.pessoa": "outra pessoa",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

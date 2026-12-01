@@ -60,6 +60,10 @@ export const agentRun = z.object({
   doneWhen: doneWhen.nullable(),
   closing: runClosing.nullable(),
   evidence: runEvidence.nullable(),
+  /** Conversa (spec 152), execução mãe na delegação e a cadeia de quem pediu (a primeira é a pessoa que começou). */
+  conversationId: z.uuid().nullable(),
+  parentRunId: z.uuid().nullable(),
+  requesterChain: z.array(z.object({ kind: z.enum(["person", "agent"]), id: z.uuid() })),
   createdAt: z.iso.datetime({ offset: true }),
   finishedAt: z.iso.datetime({ offset: true }).nullable(),
 });
@@ -133,4 +137,59 @@ export const runsContract = {
     .output(agentRun),
   get: oc.input(z.object({ id: z.string() })).output(agentRun.extend({ events: z.array(agentRunEvent) })),
   cancel: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
+};
+
+/** Conversas com agentes e fila de mensagens (spec 152). Tudo exige `agents.run`. */
+export const delivery = z.enum(["queue", "steer"]);
+export const conversation = z.object({
+  id: z.uuid(),
+  agentId: z.uuid(),
+  title: z.string(),
+  delivery,
+  createdBy: z.uuid(),
+  createdAt: z.iso.datetime({ offset: true }),
+});
+export const queuedMessage = z.object({
+  id: z.uuid(),
+  body: z.string(),
+  position: z.number().int(),
+  status: z.enum(["queued", "steer_pending"]),
+  createdBy: z.uuid(),
+  createdAt: z.iso.datetime({ offset: true }),
+});
+/** Começou um turno, foi direcionada ao turno em andamento ou entrou na fila; `reason` diz por que não deu para direcionar. */
+export const sendOutcome = z.object({
+  outcome: z.enum(["started", "steered", "queued"]),
+  runId: z.uuid().nullable(),
+  messageId: z.uuid().nullable(),
+  reason: z.enum(["not_running", "awaiting_approval"]).nullable(),
+});
+export type Conversation = z.infer<typeof conversation>;
+export type QueuedMessage = z.infer<typeof queuedMessage>;
+export type SendOutcome = z.infer<typeof sendOutcome>;
+
+const idInput = z.object({ id: z.string() });
+export const conversationsContract = {
+  list: oc.input(z.object({ agentId: z.string().nullable().optional() })).output(z.array(conversation)),
+  create: oc
+    .input(z.object({ agentId: z.string(), title: z.string().trim().min(1).max(120), delivery }))
+    .output(conversation),
+  get: oc.input(idInput).output(z.object({ conversation, runs: z.array(agentRun), queue: z.array(queuedMessage) })),
+  send: oc
+    .input(
+      z.object({
+        conversationId: z.string(),
+        body: z.string().trim().min(1).max(20000),
+        mode: delivery.nullable().optional(),
+      }),
+    )
+    .output(sendOutcome),
+  editMessage: oc
+    .input(z.object({ id: z.string(), body: z.string().trim().min(1).max(20000) }))
+    .output(z.object({ id: z.string() })),
+  moveMessage: oc
+    .input(z.object({ id: z.string(), direction: z.enum(["up", "down"]) }))
+    .output(z.object({ id: z.string() })),
+  removeMessage: oc.input(idInput).output(z.object({ id: z.string() })),
+  sendNow: oc.input(idInput).output(sendOutcome),
 };

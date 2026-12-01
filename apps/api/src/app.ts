@@ -10,10 +10,12 @@ import {
   assignFunction,
   authorize,
   type BillingView,
+  type ConversationRecord,
   cancelRun,
   confirmCheckout,
   createAgent,
   createApiKey,
+  createConversation,
   createDepartment,
   createFunction,
   createNote,
@@ -29,7 +31,9 @@ import {
   deleteRole,
   deleteTeam,
   deleteWebhookEndpoint,
+  editQueuedMessage,
   getBilling,
+  getConversation,
   getDirectory,
   getReach,
   getRun,
@@ -41,6 +45,7 @@ import {
   listApprovals,
   listAssignments,
   listAudit,
+  listConversations,
   listFunctions,
   listMembers,
   listNotes,
@@ -49,16 +54,19 @@ import {
   listRuns,
   listWebhooks,
   MODEL_CATALOG,
+  moveQueuedMessage,
   myPermissions,
   type PaymentProvider,
   PERMISSIONS,
   type ProxyProfileRecord,
+  type QueuedMessageRecord,
   type RunDetail,
   type RunRecord,
   redeliverWebhook,
   removeFromTeam,
   removeNote,
   removeProxyProfile,
+  removeQueuedMessage,
   revokeApiKey,
   runSystemStatus,
   type SecretBox,
@@ -67,6 +75,8 @@ import {
   SYSTEM_ROLE_KEYS,
   SYSTEM_ROLES,
   scrapePage,
+  sendMessage,
+  sendQueuedNow,
   setRequireTwoFactor,
   setVisibilityRule,
   startCheckout,
@@ -176,6 +186,9 @@ const toRun = (r: RunRecord) => ({
   doneWhen: r.doneWhen === null ? null : { ...r.doneWhen },
   closing: r.closing,
   evidence: r.evidence === null ? null : { ...r.evidence },
+  conversationId: r.conversationId,
+  parentRunId: r.parentRunId,
+  requesterChain: r.requesterChain.map((link) => ({ ...link })),
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });
@@ -194,6 +207,23 @@ const toRunDetail = async (r: RunDetail, receiptsPublicKey: string | undefined) 
     })),
   ),
 });
+const toConversation = (c: ConversationRecord) => ({
+  id: c.id,
+  agentId: c.agentId,
+  title: c.title,
+  delivery: c.delivery,
+  createdBy: c.createdBy,
+  createdAt: c.createdAt.toISOString(),
+});
+const toQueued = (m: QueuedMessageRecord) => ({
+  id: m.id,
+  body: m.body,
+  position: m.position,
+  status: m.status === "steer_pending" ? ("steer_pending" as const) : ("queued" as const),
+  createdBy: m.createdBy,
+  createdAt: m.createdAt.toISOString(),
+});
+
 const toApproval = (a: ApprovalRecord) => ({
   id: a.id,
   runId: a.runId,
@@ -654,6 +684,57 @@ export function createApp(deps: AppDeps): Hono {
       ),
       cancel: os.runs.cancel.handler(({ context, input }) =>
         inTenant("runs.cancel", context.headers, (t) => (ctx) => cancelRun(t.store, ctx, input.id)),
+      ),
+    },
+    conversations: {
+      list: os.conversations.list.handler(async ({ context, input }) =>
+        (
+          await inTenant(
+            "conversations.list",
+            context.headers,
+            (t) => (ctx) => listConversations(t.store, ctx, input.agentId ?? null),
+          )
+        ).map(toConversation),
+      ),
+      create: os.conversations.create.handler(async ({ context, input }) =>
+        toConversation(
+          await inTenant(
+            "conversations.create",
+            context.headers,
+            (t) => (ctx) => createConversation(t.store, ctx, input),
+          ),
+        ),
+      ),
+      get: os.conversations.get.handler(async ({ context, input }) => {
+        const view = await inTenant(
+          "conversations.get",
+          context.headers,
+          (t) => (ctx) => getConversation(t.store, ctx, input.id),
+        );
+        return {
+          conversation: toConversation(view.conversation),
+          runs: view.runs.map(toRun),
+          queue: view.queue.map(toQueued),
+        };
+      }),
+      send: os.conversations.send.handler(({ context, input }) =>
+        inTenant("conversations.send", context.headers, (t) => (ctx) => sendMessage(t.store, ctx, input)),
+      ),
+      editMessage: os.conversations.editMessage.handler(({ context, input }) =>
+        inTenant("conversations.editMessage", context.headers, (t) => (ctx) => editQueuedMessage(t.store, ctx, input)),
+      ),
+      moveMessage: os.conversations.moveMessage.handler(({ context, input }) =>
+        inTenant("conversations.moveMessage", context.headers, (t) => (ctx) => moveQueuedMessage(t.store, ctx, input)),
+      ),
+      removeMessage: os.conversations.removeMessage.handler(({ context, input }) =>
+        inTenant(
+          "conversations.removeMessage",
+          context.headers,
+          (t) => (ctx) => removeQueuedMessage(t.store, ctx, input.id),
+        ),
+      ),
+      sendNow: os.conversations.sendNow.handler(({ context, input }) =>
+        inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
       ),
     },
     approvals: {
