@@ -35,6 +35,7 @@ import {
   deleteRole,
   deleteTeam,
   deleteWebhookEndpoint,
+  doneForMe,
   editQueuedMessage,
   finishMcpAuthorization,
   type GalleryInstallationRecord,
@@ -46,6 +47,7 @@ import {
   getGalleryItem,
   getReach,
   getRun,
+  groupOf,
   type HealthPort,
   handleProviderEvent,
   type Identity,
@@ -73,7 +75,9 @@ import {
   type McpGateway,
   type McpToolRecord,
   MODEL_CATALOG,
+  memberActivity,
   moveQueuedMessage,
+  myAgents,
   myPermissions,
   offboardMember,
   type PaymentProvider,
@@ -841,6 +845,41 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    views: {
+      doneForMe: os.views.doneForMe.handler(async ({ context }) => {
+        const r = await inTenant("views.doneForMe", context.headers, (t) => (ctx) => doneForMe(t.store, ctx));
+        return {
+          items: r.items.map((i) => ({
+            run: toRun(i.run),
+            agentName: i.agentName,
+            hasReceipt: i.hasReceipt,
+            group: groupOf(i),
+          })),
+          totals: r.totals,
+        };
+      }),
+      myAgents: os.views.myAgents.handler(async ({ context }) =>
+        (await inTenant("views.myAgents", context.headers, (t) => (ctx) => myAgents(t.store, ctx))).map((s) => ({
+          agentId: s.agentId,
+          memberId: s.memberId,
+          name: s.name,
+          total: s.total,
+          delivered: s.delivered,
+          failed: s.failed,
+          escalated: s.escalated,
+          active: s.active,
+          waiting: s.waiting,
+          spentMicros: s.spentMicros,
+          lastStatus: s.lastStatus,
+          lastRunAt: s.lastRunAt?.toISOString() ?? null,
+        })),
+      ),
+      activity: os.views.activity.handler(async ({ context }) =>
+        (await inTenant("views.activity", context.headers, (t) => (ctx) => memberActivity(t.store, ctx))).map((a) => ({
+          ...a,
+        })),
       ),
     },
     gallery: {

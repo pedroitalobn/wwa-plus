@@ -28,6 +28,7 @@ import {
   deleteTeam,
   deniedOutput,
   dispatchWebhooks,
+  doneForMe,
   executeRun,
   getBilling,
   getConversation,
@@ -46,6 +47,8 @@ import {
   listNotes,
   listRuns,
   listWebhooks,
+  memberActivity,
+  myAgents,
   myPermissions,
   offboardMember,
   type PaymentProvider,
@@ -2038,6 +2041,68 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("visões de convivência (spec 134)", () => {
+    it("o agente vira membro do diretório; Feito para mim pela cadeia; Meus agentes pelo responsável; atividade por membro", async () => {
+      const ctxOf = (userId: string) =>
+        okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));
+      const ana = await ctxOf(DEV_IDS.ana);
+      const caio = await ctxOf(CAIO);
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Visões ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      expect(agent.memberId).not.toBeNull();
+      const member = await asApp<{ kind: string; responsible_user_id: string; name: string }>(
+        "select kind, responsible_user_id, name from members where id = $1",
+        { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaVarejo },
+        [agent.memberId],
+      );
+      expect(member).toEqual([{ kind: "agent", responsible_user_id: DEV_IDS.ana, name: agent.name }]);
+
+      const done = await okOf(
+        startRun(store, ana, {
+          agentId: agent.id,
+          input: "Confira o caixa conciliado em 1 tentativa",
+          doneWhen: { tool: "check", contains: "OK" },
+        }),
+      );
+      await runOnce({
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "V",
+        leaseSeconds: 5,
+      });
+      const pending = await okOf(startRun(store, ana, { agentId: agent.id, input: "Faça 2 passos de 0 segundos" }));
+      const theirs = await okOf(startRun(store, caio, { agentId: agent.id, input: "Pedido do Caio" }));
+
+      const mine = await okOf(doneForMe(store, ana));
+      const ids = mine.items.map((i) => i.run.id);
+      expect(ids).toContain(done.id);
+      expect(ids).toContain(pending.id);
+      expect(ids).not.toContain(theirs.id);
+      expect(mine.items.find((i) => i.run.id === done.id)).toMatchObject({
+        agentName: agent.name,
+        run: { status: "completed", closing: "delivered", evidence: { tool: "check" } },
+      });
+
+      const stats = (await okOf(myAgents(store, ana))).find((x) => x.agentId === agent.id);
+      expect(stats).toMatchObject({ total: 3, delivered: 1, active: 2, responsibleUserId: DEV_IDS.ana });
+      expect((await okOf(myAgents(store, caio))).some((x) => x.agentId === agent.id)).toBe(false);
+
+      const activity = await okOf(memberActivity(store, ana));
+      expect(activity.find((x) => x.agentId === agent.id)).toMatchObject({
+        kind: "agent",
+        memberId: agent.memberId,
+        inProgress: 2,
+        deliveredToday: 1,
+      });
+      expect(activity.some((x) => x.kind === "person" && x.inProgress >= 1)).toBe(true);
+      for (const id of [pending.id, theirs.id]) {
+        await okOf(cancelRun(store, id === theirs.id ? caio : ana, id));
+      }
     });
   });
 });

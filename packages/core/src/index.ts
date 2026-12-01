@@ -18,5 +18,6 @@ export {
   type StatusConfig,
 } from "./status.ts";
 export * from "./tenancy/index.ts";
+export * from "./views/index.ts";
 export * from "./web/index.ts";
 export * from "./webhooks/index.ts";

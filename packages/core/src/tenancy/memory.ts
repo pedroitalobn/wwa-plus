@@ -261,6 +261,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   // Agentes e execuções duráveis (spec 010), com aluguel e fencing como no banco.
   type RunScope = { organizationId: string; workspaceId: string; environment: string };
   const agents: (AgentRecord & RunScope)[] = [];
+  const agentResponsible = new Map<string, string>();
   const runs: (RunRecord &
     RunScope & { maxSteps: number; token: number; leaseUntil: number; cancelRequested: boolean; createdBy: string })[] =
     [];
@@ -1128,18 +1129,100 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           return agents.filter(scoped).map(({ organizationId: _o, workspaceId: _w, environment: _e, ...a }) => a);
         },
         async insertAgent(input) {
+          // Como o gatilho do banco (spec 134): o agente entra no diretório como membro, com quem criou como responsável.
+          const member = {
+            id: nextId(),
+            kind: "agent" as const,
+            userId: null,
+            name: input.name,
+            email: null,
+            organizationId: ctx.organizationId,
+          };
+          members.push(member);
           const agent = {
             id: nextId(),
             ...input,
             maxConcurrency: 2,
+            memberId: member.id,
             createdAt: now(),
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
             environment: ctx.environment,
           };
           agents.push(agent);
+          agentResponsible.set(agent.id, ctx.userId);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = agent;
           return visible;
+        },
+        async listRunsRequestedBy(userId, limit) {
+          return runs
+            .filter((r) => scoped(r) && r.requesterChain[0]?.kind === "person" && r.requesterChain[0]?.id === userId)
+            .slice(-limit)
+            .reverse()
+            .map((r) => ({
+              run: toRunRecord(r),
+              agentName: agents.find((a) => a.id === r.agentId)?.name ?? "",
+              hasReceipt: runEvents.some((e) => e.runId === r.id && e.kind === "receipt"),
+            }));
+        },
+        async listAgentStats() {
+          return agents.filter(scoped).map((a) => {
+            const own = runs.filter((r) => r.agentId === a.id);
+            const last = own.at(-1);
+            return {
+              agentId: a.id,
+              memberId: a.memberId,
+              name: a.name,
+              responsibleUserId: agentResponsible.get(a.id) ?? null,
+              total: own.length,
+              delivered: own.filter((r) => r.status === "completed").length,
+              failed: own.filter((r) => r.status === "failed").length,
+              escalated: own.filter((r) => r.status === "escalated").length,
+              active: own.filter((r) => r.status === "queued" || r.status === "running").length,
+              waiting: own.filter((r) => r.status === "awaiting_approval").length,
+              spentMicros: own.reduce((n, r) => n + r.spentMicros, 0),
+              lastStatus: last?.status ?? null,
+              lastRunAt: last?.createdAt ?? null,
+            };
+          });
+        },
+        async listMemberActivity() {
+          const today = new Date(now());
+          today.setUTCHours(0, 0, 0, 0);
+          const here = runs.filter(scoped);
+          const agentRows = agents.filter(scoped).flatMap((a) => {
+            if (a.memberId === null) return [];
+            const own = here.filter((r) => r.agentId === a.id);
+            return {
+              memberId: a.memberId,
+              kind: "agent" as const,
+              agentId: a.id,
+              current: own.filter((r) => r.status === "running").at(-1)?.input ?? null,
+              inProgress: own.filter((r) => r.status === "queued" || r.status === "running").length,
+              waiting: own.filter((r) => r.status === "awaiting_approval").length,
+              deliveredToday: own.filter(
+                (r) => r.status === "completed" && (r.finishedAt?.getTime() ?? 0) >= today.getTime(),
+              ).length,
+            };
+          });
+          const people = members
+            .filter((m) => m.kind === "person" && m.organizationId === ctx.organizationId)
+            .map((m) => {
+              const mine = here.filter((r) => r.requesterChain[0]?.id === m.userId);
+              const active = mine.filter((r) => r.status === "queued" || r.status === "running");
+              return {
+                memberId: m.id,
+                kind: "person" as const,
+                agentId: null,
+                current: active.at(-1)?.input ?? null,
+                inProgress: active.length,
+                waiting: mine.filter((r) => r.status === "awaiting_approval" || r.status === "escalated").length,
+                deliveredToday: mine.filter(
+                  (r) => r.status === "completed" && (r.finishedAt?.getTime() ?? 0) >= today.getTime(),
+                ).length,
+              };
+            });
+          return [...agentRows, ...people];
         },
         async insertRun(input) {
           if (!agents.some((a) => a.id === input.agentId && scoped(a))) return null;

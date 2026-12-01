@@ -16,6 +16,7 @@ import type {
 } from "../harness/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type { StaffStore } from "../staff/types.ts";
+import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
 
@@ -161,6 +162,10 @@ export interface TenantTx {
   listExchanges(conversationId: string): Promise<QueuedMessageRecord[]>;
   /** Inbox do workspace e ambiente (spec 015), mais recente primeiro. */
   listInbox(): Promise<InboxItem[]>;
+  /** Visões de convivência (spec 134). */
+  listRunsRequestedBy(userId: string, limit: number): Promise<DoneForMeItem[]>;
+  listAgentStats(): Promise<AgentStats[]>;
+  listMemberActivity(): Promise<MemberActivity[]>;
   /** Galeria (spec 137): o catálogo é da plataforma; o recibo é do workspace. */
   listGalleryItems(): Promise<GalleryItemRecord[]>;
   insertGalleryInstallation(input: {

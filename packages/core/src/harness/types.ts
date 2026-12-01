@@ -231,6 +231,8 @@ export interface AgentRecord {
   readonly model: string;
   /** Quantas execuções do agente rodam ao mesmo tempo (spec 152). */
   readonly maxConcurrency: number;
+  /** Membro do diretório (tipo agente) que representa o agente nos times (spec 134). */
+  readonly memberId: string | null;
   readonly createdAt: Date;
 }
 

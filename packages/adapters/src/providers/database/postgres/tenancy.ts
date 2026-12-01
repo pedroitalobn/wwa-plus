@@ -174,15 +174,17 @@ interface AgentRow {
   instructions: string;
   model: string;
   max_concurrency: number;
+  member_id: string | null;
   created_at: Date;
 }
-const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, created_at";
+const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, created_at";
 const toAgent = (r: AgentRow): AgentRecord => ({
   id: r.id,
   name: r.name,
   instructions: r.instructions,
   model: r.model,
   maxConcurrency: r.max_concurrency,
+  memberId: r.member_id,
   createdAt: r.created_at,
 });
 
@@ -1658,6 +1660,139 @@ export function createPostgresTenancy(
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toMessage(row);
+          },
+          async listRunsRequestedBy(userId, limit) {
+            const r = await c.query<RunRow & { agent_name: string; has_receipt: boolean }>(
+              `select ${RUN_COLUMNS.split(", ")
+                .map((col) => `r.${col}`)
+                .join(", ")},
+                      a.name as agent_name,
+                      exists (select 1 from agent_run_events e where e.run_id = r.id and e.kind = 'receipt') as has_receipt
+                 from agent_runs r join agents a on a.id = r.agent_id
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                  and r.requester_chain -> 0 ->> 'kind' = 'person' and r.requester_chain -> 0 ->> 'id' = $4
+                order by r.created_at desc, r.id limit $5`,
+              [...scopeArgs, userId, limit],
+            );
+            return r.rows.map((row) => ({ run: toRun(row), agentName: row.agent_name, hasReceipt: row.has_receipt }));
+          },
+          async listAgentStats() {
+            const r = await c.query<{
+              id: string;
+              member_id: string | null;
+              name: string;
+              responsible_user_id: string | null;
+              total: string;
+              delivered: string;
+              failed: string;
+              escalated: string;
+              active: string;
+              waiting: string;
+              spent: string;
+              last_status: RunStatus | null;
+              last_run_at: Date | null;
+            }>(
+              `select a.id, a.member_id, a.name, m.responsible_user_id,
+                      count(r.id) as total,
+                      count(r.id) filter (where r.status = 'completed') as delivered,
+                      count(r.id) filter (where r.status = 'failed') as failed,
+                      count(r.id) filter (where r.status = 'escalated') as escalated,
+                      count(r.id) filter (where r.status in ('queued', 'running')) as active,
+                      count(r.id) filter (where r.status = 'awaiting_approval') as waiting,
+                      coalesce(sum(r.spent_micros), 0) as spent,
+                      (select x.status from agent_runs x where x.agent_id = a.id order by x.created_at desc limit 1) as last_status,
+                      max(r.created_at) as last_run_at
+                 from agents a
+                 left join members m on m.id = a.member_id
+                 left join agent_runs r on r.agent_id = a.id
+                where a.organization_id = $1 and a.workspace_id = $2 and a.environment = $3 and a.archived_at is null
+                group by a.id, m.responsible_user_id
+                order by a.created_at, a.id`,
+              scopeArgs,
+            );
+            return r.rows.map((x) => ({
+              agentId: x.id,
+              memberId: x.member_id,
+              name: x.name,
+              responsibleUserId: x.responsible_user_id,
+              total: Number(x.total),
+              delivered: Number(x.delivered),
+              failed: Number(x.failed),
+              escalated: Number(x.escalated),
+              active: Number(x.active),
+              waiting: Number(x.waiting),
+              spentMicros: Number(x.spent),
+              lastStatus: x.last_status,
+              lastRunAt: x.last_run_at,
+            }));
+          },
+          async listMemberActivity() {
+            const agentsRows = await c.query<{
+              member_id: string;
+              agent_id: string;
+              current: string | null;
+              in_progress: string;
+              waiting: string;
+              delivered_today: string;
+            }>(
+              `select a.member_id, a.id as agent_id,
+                      (select r.input from agent_runs r where r.agent_id = a.id and r.status = 'running'
+                        order by r.created_at desc limit 1) as current,
+                      (select count(*) from agent_runs r where r.agent_id = a.id and r.status in ('queued', 'running')) as in_progress,
+                      (select count(*) from agent_runs r where r.agent_id = a.id and r.status = 'awaiting_approval') as waiting,
+                      (select count(*) from agent_runs r where r.agent_id = a.id and r.status = 'completed'
+                          and r.finished_at >= date_trunc('day', now())) as delivered_today
+                 from agents a
+                where a.organization_id = $1 and a.workspace_id = $2 and a.environment = $3 and a.member_id is not null`,
+              scopeArgs,
+            );
+            const peopleRows = await c.query<{
+              member_id: string;
+              current: string | null;
+              in_progress: string;
+              waiting: string;
+              delivered_today: string;
+            }>(
+              `select m.id as member_id,
+                      (select r.input from agent_runs r
+                        where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                          and r.requester_chain -> 0 ->> 'id' = m.user_id::text and r.status in ('queued', 'running')
+                        order by r.created_at desc limit 1) as current,
+                      (select count(*) from agent_runs r
+                        where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                          and r.requester_chain -> 0 ->> 'id' = m.user_id::text and r.status in ('queued', 'running')) as in_progress,
+                      (select count(*) from agent_runs r
+                        where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                          and r.requester_chain -> 0 ->> 'id' = m.user_id::text
+                          and r.status in ('awaiting_approval', 'escalated')) as waiting,
+                      (select count(*) from agent_runs r
+                        where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                          and r.requester_chain -> 0 ->> 'id' = m.user_id::text and r.status = 'completed'
+                          and r.finished_at >= date_trunc('day', now())) as delivered_today
+                 from members m
+                where m.organization_id = $1 and m.kind = 'person'`,
+              scopeArgs,
+            );
+            return [
+              ...agentsRows.rows.map((x) => ({
+                memberId: x.member_id,
+                kind: "agent" as const,
+                agentId: x.agent_id,
+                current: x.current,
+                inProgress: Number(x.in_progress),
+                waiting: Number(x.waiting),
+                deliveredToday: Number(x.delivered_today),
+              })),
+              ...peopleRows.rows.map((x) => ({
+                memberId: x.member_id,
+                kind: "person" as const,
+                agentId: null,
+                current: x.current,
+                inProgress: Number(x.in_progress),
+                waiting: Number(x.waiting),
+                deliveredToday: Number(x.delivered_today),
+              })),
+            ];
           },
           async listGalleryItems() {
             const items = await c.query<{
