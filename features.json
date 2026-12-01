@@ -386,7 +386,7 @@
     "category": "E5",
     "description": "Onboarding que sugere o time e as conexões a partir do site e do CNPJ (spec 105)",
     "steps": ["Criar uma organização informando site e CNPJ", "Ver as áreas e conexões sugeridas"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-007",

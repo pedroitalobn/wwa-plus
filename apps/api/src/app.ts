@@ -10,6 +10,7 @@ import {
   type ArtifactRecord,
   type Assignment,
   acceptMcpTool,
+  activateAreas,
   addColumn,
   addEntity,
   addLink,
@@ -20,6 +21,7 @@ import {
   assignFunction,
   authorize,
   type BillingView,
+  type CompanyLookup,
   type ConversationRecord,
   cancelRun,
   changeRoutine,
@@ -36,6 +38,7 @@ import {
   createDepartment,
   createFunction,
   createNote,
+  createOrganizationFromCompany,
   createProxyProfile,
   createRole,
   createRoutine,
@@ -72,6 +75,7 @@ import {
   getFile,
   getGalleryItem,
   getMap,
+  getOnboarding,
   getReach,
   getRun,
   getTable,
@@ -128,6 +132,7 @@ import {
   type RoutineRecord,
   type RunDetail,
   type RunRecord,
+  readCompany,
   redeliverWebhook,
   refreshMcp,
   releaseConversation,
@@ -223,6 +228,8 @@ export interface AppDeps {
   readonly exporter?: DocumentExporter;
   /** Catálogo de skills de fora: link e registros do mercado para o Batedor (specs 148 e 149). */
   readonly skills?: SkillCatalogPort;
+  /** Leitura do CNPJ e do site no onboarding (spec 105). */
+  readonly companies?: CompanyLookup;
   /** Chave pública Ed25519 dos recibos (spec 111), para conferir os recibos do diário; sem ela, `verified` volta `null`. */
   readonly receiptsPublicKey?: string;
   /** Webhooks de saída (spec 007): cofre para o segredo de assinatura e se aceita destino interno (só fora de produção). */
@@ -514,6 +521,10 @@ export function createApp(deps: AppDeps): Hono {
   const needTenancy = (): TenancyDeps => {
     if (deps.tenancy === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
     return deps.tenancy;
+  };
+  const needCompanies = (): CompanyLookup => {
+    if (deps.companies === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
+    return deps.companies;
   };
   const inTenant = <A>(
     route: PermissionRoute,
@@ -981,6 +992,29 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    onboarding: {
+      preview: os.onboarding.preview.handler(({ context, input }) =>
+        asIdentity(context.headers, () => () => readCompany(needCompanies(), input)),
+      ),
+      create: os.onboarding.create.handler(({ context, input }) =>
+        asIdentity(
+          context.headers,
+          (t) => (identity) => createOrganizationFromCompany(t.store, needCompanies(), identity.userId, input),
+        ),
+      ),
+      get: os.onboarding.get.handler(({ context }) =>
+        inTenant("onboarding.get", context.headers, (t) => (ctx) => getOnboarding(t.store, ctx)),
+      ),
+      activate: os.onboarding.activate.handler(async ({ context, input }) =>
+        (
+          await inTenant(
+            "onboarding.activate",
+            context.headers,
+            (t) => (ctx) => activateAreas(t.store, ctx, input.areas),
+          )
+        ).map(toAgent),
       ),
     },
     artifacts: {

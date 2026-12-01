@@ -30,7 +30,9 @@ test("staff vê as organizações e impersona com motivo; o cliente vê o aviso 
   // Suporte: lista de todas as organizações e impersonação somente leitura.
   await enterAdmin(page, "Sofia Suporte");
   await expect(page.getByTestId("admin-papel")).toHaveText("Você entrou como suporte.");
-  await expect(page.getByTestId("admin-org")).toHaveCount(3);
+  // Todas as organizações, não só as do suporte: as três semeadas (o onboarding da spec 105 pode ter criado outras).
+  for (const name of ["Alfa Logística", "Alfa Varejo", "Beta Serviços"])
+    await expect(page.getByTestId("admin-org").filter({ hasText: name })).toHaveCount(1);
   await page.getByTestId("admin-busca").fill("Beta");
   await expect(page.getByTestId("admin-org")).toHaveCount(1);
   await page.getByTestId("admin-org").getByRole("button", { name: "Ver como cliente" }).click();

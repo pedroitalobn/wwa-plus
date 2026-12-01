@@ -27,6 +27,7 @@ import {
 import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
+import type { OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { SkillRecord } from "../skills/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
@@ -157,6 +158,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const notes: StoredNote[] = [];
   const requireTwoFactor = new Map(seed.organizations.map((o) => [o.id, o.requireTwoFactor === true]));
   const orgAudit: { organizationId: string; action: string; actorId: string }[] = [];
+  /** Perfil do onboarding (spec 105) por organização. */
+  const orgProfiles = new Map<string, Omit<OrganizationProfile, "name">>();
   const twoFactorOf = (userId: string) => seed.users.find((u) => u.id === userId)?.twoFactorEnabled === true;
   const audit: StoredAudit[] = [];
   const proxies: StoredProxy[] = [];
@@ -1418,6 +1421,48 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       });
       return "ok";
     },
+    async createOrganization(userId, input) {
+      if (!seed.users.some((u) => u.id === userId)) throw new Error("sem identidade");
+      const enterpriseId = nextId();
+      const organizationId = nextId();
+      const workspaceId = nextId();
+      const name = input.name.trim().slice(0, 120);
+      (seed.enterprises as MemorySeed["enterprises"][number][]).push({
+        id: enterpriseId,
+        partnerId: "00000000-0000-4000-8000-000000000001",
+        name,
+      });
+      (seed.organizations as MemorySeed["organizations"][number][]).push({
+        id: organizationId,
+        enterpriseId,
+        name,
+        members: [userId],
+        owners: [userId],
+      });
+      (seed.workspaces as MemorySeed["workspaces"][number][]).push({
+        id: workspaceId,
+        organizationId,
+        name: "Principal",
+        slug: "principal",
+      });
+      const u = seed.users.find((x) => x.id === userId);
+      members.push({
+        id: nextId(),
+        kind: "person",
+        userId,
+        name: u?.name ?? "",
+        email: u?.email ?? null,
+        organizationId,
+      });
+      orgProfiles.set(organizationId, {
+        website: input.website,
+        taxId: input.taxId,
+        profile: input.profile,
+        suggestions: input.suggestions,
+      });
+      orgAudit.push({ organizationId, actorId: userId, action: "organization.created" });
+      return { organizationId, workspaceId };
+    },
     async placement(userId, workspaceId) {
       const workspace = seed.workspaces.find((w) => w.id === workspaceId && w.archived !== true);
       if (workspace === undefined || !isMember(userId, workspace.organizationId)) return null;
@@ -1447,6 +1492,17 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       const withSecret = (p: StoredProxy | undefined) =>
         p === undefined ? null : { profile: publicProxy(p), credentialsSealed: p.credentialsSealed };
       const tx: TenantTx = {
+        async getOrganizationProfile() {
+          const org = seed.organizations.find((o) => o.id === ctx.organizationId);
+          const stored = orgProfiles.get(ctx.organizationId);
+          return {
+            name: org?.name ?? "",
+            website: stored?.website ?? null,
+            taxId: stored?.taxId ?? null,
+            profile: stored?.profile ?? null,
+            suggestions: stored?.suggestions ?? null,
+          };
+        },
         async listProxyProfiles() {
           return pendingProxies
             .filter(scoped)

@@ -4,6 +4,7 @@ export {
   createBetterAuth,
   type OAuthClient,
 } from "./providers/auth/better-auth/index.ts";
+export { createCompanyLookup } from "./providers/companies/brasilapi/index.ts";
 export { createPostgresHealth } from "./providers/database/postgres/index.ts";
 export {
   ensureAppLogin,

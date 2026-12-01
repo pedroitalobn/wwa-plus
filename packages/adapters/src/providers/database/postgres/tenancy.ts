@@ -37,6 +37,7 @@ import {
   type MemoryRecord,
   type NoteRecord,
   type OffboardResult,
+  type OrganizationProfile,
   type OrgTableRecord,
   type OrgTableRow,
   type Permission,
@@ -803,6 +804,28 @@ export function createPostgresTenancy(
               requireTwoFactor: row.require_two_factor,
               twoFactorEnabled: row.two_factor_enabled === true,
             };
+      });
+    },
+
+    createOrganization(userId, input) {
+      if (!UUID.test(userId)) return Promise.reject(new Error("sem identidade"));
+      return transaction({ user_id: userId }, async (c) => {
+        const row = (
+          await c.query<{ organization_id: string; workspace_id: string }>(
+            "select organization_id, workspace_id from wwa_create_organization($1, $2, $3, $4, $5, $6, $7)",
+            [
+              input.name,
+              input.slug,
+              input.country,
+              input.website,
+              input.taxId,
+              JSON.stringify(input.profile),
+              JSON.stringify(input.suggestions),
+            ],
+          )
+        ).rows[0];
+        if (row === undefined) throw new Error("organização não criada");
+        return { organizationId: row.organization_id, workspaceId: row.workspace_id };
       });
     },
 
@@ -1773,6 +1796,25 @@ export function createPostgresTenancy(
       const scopeArgs = [ctx.organizationId, ctx.workspaceId, ctx.environment];
       return transaction(settings, (c) =>
         work({
+          async getOrganizationProfile() {
+            const r = await c.query<{
+              name: string;
+              website: string | null;
+              tax_id: string | null;
+              company_profile: OrganizationProfile["profile"];
+              suggestions: OrganizationProfile["suggestions"];
+            }>("select name, website, tax_id, company_profile, suggestions from organizations where id = $1", [
+              ctx.organizationId,
+            ]);
+            const row = r.rows[0];
+            return {
+              name: row?.name ?? "",
+              website: row?.website ?? null,
+              taxId: row?.tax_id ?? null,
+              profile: row?.company_profile ?? null,
+              suggestions: row?.suggestions ?? null,
+            };
+          },
           async listProxyProfiles() {
             const r = await c.query<ProxyRow>(
               `select ${PROXY_COLUMNS} from proxy_profiles where ${scope} order by name, id`,

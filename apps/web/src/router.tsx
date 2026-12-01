@@ -11,6 +11,7 @@ import { SignInPage } from "./routes/entrar.tsx";
 import { GalleryPage } from "./routes/galeria.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
 import { LivingMapPage } from "./routes/mapa.tsx";
+import { NewOrganizationPage } from "./routes/nova-organizacao.tsx";
 import { AgendaPage, LibraryPage, PanelPage } from "./routes/painel.tsx";
 import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
@@ -53,6 +54,11 @@ const defaultsRoute = createRoute({
   component: AgentDefaultsPage,
 });
 const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const newOrganizationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/nova-organizacao",
+  component: NewOrganizationPage,
+});
 const artifactsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/artefatos", component: ArtifactsPage });
 const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skills", component: SkillsPage });
 const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/painel", component: PanelPage });
@@ -85,6 +91,7 @@ export const router = createRouter({
     panelRoute,
     skillsRoute,
     artifactsRoute,
+    newOrganizationRoute,
     agendaRoute,
     libraryRoute,
     settingsRoute,

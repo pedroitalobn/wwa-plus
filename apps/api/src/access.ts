@@ -139,6 +139,11 @@ export const ROUTE_ACCESS = {
   "mcp.finishAuthorization": "agents.manage",
   "mcp.refresh": "agents.manage",
   "mcp.acceptTool": "agents.manage",
+  // Onboarding (spec 105): ler a empresa e criar a organização basta estar identificado; o perfil é de quem trabalha no workspace.
+  "onboarding.preview": "identity",
+  "onboarding.create": "identity",
+  "onboarding.get": "agents.run",
+  "onboarding.activate": "agents.manage",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

@@ -369,3 +369,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E5-005** passa (adaptador, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 12 (spec 105, onboarding com site e CNPJ)
+
+**Feito**
+- Fase E5-006: criar a organização informando site e CNPJ; a WWA lê os dados públicos (formato BrasilAPI) e a página inicial do site e
+  sugere as áreas do time e as conexões com o motivo de cada uma; as áreas escolhidas viram agentes no workspace "Principal". Detalhes em
+  `specs/105-onboarding-site-cnpj/progress.md`.
+
+**Verificado**
+- **E5-006** passa (núcleo, adaptador, banco, API e e2e no navegador).

@@ -19,6 +19,7 @@ import type {
 import type { FileMeta, FileRecord, RoiBaseline, RoutineKind, RoutineRecord, UsageRow } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
+import type { NewOrganization, OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { NewSkill, SkillRecord, SkillStatus } from "../skills/types.ts";
 import type { StaffStore } from "../staff/types.ts";
@@ -108,6 +109,8 @@ export interface NewAudit {
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
 export interface TenantTx {
+  /** Nome, site, CNPJ, perfil e sugestões da organização do contexto (spec 105). */
+  getOrganizationProfile(): Promise<OrganizationProfile>;
   listProxyProfiles(): Promise<ProxyProfileRecord[]>;
   /** Perfil e as credenciais cifradas; `null` se não existe no tenant. */
   getProxyProfile(id: string): Promise<{ profile: ProxyProfileRecord; credentialsSealed: string | null } | null>;
@@ -368,6 +371,11 @@ export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore,
    * `null` se não é membro. Audita na mesma transação.
    */
   setRequireTwoFactor(userId: string, organizationId: string, required: boolean): Promise<"ok" | null>;
+  /**
+   * Cria uma organização nova sob o parceiro padrão (spec 105), com uma Enterprise, o workspace "Principal" e a pessoa como dona.
+   * Quem pode é decidido antes: basta estar identificado.
+   */
+  createOrganization(userId: string, input: NewOrganization): Promise<{ organizationId: string; workspaceId: string }>;
   /** Roda `work` numa transação com o contexto de tenant aplicado; desfaz tudo se `work` falhar. */
   inTenant<A>(context: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A>;
 }

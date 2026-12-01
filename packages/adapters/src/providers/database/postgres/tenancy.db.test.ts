@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  activateAreas,
   addEntity,
   addMemory,
   addToTeam,
@@ -8,6 +9,7 @@ import {
   authorize,
   type CheckoutResult,
   type ClaimedRun,
+  type CompanyLookup,
   cancelRun,
   changeRoutine,
   changeRow,
@@ -19,6 +21,7 @@ import {
   createDepartment,
   createFunction,
   createNote,
+  createOrganizationFromCompany,
   createReceiptSigner,
   createRole,
   createRoutine,
@@ -48,6 +51,7 @@ import {
   getFile,
   getGalleryItem,
   getMap,
+  getOnboarding,
   getRun,
   getTable,
   type HarnessTool,
@@ -406,6 +410,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         ["Bruno Beta", ["Beta Serviços"]],
         ["Caio Colaborador", ["Alfa Varejo"]],
         ["Duda Atendente", ["Alfa Varejo"]],
+        ["Olga Onboarding", []],
         ["Sofia Suporte", []],
         ["Sérgio Super Admin", []],
       ]);
@@ -2562,6 +2567,60 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       for (const id of [pending.id, theirs.id]) {
         await okOf(cancelRun(store, id === theirs.id ? caio : ana, id));
       }
+    });
+  });
+  describe("onboarding com site e CNPJ (spec 105)", () => {
+    it("cria a organização sob o parceiro padrão com a pessoa como dona, guarda o perfil e ativa as áreas", async () => {
+      const lookup: CompanyLookup = {
+        cnpj: async () => ({
+          legalName: "LOJA TESTE LTDA",
+          tradeName: null,
+          cnae: { code: "4791-1/00", description: "Comércio pela internet" },
+          secondaryCnaes: [],
+          size: "DEMAIS",
+          city: null,
+          state: "SP",
+          status: "ATIVA",
+        }),
+        site: async () => ({ title: "Loja Teste", description: null, signals: ["whatsapp"] }),
+      };
+      const created = await okOf(
+        createOrganizationFromCompany(store, lookup, DEV_IDS.bruno, {
+          name: `Loja ${Date.now()}`,
+          website: "lojateste.com.br",
+          cnpj: "11222333000181",
+          country: "BR",
+        }),
+      );
+      const reach = await store.reach(DEV_IDS.bruno);
+      expect(reach?.organizations.find((o) => o.id === created.organizationId)).toMatchObject({
+        role: "owner",
+        workspaces: [expect.objectContaining({ id: created.workspaceId, slug: "principal" })],
+      });
+      // Outra pessoa não vê a organização nova.
+      expect((await store.reach(DEV_IDS.ana))?.organizations.some((o) => o.id === created.organizationId)).toBe(false);
+      const bruno = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.bruno, via: "dev" },
+          created.workspaceId,
+          "live",
+          "agents.manage",
+        ),
+      );
+      expect(bruno.partnerId).toBe("00000000-0000-4000-8000-000000000001");
+      const onboarding = await okOf(getOnboarding(store, bruno));
+      expect(onboarding).toMatchObject({ website: "https://lojateste.com.br/", taxId: "11222333000181" });
+      expect(onboarding.suggestions?.areas.map((a) => a.area)).toEqual(
+        expect.arrayContaining(["chefe", "vendas", "rh"]),
+      );
+      const agents = await okOf(activateAreas(store, bruno, ["chefe", "vendas"]));
+      expect(agents.map((a) => a.area)).toEqual(["chefe", "vendas"]);
+      const audit = await asApp<{ action: string }>("select action from organization_audit_log", {
+        user_id: DEV_IDS.bruno,
+        organization_id: created.organizationId,
+      });
+      expect(audit.map((a) => a.action)).toEqual(["organization.created"]);
     });
   });
 });

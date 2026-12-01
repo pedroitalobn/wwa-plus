@@ -52,6 +52,8 @@ export default defineConfig({
         WWA_WEBHOOK_INTERVAL_MS: "500",
         // Registro de skills de teste para o Batedor (spec 149).
         WWA_SKILL_REGISTRIES: "http://127.0.0.1:4333/index.json",
+        // CNPJ e site de teste do onboarding (spec 105).
+        WWA_CNPJ_API: "http://127.0.0.1:4334/cnpj/{cnpj}",
         ...scraperEnv,
       },
       reuseExistingServer: !process.env.CI,
@@ -60,6 +62,12 @@ export default defineConfig({
     {
       command: "node ../../packages/adapters/src/providers/skills/registry/test-server.ts 4333",
       url: "http://127.0.0.1:4333/index.json",
+      reuseExistingServer: !process.env.CI,
+    },
+    // CNPJ e site de teste do onboarding (spec 105).
+    {
+      command: "node ../../packages/adapters/src/providers/companies/brasilapi/test-server.ts 4334",
+      url: "http://127.0.0.1:4334/site",
       reuseExistingServer: !process.env.CI,
     },
     // Servidores MCP de teste (spec 127): um aberto e um com OAuth mínimo.

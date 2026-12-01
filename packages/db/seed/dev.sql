@@ -89,3 +89,8 @@ insert into staff_members (user_id, role) values
   ('00000000-0000-4000-8000-0000000005f1', 'support'),
   ('00000000-0000-4000-8000-0000000005f2', 'super_admin')
 on conflict do nothing;
+
+-- Spec 105: uma pessoa recém-cadastrada, sem organização, para o onboarding com site e CNPJ.
+insert into users (id, email, name, email_verified) values
+  ('00000000-0000-4000-8000-0000000000e1', 'olga@nova.example', 'Olga Onboarding', true)
+on conflict do nothing;

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { formatDate, type MessageKey } from "@wwa/i18n";
 import type { AuditEntry } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
@@ -92,7 +93,14 @@ export function WorkspacePage() {
   if (selection.devUserId === undefined && session.data === null) body = <Notice text={t("workspace.semIdentidade")} />;
   else if (reach.isError) body = <Notice text={t(errorKey(reach.error))} tone="error" />;
   else if (reach.data !== undefined && workspacesOf(reach.data).length === 0)
-    body = <Notice text={t("workspace.semWorkspace")} />;
+    body = (
+      <>
+        <Notice text={t("workspace.semWorkspace")} />
+        <Link to="/nova-organizacao" data-testid="criar-organizacao" className="self-start text-[var(--accent)]">
+          {t("workspace.criarOrganizacao")}
+        </Link>
+      </>
+    );
   else if (workspace === undefined || !ready) body = null;
   else if (tab === undefined) body = <Notice text={t("erro.semPermissao")} />;
   else

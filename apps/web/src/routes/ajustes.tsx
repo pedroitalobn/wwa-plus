@@ -85,6 +85,7 @@ function Sections() {
       items: [
         { key: "conta", to: "/seguranca", show: true },
         { key: "paraMim", to: "/para-mim", show: can("agents.run") },
+        { key: "novaOrganizacao", to: "/nova-organizacao", show: true },
       ],
     },
     {

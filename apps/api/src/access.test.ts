@@ -161,6 +161,8 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "artifacts.get": { id: SOME_ID },
   "artifacts.comment": { id: SOME_ID, excerpt: "x", body: "y" },
   "artifacts.export": { id: SOME_ID, format: "pdf" },
+  "onboarding.get": undefined,
+  "onboarding.activate": { areas: ["vendas"] },
   "skills.list": undefined,
   "skills.search": { query: "x" },
   "skills.importLink": { url: "https://example.com/SKILL.md" },

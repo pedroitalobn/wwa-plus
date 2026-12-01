@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import {
   addDevMember,
   createBetterAuth,
+  createCompanyLookup,
   createCrawl4aiScraper,
   createDevOutbox,
   createHttpWebhookSender,
@@ -138,6 +139,7 @@ const skills = createSkillCatalog({
 const app = createApp({
   skills,
   exporter: createOfficeExporter(),
+  companies: createCompanyLookup({ allowInternal: !production, cnpjUrl: process.env.WWA_CNPJ_API }),
   ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
   ...(mcp ? { mcp } : {}),
   ...(webhooks ? { webhooks } : {}),
