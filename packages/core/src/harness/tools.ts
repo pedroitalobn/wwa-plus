@@ -1,3 +1,5 @@
+import { checkMiniApp } from "../miniapps/checks.ts";
+import { CAPABILITIES } from "../miniapps/types.ts";
 import type { HarnessTool } from "./types.ts";
 
 /** Ferramenta de teste: espera alguns segundos (simula trabalho longo, como uma consulta lenta). */
@@ -237,6 +239,50 @@ export const artifactWriteTool: HarnessTool = {
   },
 };
 
+/**
+ * Escreve um mini app (spec 122): HTML com o script do app, que fala com a plataforma só pela ponte (`wwa.call(capacidade, método, dados)`),
+ * e o manifesto com as capacidades. As verificações rodam antes de gravar e voltam ao agente como ESPERADO × VISTO. Desfazer em um clique:
+ * a versão anterior continua lá, e nada roda antes de uma pessoa aprovar as capacidades.
+ */
+export const appWriteTool: HarnessTool = {
+  spec: {
+    name: "app_write",
+    description:
+      "Cria um mini app (HTML e script que usa só wwa.call(capacidade, método, dados)) com o manifesto de capacidades, ou grava a próxima versão.",
+    parameters: {
+      type: "object",
+      properties: {
+        appId: { type: "string" },
+        title: { type: "string" },
+        source: { type: "string" },
+        capabilities: { type: "array", items: { type: "string", enum: [...CAPABILITIES] } },
+        note: { type: "string" },
+      },
+      required: ["source", "capabilities"],
+    },
+    undo: "one_click",
+  },
+  async run(args, _signal, context) {
+    const text = (key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
+    const capabilities = Array.isArray(args.capabilities) ? args.capabilities.filter((c) => typeof c === "string") : [];
+    const failures = checkMiniApp(text("source"), capabilities);
+    if (failures.length > 0)
+      return `Verificações falharam: ${failures.map((f) => `ESPERADO ${f.expected} × VISTO ${f.seen}`).join("; ")}.`;
+    const r = await context.appWrite({
+      appId: text("appId") || null,
+      title: text("title"),
+      source: text("source"),
+      capabilities,
+      note: text("note") || null,
+    });
+    if (r.status === "ok")
+      return r.version === 1
+        ? `Mini app criado: ${text("title")}. Aguarda a aprovação das capacidades (${capabilities.join(", ")}).`
+        : `Versão ${r.version} gravada.`;
+    return r.status === "not_found" ? "Mini app não encontrado." : "Mini app inválido.";
+  },
+};
+
 export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   waitTool,
   checkTool,
@@ -248,4 +294,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   mapProposeTool,
   saveFileTool,
   artifactWriteTool,
+  appWriteTool,
 ];

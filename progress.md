@@ -379,3 +379,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E5-006** passa (núcleo, adaptador, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 12 (specs 122 e 123, mini apps)
+
+**Feito**
+- Fase E6-002: mini apps escritos pelos agentes, com as verificações antes de entregar, runtime isolado (origem opaca, sem rede, ponte pela
+  API), capacidades aprovadas por uma pessoa, e a publicação fora da empresa por link com validade, aprovação e checagem de dados
+  sensíveis; o visitante vê só o app. Detalhes em `specs/122-mini-apps/progress.md`.
+
+**Verificado**
+- **E6-002** passa (núcleo, banco, API e e2e no navegador).

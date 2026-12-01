@@ -73,6 +73,12 @@ const KNOWN_ACTIONS = [
   "artifact.version_created",
   "artifact.commented",
   "artifact.exported",
+  "mini_app.version_created",
+  "mini_app.capabilities_approved",
+  "mini_app.publication_requested",
+  "mini_app.publication_active",
+  "mini_app.publication_rejected",
+  "mini_app.publication_revoked",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

@@ -435,7 +435,7 @@
       "Aprovar as capacidades",
       "Publicar um link externo e ver o pedido de aprovação e a checagem de dados sensíveis"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-003",

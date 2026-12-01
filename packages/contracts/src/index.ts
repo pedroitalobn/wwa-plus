@@ -10,6 +10,7 @@ import { agendaContract, filesContract, insightsContract } from "./insights.ts";
 import { liveContract } from "./live.ts";
 import { mapContract } from "./map.ts";
 import { mcpContract } from "./mcp.ts";
+import { miniAppsContract } from "./miniapps.ts";
 import { onboardingContract } from "./onboarding.ts";
 import { memoryContract, settingsContract } from "./settings.ts";
 import { skillsContract } from "./skills.ts";
@@ -33,6 +34,7 @@ export * from "./insights.ts";
 export * from "./live.ts";
 export * from "./map.ts";
 export * from "./mcp.ts";
+export * from "./miniapps.ts";
 export * from "./onboarding.ts";
 export * from "./public.ts";
 export * from "./settings.ts";
@@ -85,6 +87,7 @@ export const contract = {
   skills: skillsContract,
   artifacts: artifactsContract,
   onboarding: onboardingContract,
+  miniApps: miniAppsContract,
 };
 
 export type Contract = typeof contract;

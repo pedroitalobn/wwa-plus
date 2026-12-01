@@ -137,6 +137,27 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Faça um mini app de pedidos de compra" (spec 122): formulário com o banco do app e o nome de quem vê, pela ponte.
+      const app = /fa[çc]a\s+um\s+mini\s*app\s+(?:de|para)\s+(.+?)\.?$/iu.exec(task);
+      if (app !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        const topic = (app[1] ?? "").trim();
+        const title = topic.charAt(0).toUpperCase() + topic.slice(1);
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou montar o mini app.",
+            calls: [
+              {
+                id: "app-1",
+                name: "app_write",
+                arguments: { title, source: miniAppSource(title), capabilities: ["banco", "quem_ve"] },
+              },
+            ],
+          },
+          usage,
+        };
+      }
       // "Faça um relatório sobre X" ou "Faça uma apresentação sobre X" (spec 121): artefato de tipo com seções.
       const make = /fa[çc]a\s+um[a]?\s+(relat[óo]rio|apresenta[çc][ãa]o|documento)\s+sobre\s+(.+?)\.?$/iu.exec(task);
       if (make !== null) {
@@ -273,3 +294,42 @@ export function createSimulatedModel(): ModelProvider {
     },
   };
 }
+
+/** O mini app do simulado: um formulário que grava no banco do app e lista o que já entrou, com o nome de quem vê. */
+const miniAppSource = (title: string) => `<main class="app">
+  <h1>${title.replace(/[<>&"]/g, "")}</h1>
+  <p id="quem" data-testid="app-quem"></p>
+  <label>Item <input id="item" data-testid="app-item" maxlength="120"></label>
+  <label>Quantidade <input id="qtd" data-testid="app-qtd" type="number" min="1" value="1"></label>
+  <label>Contato <input id="contato" data-testid="app-contato" maxlength="120"></label>
+  <button type="button" id="enviar" data-testid="app-enviar">Enviar pedido</button>
+  <p id="aviso" data-testid="app-aviso" role="status"></p>
+  <ul id="lista" data-testid="app-lista"></ul>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  async function carregar() {
+    const linhas = await wwa.call("banco", "list");
+    $("lista").replaceChildren(...linhas.map((l) => {
+      const li = document.createElement("li");
+      li.textContent = l.data.item + " · " + l.data.quantidade;
+      return li;
+    }));
+  }
+  wwa.call("quem_ve", "get").then((p) => {
+    $("quem").textContent = p.visitor ? "Faça o seu pedido." : "Olá, " + p.name + ".";
+  }).catch(() => { $("quem").textContent = "Sem acesso ao seu nome."; });
+  $("enviar").addEventListener("click", async () => {
+    const item = $("item").value.trim();
+    if (item === "") { $("aviso").textContent = "Informe o item."; return; }
+    try {
+      await wwa.call("banco", "insert", { item, quantidade: Number($("qtd").value), contato: $("contato").value.trim() });
+      $("aviso").textContent = "Pedido enviado.";
+      $("item").value = "";
+      await carregar();
+    } catch {
+      $("aviso").textContent = "Não foi possível enviar agora.";
+    }
+  });
+  carregar().catch(() => { $("aviso").textContent = "Aguardando a aprovação das capacidades."; });
+</script>`;

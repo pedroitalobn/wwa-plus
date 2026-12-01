@@ -144,6 +144,15 @@ export const ROUTE_ACCESS = {
   "onboarding.create": "identity",
   "onboarding.get": "agents.run",
   "onboarding.activate": "agents.manage",
+  // Mini apps (specs 122 e 123): usar com agents.run; aprovar capacidades e decidir publicação com agents.manage; o visitante, pelo link.
+  "miniApps.list": "agents.run",
+  "miniApps.get": "agents.run",
+  "miniApps.call": "agents.run",
+  "miniApps.publish": "agents.run",
+  "miniApps.approve": "agents.manage",
+  "miniApps.decide": "agents.manage",
+  "miniApps.openPublic": "public",
+  "miniApps.callPublic": "public",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

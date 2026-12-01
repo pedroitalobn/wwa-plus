@@ -1,5 +1,6 @@
 import type { ArtifactWrite } from "../artifacts/types.ts";
 import type { MapProposal } from "../map/types.ts";
+import type { MiniAppWrite } from "../miniapps/types.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
@@ -174,6 +175,7 @@ export async function executeRun(
           saveFile: (name: string, mime: string, content: string) =>
             deps.queue.saveFile(claim.runId, claim.token, name, mime, content),
           artifactWrite: (input: ArtifactWrite) => deps.queue.artifactWrite(claim.runId, claim.token, input),
+          appWrite: (input: MiniAppWrite) => deps.queue.appWrite(claim.runId, claim.token, input),
         };
         const output =
           tool === undefined

@@ -22,6 +22,7 @@ import {
   type Escalation,
   type Evidence,
   type FileMeta,
+  type Finding,
   type GalleryInstallationRecord,
   type GalleryVersionRecord,
   type Grants,
@@ -35,6 +36,9 @@ import {
   type McpToolDefinition,
   type McpToolRecord,
   type MemoryRecord,
+  type MiniAppData,
+  type MiniAppRecord,
+  type MiniAppWriteResult,
   type NoteRecord,
   type OffboardResult,
   type OrganizationProfile,
@@ -43,6 +47,8 @@ import {
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
+  type Publication,
+  type PublicationStatus,
   type QueuedMessageRecord,
   type Reach,
   type RoleRef,
@@ -210,6 +216,72 @@ interface ArtifactDb {
   created_at: Date;
   updated_at: Date;
 }
+const MINI_APP_COLUMNS =
+  "id, agent_id, run_id, title, current_version, approved_capabilities, approved_by, created_at, updated_at";
+type MiniAppDb = {
+  id: string;
+  agent_id: string;
+  run_id: string | null;
+  title: string;
+  current_version: number;
+  approved_capabilities: string[] | null;
+  approved_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+};
+const toMiniApp = (r: MiniAppDb): MiniAppRecord => ({
+  id: r.id,
+  agentId: r.agent_id,
+  runId: r.run_id,
+  title: r.title,
+  currentVersion: r.current_version,
+  approvedCapabilities: r.approved_capabilities,
+  approvedBy: r.approved_by,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+const PUBLICATION_COLUMNS =
+  "id, app_id, version, token, expires_at, status, requested_by, decided_by, decided_at, findings, created_at";
+type PublicationDb = {
+  id: string;
+  app_id: string;
+  version: number;
+  token: string;
+  expires_at: Date;
+  status: PublicationStatus;
+  requested_by: string;
+  decided_by: string | null;
+  decided_at: Date | null;
+  findings: Finding[];
+  created_at: Date;
+};
+const toPublication = (r: PublicationDb): Publication => ({
+  id: r.id,
+  appId: r.app_id,
+  version: r.version,
+  token: r.token,
+  expiresAt: r.expires_at,
+  status: r.status,
+  requestedBy: r.requested_by,
+  decidedBy: r.decided_by,
+  decidedAt: r.decided_at,
+  findings: r.findings,
+  createdAt: r.created_at,
+});
+type MiniAppDataDb = {
+  id: string;
+  data: Record<string, unknown>;
+  created_by: string | null;
+  publication_id: string | null;
+  created_at: Date;
+};
+const toMiniAppData = (r: MiniAppDataDb): MiniAppData => ({
+  id: r.id,
+  data: r.data,
+  createdBy: r.created_by,
+  publicationId: r.publication_id,
+  createdAt: r.created_at,
+});
 const ARTIFACT_COLUMNS = "id, agent_id, run_id, kind, title, current_version, created_at, updated_at";
 const toArtifact = (r: ArtifactDb): ArtifactRecord => ({
   id: r.id,
@@ -807,6 +879,33 @@ export function createPostgresTenancy(
       });
     },
 
+    publicMiniApp(token) {
+      return transaction({}, async (c) => {
+        const r = await c.query<{
+          result: { status: string; title?: string; source?: string; capabilities?: string[]; expiresAt?: string };
+        }>("select wwa_public_app_open($1) as result", [token]);
+        const x = r.rows[0]?.result;
+        if (x === undefined || x.status !== "ok") return null;
+        return {
+          title: x.title ?? "",
+          source: x.source ?? "",
+          capabilities: x.capabilities ?? [],
+          expiresAt: new Date(x.expiresAt ?? 0),
+        };
+      });
+    },
+    publicMiniAppSubmit(token, data) {
+      return transaction({}, async (c) => {
+        const r = await c.query<{ result: { status: string; id?: string } }>(
+          "select wwa_public_app_submit($1, $2) as result",
+          [token, JSON.stringify(data)],
+        );
+        const x = r.rows[0]?.result;
+        if (x?.status === "ok" && x.id !== undefined) return { id: x.id };
+        return x?.status === "forbidden" ? "forbidden" : x?.status === "invalid" ? "invalid" : "not_found";
+      });
+    },
+
     createOrganization(userId, input) {
       if (!UUID.test(userId)) return Promise.reject(new Error("sem identidade"));
       return transaction({ user_id: userId }, async (c) => {
@@ -1204,6 +1303,17 @@ export function createPostgresTenancy(
             const r = await c.query<{ result: ArtifactWriteResult }>(
               "select wwa_run_artifact_write($1, $2, $3, $4, $5, $6, $7) as result",
               [runId, token, input.artifactId, input.kind, input.title, input.content, input.note],
+            );
+            return r.rows[0]?.result ?? { status: "invalid" };
+          }),
+        );
+      },
+      appWrite(runId, token, input) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ result: MiniAppWriteResult }>(
+              "select wwa_run_app_write($1, $2, $3, $4, $5, $6, $7) as result",
+              [runId, token, input.appId, input.title, input.source, [...input.capabilities], input.note],
             );
             return r.rows[0]?.result ?? { status: "invalid" };
           }),
@@ -1968,6 +2078,125 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async listMiniApps() {
+            const r = await c.query<MiniAppDb>(
+              `select ${MINI_APP_COLUMNS} from mini_apps where ${scope} and deleted_at is null order by updated_at desc, id limit 200`,
+              scopeArgs,
+            );
+            return r.rows.map(toMiniApp);
+          },
+          async getMiniApp(id) {
+            const a = await c.query<MiniAppDb>(
+              `select ${MINI_APP_COLUMNS} from mini_apps where ${scope} and deleted_at is null and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = a.rows[0];
+            if (row === undefined) return null;
+            const versions = await c.query<{
+              version: number;
+              source: string;
+              capabilities: string[];
+              run_id: string | null;
+              note: string | null;
+              created_at: Date;
+            }>(
+              `select version, source, capabilities, run_id, note, created_at from mini_app_versions
+                where ${scope} and app_id = $4 order by version`,
+              [...scopeArgs, id],
+            );
+            const pubs = await c.query<PublicationDb>(
+              `select ${PUBLICATION_COLUMNS} from mini_app_publications where ${scope} and app_id = $4 order by created_at desc, id`,
+              [...scopeArgs, id],
+            );
+            return {
+              app: toMiniApp(row),
+              versions: versions.rows.map((v) => ({
+                version: v.version,
+                source: v.source,
+                capabilities: v.capabilities,
+                runId: v.run_id,
+                note: v.note,
+                createdAt: v.created_at,
+              })),
+              publications: pubs.rows.map(toPublication),
+            };
+          },
+          async approveMiniApp(id, capabilities) {
+            const r = await c.query<MiniAppDb>(
+              `update mini_apps set approved_capabilities = $5, approved_by = wwa_ctx_uuid('user_id'), approved_at = now(),
+                      updated_at = now()
+                where ${scope} and deleted_at is null and id = $4 returning ${MINI_APP_COLUMNS}`,
+              [...scopeArgs, id, [...capabilities]],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toMiniApp(row);
+          },
+          async listMiniAppData(appId) {
+            const r = await c.query<MiniAppDataDb>(
+              `select id, data, created_by, publication_id, created_at from mini_app_records
+                where ${scope} and app_id = $4 and deleted_at is null order by created_at, id limit 500`,
+              [...scopeArgs, appId],
+            );
+            return r.rows.map(toMiniAppData);
+          },
+          async insertMiniAppData(appId, data) {
+            const r = await c.query<MiniAppDataDb>(
+              `insert into mini_app_records (partner_id, enterprise_id, organization_id, workspace_id, environment, app_id, data, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, wwa_ctx_uuid('user_id'))
+               returning id, data, created_by, publication_id, created_at`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                appId,
+                JSON.stringify(data),
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("registro sem retorno");
+            return toMiniAppData(row);
+          },
+          async insertPublication(input) {
+            const r = await c.query<PublicationDb>(
+              `insert into mini_app_publications (partner_id, enterprise_id, organization_id, workspace_id, environment, app_id, version,
+                                                  token, expires_at, requested_by, findings)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, wwa_ctx_uuid('user_id'), $10) returning ${PUBLICATION_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.appId,
+                input.version,
+                input.token,
+                input.expiresAt,
+                JSON.stringify(input.findings),
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("publicação sem retorno");
+            return toPublication(row);
+          },
+          async getPublication(id) {
+            const r = await c.query<PublicationDb>(
+              `select ${PUBLICATION_COLUMNS} from mini_app_publications where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toPublication(row);
+          },
+          async setPublicationStatus(id, status) {
+            const r = await c.query<PublicationDb>(
+              `update mini_app_publications set status = $5, decided_by = wwa_ctx_uuid('user_id'), decided_at = now()
+                where ${scope} and id = $4 returning ${PUBLICATION_COLUMNS}`,
+              [...scopeArgs, id, status],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toPublication(row);
           },
           async listArtifacts() {
             const r = await c.query<ArtifactDb>(

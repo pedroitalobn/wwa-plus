@@ -5,11 +5,14 @@ import {
   addMemory,
   addToTeam,
   agenda,
+  approveMiniApp,
   assignFunction,
   authorize,
   type CheckoutResult,
   type ClaimedRun,
   type CompanyLookup,
+  callMiniApp,
+  callPublicMiniApp,
   cancelRun,
   changeRoutine,
   changeRow,
@@ -34,6 +37,7 @@ import {
   DEV_RECEIPTS_SEED,
   decideApproval,
   decideProposal,
+  decidePublication,
   deleteDepartment,
   deleteFunction,
   deleteRole,
@@ -51,6 +55,7 @@ import {
   getFile,
   getGalleryItem,
   getMap,
+  getMiniApp,
   getOnboarding,
   getRun,
   getTable,
@@ -69,6 +74,7 @@ import {
   listGallery,
   listInbox,
   listMemories,
+  listMiniApps,
   listNotes,
   listRuns,
   listSkills,
@@ -78,6 +84,7 @@ import {
   myAgents,
   myPermissions,
   offboardMember,
+  openPublicMiniApp,
   type PaymentProvider,
   ProxyNameTaken,
   type RunnerDeps,
@@ -86,6 +93,7 @@ import {
   removeFromTeam,
   removeNote,
   replyAsPerson,
+  requestPublication,
   resolveAuthorizedTenant,
   revokeApiKey,
   runOnce,
@@ -282,6 +290,10 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "mcp_connections",
         "mcp_tools",
         "members",
+        "mini_app_publications",
+        "mini_app_records",
+        "mini_app_versions",
+        "mini_apps",
         "notes",
         "org_table_grants",
         "org_table_row_versions",
@@ -2092,6 +2104,82 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("mini apps (specs 122 e 123)", () => {
+    it("o agente grava pelo banco, a pessoa aprova, a ponte usa o banco do app e a publicação só abre depois de aprovada", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const stamp = Date.now();
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Construtor ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "A",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const run = await okOf(
+        startRun(store, ana, { agentId: agent.id, input: `Faça um mini app de pedidos ${stamp}` }),
+      );
+      for (let i = 0; i < 6 && (await okOf(getRun(store, ana, run.id))).status !== "completed"; i++)
+        await runOnce(deps);
+      const app = (await okOf(listMiniApps(store, ana))).find((a) => a.title === `Pedidos ${stamp}`);
+      expect(app).toMatchObject({ currentVersion: 1, approvedCapabilities: null, agentId: agent.id });
+      const id = app?.id ?? "";
+      expect((await okOf(getMiniApp(store, ana, id))).approved).toBe(false);
+      await okOf(approveMiniApp(store, ana, id));
+      expect((await okOf(getMiniApp(store, ana, id))).approved).toBe(true);
+      await okOf(
+        callMiniApp(store, ana, {
+          id,
+          capability: "banco",
+          method: "insert",
+          args: { item: "Café", cpf: "529.982.247-25" },
+        }),
+      );
+      expect(await okOf(callMiniApp(store, ana, { id, capability: "quem_ve", method: "get", args: null }))).toEqual({
+        name: "Ana Alfa",
+        visitor: false,
+      });
+      const pending = await okOf(requestPublication(store, ana, { id, days: 3 }));
+      expect(pending.findings.map((f) => f.kind)).toEqual(["cpf"]);
+      expect(await Effect.runPromise(Effect.flip(openPublicMiniApp(store, pending.token)))).toMatchObject({
+        _tag: "NotFound",
+      });
+      await okOf(decidePublication(store, ana, { id: pending.id, decision: "approve", confirmFindings: true }));
+      expect(await okOf(openPublicMiniApp(store, pending.token))).toMatchObject({ title: `Pedidos ${stamp}` });
+      await okOf(
+        callPublicMiniApp(store, {
+          token: pending.token,
+          capability: "banco",
+          method: "insert",
+          args: { item: "Leite" },
+        }),
+      );
+      const rows = await store.inTenant(ana, (tx) => tx.listMiniAppData(id));
+      expect(rows.map((r) => [r.data.item, r.createdBy === null, r.publicationId === pending.id])).toEqual([
+        ["Café", false, false],
+        ["Leite", true, true],
+      ]);
+      // Outro workspace não enxerga o app (RLS).
+      const other = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.ecommerce, "test", "agents.run"),
+      );
+      expect((await okOf(listMiniApps(store, other))).some((a) => a.id === id)).toBe(false);
+      await okOf(decidePublication(store, ana, { id: pending.id, decision: "revoke", confirmFindings: false }));
+      expect(await store.publicMiniApp(pending.token)).toBeNull();
     });
   });
 

@@ -27,6 +27,7 @@ import {
 import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
+import type { MiniAppData, MiniAppRecord, MiniAppVersion, Publication } from "../miniapps/types.ts";
 import type { OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { SkillRecord } from "../skills/types.ts";
@@ -315,6 +316,23 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const orgTables: StoredTable[] = [];
   const tableRows: StoredRow[] = [];
   const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  // Mini apps (specs 122 e 123).
+  type StoredApp = MiniAppRecord & RunScope & { deleted: boolean };
+  const miniApps: StoredApp[] = [];
+  const miniAppVersions: (MiniAppVersion & { appId: string })[] = [];
+  const miniAppData: (MiniAppData & { appId: string })[] = [];
+  const publications: (Publication & RunScope)[] = [];
+  const toMiniApp = ({
+    organizationId: _o,
+    workspaceId: _w,
+    environment: _e,
+    deleted: _d,
+    ...a
+  }: StoredApp): MiniAppRecord => a;
+  const toPublication = ({ organizationId: _o, workspaceId: _w, environment: _e, ...p }: Publication & RunScope) => p;
+  const sameCaps = (a: readonly string[], b: readonly string[]) => [...a].sort().join(",") === [...b].sort().join(",");
+  const livePublication = (token: string) =>
+    publications.find((p) => p.token === token && p.status === "active" && p.expiresAt.getTime() > now().getTime());
   // Artefatos de tipo (spec 121).
   const artifacts: (ArtifactRecord & RunScope & { deleted: boolean })[] = [];
   const artifactVersions: (ArtifactVersion & { artifactId: string })[] = [];
@@ -693,6 +711,61 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             artifactComments[i] = { ...c, status: "applied", appliedVersion: version };
         });
         return { status: "ok", artifactId: artifact.id, version };
+      },
+      async appWrite(runId, token, input) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        if (input.source.length < 1 || input.source.length > 100_000) return { status: "invalid" };
+        const at = now();
+        let app: StoredApp | undefined;
+        let version: number;
+        if (input.appId === null) {
+          if (input.title.trim() === "") return { status: "invalid" };
+          app = {
+            id: nextId(),
+            agentId: r.agentId,
+            runId: r.id,
+            title: input.title.trim().slice(0, 200),
+            currentVersion: 1,
+            approvedCapabilities: null,
+            approvedBy: null,
+            createdAt: at,
+            updatedAt: at,
+            organizationId: r.organizationId,
+            workspaceId: r.workspaceId,
+            environment: r.environment,
+            deleted: false,
+          };
+          miniApps.push(app);
+          version = 1;
+        } else {
+          const index = miniApps.findIndex(
+            (a) =>
+              a.id === input.appId && a.workspaceId === r.workspaceId && a.environment === r.environment && !a.deleted,
+          );
+          const found = miniApps[index];
+          if (found === undefined) return { status: "not_found" };
+          version = found.currentVersion + 1;
+          const keep = found.approvedCapabilities !== null && sameCaps(found.approvedCapabilities, input.capabilities);
+          app = {
+            ...found,
+            currentVersion: version,
+            updatedAt: at,
+            approvedCapabilities: keep ? found.approvedCapabilities : null,
+          };
+          miniApps[index] = app;
+        }
+        miniAppVersions.push({
+          appId: app.id,
+          version,
+          source: input.source,
+          capabilities: [...input.capabilities],
+          runId: r.id,
+          note: input.note?.slice(0, 500) ?? null,
+          createdAt: at,
+        });
+        return { status: "ok", appId: app.id, version };
       },
       async dueRoutines(limit) {
         const t = now().getTime();
@@ -1421,6 +1494,31 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       });
       return "ok";
     },
+    async publicMiniApp(token) {
+      const p = livePublication(token);
+      if (p === undefined) return null;
+      const app = miniApps.find((a) => a.id === p.appId && !a.deleted);
+      const v = miniAppVersions.find((x) => x.appId === p.appId && x.version === p.version);
+      if (app === undefined || v === undefined || app.approvedCapabilities === null) return null;
+      return { title: app.title, source: v.source, capabilities: [...v.capabilities], expiresAt: p.expiresAt };
+    },
+    async publicMiniAppSubmit(token, data) {
+      const p = livePublication(token);
+      if (p === undefined) return "not_found";
+      const v = miniAppVersions.find((x) => x.appId === p.appId && x.version === p.version);
+      if (v === undefined || !v.capabilities.includes("banco")) return "forbidden";
+      if (JSON.stringify(data).length > 10_000) return "invalid";
+      const row = {
+        id: nextId(),
+        appId: p.appId,
+        data: { ...data },
+        createdBy: null,
+        publicationId: p.id,
+        createdAt: now(),
+      };
+      miniAppData.push(row);
+      return { id: row.id };
+    },
     async createOrganization(userId, input) {
       if (!seed.users.some((u) => u.id === userId)) throw new Error("sem identidade");
       const enterpriseId = nextId();
@@ -1664,6 +1762,83 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async listMiniApps() {
+          return miniApps
+            .filter((a) => scoped(a) && !a.deleted)
+            .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+            .map(toMiniApp);
+        },
+        async getMiniApp(id) {
+          const a = miniApps.find((x) => x.id === id && scoped(x) && !x.deleted);
+          if (a === undefined) return null;
+          return {
+            app: toMiniApp(a),
+            versions: miniAppVersions
+              .filter((v) => v.appId === id)
+              .map(({ appId: _a, ...v }) => v)
+              .sort((x, y) => x.version - y.version),
+            publications: publications
+              .filter((p) => p.appId === id)
+              .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())
+              .map(toPublication),
+          };
+        },
+        async approveMiniApp(id, capabilities) {
+          const index = miniApps.findIndex((x) => x.id === id && scoped(x) && !x.deleted);
+          const a = miniApps[index];
+          if (a === undefined) return null;
+          miniApps[index] = { ...a, approvedCapabilities: [...capabilities], approvedBy: ctx.userId, updatedAt: now() };
+          return toMiniApp(miniApps[index] as StoredApp);
+        },
+        async listMiniAppData(appId) {
+          if (!miniApps.some((x) => x.id === appId && scoped(x))) return [];
+          return miniAppData.filter((d) => d.appId === appId).map(({ appId: _a, ...d }) => d);
+        },
+        async insertMiniAppData(appId, data) {
+          if (!miniApps.some((x) => x.id === appId && scoped(x))) throw new Error("mini app fora do tenant");
+          const row = {
+            id: nextId(),
+            appId,
+            data: { ...data },
+            createdBy: ctx.userId,
+            publicationId: null,
+            createdAt: now(),
+          };
+          miniAppData.push(row);
+          const { appId: _a, ...visible } = row;
+          return visible;
+        },
+        async insertPublication(input) {
+          const p = {
+            id: nextId(),
+            appId: input.appId,
+            version: input.version,
+            token: input.token,
+            expiresAt: input.expiresAt,
+            status: "pending" as const,
+            requestedBy: ctx.userId,
+            decidedBy: null,
+            decidedAt: null,
+            findings: [...input.findings],
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          publications.push(p);
+          return toPublication(p);
+        },
+        async getPublication(id) {
+          const p = publications.find((x) => x.id === id && scoped(x));
+          return p === undefined ? null : toPublication(p);
+        },
+        async setPublicationStatus(id, status) {
+          const index = publications.findIndex((x) => x.id === id && scoped(x));
+          const p = publications[index];
+          if (p === undefined) return null;
+          publications[index] = { ...p, status, decidedBy: ctx.userId, decidedAt: now() };
+          return toPublication(publications[index] as Publication & RunScope);
         },
         async listArtifacts() {
           return artifacts

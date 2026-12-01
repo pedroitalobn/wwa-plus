@@ -1,8 +1,9 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet, useRouterState } from "@tanstack/react-router";
 import { AccessPage } from "./routes/acessos.tsx";
 import { AgentsPage } from "./routes/agentes.tsx";
 import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/ajustes.tsx";
 import { LiveTeamPage } from "./routes/ao-vivo.tsx";
+import { MiniAppsPage, PublicMiniAppPage } from "./routes/apps.tsx";
 import { ArtifactsPage } from "./routes/artefatos.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
@@ -23,7 +24,12 @@ import { WebPage } from "./routes/web.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
 import { Shell } from "./shell.tsx";
 
-const rootRoute = createRootRoute({ component: Shell });
+/** O visitante de um mini app publicado (spec 123) vê só o app: `/p/...` não leva a moldura da plataforma. */
+function Root() {
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  return path.startsWith("/p/") ? <Outlet /> : <Shell />;
+}
+const rootRoute = createRootRoute({ component: Root });
 const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: WorkspacePage });
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/entrar", component: SignInPage });
@@ -54,6 +60,15 @@ const defaultsRoute = createRoute({
   component: AgentDefaultsPage,
 });
 const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const miniAppsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/apps", component: MiniAppsPage });
+const publicAppRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/p/$token",
+  component: function PublicApp() {
+    const { token } = publicAppRoute.useParams();
+    return <PublicMiniAppPage token={token} />;
+  },
+});
 const newOrganizationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/nova-organizacao",
@@ -92,6 +107,8 @@ export const router = createRouter({
     skillsRoute,
     artifactsRoute,
     newOrganizationRoute,
+    miniAppsRoute,
+    publicAppRoute,
     agendaRoute,
     libraryRoute,
     settingsRoute,

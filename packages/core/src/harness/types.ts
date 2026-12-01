@@ -2,6 +2,7 @@
 import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
+import type { MiniAppWrite, MiniAppWriteResult } from "../miniapps/types.ts";
 import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
 
@@ -51,6 +52,8 @@ export interface ToolContext {
   saveFile(name: string, mime: string, content: string): Promise<string>;
   /** Cria um artefato de tipo ou grava a próxima versão (spec 121). */
   artifactWrite(input: ArtifactWrite): Promise<ArtifactWriteResult>;
+  /** Cria um mini app ou grava a próxima versão (spec 122); as verificações rodam antes, na ferramenta. */
+  appWrite(input: MiniAppWrite): Promise<MiniAppWriteResult>;
 }
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
@@ -221,6 +224,8 @@ export interface RunQueue {
   fireRoutine(id: string, expected: Date, next: Date): Promise<string | null>;
   /** Escreve um artefato como o agente da execução (spec 121). */
   artifactWrite(runId: string, token: number, input: ArtifactWrite): Promise<ArtifactWriteResult>;
+  /** Mini app escrito como o agente da execução (spec 122). */
+  appWrite(runId: string, token: number, input: MiniAppWrite): Promise<MiniAppWriteResult>;
   /** Salva um arquivo como o agente da execução (spec 143). */
   saveFile(runId: string, token: number, name: string, mime: string, content: string): Promise<string>;
   /** Propõe no Mapa Vivo como o agente da execução (spec 100). */

@@ -19,6 +19,15 @@ import type {
 import type { FileMeta, FileRecord, RoiBaseline, RoutineKind, RoutineRecord, UsageRow } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
+import type {
+  Finding,
+  MiniAppData,
+  MiniAppRecord,
+  MiniAppVersion,
+  Publication,
+  PublicationStatus,
+  PublicMiniApp,
+} from "../miniapps/types.ts";
 import type { NewOrganization, OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { NewSkill, SkillRecord, SkillStatus } from "../skills/types.ts";
@@ -109,6 +118,25 @@ export interface NewAudit {
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
 export interface TenantTx {
+  /** Mini apps (specs 122 e 123). */
+  listMiniApps(): Promise<MiniAppRecord[]>;
+  getMiniApp(
+    id: string,
+  ): Promise<{ app: MiniAppRecord; versions: MiniAppVersion[]; publications: Publication[] } | null>;
+  /** Aprova estas capacidades em nome da pessoa do contexto; `null` se o app não existe. */
+  approveMiniApp(id: string, capabilities: readonly string[]): Promise<MiniAppRecord | null>;
+  listMiniAppData(appId: string): Promise<MiniAppData[]>;
+  insertMiniAppData(appId: string, data: Readonly<Record<string, unknown>>): Promise<MiniAppData>;
+  insertPublication(input: {
+    appId: string;
+    version: number;
+    token: string;
+    expiresAt: Date;
+    findings: readonly Finding[];
+  }): Promise<Publication>;
+  getPublication(id: string): Promise<Publication | null>;
+  /** Muda o estado em nome da pessoa do contexto; `null` se não existe. */
+  setPublicationStatus(id: string, status: PublicationStatus): Promise<Publication | null>;
   /** Nome, site, CNPJ, perfil e sugestões da organização do contexto (spec 105). */
   getOrganizationProfile(): Promise<OrganizationProfile>;
   listProxyProfiles(): Promise<ProxyProfileRecord[]>;
@@ -376,6 +404,13 @@ export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore,
    * Quem pode é decidido antes: basta estar identificado.
    */
   createOrganization(userId: string, input: NewOrganization): Promise<{ organizationId: string; workspaceId: string }>;
+  /** Visitante de fora (spec 123): o app de uma publicação ativa e dentro da validade; `null` em qualquer outro caso. */
+  publicMiniApp(token: string): Promise<PublicMiniApp | null>;
+  /** Registro de visitante no banco do app publicado. */
+  publicMiniAppSubmit(
+    token: string,
+    data: Readonly<Record<string, unknown>>,
+  ): Promise<{ id: string } | "not_found" | "forbidden" | "invalid">;
   /** Roda `work` numa transação com o contexto de tenant aplicado; desfaz tudo se `work` falhar. */
   inTenant<A>(context: TenantContext, work: (tx: TenantTx) => Promise<A>): Promise<A>;
 }

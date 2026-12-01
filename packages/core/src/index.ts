@@ -10,6 +10,7 @@ export * from "./insights/index.ts";
 export * from "./live/index.ts";
 export * from "./map/index.ts";
 export * from "./mcp/index.ts";
+export * from "./miniapps/index.ts";
 export * from "./onboarding/index.ts";
 export * from "./settings/index.ts";
 export * from "./skills/index.ts";

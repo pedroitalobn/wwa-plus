@@ -17,12 +17,15 @@ import {
   addMemory,
   addToTeam,
   agenda,
+  approveMiniApp,
   askBatedor,
   assignFunction,
   authorize,
   type BillingView,
   type CompanyLookup,
   type ConversationRecord,
+  callMiniApp,
+  callPublicMiniApp,
   cancelRun,
   changeRoutine,
   changeRow,
@@ -50,6 +53,7 @@ import {
   type DocumentExporter,
   decideApproval,
   decideProposal,
+  decidePublication,
   deleteDepartment,
   deleteFile,
   deleteFunction,
@@ -75,6 +79,7 @@ import {
   getFile,
   getGalleryItem,
   getMap,
+  getMiniApp,
   getOnboarding,
   getReach,
   getRun,
@@ -104,6 +109,7 @@ import {
   listMcp,
   listMembers,
   listMemories,
+  listMiniApps,
   listNotes,
   listProxyProfiles,
   listRoles,
@@ -117,6 +123,7 @@ import {
   type McpGateway,
   type McpToolRecord,
   type MemoryRecord,
+  type MiniAppRecord,
   MODEL_CATALOG,
   memberActivity,
   moveQueuedMessage,
@@ -125,9 +132,11 @@ import {
   type OrgTableRecord,
   type OrgTableRow,
   offboardMember,
+  openPublicMiniApp,
   type PaymentProvider,
   PERMISSIONS,
   type ProxyProfileRecord,
+  type Publication,
   type QueuedMessageRecord,
   type RoutineRecord,
   type RunDetail,
@@ -142,6 +151,7 @@ import {
   removeQueuedMessage,
   removeSkill,
   replyAsPerson,
+  requestPublication,
   revokeApiKey,
   runRoutineNow,
   runSystemStatus,
@@ -315,6 +325,23 @@ const toArtifact = (a: ArtifactRecord) => ({
   createdAt: a.createdAt.toISOString(),
   updatedAt: a.updatedAt.toISOString(),
   exports: [...EXPORTS[a.kind]],
+});
+const toMiniApp = (a: MiniAppRecord) => ({
+  id: a.id,
+  agentId: a.agentId,
+  runId: a.runId,
+  title: a.title,
+  currentVersion: a.currentVersion,
+  approvedCapabilities: a.approvedCapabilities === null ? null : [...a.approvedCapabilities],
+  createdAt: a.createdAt.toISOString(),
+  updatedAt: a.updatedAt.toISOString(),
+});
+const toPublication = (p: Publication) => ({
+  ...p,
+  expiresAt: p.expiresAt.toISOString(),
+  decidedAt: p.decidedAt?.toISOString() ?? null,
+  createdAt: p.createdAt.toISOString(),
+  findings: p.findings.map((f) => ({ ...f })),
 });
 const toArtifactComment = (c: ArtifactComment) => ({ ...c, createdAt: c.createdAt.toISOString() });
 const toSkill = (s: SkillRecord) => ({
@@ -992,6 +1019,72 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    miniApps: {
+      list: os.miniApps.list.handler(async ({ context }) =>
+        (await inTenant("miniApps.list", context.headers, (t) => (ctx) => listMiniApps(t.store, ctx))).map(toMiniApp),
+      ),
+      get: os.miniApps.get.handler(async ({ context, input }) => {
+        const r = await inTenant("miniApps.get", context.headers, (t) => (ctx) => getMiniApp(t.store, ctx, input.id));
+        return {
+          app: toMiniApp(r.app),
+          approved: r.approved,
+          versions: r.versions.map((v) => ({
+            version: v.version,
+            source: v.source,
+            capabilities: [...v.capabilities],
+            note: v.note,
+            createdAt: v.createdAt.toISOString(),
+          })),
+          publications: r.publications.map(toPublication),
+        };
+      }),
+      approve: os.miniApps.approve.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "miniApps.approve",
+          context.headers,
+          (t) => (ctx) => approveMiniApp(t.store, ctx, input.id),
+        );
+        return r === null ? null : toMiniApp(r);
+      }),
+      call: os.miniApps.call.handler(({ context, input }) =>
+        inTenant(
+          "miniApps.call",
+          context.headers,
+          (t) => (ctx) =>
+            callMiniApp(t.store, ctx, {
+              id: input.id,
+              capability: input.capability,
+              method: input.method,
+              args: input.args,
+            }),
+        ),
+      ),
+      publish: os.miniApps.publish.handler(async ({ context, input }) =>
+        toPublication(
+          await inTenant("miniApps.publish", context.headers, (t) => (ctx) => requestPublication(t.store, ctx, input)),
+        ),
+      ),
+      decide: os.miniApps.decide.handler(async ({ context, input }) =>
+        toPublication(
+          await inTenant("miniApps.decide", context.headers, (t) => (ctx) => decidePublication(t.store, ctx, input)),
+        ),
+      ),
+      openPublic: os.miniApps.openPublic.handler(async ({ input }) => {
+        const app = await runOrThrow(openPublicMiniApp(needTenancy().store, input.token), log);
+        return { ...app, capabilities: [...app.capabilities], expiresAt: app.expiresAt.toISOString() };
+      }),
+      callPublic: os.miniApps.callPublic.handler(({ input }) =>
+        runOrThrow(
+          callPublicMiniApp(needTenancy().store, {
+            token: input.token,
+            capability: input.capability,
+            method: input.method,
+            args: input.args,
+          }),
+          log,
+        ),
       ),
     },
     onboarding: {

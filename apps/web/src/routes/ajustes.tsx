@@ -98,6 +98,7 @@ function Sections() {
         { key: "tabelas", to: "/tabelas", show: can("agents.run") },
         { key: "skills", to: "/skills", show: can("agents.run") },
         { key: "artefatos", to: "/artefatos", show: can("agents.run") },
+        { key: "apps", to: "/apps", show: can("agents.run") },
         { key: "agenda", to: "/agenda", show: can("agents.run") },
         { key: "biblioteca", to: "/biblioteca", show: can("agents.run") },
         { key: "painel", to: "/painel", show: can("agents.run") },
