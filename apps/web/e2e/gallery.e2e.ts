@@ -18,9 +18,20 @@ test("procurar por área, experimentar sem instalar e replicar com recibo", asyn
   await page.getByTestId("dev-user").selectOption({ label: "Ana Alfa" });
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
-  await page.getByTestId("nav-agentes").click();
-  const agentOptions = page.getByTestId("agente-escolha").locator("option", { hasText: "Conciliador bancário" });
-  const before = (await page.getByTestId("agente-escolha").count()) === 0 ? 0 : await agentOptions.count();
+  // Quantos "Conciliador bancário" o workspace já tem (pela API, sem depender da tela ter carregado).
+  const countAgents = async () => {
+    const r = await page.request.post(`${API}/rpc/agents/list`, {
+      data: { json: null },
+      headers: {
+        "x-wwa-dev-user": "00000000-0000-4000-8000-00000000aaaa",
+        "x-wwa-workspace": "00000000-0000-4000-8000-00000000a101",
+        "x-wwa-environment": "test",
+      },
+    });
+    const body = (await r.json()) as { json: { agents: { name: string }[] } };
+    return body.json.agents.filter((a) => a.name === "Conciliador bancário").length;
+  };
+  const before = await countAgents();
 
   await page.getByTestId("nav-galeria").click();
   // A versão oferecida é a aprovada mais recente (a 1.2.0 ainda está em revisão).
@@ -45,6 +56,9 @@ test("procurar por área, experimentar sem instalar e replicar com recibo", asyn
   await expect(receipt).toContainText("Agente Conciliador bancário criado a partir da versão 1.0.0");
   await expect(receipt.getByTestId("galeria-recibo-impressao")).toHaveText(/Impressão do pacote: [0-9a-f]{64}/);
   await expect(receipt).toContainText("Ferramentas aprovadas: check (Desfaz com um clique)");
+  expect(await countAgents()).toBe(before + 1);
   await receipt.getByTestId("galeria-ver-agente").click();
-  await expect(agentOptions).toHaveCount(before + 1);
+  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: "Conciliador bancário" })).toHaveCount(
+    before + 1,
+  );
 });

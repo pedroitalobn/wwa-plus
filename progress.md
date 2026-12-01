@@ -287,3 +287,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - **E5-003** passa (core, banco, API e e2e no navegador).
 
+## 2026-12-01 · Sessão de código 11 (spec 134, visões de convivência)
+
+**Feito**
+- Spec 134 na fase E5-007: agente como membro do diretório, "Feito para mim", "Meus agentes" e a página do time com pessoas e agentes
+  lado a lado. Detalhes em `specs/134-visoes-convivencia/progress.md`.
+
+**Verificado**
+- **E5-007** passa (core, banco, API e e2e no navegador).
+

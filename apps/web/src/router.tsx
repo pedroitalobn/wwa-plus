@@ -7,6 +7,7 @@ import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
 import { GalleryPage } from "./routes/galeria.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
+import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
 import { StatusPage } from "./routes/status.tsx";
@@ -34,6 +35,9 @@ const connectionsOAuthRoute = createRoute({
   component: ConnectionsOAuthPage,
 });
 const galleryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/galeria", component: GalleryPage });
+const doneForMeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/para-mim", component: DoneForMePage });
+const myAgentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/meus-agentes", component: MyAgentsPage });
+const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/time", component: TeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -53,6 +57,9 @@ export const router = createRouter({
     agentsRoute,
     inboxRoute,
     galleryRoute,
+    doneForMeRoute,
+    myAgentsRoute,
+    teamRoute,
     connectionsRoute,
     connectionsOAuthRoute,
     billingRoute,

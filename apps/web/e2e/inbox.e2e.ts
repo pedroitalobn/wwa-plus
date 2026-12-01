@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 /**
  * Spec 015 ponta a ponta (E4-003): ver a conversa no inbox, assumir (o agente para), responder como pessoa e devolver ao agente, que
