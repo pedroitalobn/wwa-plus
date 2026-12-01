@@ -4,5 +4,5 @@
 - [x] T002 Core: inbox, assumir, responder, devolver; `sendMessage` segura com a conversa assumida; memória; testes
 - [x] T003 Postgres; testes de banco
 - [x] T004 Contrato `inbox.*`; testes da API
-- [ ] T005 Tela `/inbox` com aprovações, conversa, assumir, responder, devolver; e2e
-- [ ] T006 `progress.md`, `features.json` (E4-003) só com verificação real
+- [x] T005 Tela `/inbox` com aprovações, conversa, assumir, responder, devolver; e2e
+- [x] T006 `progress.md`, `features.json` (E4-003) só com verificação real

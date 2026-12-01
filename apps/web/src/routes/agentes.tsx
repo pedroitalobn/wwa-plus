@@ -428,7 +428,7 @@ function usd(micros: number, locale: Locale) {
 }
 
 /** Pedidos de aprovação de ações sem desfazer (spec 111): quem tem `agents.manage` aprova ou recusa; os demais só veem. */
-function Approvals({ canManage }: { canManage: boolean }) {
+export function Approvals({ canManage }: { canManage: boolean }) {
   const { t, locale } = usePreferences();
   const selection = useSelection();
   const client = useQueryClient();

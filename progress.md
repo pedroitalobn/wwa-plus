@@ -248,3 +248,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
   ADR 100 (`docs/99` #15). Pendentes do dono do produto: chave de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google
   (E1-005) e a pergunta sobre priorizar o pacote de deploy para o Dokploy.
 
+## 2026-12-01 · Sessão de código 11 (spec 015, inbox e handoff)
+
+**Feito**
+- Spec 015 completa: inbox com aprovações e o estado de cada conversa, assumir (o agente para), responder como pessoa e devolver ao
+  agente com a troca no histórico. Detalhes em `specs/015-inbox-handoff/progress.md`.
+
+**Verificado**
+- **E4-003** passa (core, banco, API e e2e no navegador).
+

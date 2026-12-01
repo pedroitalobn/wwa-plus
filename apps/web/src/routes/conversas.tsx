@@ -19,15 +19,17 @@ const row = "flex flex-col gap-2 rounded-[14px] bg-[var(--surface2)] px-4 py-3";
 
 /** O que dizer depois de enviar (spec 152): começou, direcionada ou na fila, com o motivo quando não deu para direcionar. */
 const noticeKey = (o: SendOutcome): MessageKey =>
-  o.outcome === "started"
-    ? "conversas.aviso.started"
-    : o.outcome === "steered"
-      ? "conversas.aviso.steered"
-      : o.reason === "awaiting_approval"
-        ? "conversas.aviso.awaiting_approval"
-        : o.reason === "not_running"
-          ? "conversas.aviso.not_running"
-          : "conversas.aviso.queued";
+  o.outcome === "held"
+    ? "conversas.aviso.held"
+    : o.outcome === "started"
+      ? "conversas.aviso.started"
+      : o.outcome === "steered"
+        ? "conversas.aviso.steered"
+        : o.reason === "awaiting_approval"
+          ? "conversas.aviso.awaiting_approval"
+          : o.reason === "not_running"
+            ? "conversas.aviso.not_running"
+            : "conversas.aviso.queued";
 
 /** Conversas com agentes (spec 152): várias por agente, fila editável, direcionar ou enfileirar. */
 export function Conversations() {

@@ -296,7 +296,7 @@
     "category": "E4",
     "description": "Inbox, aprovações e handoff para pessoa (spec 015)",
     "steps": ["Ver uma conversa no inbox", "Assumir a conversa e responder como pessoa", "Devolver ao agente"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E4-004",

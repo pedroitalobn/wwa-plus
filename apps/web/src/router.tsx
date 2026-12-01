@@ -4,6 +4,7 @@ import { AgentsPage } from "./routes/agentes.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
+import { InboxPage } from "./routes/inbox.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
 import { StatusPage } from "./routes/status.tsx";
@@ -19,6 +20,7 @@ const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/seg
 const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/acessos", component: AccessPage });
 const apiKeysRoute = createRoute({ getParentRoute: () => rootRoute, path: "/desenvolvedores", component: ApiKeysPage });
 const agentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agentes", component: AgentsPage });
+const inboxRoute = createRoute({ getParentRoute: () => rootRoute, path: "/inbox", component: InboxPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -36,6 +38,7 @@ export const router = createRouter({
     accessRoute,
     apiKeysRoute,
     agentsRoute,
+    inboxRoute,
     billingRoute,
     simulatedRoute,
     statusRoute,
