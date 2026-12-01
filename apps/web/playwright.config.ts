@@ -18,6 +18,8 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts",
   fullyParallel: false,
+  // Um arquivo por vez: os testes dividem o mesmo banco, e os de agentes sobem trabalhadores que disputam a mesma fila de execuções.
+  workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: `http://localhost:${webPort}`,

@@ -206,7 +206,7 @@
       "Ver a escalada no segundo resultado igual",
       "Ver o teto de gasto parar uma tarefa"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-005",

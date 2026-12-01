@@ -406,4 +406,17 @@ export const es: Catalog = {
   "agentes.evento.resumed": "Trabajador asumió",
   "agentes.evento.model_turn": "Modelo respondió",
   "agentes.evento.tool_result": "Herramienta terminó",
+  "agentes.teto": "Tope de gasto en US$ (opcional)",
+  "agentes.gasto": "Gasto estimado {gasto}",
+  "agentes.gastoDeTeto": "Gasto estimado {gasto} de {teto}",
+  "agentes.status.escalated": "Te necesita",
+  "agentes.escalada.budget":
+    "Se detuvo en el tope de gasto: {gasto} de {teto}. No se pagó ningún turno más del modelo.",
+  "agentes.escalada.repeated_result":
+    "El mismo resultado apareció {n} veces en {ferramenta}; el agente dejó de aprender y la decisión es tuya.",
+  "agentes.escalada.resultado": "Resultado repetido",
+  "auditoria.agent.created": "Creó un agente",
+  "auditoria.run.started": "Inició una tarea de agente",
+  "auditoria.run.cancel_requested": "Canceló una tarea de agente",
+  "auditoria.run.escalated": "Escaló una tarea a una persona",
 };

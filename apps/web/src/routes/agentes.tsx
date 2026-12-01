@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatDate, type MessageKey } from "@wwa/i18n";
+import { formatDate, formatNumber, type Locale, type MessageKey } from "@wwa/i18n";
 import type { AgentRun } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
@@ -70,6 +70,7 @@ function Agents({ canManage }: { canManage: boolean }) {
   const [model, setModel] = useState("simulated/scripted");
   const [agentId, setAgentId] = useState("");
   const [task, setTask] = useState("");
+  const [budget, setBudget] = useState("");
   const create = useMutation({
     mutationFn: () => api.agents.create({ name, instructions, model }),
     onSuccess: async (a) => {
@@ -81,9 +82,11 @@ function Agents({ canManage }: { canManage: boolean }) {
   });
   const chosen = agentId !== "" ? agentId : (agents.data?.agents[0]?.id ?? "");
   const start = useMutation({
-    mutationFn: () => api.runs.start({ agentId: chosen, input: task }),
+    mutationFn: () =>
+      api.runs.start({ agentId: chosen, input: task, budgetUsd: budget.trim() === "" ? null : Number(budget) }),
     onSuccess: async () => {
       setTask("");
+      setBudget("");
       await client.invalidateQueries({ queryKey: ["runs"] });
     },
   });
@@ -175,6 +178,20 @@ function Agents({ canManage }: { canManage: boolean }) {
                 onChange={(e) => setTask(e.target.value)}
               />
             </label>
+            <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("agentes.teto")}
+              <input
+                data-testid="agente-teto"
+                className={input}
+                type="number"
+                min="0.000001"
+                max="1000"
+                step="any"
+                inputMode="decimal"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+              />
+            </label>
             <button
               type="submit"
               data-testid="agente-executar"
@@ -233,6 +250,15 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
           <span className="text-xs text-[var(--text3)]">
             {formatDate(run.createdAt, locale)}
             {run.claims > 1 ? ` · ${t("agentes.retomadas", { n: run.claims - 1 })}` : ""}
+            {" · "}
+            <span data-testid="execucao-gasto">
+              {run.budgetMicros === null
+                ? t("agentes.gasto", { gasto: usd(run.spentMicros, locale) })
+                : t("agentes.gastoDeTeto", {
+                    gasto: usd(run.spentMicros, locale),
+                    teto: usd(run.budgetMicros, locale),
+                  })}
+            </span>
           </span>
         </div>
         <span className="flex gap-2">
@@ -253,6 +279,32 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
         </p>
       )}
       {run.error !== null && <p className="m-0 text-[var(--error)]">{run.error}</p>}
+      {run.escalation !== null && (
+        <div
+          data-testid="execucao-escalada"
+          className="flex flex-col gap-2 rounded-[14px] bg-[var(--warning-bg)] px-4 py-3 text-[var(--warning)]"
+        >
+          {run.escalation.reason === "budget" ? (
+            <span>
+              {t("agentes.escalada.budget", {
+                gasto: usd(run.escalation.spentMicros, locale),
+                teto: usd(run.escalation.budgetMicros, locale),
+              })}
+            </span>
+          ) : (
+            <>
+              <span>
+                {t("agentes.escalada.repeated_result", {
+                  n: run.escalation.attempts,
+                  ferramenta: run.escalation.tool,
+                })}
+              </span>
+              <span className="text-xs">{t("agentes.escalada.resultado")}</span>
+              <code className="break-all text-sm text-[var(--text1)]">{run.escalation.result}</code>
+            </>
+          )}
+        </div>
+      )}
       {open && (
         <ol data-testid="execucao-diario" className="m-0 flex flex-col gap-1 pl-5 text-xs text-[var(--text3)]">
           {detail.data?.events.map((e) => (
@@ -264,4 +316,14 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
       )}
     </li>
   );
+}
+
+/** Micro-dólares (spec 043) em dólares, formatados no idioma da pessoa. */
+function usd(micros: number, locale: Locale) {
+  return formatNumber(micros / 1_000_000, locale, {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: micros < 10_000 ? 6 : 4,
+  });
 }

@@ -402,4 +402,16 @@ export const en: Catalog = {
   "agentes.evento.resumed": "Worker took over",
   "agentes.evento.model_turn": "Model replied",
   "agentes.evento.tool_result": "Tool finished",
+  "agentes.teto": "Spending cap in US$ (optional)",
+  "agentes.gasto": "Estimated spend {gasto}",
+  "agentes.gastoDeTeto": "Estimated spend {gasto} of {teto}",
+  "agentes.status.escalated": "Needs you",
+  "agentes.escalada.budget": "Stopped at the spending cap: {gasto} of {teto}. No further model turn was paid for.",
+  "agentes.escalada.repeated_result":
+    "The same result came back {n} times from {ferramenta}; the agent stopped learning and the call is yours.",
+  "agentes.escalada.resultado": "Repeated result",
+  "auditoria.agent.created": "Created an agent",
+  "auditoria.run.started": "Started an agent task",
+  "auditoria.run.cancel_requested": "Canceled an agent task",
+  "auditoria.run.escalated": "Escalated a task to a person",
 };

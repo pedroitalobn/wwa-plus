@@ -74,13 +74,19 @@ end
 $$;
 alter function wwa_run_append(uuid, bigint, text, jsonb) owner to wwa_owner;
 
--- Terminar agora aceita a escalada para a pessoa (teto ou resultado repetido), com o registro estruturado.
+-- A escalada fica na auditoria do workspace, com o agente como autor (o trabalhador não tem contexto de tenant: grava pelo papel dono).
+create policy audit_log_owner_insert on audit_log for insert to wwa_owner with check (true);
+grant insert on audit_log to wwa_owner;
+
+-- Terminar agora aceita a escalada para a pessoa (teto ou resultado repetido), com o registro estruturado e auditado.
 drop function wwa_run_finish(uuid, bigint, text, text, text);
 create function wwa_run_finish(run uuid, token bigint, final_status text, final_output text, final_error text,
                                final_escalation jsonb)
 returns boolean
 language plpgsql volatile security definer set search_path = public
 as $$
+declare
+  r agent_runs%rowtype;
 begin
   if final_status not in ('completed', 'failed', 'canceled', 'escalated') then
     raise exception 'estado inválido' using errcode = '22023';
@@ -89,9 +95,16 @@ begin
      set status = final_status, output = final_output, error = left(final_error, 1000), finished_at = now(),
          lease_expires_at = null,
          escalation = case when final_status = 'escalated' then coalesce(final_escalation, '{}'::jsonb) else null end
-   where id = run and status = 'running' and lease_token = token;
-  if not found then
+   where id = run and status = 'running' and lease_token = token
+  returning * into r;
+  if r.id is null then
     raise exception 'aluguel perdido' using errcode = 'WW001';
+  end if;
+  if final_status = 'escalated' then
+    insert into audit_log (partner_id, enterprise_id, organization_id, workspace_id, environment, actor_id, actor_kind, action,
+                           target_type, target_id, data)
+    values (r.partner_id, r.enterprise_id, r.organization_id, r.workspace_id, r.environment, r.agent_id, 'agent', 'run.escalated',
+            'run', r.id, r.escalation);
   end if;
   return true;
 end

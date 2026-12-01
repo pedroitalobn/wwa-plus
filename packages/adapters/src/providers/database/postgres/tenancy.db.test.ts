@@ -1340,6 +1340,20 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         escalation: { reason: "repeated_result", tool: "check", arguments: { item: "o saldo" }, attempts: 2 },
       });
       expect(detail.events.filter((e) => e.kind === "model_turn")).toHaveLength(2);
+      // A escalada fica na auditoria do workspace, com o agente como autor.
+      const audit = await asApp<{ actor_id: string; actor_kind: string; data: { reason: string } }>(
+        "select actor_id, actor_kind, data from audit_log where action = 'run.escalated' and target_id = $1",
+        {
+          user_id: DEV_IDS.ana,
+          organization_id: DEV_IDS.alfaVarejo,
+          workspace_id: DEV_IDS.atendimento,
+          environment: "test",
+        },
+        [run.id],
+      );
+      expect(audit).toEqual([
+        { actor_id: agent.id, actor_kind: "agent", data: expect.objectContaining({ reason: "repeated_result" }) },
+      ]);
     }, 20_000);
   });
 });

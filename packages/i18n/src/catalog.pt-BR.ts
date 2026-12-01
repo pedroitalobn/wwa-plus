@@ -402,6 +402,18 @@ export const ptBR = {
   "agentes.evento.resumed": "Trabalhador assumiu",
   "agentes.evento.model_turn": "Modelo respondeu",
   "agentes.evento.tool_result": "Ferramenta concluiu",
+  "agentes.teto": "Teto de gasto em US$ (opcional)",
+  "agentes.gasto": "Gasto estimado {gasto}",
+  "agentes.gastoDeTeto": "Gasto estimado {gasto} de {teto}",
+  "agentes.status.escalated": "Precisa de você",
+  "agentes.escalada.budget": "Parou no teto de gasto: {gasto} de {teto}. Nenhum turno a mais do modelo foi pago.",
+  "agentes.escalada.repeated_result":
+    "O mesmo resultado apareceu {n} vezes em {ferramenta}; o agente parou de aprender e a decisão é sua.",
+  "agentes.escalada.resultado": "Resultado repetido",
+  "auditoria.agent.created": "Criou um agente",
+  "auditoria.run.started": "Iniciou uma tarefa de agente",
+  "auditoria.run.cancel_requested": "Cancelou uma tarefa de agente",
+  "auditoria.run.escalated": "Escalou uma tarefa para uma pessoa",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

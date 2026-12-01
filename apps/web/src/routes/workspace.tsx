@@ -16,8 +16,17 @@ const card = "rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] 
 const input =
   "w-full rounded-[14px] border border-[var(--border-visible)] bg-[var(--surface1)] px-3 py-2 text-[var(--text1)] font-[inherit]";
 
+const KNOWN_ACTIONS = [
+  "note.created",
+  "note.updated",
+  "note.deleted",
+  "agent.created",
+  "run.started",
+  "run.cancel_requested",
+  "run.escalated",
+] as const;
 const auditKey = (action: string): MessageKey | null =>
-  action === "note.created" || action === "note.updated" || action === "note.deleted" ? `auditoria.${action}` : null;
+  (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;
 
 /** Tela do workspace: anotações (recurso de exemplo do tenancy) e auditoria do ambiente atual. */
 export function WorkspacePage() {
