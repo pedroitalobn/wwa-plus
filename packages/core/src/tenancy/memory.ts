@@ -1244,6 +1244,33 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
         },
+        async listLiveRuns(since) {
+          const here = runs.filter(scoped);
+          const latest = new Set(
+            agents.filter(scoped).flatMap((a) =>
+              here
+                .filter((r) => r.agentId === a.id)
+                .slice(-1)
+                .map((r) => r.id),
+            ),
+          );
+          return here
+            .filter(
+              (r) =>
+                r.status === "queued" ||
+                r.status === "running" ||
+                r.status === "awaiting_approval" ||
+                r.createdAt >= since ||
+                (r.finishedAt !== null && r.finishedAt >= since) ||
+                latest.has(r.id),
+            )
+            .map(toRunRecord);
+        },
+        async listPersonNames() {
+          return members
+            .filter((m) => m.kind === "person" && m.organizationId === ctx.organizationId && m.userId !== null)
+            .map((m) => ({ userId: m.userId ?? "", name: m.name }));
+        },
         async getRun(id): Promise<RunDetail | null> {
           const r = runs.find((x) => x.id === id && scoped(x));
           if (r === undefined) return null;

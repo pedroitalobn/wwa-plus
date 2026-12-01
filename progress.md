@@ -305,3 +305,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E5-008** passa (pacote, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 125, time ao vivo)
+
+**Feito**
+- Spec 125 na fase E6-003: projeção do time ao vivo, Órbita, Lista, painel e modo TV com a permissão `live.tv`. Detalhes em
+  `specs/125-time-ao-vivo/progress.md`.
+
+**Verificado**
+- **E6-003** passa (projeção, banco, API e e2e no navegador).

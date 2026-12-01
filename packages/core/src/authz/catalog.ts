@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   "api_keys.manage",
   "agents.manage",
   "agents.run",
+  "live.tv",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -37,7 +38,7 @@ export const SYSTEM_ROLES = {
     "api_keys.manage",
   ],
   operator: ["notes.read", "notes.write", "web.scrape", "agents.run"],
-  analyst: ["notes.read", "audit.read", "members.read"],
+  analyst: ["notes.read", "audit.read", "members.read", "live.tv"],
   viewer: ["notes.read"],
   billing: ["members.read", "billing.manage"],
 } as const satisfies Record<string, readonly Permission[]>;

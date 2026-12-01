@@ -226,6 +226,10 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Time ao vivo (spec 125): as execuções ativas, as criadas ou terminadas desde `since` e a mais recente de cada agente. */
+  listLiveRuns(since: Date): Promise<RunRecord[]>;
+  /** Nome no diretório de cada pessoa da organização (para as pontas das linhas do time ao vivo). */
+  listPersonNames(): Promise<{ userId: string; name: string }[]>;
   getRun(id: string): Promise<RunDetail | null>;
   requestCancel(id: string): Promise<boolean>;
   /** Pedidos de aprovação pendentes de execuções que ainda aguardam (spec 111). */

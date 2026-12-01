@@ -48,6 +48,7 @@ import {
   listNotes,
   listRuns,
   listWebhooks,
+  liveTeam,
   memberActivity,
   myAgents,
   myPermissions,
@@ -2044,6 +2045,58 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("time ao vivo (spec 125)", () => {
+    it("projeta pedido, delegação e aprovação pelo banco; o modo TV não traz conteúdo", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+      const stamp = Date.now();
+      const chefe = await okOf(
+        createAgent(store, ana, {
+          name: `Chefe ${stamp}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "chefe",
+        }),
+      );
+      const caixa = await okOf(
+        createAgent(store, ana, {
+          name: `Caixa ${stamp}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "financas",
+        }),
+      );
+      const parent = await okOf(
+        startRun(store, ana, { agentId: chefe.id, input: `Delegue a Caixa ${stamp}: Faça 1 passo de 0 segundos` }),
+      );
+      const mail = await okOf(
+        startRun(store, ana, { agentId: caixa.id, input: "Envie o e-mail de cobrança para a@b.co" }),
+      );
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "L",
+        leaseSeconds: 5,
+      };
+      for (let i = 0; i < 8; i++) await runOnce(deps);
+
+      const live = await okOf(liveTeam(store, ana, { redact: false }));
+      const kinds = live.edges.map((e) => `${e.kind}:${e.from.id}>${e.to.id}`);
+      expect(kinds).toContain(`request:${DEV_IDS.ana}>${chefe.id}`);
+      expect(kinds).toContain(`delegation:${chefe.id}>${caixa.id}`);
+      expect(kinds).toContain(`approval:${caixa.id}>${DEV_IDS.ana}`);
+      expect(live.people.find((p) => p.userId === DEV_IDS.ana)?.name).toBe("Ana Alfa");
+      expect(live.agents.find((a) => a.agentId === chefe.id)?.area).toBe("chefe");
+
+      const tv = await okOf(liveTeam(store, ana, { redact: true }));
+      expect(tv.agents.every((a) => a.task === null)).toBe(true);
+      expect(JSON.stringify(tv)).not.toContain("cobrança");
+      for (const id of [parent.id, mail.id]) await okOf(cancelRun(store, ana, id));
     });
   });
 

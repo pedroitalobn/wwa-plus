@@ -446,7 +446,7 @@
       "Ver as trocas entre agentes como linhas",
       "Ligar o modo TV e ver só números e estados"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-004",

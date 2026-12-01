@@ -116,6 +116,51 @@ describe("agentes e execuções pela API (spec 010)", () => {
     ).toBe("BAD_REQUEST");
   });
 
+  it("time ao vivo (spec 125): delegação e aprovação viram linhas; o modo TV não traz conteúdo", async () => {
+    const { store, ana } = setup();
+    const chefe = await ana.agents.create({
+      name: "Chefe",
+      instructions: "",
+      model: "simulated/scripted",
+      area: "chefe",
+    });
+    const caixa = await ana.agents.create({
+      name: "Caixa",
+      instructions: "",
+      model: "simulated/scripted",
+      area: "financas",
+    });
+    await ana.runs.start({ agentId: chefe.id, input: "Delegue a Caixa: Faça 2 passos de 0 segundos" });
+    await ana.runs.start({ agentId: caixa.id, input: "Envie o e-mail de cobrança para a@b.co" });
+    const deps = {
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "t",
+      leaseSeconds: 5,
+    };
+    for (let i = 0; i < 4; i++) await runOnce(deps);
+
+    const live = await ana.live.team();
+    expect(live.redacted).toBe(false);
+    const kinds = live.edges.map((e) => `${e.kind}:${e.from.id}>${e.to.id}`);
+    expect(kinds).toContain(`delegation:${chefe.id}>${caixa.id}`);
+    expect(kinds).toContain(`request:${DEV_IDS.ana}>${chefe.id}`);
+    expect(kinds).toContain(`approval:${caixa.id}>${DEV_IDS.ana}`);
+    expect(live.agents.find((a) => a.agentId === caixa.id)).toMatchObject({
+      status: "awaiting_approval",
+      area: "financas",
+    });
+    expect(live.people.find((p) => p.userId === DEV_IDS.ana)?.name).toBe("Ana Alfa");
+    expect(live.indicators.waitingApprovals).toBe(1);
+
+    const tv = await ana.live.tv();
+    expect(tv.redacted).toBe(true);
+    expect(tv.agents.every((a) => a.task === null)).toBe(true);
+    expect(tv.people.find((p) => p.userId === DEV_IDS.ana)?.name).toBe("AA");
+    expect(JSON.stringify(tv)).not.toContain("cobrança");
+  });
+
   it("cancelar na fila encerra sem o trabalhador pegar", async () => {
     const { store, ana } = setup();
     const agent = await ana.agents.create({ name: "A", instructions: "", model: "simulated/scripted" });

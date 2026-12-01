@@ -1535,6 +1535,25 @@ export function createPostgresTenancy(
             if (row === undefined) throw new Error("insert sem retorno");
             return toRun(row);
           },
+          async listLiveRuns(since) {
+            const r = await c.query<RunRow>(
+              `select ${RUN_COLUMNS} from agent_runs where ${scope}
+                  and (status in ('queued', 'running', 'awaiting_approval') or created_at >= $4 or finished_at >= $4
+                       or id in (select distinct on (agent_id) id from agent_runs where ${scope}
+                                  order by agent_id, created_at desc, id desc))
+                order by created_at, id`,
+              [...scopeArgs, since],
+            );
+            return r.rows.map(toRun);
+          },
+          async listPersonNames() {
+            const r = await c.query<{ user_id: string; name: string }>(
+              `select m.user_id, coalesce(u.name, m.name, '') as name from members m left join users u on u.id = m.user_id
+                where m.organization_id = $1 and m.kind = 'person' and m.user_id is not null`,
+              [ctx.organizationId],
+            );
+            return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
           async listRuns(limit) {
             const r = await c.query<RunRow>(
               `select ${RUN_COLUMNS} from agent_runs where ${scope} order by created_at desc, id limit $4`,

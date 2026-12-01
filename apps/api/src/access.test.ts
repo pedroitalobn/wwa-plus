@@ -156,6 +156,8 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "inbox.release": { id: SOME_ID },
   "mcp.list": undefined,
   "gallery.list": {},
+  "live.team": undefined,
+  "live.tv": undefined,
   "views.doneForMe": undefined,
   "views.myAgents": undefined,
   "views.activity": undefined,

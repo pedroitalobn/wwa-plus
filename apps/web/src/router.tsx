@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { AccessPage } from "./routes/acessos.tsx";
 import { AgentsPage } from "./routes/agentes.tsx";
+import { LiveTeamPage } from "./routes/ao-vivo.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
 import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
@@ -38,6 +39,7 @@ const galleryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/gale
 const doneForMeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/para-mim", component: DoneForMePage });
 const myAgentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/meus-agentes", component: MyAgentsPage });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/time", component: TeamPage });
+const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ao-vivo", component: LiveTeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -58,6 +60,7 @@ export const router = createRouter({
     inboxRoute,
     galleryRoute,
     doneForMeRoute,
+    liveRoute,
     myAgentsRoute,
     teamRoute,
     connectionsRoute,

@@ -52,6 +52,7 @@ import {
   handleProviderEvent,
   type Identity,
   installGalleryVersion,
+  type LiveTeam,
   latestApproved,
   listAgents,
   listApiKeys,
@@ -70,6 +71,7 @@ import {
   listRoles,
   listRuns,
   listWebhooks,
+  liveTeam,
   type McpConnectionRecord,
   type McpDeps,
   type McpGateway,
@@ -202,6 +204,19 @@ const toAgent = (a: AgentRecord) => ({
   model: a.model,
   area: a.area,
   createdAt: a.createdAt.toISOString(),
+});
+const toLive = (l: LiveTeam) => ({
+  at: l.at.toISOString(),
+  windowMinutes: l.windowMinutes,
+  redacted: l.redacted,
+  agents: l.agents.map((a) => ({ ...a, since: a.since?.toISOString() ?? null })),
+  people: l.people.map((p) => ({ ...p })),
+  edges: l.edges.map((e) => ({
+    ...e,
+    oldestWaitingAt: e.oldestWaitingAt?.toISOString() ?? null,
+    lastAt: e.lastAt.toISOString(),
+  })),
+  indicators: { ...l.indicators },
 });
 const toRun = (r: RunRecord) => ({
   id: r.id,
@@ -846,6 +861,14 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    live: {
+      team: os.live.team.handler(async ({ context }) =>
+        toLive(await inTenant("live.team", context.headers, (t) => (ctx) => liveTeam(t.store, ctx, { redact: false }))),
+      ),
+      tv: os.live.tv.handler(async ({ context }) =>
+        toLive(await inTenant("live.tv", context.headers, (t) => (ctx) => liveTeam(t.store, ctx, { redact: true }))),
       ),
     },
     views: {

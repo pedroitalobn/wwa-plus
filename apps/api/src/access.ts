@@ -85,6 +85,8 @@ export const ROUTE_ACCESS = {
   "inbox.release": "agents.run",
   "mcp.list": "agents.run",
   "gallery.list": "agents.run",
+  "live.team": "agents.run",
+  "live.tv": "live.tv",
   "views.doneForMe": "agents.run",
   "views.myAgents": "agents.run",
   "views.activity": "agents.run",
