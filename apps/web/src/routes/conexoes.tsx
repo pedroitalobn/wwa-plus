@@ -6,6 +6,7 @@ import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
+import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
@@ -30,8 +31,8 @@ export function ConnectionsPage() {
   let body: React.ReactNode = null;
   if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
   else if (workspace === undefined || !ready) body = null;
-  else if (!can("agents.manage")) body = <Plain text={t("erro.semPermissao")} />;
-  else body = <Connections />;
+  else if (!can("agents.run")) body = <Plain text={t("erro.semPermissao")} />;
+  else body = <Connections canManage={can("agents.manage")} />;
 
   return (
     <section className="flex flex-col gap-6" data-testid="conexoes">
@@ -54,8 +55,10 @@ function Plain({ text }: { text: string }) {
   );
 }
 
-function Connections() {
+function Connections({ canManage }: { canManage: boolean }) {
   const { t, locale } = usePreferences();
+  const me = useReach().data?.user.id;
+  const [ownership, setOwnership] = useState<"workspace" | "personal">(canManage ? "workspace" : "personal");
   const selection = useSelection();
   const client = useQueryClient();
   const scope = [selection.devUserId, selection.workspaceId, selection.environment];
@@ -68,7 +71,8 @@ function Connections() {
     if (r.authorizationUrl !== null) globalThis.location.assign(r.authorizationUrl);
   };
   const connect = useMutation({
-    mutationFn: () => api.mcp.connect({ name, url }),
+    mutationFn: () =>
+      ownership === "workspace" ? api.mcp.connect({ name, url }) : api.mcp.connectPersonal({ name, url }),
     onSuccess: async (r) => {
       setName("");
       setUrl("");
@@ -84,11 +88,15 @@ function Connections() {
     },
   });
   const accept = useMutation({ mutationFn: (id: string) => api.mcp.acceptTool({ id }), onSuccess: refresh });
+  const checkAll = useMutation({ mutationFn: () => api.mcp.checkAll(), onSuccess: refresh });
+  // Alerta (spec 129): conexões que não estão saudáveis e tools em quarentena.
+  const unhealthy = (view.data?.connections ?? []).filter((c) => c.status !== "active").length;
+  const quarantined = (view.data?.tools ?? []).filter((x) => x.status === "quarantined").length;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (name.trim() !== "" && url.trim() !== "") connect.mutate();
   };
-  const failure = connect.error ?? update.error ?? accept.error ?? view.error;
+  const failure = connect.error ?? update.error ?? accept.error ?? checkAll.error ?? view.error;
 
   return (
     <>
@@ -114,6 +122,18 @@ function Connections() {
             onChange={(e) => setUrl(e.target.value)}
           />
         </label>
+        <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+          {t("conexoes.escopo")}
+          <select
+            data-testid="mcp-escopo"
+            className={`${input} w-auto`}
+            value={ownership}
+            onChange={(e) => setOwnership(e.target.value === "workspace" ? "workspace" : "personal")}
+          >
+            {canManage && <option value="workspace">{t("conexoes.escopo.workspace")}</option>}
+            <option value="personal">{t("conexoes.escopo.personal")}</option>
+          </select>
+        </label>
         <button
           type="submit"
           data-testid="mcp-conectar"
@@ -128,6 +148,26 @@ function Connections() {
           {t(errorKey(failure))}
         </p>
       )}
+      {(unhealthy > 0 || quarantined > 0) && (
+        <p
+          role="status"
+          data-testid="mcp-alerta"
+          className="m-0 rounded-[14px] bg-[var(--warning-bg)] px-4 py-3 text-[var(--warning)]"
+        >
+          {t("conexoes.alerta", { conexoes: unhealthy, tools: quarantined })}
+        </p>
+      )}
+      {canManage && (view.data?.connections.length ?? 0) > 0 && (
+        <button
+          type="button"
+          data-testid="mcp-verificar-todas"
+          className={secondary}
+          disabled={checkAll.isPending}
+          onClick={() => checkAll.mutate()}
+        >
+          {t("conexoes.verificarTodas")}
+        </button>
+      )}
       {view.data?.connections.length === 0 && <Plain text={t("conexoes.vazio")} />}
       {view.data?.connections.map((c) => (
         <div key={c.id} data-testid="mcp-conexao" className={card}>
@@ -139,17 +179,26 @@ function Connections() {
               <span data-testid="mcp-estado" className="rounded-full bg-[var(--surface2)] px-2 py-0.5 text-xs">
                 {t(`conexoes.estado.${c.status}` as MessageKey)}
               </span>
-              <button
-                type="button"
-                data-testid="mcp-atualizar"
-                className={secondary}
-                disabled={update.isPending}
-                onClick={() => update.mutate(c.id)}
-              >
-                {t("conexoes.atualizar")}
-              </button>
+              {(canManage || c.createdBy === me) && c.status !== "revoked" && (
+                <button
+                  type="button"
+                  data-testid="mcp-atualizar"
+                  className={secondary}
+                  disabled={update.isPending}
+                  onClick={() => update.mutate(c.id)}
+                >
+                  {t("conexoes.atualizar")}
+                </button>
+              )}
             </span>
           </div>
+          <span data-testid="mcp-saude" className="text-xs text-[var(--text3)]">
+            {c.scope === "personal"
+              ? t(c.createdBy === me ? "conexoes.pessoal.sua" : "conexoes.pessoal.outra")
+              : t("conexoes.escopo.workspace")}
+            {c.consecutiveFailures > 0 ? ` · ${t("conexoes.falhas", { n: c.consecutiveFailures })}` : ""}
+            {c.lastOkAt !== null ? ` · ${t("conexoes.ultimaBoa", { data: formatDate(c.lastOkAt, locale) })}` : ""}
+          </span>
           {c.lastError !== null && <p className="m-0 text-sm text-[var(--error)]">{c.lastError}</p>}
           {c.checkedAt !== null && (
             <span className="text-xs text-[var(--text3)]">

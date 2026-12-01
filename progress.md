@@ -268,3 +268,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - **E4-005** passa (core, adaptador, banco, API e e2e no navegador). **E4-004** fica esperando a decisão do `docs/99` #16.
 
+## 2026-12-01 · Sessão de código 11 (spec 129, catálogo de conexões e saída de pessoas)
+
+**Feito**
+- Spec 129 na fase E4-007: saúde e alerta das conexões, conexões pessoais e desligamento de pessoas que revoga as conexões pessoais,
+  remove atribuições e repassa agentes e conversas. Detalhes em `specs/129-catalogo-conexoes/progress.md`.
+
+**Verificado**
+- **E4-007** passa (core, banco, API e e2e no navegador).
+

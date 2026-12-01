@@ -332,7 +332,7 @@
     "category": "E4",
     "description": "Catálogo e tela de conexões com saúde, alertas e saída de pessoas (specs 129, 057)",
     "steps": ["Ver o estado de cada conexão", "Desligar uma pessoa e ver as conexões pessoais dela caírem"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-001",

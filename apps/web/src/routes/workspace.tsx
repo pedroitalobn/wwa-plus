@@ -35,6 +35,7 @@ const KNOWN_ACTIONS = [
   "mcp.authorized",
   "mcp.tools_quarantined",
   "mcp.tool_accepted",
+  "member.offboarded",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

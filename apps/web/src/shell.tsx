@@ -55,7 +55,7 @@ export function Shell() {
                   {t("nav.inbox")}
                 </Link>
               )}
-              {can("agents.manage") && (
+              {can("agents.run") && (
                 <Link to="/conexoes" data-testid="nav-conexoes" className={link} activeProps={{ className: active }}>
                   {t("nav.conexoes")}
                 </Link>

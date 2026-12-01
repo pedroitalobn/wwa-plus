@@ -181,16 +181,33 @@ function People(props: {
     mutationFn: (id: string) => api.assignments.remove({ organizationId: props.organizationId, id }),
     onSuccess: props.refresh,
   });
+  // Desligar (spec 129): em dois passos, para não sair sem querer.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [offboarded, setOffboarded] = useState<{ name: string; revoked: number } | null>(null);
+  const offboard = useMutation({
+    mutationFn: (m: { userId: string; name: string }) =>
+      api.members.offboard({ organizationId: props.organizationId, userId: m.userId }),
+    onSuccess: async (r, m) => {
+      setConfirming(null);
+      setOffboarded({ name: m.name, revoked: r.revokedConnections });
+      await props.refresh();
+    },
+  });
   const assignable = props.members.filter((m) => !m.isOwner);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (userId !== "" && functionId !== "") assign.mutate();
   };
-  const failure = assign.error ?? unassign.error;
+  const failure = assign.error ?? unassign.error ?? offboard.error;
 
   return (
     <div className={card}>
       <h2 className="m-0 text-xl font-medium">{t("acessos.pessoas.titulo")}</h2>
+      {offboarded !== null && (
+        <p role="status" data-testid="desligamento-feito" className="m-0 text-sm text-[var(--text2)]">
+          {t("acessos.desligada", { pessoa: offboarded.name, n: offboarded.revoked })}
+        </p>
+      )}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {props.members.map((m) => {
           const mine = props.assignments.filter((a) => a.userId === m.userId);
@@ -207,6 +224,30 @@ function People(props: {
                     {t("acessos.pessoas.padrao", { papel: props.defaultRole })}
                   </span>
                 )}
+                {!m.isOwner &&
+                  (confirming === m.userId ? (
+                    <span className="flex items-center gap-2 text-sm text-[var(--warning)]">
+                      {t("acessos.desligarAviso")}
+                      <button
+                        type="button"
+                        data-testid="confirmar-desligamento"
+                        className={secondary}
+                        disabled={offboard.isPending}
+                        onClick={() => offboard.mutate({ userId: m.userId, name: m.name })}
+                      >
+                        {t("acessos.desligarConfirmar")}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="desligar-pessoa"
+                      className={secondary}
+                      onClick={() => setConfirming(m.userId)}
+                    >
+                      {t("acessos.desligar")}
+                    </button>
+                  ))}
                 {mine.map((a) => (
                   <span key={a.id} data-testid="acessos-atribuicao" className="flex items-center gap-2 text-sm">
                     {props.functions.find((f) => f.id === a.functionId)?.name} · {props.scopeLabel(a.scope)}

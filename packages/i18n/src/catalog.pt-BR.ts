@@ -520,6 +520,21 @@ export const ptBR = {
   "auditoria.mcp.authorized": "Autorizou um servidor MCP",
   "auditoria.mcp.tools_quarantined": "Tools MCP foram para quarentena",
   "auditoria.mcp.tool_accepted": "Aceitou a mudança de uma tool MCP",
+  "acessos.desligar": "Desligar da organização",
+  "acessos.desligarAviso": "As conexões pessoais caem e os agentes passam para você.",
+  "acessos.desligarConfirmar": "Confirmar o desligamento",
+  "acessos.desligada": "{pessoa} saiu da organização; {n} conexão(ões) pessoal(is) revogada(s).",
+  "conexoes.escopo": "De quem é a conexão",
+  "conexoes.escopo.workspace": "Do workspace",
+  "conexoes.escopo.personal": "Pessoal (minha conta)",
+  "conexoes.pessoal.sua": "Pessoal, sua",
+  "conexoes.pessoal.outra": "Pessoal, de outra pessoa",
+  "conexoes.falhas": "{n} falha(s) seguida(s)",
+  "conexoes.ultimaBoa": "última verificação boa {data}",
+  "conexoes.alerta": "Pedem atenção: {conexoes} conexão(ões) fora do ar ou sem acesso e {tools} tool(s) em quarentena.",
+  "conexoes.verificarTodas": "Verificar todas",
+  "conexoes.estado.revoked": "Revogada",
+  "auditoria.member.offboarded": "Desligou uma pessoa da organização",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;
