@@ -7,6 +7,7 @@ import { systemContract } from "./system.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
 import { proxiesContract, webContract } from "./web.ts";
 
+export * from "./admin.ts";
 export * from "./apikeys.ts";
 export * from "./auth.ts";
 export * from "./authz.ts";

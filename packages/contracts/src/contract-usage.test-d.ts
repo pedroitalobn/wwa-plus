@@ -70,6 +70,7 @@ type ExpectedReach = {
     name: string;
     role: "owner" | "member";
     requireTwoFactor: boolean;
+    supportAccess: { until: string; reason: string } | null;
     enterprise: { id: string; name: string };
     workspaces: { id: string; name: string; slug: string }[];
   }[];

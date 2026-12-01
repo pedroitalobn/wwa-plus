@@ -1,6 +1,7 @@
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
+import type { StaffStore } from "../staff/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
 
@@ -48,6 +49,8 @@ export interface Reach {
     readonly name: string;
     readonly role: "owner" | "member";
     readonly requireTwoFactor: boolean;
+    /** Acesso de leitura do suporte WWA em andamento (spec 008): até quando e por quê. */
+    readonly supportAccess: { readonly until: Date; readonly reason: string } | null;
     readonly enterprise: { readonly id: string; readonly name: string };
     readonly workspaces: readonly { readonly id: string; readonly name: string; readonly slug: string }[];
   }[];
@@ -132,7 +135,7 @@ export interface TenantTx {
 }
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
-export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver {
+export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver, StaffStore {
   /** Fila de entregas de webhooks para o despachante (todos os tenants). */
   readonly webhooks: WebhookQueue;
   /** O que a pessoa alcança; `null` se a pessoa não existe. */

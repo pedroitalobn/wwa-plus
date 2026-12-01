@@ -15,6 +15,7 @@ export type {
   EchoOutput,
   Environment,
   FunctionAssignment,
+  ImpersonationView,
   JobFunction,
   LedgerEntry,
   Member,
@@ -26,6 +27,9 @@ export type {
   ProxyTestResult,
   Reach,
   ScrapeResult,
+  StaffAuditEntry,
+  StaffOrganization,
+  StaffRole,
   SystemStatus,
   Team,
   TeamMembership,
@@ -43,8 +47,10 @@ export {
   type PasskeyInfo,
 } from "./auth.ts";
 export {
+  createWwaAdminClient,
   createWwaClient,
   selectionHeaders,
+  type WwaAdminClient,
   type WwaClient,
   type WwaClientOptions,
   type WwaSelection,

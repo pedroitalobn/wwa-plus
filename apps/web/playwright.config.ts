@@ -53,6 +53,14 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // Backoffice (spec 008): app separado, mesma API.
+      command: "vite --port 5321 --strictPort --bypass-lock",
+      cwd: "../admin",
+      url: "http://localhost:5321",
+      env: { WWA_API_PORT: String(apiPort), WWA_ADMIN_PORT: "5321" },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: `vite --port ${webPort} --strictPort --bypass-lock`,
       url: `http://localhost:${webPort}`,
       env: { WWA_API_PORT: String(apiPort), WWA_WEB_PORT: String(webPort) },

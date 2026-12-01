@@ -144,7 +144,7 @@
     "category": "E2",
     "description": "Backoffice básico com funções de staff, tenants, planos, catálogo de modelos e impersonação auditada (spec 008)",
     "steps": ["Entrar como staff e ver a lista de organizações", "Impersonar com motivo e ver o registro na auditoria"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E2-008",

@@ -72,6 +72,7 @@ import {
 import { Effect } from "effect";
 import { Hono } from "hono";
 import type { PermissionRoute } from "./access.ts";
+import { createAdminApi } from "./admin.ts";
 import { createPublicApi } from "./public.ts";
 import {
   identityOf,
@@ -228,6 +229,10 @@ export function createApp(deps: AppDeps): Hono {
           user: { ...r.user },
           organizations: r.organizations.map((o) => ({
             ...o,
+            supportAccess:
+              o.supportAccess === null
+                ? null
+                : { until: o.supportAccess.until.toISOString(), reason: o.supportAccess.reason },
             enterprise: { ...o.enterprise },
             workspaces: o.workspaces.map((w) => ({ ...w })),
           })),
@@ -626,6 +631,21 @@ export function createApp(deps: AppDeps): Hono {
   app.all("/api/auth/*", async (c): Promise<Response> => {
     if (deps.auth === undefined) return Response.json({ code: "SERVICE_UNAVAILABLE" }, { status: 503 });
     return deps.auth.handler(c.req.raw);
+  });
+
+  // Backoffice (spec 008): só staff, conferido pelo banco.
+  const admin = createAdminApi({
+    tenancy: deps.tenancy,
+    production: deps.config.environment === "production",
+    ...(log ? { log } : {}),
+  });
+  app.use("/admin/rpc/*", async (c, next) => {
+    const { matched, response } = await admin.handle(c.req.raw, {
+      prefix: "/admin/rpc",
+      context: { headers: c.req.raw.headers },
+    });
+    if (matched) return c.newResponse(response.body, response);
+    await next();
   });
 
   app.use("/rpc/*", async (c, next) => {

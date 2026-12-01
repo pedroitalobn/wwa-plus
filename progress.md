@@ -202,6 +202,9 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - **E2-004**: banco, API e e2e no navegador (chave de leitura, 403 na escrita, uma só anotação com a mesma Idempotency-Key, webhook
   assinado chegando a um receptor local).
 
+- Spec 008 na fase E2-007: backoffice em `apps/admin` com staff, organizações, impersonação somente leitura com motivo e aviso ao
+  cliente. Detalhes em `specs/008-backoffice/progress.md`. **E2-007** passa (banco, API e e2e).
+
 **Próximo**
-- E2-005 a E2-008 dependem do harness (E3-001) e de uma chave de modelo de IA para verificar; ver a ordem no `progress.md` da spec 007
-  e as pendências do dono do produto (chave da Stripe e chave de um provedor de modelo).
+- E2-005, E2-006 e E2-008 dependem do harness (E3-001) e de uma chave de modelo de IA para verificar; E2-001 da chave de teste da
+  Stripe e E1-005 do app OAuth do Google (pendências do dono do produto).

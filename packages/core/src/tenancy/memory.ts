@@ -12,6 +12,7 @@ import type {
   TeamMembership,
   VisibilityRule,
 } from "../directory/types.ts";
+import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
 import type {
@@ -26,6 +27,8 @@ import type {
 } from "./types.ts";
 
 export interface MemorySeed {
+  /** Staff da plataforma (spec 008). */
+  readonly staff?: readonly { userId: string; role: StaffRole }[];
   readonly users: readonly { id: string; name: string; email: string; twoFactorEnabled?: boolean }[];
   readonly enterprises: readonly { id: string; partnerId: string; name: string }[];
   readonly organizations: readonly {
@@ -208,6 +211,16 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
   const deliveries: (WebhookDeliveryRecord & Scoped & { payload: unknown; nextAttemptAt: number })[] = [];
   const BACKOFF_MS = [60, 300, 1800, 7200, 43200, 43200].map((s) => s * 1000);
 
+  // Backoffice (spec 008): impersonações e auditoria do staff.
+  const impersonations: { id: string; organizationId: string; staffUserId: string; reason: string; expiresAt: Date }[] =
+    [];
+  const staffLog: StaffAuditEntry[] = [];
+  const staffRoleOf = (userId: string) => seed.staff?.find((x) => x.userId === userId)?.role ?? null;
+  const activeAccess = (organizationId: string) =>
+    impersonations
+      .filter((i) => i.organizationId === organizationId && i.expiresAt.getTime() > now().getTime())
+      .sort((a, b) => b.expiresAt.getTime() - a.expiresAt.getTime())[0];
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -268,6 +281,89 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           nextAttemptAt: now().getTime() + (BACKOFF_MS[Math.min(attempts, 6) - 1] ?? 43_200_000),
         };
       },
+    },
+    async staffRole(userId) {
+      return staffRoleOf(userId);
+    },
+    async staffOrganizations(userId, search) {
+      if (staffRoleOf(userId) === null) return "forbidden";
+      return seed.organizations
+        .filter((o) => search === "" || o.name.toLowerCase().includes(search.toLowerCase()))
+        .map((o) => ({
+          id: o.id,
+          name: o.name,
+          slug: o.id,
+          country: "BR",
+          enterpriseName: seed.enterprises.find((e) => e.id === o.enterpriseId)?.name ?? "",
+          planKey: accounts.get(o.id)?.planKey ?? "free",
+          people: o.members.length,
+          workspaces: seed.workspaces.filter((w) => w.organizationId === o.id && w.archived !== true).length,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    },
+    async staffImpersonate(userId, input) {
+      const role = staffRoleOf(userId);
+      if (role !== "support" && role !== "super_admin") return "forbidden";
+      if (!seed.organizations.some((o) => o.id === input.organizationId)) return "not_found";
+      const session = {
+        id: nextId(),
+        organizationId: input.organizationId,
+        staffUserId: userId,
+        reason: input.reason,
+        expiresAt: new Date(now().getTime() + input.minutes * 60_000),
+      };
+      impersonations.push(session);
+      staffLog.push({
+        id: nextId(),
+        actorName: seed.users.find((u) => u.id === userId)?.name ?? "",
+        action: "support.impersonation_started",
+        targetId: input.organizationId,
+        reason: input.reason,
+        at: now(),
+      });
+      orgAudit.push({ organizationId: input.organizationId, actorId: userId, action: "support.impersonation_started" });
+      return { id: session.id, expiresAt: session.expiresAt };
+    },
+    async staffOrganizationView(userId, organizationId): Promise<ImpersonationView | "forbidden"> {
+      const role = staffRoleOf(userId);
+      const session = impersonations.find(
+        (i) =>
+          i.organizationId === organizationId && i.staffUserId === userId && i.expiresAt.getTime() > now().getTime(),
+      );
+      const org = seed.organizations.find((o) => o.id === organizationId);
+      if ((role !== "support" && role !== "super_admin") || session === undefined || org === undefined)
+        return "forbidden";
+      return {
+        organization: {
+          id: org.id,
+          name: org.name,
+          country: "BR",
+          enterprise: seed.enterprises.find((e) => e.id === org.enterpriseId)?.name ?? "",
+        },
+        expiresAt: session.expiresAt,
+        reason: session.reason,
+        plan: accounts.get(org.id)?.planKey ?? "free",
+        workspaces: seed.workspaces
+          .filter((w) => w.organizationId === org.id && w.archived !== true)
+          .map((w) => ({ id: w.id, name: w.name, slug: w.slug })),
+        people: org.members.map((id) => {
+          const u = seed.users.find((x) => x.id === id);
+          return {
+            name: u?.name ?? "",
+            email: u?.email ?? "",
+            role: (org.owners ?? []).includes(id) ? "owner" : "member",
+          };
+        }),
+        audit: orgAudit
+          .filter((a) => a.organizationId === org.id)
+          .slice(-20)
+          .reverse()
+          .map((a) => ({ action: a.action, at: now() })),
+      };
+    },
+    async staffAudit(userId, limit) {
+      if (staffRoleOf(userId) !== "super_admin") return "forbidden";
+      return staffLog.slice(-limit).reverse();
     },
     async resolveApiKey(secret) {
       const hash = await sha256Hex(secret);
@@ -558,6 +654,10 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
             id: o.id,
             name: o.name,
             role: (o.owners ?? []).includes(userId) ? ("owner" as const) : ("member" as const),
+            supportAccess: (() => {
+              const access = activeAccess(o.id);
+              return access === undefined ? null : { until: access.expiresAt, reason: access.reason };
+            })(),
             requireTwoFactor: requireTwoFactor.get(o.id) === true,
             enterprise: { id: o.enterpriseId, name: enterprise?.name ?? "" },
             workspaces: seed.workspaces

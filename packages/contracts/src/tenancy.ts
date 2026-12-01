@@ -24,6 +24,8 @@ export const reach = z.object({
       name: z.string(),
       role: z.enum(["owner", "member"]),
       requireTwoFactor: z.boolean(),
+      /** Acesso de leitura do suporte WWA em andamento (spec 008). */
+      supportAccess: z.object({ until: isoDate, reason: z.string() }).nullable(),
       enterprise: z.object({ id, name: z.string() }),
       workspaces: z.array(z.object({ id, name: z.string(), slug: z.string() })),
     }),

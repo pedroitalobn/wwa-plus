@@ -1,9 +1,11 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { formatDate } from "@wwa/i18n";
 import { Rich, usePreferences } from "@wwa/ui";
 import { auth, useRefreshIdentity, useSession } from "./auth.ts";
-import { ContextBar } from "./context-bar.tsx";
+import { ContextBar, useReach, workspacesOf } from "./context-bar.tsx";
 import { usePermissions } from "./permissions.ts";
 import { Preferences } from "./routes/preferences.tsx";
+import { useSelection } from "./selection.ts";
 
 const link = "rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text2)] no-underline";
 const active = "bg-[var(--surface2)] text-[var(--text1)]";
@@ -87,8 +89,32 @@ export function Shell() {
           </div>
         </div>
         <ContextBar />
+        <SupportNotice />
       </header>
       <Outlet />
     </main>
+  );
+}
+
+/** Aviso enquanto o suporte WWA tem acesso de leitura à organização do workspace escolhido (spec 008). */
+function SupportNotice() {
+  const { t, locale } = usePreferences();
+  const reach = useReach();
+  const selection = useSelection();
+  const organization = workspacesOf(reach.data).find((w) => w.id === selection.workspaceId)?.organization;
+  const access = organization?.supportAccess;
+  if (organization === undefined || access === null || access === undefined) return null;
+  return (
+    <p
+      role="status"
+      data-testid="aviso-suporte"
+      className="m-0 rounded-[14px] bg-[var(--warning-bg)] px-4 py-3 text-[var(--warning)]"
+    >
+      {t("suporte.aviso", {
+        organizacao: organization.name,
+        hora: formatDate(access.until, locale),
+        motivo: access.reason,
+      })}
+    </p>
   );
 }

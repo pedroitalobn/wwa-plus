@@ -1,7 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { type Contract, type TenantEnvironment, tenantHeaders } from "@wwa/contracts";
+import { type AdminContract, type Contract, type TenantEnvironment, tenantHeaders } from "@wwa/contracts";
 
 export type WwaClient = ContractRouterClient<Contract>;
 
@@ -40,6 +40,20 @@ export function createWwaClient(options: WwaClientOptions): WwaClient {
   const selection = options.selection;
   const link = new RPCLink({
     url: new URL("/rpc", options.baseUrl).toString(),
+    ...(customFetch ? { fetch: (request: Request) => customFetch(request) } : {}),
+    ...(selection ? { headers: () => selectionHeaders(selection()) } : {}),
+  });
+  return createORPCClient(link);
+}
+
+export type WwaAdminClient = ContractRouterClient<AdminContract>;
+
+/** Cliente do backoffice (spec 008), em `/admin/rpc`; mesma seleção de identidade. */
+export function createWwaAdminClient(options: WwaClientOptions): WwaAdminClient {
+  const customFetch = options.fetch;
+  const selection = options.selection;
+  const link = new RPCLink({
+    url: new URL("/admin/rpc", options.baseUrl).toString(),
     ...(customFetch ? { fetch: (request: Request) => customFetch(request) } : {}),
     ...(selection ? { headers: () => selectionHeaders(selection()) } : {}),
   });

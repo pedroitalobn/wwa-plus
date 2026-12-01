@@ -34,6 +34,10 @@ import {
   revokeApiKey,
   scrapePage,
   setRequireTwoFactor,
+  staffAudit,
+  staffImpersonate,
+  staffOrganizations,
+  staffOrganizationView,
   startCheckout,
   type TenancyStore,
   type TenantContext,
@@ -188,6 +192,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "departments",
         "function_assignments",
         "idempotency_records",
+        "impersonation_sessions",
         "job_function_roles",
         "job_functions",
         "members",
@@ -312,6 +317,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         ["Bruno Beta", ["Beta Serviços"]],
         ["Caio Colaborador", ["Alfa Varejo"]],
         ["Duda Atendente", ["Alfa Varejo"]],
+        ["Sofia Suporte", []],
+        ["Sérgio Super Admin", []],
       ]);
     });
   });
@@ -1059,6 +1066,99 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+  describe("backoffice (spec 008)", () => {
+    const SOFIA = { userId: "00000000-0000-4000-8000-0000000005f1", via: "dev" as const };
+    const SERGIO = { userId: "00000000-0000-4000-8000-0000000005f2", via: "dev" as const };
+    const ana = { userId: DEV_IDS.ana, via: "dev" as const };
+
+    it("só staff lista organizações de todos os clientes, nem chamando a função do banco direto", async () => {
+      const all = await okOf(staffOrganizations(store, SOFIA, ""));
+      expect(all.map((o) => o.name)).toEqual(["Alfa Logística", "Alfa Varejo", "Beta Serviços"]);
+      expect(all.find((o) => o.name === "Alfa Varejo")).toMatchObject({
+        enterpriseName: "Grupo Alfa",
+        people: 3,
+        workspaces: 2,
+      });
+      expect((await okOf(staffOrganizations(store, SOFIA, "beta"))).map((o) => o.name)).toEqual(["Beta Serviços"]);
+      expect(await tagOf(staffOrganizations(store, ana, ""))).toBe("Forbidden");
+      await expect(asApp("select * from wwa_staff_organizations('')", { user_id: DEV_IDS.ana })).rejects.toThrow(
+        /staff sem permissão/,
+      );
+      await expect(asApp("select * from staff_audit_log", { user_id: SOFIA.userId })).rejects.toThrow(
+        /permission denied/,
+      );
+    });
+
+    it("impersonação: motivo e prazo, visão de leitura, registro no staff e na organização, aviso ao cliente", async () => {
+      expect(await tagOf(staffOrganizationView(store, SOFIA, DEV_IDS.alfaLogistica))).toBe("Forbidden"); // sem sessão
+      expect(
+        await tagOf(
+          staffImpersonate(store, SOFIA, { organizationId: DEV_IDS.alfaLogistica, reason: "curto", minutes: 15 }),
+        ),
+      ).toBe("InvalidInput");
+      expect(
+        await tagOf(
+          staffImpersonate(store, SOFIA, {
+            organizationId: DEV_IDS.alfaLogistica,
+            reason: "Chamado 123: erro ao criar nota",
+            minutes: 90,
+          }),
+        ),
+      ).toBe("InvalidInput");
+      expect(
+        await tagOf(
+          staffImpersonate(store, ana, {
+            organizationId: DEV_IDS.alfaLogistica,
+            reason: "Quero ver os dados",
+            minutes: 15,
+          }),
+        ),
+      ).toBe("Forbidden");
+      await okOf(
+        staffImpersonate(store, SOFIA, {
+          organizationId: DEV_IDS.alfaLogistica,
+          reason: "Chamado 123: erro ao criar nota",
+          minutes: 15,
+        }),
+      );
+      const view = await okOf(staffOrganizationView(store, SOFIA, DEV_IDS.alfaLogistica));
+      expect(view.organization).toMatchObject({ name: "Alfa Logística", enterprise: "Grupo Alfa" });
+      expect(view.workspaces.map((w) => w.name)).toEqual(["Operações"]);
+      expect(view.people).toEqual([{ name: "Ana Alfa", email: "ana@alfa.example", role: "owner" }]);
+      expect(view.audit[0]?.action).toBe("support.impersonation_started");
+
+      // O cliente vê o registro na auditoria da organização e o aviso no contexto.
+      const orgAudit = await asApp<{ action: string; data: { reason: string } }>(
+        "select action, data from organization_audit_log where action = 'support.impersonation_started'",
+        { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaLogistica },
+      );
+      expect(orgAudit[0]?.data.reason).toBe("Chamado 123: erro ao criar nota");
+      const reach = await store.reach(DEV_IDS.ana);
+      expect(reach?.organizations.find((o) => o.id === DEV_IDS.alfaLogistica)?.supportAccess?.reason).toBe(
+        "Chamado 123: erro ao criar nota",
+      );
+      expect(reach?.organizations.find((o) => o.id === DEV_IDS.alfaVarejo)?.supportAccess).toBeNull();
+
+      // Auditoria do staff: só super admin.
+      expect(await tagOf(staffAudit(store, SOFIA))).toBe("Forbidden");
+      const log = await okOf(staffAudit(store, SERGIO));
+      expect(log[0]).toMatchObject({ actorName: "Sofia Suporte", action: "support.impersonation_started" });
+
+      // Sessão vencida não abre a visão.
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        await admin.query(
+          `insert into impersonation_sessions (organization_id, staff_user_id, reason, started_at, expires_at)
+           values ($1, $2, 'Chamado antigo já encerrado', now() - interval '2 hours', now() - interval '90 minutes')`,
+          [DEV_IDS.betaServicos, SOFIA.userId],
+        );
+      } finally {
+        await admin.end();
+      }
+      expect(await tagOf(staffOrganizationView(store, SOFIA, DEV_IDS.betaServicos))).toBe("Forbidden");
     });
   });
 });

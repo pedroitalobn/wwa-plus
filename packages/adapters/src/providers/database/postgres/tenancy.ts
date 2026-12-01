@@ -18,6 +18,7 @@ import {
   type ProxyProfileRecord,
   type Reach,
   type RoleRef,
+  type StaffRole,
   sha256Hex,
   type TenancyStore,
   type TenantContext,
@@ -194,6 +195,17 @@ export function createPostgresTenancy(
     }
   }
 
+  /** Chamada às funções do backoffice com a pessoa no contexto; recusa do banco (42501) vira `forbidden`. */
+  async function staffCall<A>(userId: string, work: (c: pg.PoolClient) => Promise<A>): Promise<A | "forbidden"> {
+    if (!UUID.test(userId)) return "forbidden";
+    try {
+      return await transaction({ user_id: userId }, work);
+    } catch (error) {
+      if ((error as { code?: string }).code === "42501") return "forbidden";
+      throw error;
+    }
+  }
+
   const store: TenancyStore = {
     reach(userId) {
       if (!UUID.test(userId)) return Promise.resolve(null);
@@ -216,13 +228,20 @@ export function createPostgresTenancy(
             ws_id: string | null;
             ws_name: string | null;
             ws_slug: string | null;
+            support_until: Date | null;
+            support_reason: string | null;
           }>(
             `select o.id as org_id, o.name as org_name, m.role, o.require_two_factor, e.id as ent_id, e.name as ent_name,
+                    s.expires_at as support_until, s.reason as support_reason,
                     w.id as ws_id, w.name as ws_name, w.slug as ws_slug
                from organizations o
                join organization_members m on m.organization_id = o.id and m.user_id = wwa_ctx_uuid('user_id')
                join enterprises e on e.id = o.enterprise_id
                left join workspaces w on w.organization_id = o.id and w.archived_at is null
+               left join lateral (
+                 select i.expires_at, i.reason from impersonation_sessions i
+                  where i.organization_id = o.id and i.expires_at > now() order by i.expires_at desc limit 1
+               ) s on true
               order by o.name, o.id, w.name, w.id`,
           )
         ).rows;
@@ -238,6 +257,8 @@ export function createPostgresTenancy(
               name: r.org_name,
               role: r.role,
               requireTwoFactor: r.require_two_factor,
+              supportAccess:
+                r.support_until === null ? null : { until: r.support_until, reason: r.support_reason ?? "" },
               enterprise: { id: r.ent_id, name: r.ent_name },
               workspaces: [],
             };
@@ -576,6 +597,100 @@ export function createPostgresTenancy(
           c.query("select wwa_webhook_result($1, $2, $3, $4)", [id, outcome.ok, outcome.statusCode, outcome.error]),
         );
       },
+    },
+
+    staffRole(userId) {
+      if (!UUID.test(userId)) return Promise.resolve(null);
+      return transaction({ user_id: userId }, async (c) => {
+        const role = (await c.query<{ role: StaffRole | null }>("select wwa_staff_role() as role")).rows[0]?.role;
+        return role ?? null;
+      });
+    },
+    staffOrganizations(userId, search) {
+      return staffCall(userId, async (c) => {
+        const r = await c.query<{
+          id: string;
+          name: string;
+          slug: string;
+          country: string;
+          enterprise_name: string;
+          plan_key: string;
+          people: string;
+          workspaces: string;
+        }>("select * from wwa_staff_organizations($1)", [search]);
+        return r.rows.map((o) => ({
+          id: o.id,
+          name: o.name,
+          slug: o.slug,
+          country: o.country,
+          enterpriseName: o.enterprise_name,
+          planKey: o.plan_key,
+          people: Number(o.people),
+          workspaces: Number(o.workspaces),
+        }));
+      });
+    },
+    async staffImpersonate(userId, input) {
+      if (!UUID.test(input.organizationId)) return "not_found";
+      try {
+        return await staffCall(userId, async (c) => {
+          const row = (
+            await c.query<{ session_id: string; expires_at: Date }>("select * from wwa_staff_impersonate($1, $2, $3)", [
+              input.organizationId,
+              input.reason,
+              input.minutes,
+            ])
+          ).rows[0];
+          if (row === undefined) throw new Error("impersonação sem retorno");
+          return { id: row.session_id, expiresAt: row.expires_at };
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code === "P0002") return "not_found";
+        throw error;
+      }
+    },
+    staffOrganizationView(userId, organizationId) {
+      return staffCall(userId, async (c) => {
+        const view = (
+          await c.query<{ v: Record<string, unknown> }>("select wwa_staff_org_view($1) as v", [organizationId])
+        ).rows[0]?.v as
+          | {
+              organization: { id: string; name: string; country: string; enterprise: string };
+              expiresAt: string;
+              reason: string;
+              plan: string;
+              workspaces: { id: string; name: string; slug: string }[];
+              people: { name: string; email: string; role: string }[];
+              audit: { action: string; at: string }[];
+            }
+          | undefined;
+        if (view === undefined) throw new Error("visão sem retorno");
+        return {
+          ...view,
+          expiresAt: new Date(view.expiresAt),
+          audit: view.audit.map((a) => ({ action: a.action, at: new Date(a.at) })),
+        };
+      });
+    },
+    staffAudit(userId, limit) {
+      return staffCall(userId, async (c) => {
+        const r = await c.query<{
+          id: string;
+          actor_name: string;
+          action: string;
+          target_id: string | null;
+          reason: string | null;
+          at: Date;
+        }>("select * from wwa_staff_audit($1)", [limit]);
+        return r.rows.map((a) => ({
+          id: a.id,
+          actorName: a.actor_name,
+          action: a.action,
+          targetId: a.target_id,
+          reason: a.reason,
+          at: a.at,
+        }));
+      });
     },
 
     async resolveApiKey(secret) {
