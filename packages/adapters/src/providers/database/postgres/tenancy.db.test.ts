@@ -974,7 +974,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         environment: "test",
         scopes: ["notes.read"],
       });
-      expect(await store.resolveApiKey(`${secret.slice(0, -1)}x`)).toBeNull();
+      // Um caractere diferente no fim (trocar sempre por "x" falhava quando o segredo já terminava em "x").
+      expect(await store.resolveApiKey(`${secret.slice(0, -1)}${secret.endsWith("x") ? "y" : "x"}`)).toBeNull();
       // O ambiente live do mesmo workspace não vê a chave.
       expect(
         await asApp("select id from api_keys", {
