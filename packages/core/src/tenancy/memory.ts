@@ -12,6 +12,7 @@ import type {
   TeamMembership,
   VisibilityRule,
 } from "../directory/types.ts";
+import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
 import {
   type AgentRecord,
   type ApprovalRecord,
@@ -38,6 +39,8 @@ import type {
 } from "./types.ts";
 
 export interface MemorySeed {
+  /** Catálogo da Galeria (spec 137), da plataforma. */
+  readonly gallery?: readonly GalleryItemRecord[];
   /** Staff da plataforma (spec 008). */
   readonly staff?: readonly { userId: string; role: StaffRole }[];
   readonly users: readonly { id: string; name: string; email: string; twoFactorEnabled?: boolean }[];
@@ -265,6 +268,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const approvals: (ApprovalRecord & RunScope)[] = [];
   const conversations: (ConversationRecord & RunScope)[] = [];
   const mcpConnections: (McpConnectionRecord & RunScope)[] = [];
+  const installations: (GalleryInstallationRecord & RunScope)[] = [];
   const mcpTools: (McpToolRecord & RunScope)[] = [];
   const unscope = <T extends RunScope>({ organizationId: _o, workspaceId: _w, environment: _e, ...rest }: T) => rest;
   const queue: (QueuedMessageRecord & RunScope)[] = [];
@@ -1277,6 +1281,25 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           queue.push(message);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = message;
           return visible;
+        },
+        async listGalleryItems() {
+          return structuredClone([...(seed.gallery ?? [])]) as GalleryItemRecord[];
+        },
+        async insertGalleryInstallation(input) {
+          const r = {
+            id: nextId(),
+            ...input,
+            installedBy: ctx.userId,
+            installedAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          installations.push(r);
+          return unscope(r);
+        },
+        async listGalleryInstallations() {
+          return installations.filter(scoped).map(unscope).reverse();
         },
         async listMcpConnections() {
           return mcpConnections.filter(scoped).map(unscope).reverse();

@@ -277,3 +277,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - **E4-007** passa (core, banco, API e e2e no navegador).
 
+## 2026-12-01 · Sessão de código 11 (spec 137, Galeria)
+
+**Feito**
+- Spec 137 na fase E5-003: vitrine de agentes oficiais com filtro por área, experimentar pelas execuções gravadas, versões revisadas com
+  impressão e replicar com recibo de instalação. Detalhes em `specs/137-galeria/progress.md`.
+- `docs/99` #18: a chave de um provedor de modelo de IA e a lista das features que dependem dela (inclui o passo do Chefe na E5-001).
+
+**Verificado**
+- **E5-003** passa (core, banco, API e e2e no navegador).
+

@@ -361,7 +361,7 @@
     "category": "E5",
     "description": "Galeria como vitrine única com replicar, experimentar e versões revisadas (specs 094, 137)",
     "steps": ["Procurar um agente por área", "Experimentar sem instalar", "Replicar e ver o recibo de instalação"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-004",

@@ -4,6 +4,7 @@ import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
 import { departmentsContract, directoryContract, membershipsContract, teamsContract } from "./directory.ts";
+import { galleryContract } from "./gallery.ts";
 import { mcpContract } from "./mcp.ts";
 import { systemContract } from "./system.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
@@ -17,6 +18,7 @@ export * from "./authz.ts";
 export * from "./billing.ts";
 export * from "./desktop.ts";
 export * from "./directory.ts";
+export * from "./gallery.ts";
 export * from "./mcp.ts";
 export * from "./public.ts";
 export * from "./system.ts";
@@ -52,6 +54,7 @@ export const contract = {
   conversations: conversationsContract,
   inbox: inboxContract,
   mcp: mcpContract,
+  gallery: galleryContract,
 };
 
 export type Contract = typeof contract;

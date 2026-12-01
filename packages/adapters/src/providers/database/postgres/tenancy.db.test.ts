@@ -32,12 +32,16 @@ import {
   getBilling,
   getConversation,
   getDirectory,
+  getGalleryItem,
   getRun,
   type HarnessTool,
   handleProviderEvent,
   hmacHex,
+  installGalleryVersion,
+  latestApproved,
   listAccess,
   listApprovals,
+  listGallery,
   listInbox,
   listNotes,
   listRuns,
@@ -225,6 +229,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "credit_ledger",
         "departments",
         "function_assignments",
+        "gallery_installations",
         "idempotency_records",
         "impersonation_sessions",
         "job_function_roles",
@@ -1958,6 +1963,81 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       } finally {
         await admin.end();
       }
+    });
+  });
+
+  describe("Galeria (spec 137)", () => {
+    it("catálogo oficial com versões aprovadas e impressão do banco; versão imutável; replicar grava o recibo com RLS", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const items = await okOf(listGallery(store, ctx, {}));
+      expect(items.map((i) => i.slug).sort()).toEqual([
+        "atendente-primeiro-nivel",
+        "conciliador-bancario",
+        "qualificador-de-leads",
+        "triagem-de-curriculos",
+      ]);
+      expect((await okOf(listGallery(store, ctx, { area: "financas" }))).map((i) => i.slug)).toEqual([
+        "conciliador-bancario",
+      ]);
+      const item = await okOf(getGalleryItem(store, ctx, "atendente-primeiro-nivel"));
+      const latest = latestApproved(item);
+      expect(latest?.version).toBe("1.1.0");
+      expect(latest?.packageHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(item.versions.find((v) => v.version === "1.2.0")?.reviewStatus).toBe("pending");
+
+      // A versão publicada não muda (nem pelo dono do banco); a aplicação só lê o catálogo.
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        await expect(
+          admin.query(`update gallery_versions set package = '{"instructions": "trocado"}' where id = $1`, [
+            latest?.id,
+          ]),
+        ).rejects.toThrow(/versão publicada não muda/);
+      } finally {
+        await admin.end();
+      }
+      const settings = {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "test",
+      };
+      await expect(asApp("update gallery_items set area = 'x'", settings)).rejects.toThrow(/permission denied/);
+
+      const pending = item.versions.find((v) => v.version === "1.2.0");
+      expect(await tagOf(installGalleryVersion(store, ctx, { versionId: pending?.id ?? "", name: "X" }))).toBe(
+        "Conflict",
+      );
+      const r = await okOf(
+        installGalleryVersion(store, ctx, { versionId: latest?.id ?? "", name: "Atendente da Galeria" }),
+      );
+      expect(r.receipt).toMatchObject({
+        version: "1.1.0",
+        packageHash: latest?.packageHash,
+        agentId: r.agent.id,
+        installedBy: DEV_IDS.ana,
+        permissions: [
+          { tool: "check", undo: "one_click" },
+          { tool: "wait", undo: "one_click" },
+        ],
+      });
+      expect(
+        await asApp("select id from gallery_installations", {
+          user_id: DEV_IDS.bruno,
+          organization_id: DEV_IDS.betaServicos,
+          workspace_id: DEV_IDS.suporte,
+          environment: "test",
+        }),
+      ).toEqual([]);
     });
   });
 });

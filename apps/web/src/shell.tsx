@@ -56,6 +56,11 @@ export function Shell() {
                 </Link>
               )}
               {can("agents.run") && (
+                <Link to="/galeria" data-testid="nav-galeria" className={link} activeProps={{ className: active }}>
+                  {t("nav.galeria")}
+                </Link>
+              )}
+              {can("agents.run") && (
                 <Link to="/conexoes" data-testid="nav-conexoes" className={link} activeProps={{ className: active }}>
                   {t("nav.conexoes")}
                 </Link>

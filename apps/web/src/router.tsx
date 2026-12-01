@@ -5,6 +5,7 @@ import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
 import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
+import { GalleryPage } from "./routes/galeria.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
@@ -32,6 +33,7 @@ const connectionsOAuthRoute = createRoute({
   path: "/conexoes/oauth",
   component: ConnectionsOAuthPage,
 });
+const galleryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/galeria", component: GalleryPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -50,6 +52,7 @@ export const router = createRouter({
     apiKeysRoute,
     agentsRoute,
     inboxRoute,
+    galleryRoute,
     connectionsRoute,
     connectionsOAuthRoute,
     billingRoute,

@@ -1,6 +1,7 @@
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
+import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
 import type {
   AgentRecord,
   ApprovalRecord,
@@ -160,6 +161,17 @@ export interface TenantTx {
   listExchanges(conversationId: string): Promise<QueuedMessageRecord[]>;
   /** Inbox do workspace e ambiente (spec 015), mais recente primeiro. */
   listInbox(): Promise<InboxItem[]>;
+  /** Galeria (spec 137): o catálogo é da plataforma; o recibo é do workspace. */
+  listGalleryItems(): Promise<GalleryItemRecord[]>;
+  insertGalleryInstallation(input: {
+    itemId: string;
+    versionId: string;
+    version: string;
+    packageHash: string;
+    agentId: string;
+    permissions: GalleryInstallationRecord["permissions"];
+  }): Promise<GalleryInstallationRecord>;
+  listGalleryInstallations(): Promise<GalleryInstallationRecord[]>;
   /** Gateway MCP (spec 127). */
   listMcpConnections(): Promise<McpConnectionRecord[]>;
   insertMcpConnection(input: {

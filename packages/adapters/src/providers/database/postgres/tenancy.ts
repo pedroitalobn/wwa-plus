@@ -15,6 +15,8 @@ import {
   type EnvironmentName,
   type Escalation,
   type Evidence,
+  type GalleryInstallationRecord,
+  type GalleryVersionRecord,
   type Grants,
   type Identity,
   type IdentityResolver,
@@ -182,6 +184,31 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   model: r.model,
   maxConcurrency: r.max_concurrency,
   createdAt: r.created_at,
+});
+
+interface InstallationRow {
+  id: string;
+  item_id: string;
+  version_id: string;
+  version: string;
+  package_hash: string;
+  agent_id: string;
+  permissions: GalleryInstallationRecord["permissions"];
+  installed_by: string;
+  installed_at: Date;
+}
+const INSTALLATION_COLUMNS =
+  "id, item_id, version_id, version, package_hash, agent_id, permissions, installed_by, installed_at";
+const toInstallation = (r: InstallationRow): GalleryInstallationRecord => ({
+  id: r.id,
+  itemId: r.item_id,
+  versionId: r.version_id,
+  version: r.version,
+  packageHash: r.package_hash,
+  agentId: r.agent_id,
+  permissions: r.permissions,
+  installedBy: r.installed_by,
+  installedAt: r.installed_at,
 });
 
 interface McpConnectionRow {
@@ -1631,6 +1658,91 @@ export function createPostgresTenancy(
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toMessage(row);
+          },
+          async listGalleryItems() {
+            const items = await c.query<{
+              id: string;
+              slug: string;
+              kind: "agent";
+              area: string;
+              publisher: string;
+              title: Record<string, string>;
+              summary: Record<string, string>;
+            }>("select id, slug, kind, area, publisher, title, summary from gallery_items order by area, slug");
+            const versions = await c.query<{
+              id: string;
+              item_id: string;
+              version: string;
+              package: GalleryVersionRecord["package"];
+              package_hash: string;
+              review_status: GalleryVersionRecord["reviewStatus"];
+              review_reason: string | null;
+              reviewed_by: string | null;
+              reviewed_at: Date | null;
+              changelog: Record<string, string>;
+              recorded_runs: GalleryVersionRecord["recordedRuns"];
+              created_at: Date;
+            }>(
+              `select id, item_id, version, package, package_hash, review_status, review_reason, reviewed_by, reviewed_at, changelog,
+                      recorded_runs, created_at
+                 from gallery_versions order by created_at, version`,
+            );
+            return items.rows.map((i) => ({
+              id: i.id,
+              slug: i.slug,
+              kind: i.kind,
+              area: i.area,
+              publisher: i.publisher,
+              title: i.title,
+              summary: i.summary,
+              versions: versions.rows
+                .filter((v) => v.item_id === i.id)
+                .map((v) => ({
+                  id: v.id,
+                  itemId: v.item_id,
+                  version: v.version,
+                  package: v.package,
+                  packageHash: v.package_hash,
+                  reviewStatus: v.review_status,
+                  reviewReason: v.review_reason,
+                  reviewedBy: v.reviewed_by,
+                  reviewedAt: v.reviewed_at,
+                  changelog: v.changelog,
+                  recordedRuns: v.recorded_runs,
+                  createdAt: v.created_at,
+                })),
+            }));
+          },
+          async insertGalleryInstallation(input) {
+            const r = await c.query<InstallationRow>(
+              `insert into gallery_installations (partner_id, enterprise_id, organization_id, workspace_id, environment, item_id,
+                                                  version_id, version, package_hash, agent_id, permissions, installed_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${INSTALLATION_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.itemId,
+                input.versionId,
+                input.version,
+                input.packageHash,
+                input.agentId,
+                JSON.stringify(input.permissions),
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toInstallation(row);
+          },
+          async listGalleryInstallations() {
+            const r = await c.query<InstallationRow>(
+              `select ${INSTALLATION_COLUMNS} from gallery_installations where ${scope} order by installed_at desc, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toInstallation);
           },
           async listMcpConnections() {
             const r = await c.query<McpConnectionRow>(

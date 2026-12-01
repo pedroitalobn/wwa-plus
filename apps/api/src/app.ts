@@ -37,14 +37,20 @@ import {
   deleteWebhookEndpoint,
   editQueuedMessage,
   finishMcpAuthorization,
+  type GalleryInstallationRecord,
+  type GalleryItemRecord,
+  type GalleryVersionRecord,
   getBilling,
   getConversation,
   getDirectory,
+  getGalleryItem,
   getReach,
   getRun,
   type HealthPort,
   handleProviderEvent,
   type Identity,
+  installGalleryVersion,
+  latestApproved,
   listAgents,
   listApiKeys,
   listApprovals,
@@ -52,6 +58,8 @@ import {
   listAudit,
   listConversations,
   listFunctions,
+  listGallery,
+  listGalleryInstallations,
   listInbox,
   listMcp,
   listMembers,
@@ -273,6 +281,47 @@ const toMcpTool = (t: McpToolRecord) => ({
   status: t.status,
   pendingDescription: t.pendingDefinition?.description ?? null,
   updatedAt: t.updatedAt.toISOString(),
+});
+
+const toGalleryVersion = (v: GalleryVersionRecord) => ({
+  id: v.id,
+  version: v.version,
+  packageHash: v.packageHash,
+  reviewStatus: v.reviewStatus,
+  reviewReason: v.reviewReason,
+  reviewedBy: v.reviewedBy,
+  reviewedAt: v.reviewedAt?.toISOString() ?? null,
+  changelog: { ...v.changelog },
+  model: v.package.model,
+  tools: [...v.package.tools],
+  recordedRuns: Object.fromEntries(
+    Object.entries(v.recordedRuns).map(([lang, runs]) => [
+      lang,
+      runs.map((r) => ({ input: r.input, steps: [...r.steps], output: r.output })),
+    ]),
+  ),
+});
+const toGalleryItem = (i: GalleryItemRecord) => {
+  const latest = latestApproved(i);
+  return {
+    id: i.id,
+    slug: i.slug,
+    area: i.area,
+    publisher: i.publisher,
+    title: { ...i.title },
+    summary: { ...i.summary },
+    latest: latest === null ? null : toGalleryVersion(latest),
+  };
+};
+const toReceipt = (r: GalleryInstallationRecord) => ({
+  id: r.id,
+  itemId: r.itemId,
+  version: r.version,
+  packageHash: r.packageHash,
+  agentId: r.agentId,
+  permissions: r.permissions.map((p) => ({ ...p })),
+  installedBy: r.installedBy,
+  installedAt: r.installedAt.toISOString(),
 });
 
 const toApproval = (a: ApprovalRecord) => ({
@@ -792,6 +841,38 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    gallery: {
+      list: os.gallery.list.handler(async ({ context, input }) =>
+        (await inTenant("gallery.list", context.headers, (t) => (ctx) => listGallery(t.store, ctx, input))).map(
+          toGalleryItem,
+        ),
+      ),
+      item: os.gallery.item.handler(async ({ context, input }) => {
+        const item = await inTenant(
+          "gallery.item",
+          context.headers,
+          (t) => (ctx) => getGalleryItem(t.store, ctx, input.slug),
+        );
+        return { ...toGalleryItem(item), versions: item.versions.map(toGalleryVersion) };
+      }),
+      install: os.gallery.install.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "gallery.install",
+          context.headers,
+          (t) => (ctx) => installGalleryVersion(t.store, ctx, input),
+        );
+        return { agent: toAgent(r.agent), receipt: toReceipt(r.receipt) };
+      }),
+      installations: os.gallery.installations.handler(async ({ context }) =>
+        (
+          await inTenant(
+            "gallery.installations",
+            context.headers,
+            (t) => (ctx) => listGalleryInstallations(t.store, ctx),
+          )
+        ).map(toReceipt),
       ),
     },
     mcp: {
