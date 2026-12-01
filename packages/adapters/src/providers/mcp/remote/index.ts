@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { ListToolsResult, McpGateway, McpToolDefinition, PendingAuthorization } from "@wwa/core";
-import { createGuardedFetch } from "./guarded-fetch.ts";
+import { createGuardedFetch } from "../../../shared/guarded-fetch.ts";
 
 /**
  * Cliente MCP remoto (spec 127) com o SDK oficial (MIT): Streamable HTTP para listar as tools e `auth()` para a autorização (descoberta

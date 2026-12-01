@@ -372,7 +372,7 @@
       "Ativar num agente em menos de 30 segundos",
       "Pedir ao Batedor uma skill e ver candidatos marcados como não verificados"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-005",

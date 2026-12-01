@@ -50,8 +50,16 @@ export default defineConfig({
         // Cofre de teste: perfis de proxy e segredos de webhook (só valores de teste).
         WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
         WWA_WEBHOOK_INTERVAL_MS: "500",
+        // Registro de skills de teste para o Batedor (spec 149).
+        WWA_SKILL_REGISTRIES: "http://127.0.0.1:4333/index.json",
         ...scraperEnv,
       },
+      reuseExistingServer: !process.env.CI,
+    },
+    // Registro de skills de teste (specs 148 e 149).
+    {
+      command: "node ../../packages/adapters/src/providers/skills/registry/test-server.ts 4333",
+      url: "http://127.0.0.1:4333/index.json",
       reuseExistingServer: !process.env.CI,
     },
     // Servidores MCP de teste (spec 127): um aberto e um com OAuth mínimo.

@@ -350,3 +350,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E6-005** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (specs 148 e 149, skills e Batedor)
+
+**Feito**
+- Fase E5-004: skills por link ou arquivo com o cartão (licença, segurança, custo de contexto, ferramentas e o preço de desfazer), ativar
+  em agentes (entra nas instruções na pega da execução), busca única e o Batedor sob demanda. Detalhes em
+  `specs/148-skills-e-batedor/progress.md`. `docs/99` #19 com as fontes do Batedor em produção.
+
+**Verificado**
+- **E5-004** passa (núcleo, adaptador, banco, API e e2e no navegador).

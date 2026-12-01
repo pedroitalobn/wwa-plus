@@ -10,6 +10,7 @@ import { liveContract } from "./live.ts";
 import { mapContract } from "./map.ts";
 import { mcpContract } from "./mcp.ts";
 import { memoryContract, settingsContract } from "./settings.ts";
+import { skillsContract } from "./skills.ts";
 import { systemContract } from "./system.ts";
 import { tablesContract } from "./tables.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
@@ -31,6 +32,7 @@ export * from "./map.ts";
 export * from "./mcp.ts";
 export * from "./public.ts";
 export * from "./settings.ts";
+export * from "./skills.ts";
 export * from "./system.ts";
 export * from "./tables.ts";
 export * from "./tenancy.ts";
@@ -76,6 +78,7 @@ export const contract = {
   insights: insightsContract,
   agenda: agendaContract,
   files: filesContract,
+  skills: skillsContract,
 };
 
 export type Contract = typeof contract;

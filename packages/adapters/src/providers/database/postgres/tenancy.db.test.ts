@@ -51,6 +51,7 @@ import {
   type HarnessTool,
   handleProviderEvent,
   hmacHex,
+  importSkillFile,
   insights,
   installGalleryVersion,
   latestApproved,
@@ -63,6 +64,7 @@ import {
   listMemories,
   listNotes,
   listRuns,
+  listSkills,
   listWebhooks,
   liveTeam,
   memberActivity,
@@ -86,6 +88,7 @@ import {
   sendQueuedNow,
   setAgentBudget,
   setAgentDefaults,
+  setAgentSkill,
   setRequireTwoFactor,
   setTableAccess,
   staffAudit,
@@ -249,6 +252,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "agent_routines",
         "agent_run_events",
         "agent_runs",
+        "agent_skills",
         "agents",
         "api_keys",
         "audit_log",
@@ -279,6 +283,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "roi_baselines",
         "roles",
         "run_approvals",
+        "skills",
         "team_memberships",
         "teams",
         "webhook_deliveries",
@@ -2076,6 +2081,45 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("skills (specs 148 e 149)", () => {
+    it("a skill ativa entra nas instruções quando o trabalhador pega a execução; desativar tira", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+      const stamp = Date.now();
+      const skill = await okOf(
+        importSkillFile(store, ana, {
+          fileName: "boleto.md",
+          content: `---\nname: Boleto ${stamp}\nlicense: MIT\n---\nEnvie o boleto.`,
+        }),
+      );
+      expect(skill).toMatchObject({ status: "ready", badge: "company", licenseOk: true });
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Hábil ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      await okOf(setAgentSkill(store, ana, { agentId: agent.id, skillId: skill.id, enabled: true }));
+      expect((await okOf(listSkills(store, ana))).find((s) => s.id === skill.id)?.agentIds).toEqual([agent.id]);
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "S",
+        leaseSeconds: 5,
+        receipts,
+      };
+      const ask = async () => {
+        const run = await okOf(startRun(store, ana, { agentId: agent.id, input: "Quais skills você tem?" }));
+        for (let i = 0; i < 6 && (await okOf(getRun(store, ana, run.id))).status !== "completed"; i++)
+          await runOnce(deps);
+        return (await okOf(getRun(store, ana, run.id))).output;
+      };
+      expect(await ask()).toBe(`Tenho estas skills: Boleto ${stamp}.`);
+      await okOf(setAgentSkill(store, ana, { agentId: agent.id, skillId: skill.id, enabled: false }));
+      expect(await ask()).toBe("Ainda não tenho skills.");
     });
   });
 

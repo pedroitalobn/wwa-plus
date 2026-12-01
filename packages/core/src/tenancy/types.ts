@@ -19,6 +19,7 @@ import type { FileMeta, FileRecord, RoiBaseline, RoutineKind, RoutineRecord, Usa
 import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
+import type { NewSkill, SkillRecord, SkillStatus } from "../skills/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow, TableColumn, TableHistoryEntry } from "../tables/types.ts";
 import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
@@ -232,6 +233,12 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Skills (specs 148 e 149). */
+  listSkills(): Promise<SkillRecord[]>;
+  insertSkill(skill: NewSkill): Promise<SkillRecord>;
+  setSkillStatus(id: string, status: SkillStatus): Promise<void>;
+  setAgentSkill(agentId: string, skillId: string, enabled: boolean): Promise<void>;
+  deleteSkill(id: string): Promise<boolean>;
   /** Painéis, agenda e biblioteca (specs 141, 142 e 143). */
   listUsage(since: Date): Promise<UsageRow[]>;
   listRoiBaselines(): Promise<RoiBaseline[]>;

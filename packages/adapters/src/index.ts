@@ -28,4 +28,5 @@ export { createSimulatedPayments, type SimulatedPayments } from "./providers/pay
 export { createStripePayments, type StripeOptions } from "./providers/payments/stripe/index.ts";
 export { type Crawl4aiOptions, createCrawl4aiScraper } from "./providers/scraping/crawl4ai/index.ts";
 export { createLocalSecretBox, generateMasterKey } from "./providers/secrets/local/index.ts";
+export { createSkillCatalog } from "./providers/skills/registry/index.ts";
 export { createHttpWebhookSender } from "./providers/webhooks/http/index.ts";

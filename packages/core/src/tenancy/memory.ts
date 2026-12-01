@@ -27,6 +27,7 @@ import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insigh
 import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
+import type { SkillRecord } from "../skills/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
@@ -310,6 +311,20 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const orgTables: StoredTable[] = [];
   const tableRows: StoredRow[] = [];
   const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  // Skills (specs 148 e 149).
+  const skills: (SkillRecord & RunScope & { deleted: boolean; createdBy: string })[] = [];
+  const agentSkills: { agentId: string; skillId: string; enabled: boolean }[] = [];
+  const skillsText = (agentId: string) =>
+    skills
+      .filter(
+        (s) =>
+          !s.deleted &&
+          s.status === "ready" &&
+          agentSkills.some((k) => k.agentId === agentId && k.skillId === s.id && k.enabled),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((s) => `\n\n## Skill: ${s.name}\n${s.instructions}`)
+      .join("");
   // Painéis, agenda e biblioteca (specs 141, 142 e 143).
   const baselines = new Map<string, RoiBaseline>();
   const routines: (RoutineRecord & RunScope & { deleted: boolean })[] = [];
@@ -509,7 +524,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           runId: r.id,
           token: claimed.token,
           model: agent?.model ?? "",
-          instructions: agent?.instructions ?? "",
+          instructions: (agent?.instructions ?? "") + skillsText(r.agentId),
           input: r.input,
           maxSteps: r.maxSteps,
           budgetMicros: r.budgetMicros,
@@ -1523,6 +1538,46 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async listSkills() {
+          return skills
+            .filter((s) => scoped(s) && !s.deleted)
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, deleted: _d, createdBy: _c, ...s }) => ({
+              ...s,
+              agentIds: agentSkills.filter((k) => k.skillId === s.id && k.enabled).map((k) => k.agentId),
+            }));
+        },
+        async insertSkill(input) {
+          const skill = {
+            ...input,
+            id: nextId(),
+            createdAt: now(),
+            agentIds: [],
+            createdBy: ctx.userId,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+            deleted: false,
+          };
+          skills.push(skill);
+          return { ...input, id: skill.id, createdAt: skill.createdAt, agentIds: [] };
+        },
+        async setSkillStatus(id, status) {
+          const i = skills.findIndex((s) => s.id === id && scoped(s));
+          const s = skills[i];
+          if (s !== undefined) skills[i] = { ...s, status };
+        },
+        async setAgentSkill(agentId, skillId, enabled) {
+          const found = agentSkills.find((k) => k.agentId === agentId && k.skillId === skillId);
+          if (found !== undefined) found.enabled = enabled;
+          else agentSkills.push({ agentId, skillId, enabled });
+        },
+        async deleteSkill(id) {
+          const i = skills.findIndex((s) => s.id === id && scoped(s) && !s.deleted);
+          const s = skills[i];
+          if (s === undefined) return false;
+          skills[i] = { ...s, deleted: true };
+          return true;
         },
         async listUsage(since) {
           return runs

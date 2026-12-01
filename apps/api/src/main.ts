@@ -12,6 +12,7 @@ import {
   createPostgresTenancy,
   createRemoteMcpGateway,
   createSimulatedPayments,
+  createSkillCatalog,
   createStripePayments,
   listDevIdentities,
 } from "@wwa/adapters";
@@ -124,7 +125,17 @@ const mcp = webhookBox
 const receiptsPublicKey =
   env.WWA_RECEIPTS_PUBLIC_KEY ?? (production ? undefined : (await createReceiptSigner(DEV_RECEIPTS_SEED)).publicKey);
 
+// Catálogo de skills (specs 148 e 149): link e os registros do mercado que o Batedor consulta (WWA_SKILL_REGISTRIES, separados por vírgula).
+const skills = createSkillCatalog({
+  allowInternal: !production,
+  registries: (env.WWA_SKILL_REGISTRIES ?? "")
+    .split(",")
+    .map((r) => r.trim())
+    .filter((r) => r !== ""),
+});
+
 const app = createApp({
+  skills,
   ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
   ...(mcp ? { mcp } : {}),
   ...(webhooks ? { webhooks } : {}),

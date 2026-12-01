@@ -108,6 +108,13 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Quais skills você tem?" (spec 148): responde pelas instruções, onde entram as skills ativas do agente.
+      if (/quais\s+(skills|habilidades)\s+voc[eê]\s+tem/iu.test(task)) {
+        const system = messages.find((m) => m.role === "system")?.content ?? "";
+        const names = [...system.matchAll(/^## Skill: (.+)$/gm)].map((m) => (m[1] ?? "").trim());
+        const text = names.length === 0 ? "Ainda não tenho skills." : `Tenho estas skills: ${names.join(", ")}.`;
+        return { turn: { type: "final", text }, usage };
+      }
       // "Salve o arquivo resumo.md com: texto" (spec 143).
       const file = /salve\s+o\s+arquivo\s+(\S+)\s+com:\s*([\s\S]+)$/iu.exec(task);
       if (file !== null) {

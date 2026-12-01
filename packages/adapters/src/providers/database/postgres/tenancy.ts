@@ -45,6 +45,10 @@ import {
   type RoutineRecord,
   type RunRecord,
   type RunStatus,
+  type SkillBadge,
+  type SkillRecord,
+  type SkillSourceKind,
+  type SkillStatus,
   type StaffRole,
   sha256Hex,
   type TableColumn,
@@ -191,6 +195,50 @@ interface AgentRow {
   created_at: Date;
 }
 const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+interface SkillDb {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  source_kind: SkillSourceKind;
+  source_url: string | null;
+  author: string | null;
+  license: string | null;
+  license_ok: boolean;
+  badge: SkillBadge;
+  tools: string[];
+  permissions: string[];
+  context_tokens: number;
+  findings: string[];
+  status: SkillStatus;
+  batedor_query: string | null;
+  created_at: Date;
+  agent_ids: string[];
+}
+const SKILL_COLUMNS =
+  "id, name, description, instructions, source_kind, source_url, author, license, license_ok, badge, tools, permissions, " +
+  "context_tokens, findings, status, batedor_query, created_at";
+const toSkill = (r: SkillDb): SkillRecord => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  instructions: r.instructions,
+  sourceKind: r.source_kind,
+  sourceUrl: r.source_url,
+  author: r.author,
+  license: r.license,
+  licenseOk: r.license_ok,
+  badge: r.badge,
+  tools: r.tools,
+  permissions: r.permissions,
+  contextTokens: r.context_tokens,
+  findings: r.findings,
+  status: r.status,
+  batedorQuery: r.batedor_query,
+  createdAt: r.created_at,
+  agentIds: r.agent_ids,
+});
+
 interface RoutineDb {
   id: string;
   agent_id: string;
@@ -1818,6 +1866,78 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async listSkills() {
+            const r = await c.query<SkillDb>(
+              `select ${SKILL_COLUMNS},
+                      coalesce((select jsonb_agg(k.agent_id) from agent_skills k where k.skill_id = s.id and k.enabled), '[]'::jsonb)
+                        as agent_ids
+                 from skills s where ${scope} and deleted_at is null order by created_at desc, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toSkill);
+          },
+          async insertSkill(skill) {
+            const r = await c.query<SkillDb>(
+              `insert into skills (partner_id, enterprise_id, organization_id, workspace_id, environment, name, description, instructions, source_kind, source_url, author, license,
+                                   license_ok, badge, tools, permissions, context_tokens, findings, status, batedor_query, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+               returning ${SKILL_COLUMNS}, '[]'::jsonb as agent_ids`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                skill.name,
+                skill.description,
+                skill.instructions,
+                skill.sourceKind,
+                skill.sourceUrl,
+                skill.author,
+                skill.license,
+                skill.licenseOk,
+                skill.badge,
+                JSON.stringify(skill.tools),
+                JSON.stringify(skill.permissions),
+                skill.contextTokens,
+                JSON.stringify(skill.findings),
+                skill.status,
+                skill.batedorQuery,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("skill sem retorno");
+            return toSkill(row);
+          },
+          async setSkillStatus(id, status) {
+            await c.query(`update skills set status = $5 where ${scope} and id = $4`, [...scopeArgs, id, status]);
+          },
+          async setAgentSkill(agentId, skillId, enabled) {
+            await c.query(
+              `insert into agent_skills (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, skill_id, enabled, added_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               on conflict (agent_id, skill_id) do update set enabled = excluded.enabled`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                agentId,
+                skillId,
+                enabled,
+                ctx.userId,
+              ],
+            );
+          },
+          async deleteSkill(id) {
+            const r = await c.query(
+              `update skills set deleted_at = now() where ${scope} and id = $4 and deleted_at is null`,
+              [...scopeArgs, id],
+            );
+            return (r.rowCount ?? 0) > 0;
           },
           async listUsage(since) {
             const r = await c.query<{

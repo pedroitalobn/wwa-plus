@@ -14,6 +14,7 @@ import { AgendaPage, LibraryPage, PanelPage } from "./routes/painel.tsx";
 import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
+import { SkillsPage } from "./routes/skills.tsx";
 import { StatusPage } from "./routes/status.tsx";
 import { TablesPage } from "./routes/tabelas.tsx";
 import { WebPage } from "./routes/web.tsx";
@@ -51,6 +52,7 @@ const defaultsRoute = createRoute({
   component: AgentDefaultsPage,
 });
 const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skills", component: SkillsPage });
 const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/painel", component: PanelPage });
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
 const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/biblioteca", component: LibraryPage });
@@ -79,6 +81,7 @@ export const router = createRouter({
     liveRoute,
     mapRoute,
     panelRoute,
+    skillsRoute,
     agendaRoute,
     libraryRoute,
     settingsRoute,

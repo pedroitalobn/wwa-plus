@@ -14,6 +14,7 @@ import {
   addMemory,
   addToTeam,
   agenda,
+  askBatedor,
   assignFunction,
   authorize,
   type BillingView,
@@ -71,6 +72,8 @@ import {
   type HealthPort,
   handleProviderEvent,
   type Identity,
+  importSkillFile,
+  importSkillLink,
   insights,
   installGalleryVersion,
   type LiveTeam,
@@ -93,6 +96,7 @@ import {
   listProxyProfiles,
   listRoles,
   listRuns,
+  listSkills,
   listTables,
   listWebhooks,
   liveTeam,
@@ -123,20 +127,25 @@ import {
   removeNote,
   removeProxyProfile,
   removeQueuedMessage,
+  removeSkill,
   replyAsPerson,
   revokeApiKey,
   runRoutineNow,
   runSystemStatus,
   type SecretBox,
   type SignedReceipt,
+  type SkillCatalogPort,
+  type SkillRecord,
   type StatusConfig,
   SYSTEM_ROLE_KEYS,
   SYSTEM_ROLES,
   scrapePage,
+  searchAll,
   sendMessage,
   sendQueuedNow,
   setAgentBudget,
   setAgentDefaults,
+  setAgentSkill,
   setRequireTwoFactor,
   setRoiBaseline,
   setTableAccess,
@@ -149,6 +158,7 @@ import {
   type TenantContext,
   takeConversation,
   testProxyProfile,
+  toolPrices,
   Unavailable,
   unassignFunction,
   updateDepartment,
@@ -201,6 +211,8 @@ export interface AppDeps {
   };
   /** Gateway MCP (spec 127): cliente remoto, cofre dos tokens e a página da web que recebe o retorno do OAuth. */
   readonly mcp?: { readonly gateway: McpGateway; readonly box: SecretBox; readonly redirectUri: string };
+  /** Catálogo de skills de fora: link e registros do mercado para o Batedor (specs 148 e 149). */
+  readonly skills?: SkillCatalogPort;
   /** Chave pública Ed25519 dos recibos (spec 111), para conferir os recibos do diário; sem ela, `verified` volta `null`. */
   readonly receiptsPublicKey?: string;
   /** Webhooks de saída (spec 007): cofre para o segredo de assinatura e se aceita destino interno (só fora de produção). */
@@ -280,6 +292,14 @@ const toLive = (l: LiveTeam) => ({
     lastAt: e.lastAt.toISOString(),
   })),
   indicators: { ...l.indicators },
+});
+const toSkill = (s: SkillRecord) => ({
+  ...s,
+  tools: toolPrices(s.tools),
+  permissions: [...s.permissions],
+  findings: [...s.findings],
+  agentIds: [...s.agentIds],
+  createdAt: s.createdAt.toISOString(),
 });
 const toRoutine = (r: RoutineRecord) => ({
   ...r,
@@ -503,6 +523,11 @@ export function createApp(deps: AppDeps): Hono {
     deps.mcp === undefined
       ? Effect.fail(new Unavailable({ cause: "sem gateway MCP" }))
       : program({ store: t.store, ...deps.mcp });
+
+  const withCatalog = <A>(program: (c: SkillCatalogPort) => Effect.Effect<A, TenancyError | WebError>) =>
+    deps.skills === undefined
+      ? Effect.fail(new Unavailable({ cause: "sem catálogo de skills" }))
+      : program(deps.skills);
 
   const router = os.router({
     system: {
@@ -939,6 +964,51 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    skills: {
+      list: os.skills.list.handler(async ({ context }) =>
+        (await inTenant("skills.list", context.headers, (t) => (ctx) => listSkills(t.store, ctx))).map(toSkill),
+      ),
+      search: os.skills.search.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "skills.search",
+          context.headers,
+          (t) => (ctx) => searchAll(t.store, ctx, input.query),
+        );
+        const strip = <T extends { score: number }>({ score: _s, ...x }: T) => x;
+        return { company: r.company.map(strip), gallery: r.gallery.map(strip), market: r.market.map(strip) };
+      }),
+      importLink: os.skills.importLink.handler(async ({ context, input }) =>
+        toSkill(
+          await inTenant(
+            "skills.importLink",
+            context.headers,
+            (t) => (ctx) => withCatalog((c) => importSkillLink(t.store, ctx, c, input.url)),
+          ),
+        ),
+      ),
+      importFile: os.skills.importFile.handler(async ({ context, input }) =>
+        toSkill(
+          await inTenant("skills.importFile", context.headers, (t) => (ctx) => importSkillFile(t.store, ctx, input)),
+        ),
+      ),
+      setAgent: os.skills.setAgent.handler(async ({ context, input }) => {
+        await inTenant("skills.setAgent", context.headers, (t) => (ctx) => setAgentSkill(t.store, ctx, input));
+        return { skillId: input.skillId };
+      }),
+      remove: os.skills.remove.handler(async ({ context, input }) => {
+        await inTenant("skills.remove", context.headers, (t) => (ctx) => removeSkill(t.store, ctx, input.id));
+        return { id: input.id };
+      }),
+      batedor: os.skills.batedor.handler(async ({ context, input }) =>
+        (
+          await inTenant(
+            "skills.batedor",
+            context.headers,
+            (t) => (ctx) => withCatalog((c) => askBatedor(t.store, ctx, c, input.query)),
+          )
+        ).map(toSkill),
       ),
     },
     insights: {
