@@ -16,7 +16,8 @@ export type Delivery = "queue" | "steer";
 
 /** Resultado de enviar: começou um turno, foi direcionado ao turno em andamento ou entrou na fila (com o motivo, se pediu direcionar). */
 export interface SendOutcome {
-  readonly outcome: "started" | "steered" | "queued";
+  /** `held`: a conversa está com uma pessoa (spec 015), a mensagem fica com ela e não vira turno. */
+  readonly outcome: "started" | "steered" | "queued" | "held";
   readonly runId: string | null;
   readonly messageId: string | null;
   readonly reason: "not_running" | "awaiting_approval" | null;
@@ -52,19 +53,33 @@ export const getConversation = (store: TenancyStore, ctx: TenantContext, id: str
     const found = yield* inTenant(store, ctx, async (tx) => {
       const conversation = await tx.getConversation(id);
       if (conversation === null) return null;
-      return { conversation, runs: await tx.listConversationRuns(id), queue: await tx.listQueue(id) };
+      return {
+        conversation,
+        runs: await tx.listConversationRuns(id),
+        queue: await tx.listQueue(id),
+        exchanges: await tx.listExchanges(id),
+      };
     });
     if (found === null) return yield* Effect.fail(new NotFound());
     return found;
   });
 
 /** Começa um turno com o texto, ou direciona/enfileira se a conversa já tem um turno ativo. */
-async function deliver(
+export async function deliver(
   tx: TenantTx,
-  conversation: { id: string; agentId: string; delivery: Delivery },
+  conversation: { id: string; agentId: string; delivery: Delivery; handledBy: string | null },
   body: string,
   mode: Delivery,
 ): Promise<SendOutcome> {
+  if (conversation.handledBy !== null) {
+    const message = await tx.insertQueuedMessage({
+      conversationId: conversation.id,
+      body,
+      status: "held",
+      runId: null,
+    });
+    return { outcome: "held", runId: null, messageId: message.id, reason: null };
+  }
   const active = await tx.activeConversationRun(conversation.id);
   if (active === null) {
     const run = await tx.insertRun({

@@ -310,6 +310,8 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
   const nextTurn = (runId: string) => {
     const r = runs[runBy(runId)];
     if (r === undefined || r.conversationId === null || !FINAL.includes(r.status)) return;
+    // Com a conversa assumida por uma pessoa, o próximo turno não começa (spec 015).
+    if (conversations.find((c) => c.id === r.conversationId)?.handledBy != null) return;
     if (runs.some((x) => x.conversationId === r.conversationId && x.id !== r.id && ACTIVE.includes(x.status))) return;
     const waiting = queue.filter((m) => m.conversationId === r.conversationId && m.status === "queued");
     const front = Math.min(1, ...waiting.map((m) => m.position)) - 1;
@@ -405,17 +407,34 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           maxSteps: r.maxSteps,
           budgetMicros: r.budgetMicros,
           doneWhen: r.doneWhen,
-          history: runs
-            .filter(
-              (p) =>
-                r.conversationId !== null &&
-                p.conversationId === r.conversationId &&
-                p.id !== r.id &&
-                p.status === "completed" &&
-                p.createdAt.getTime() <= r.createdAt.getTime(),
-            )
-            .slice(-20)
-            .map((p) => ({ input: p.input, output: p.output })),
+          history: [
+            ...runs
+              .filter(
+                (p) =>
+                  r.conversationId !== null &&
+                  p.conversationId === r.conversationId &&
+                  p.id !== r.id &&
+                  p.status === "completed" &&
+                  p.createdAt.getTime() <= r.createdAt.getTime(),
+              )
+              .map((p) => ({ at: p.createdAt.getTime(), input: p.input as string | null, output: p.output })),
+            ...queue
+              .filter(
+                (m) =>
+                  r.conversationId !== null &&
+                  m.conversationId === r.conversationId &&
+                  (m.status === "held" || m.status === "sent") &&
+                  m.createdAt.getTime() <= r.createdAt.getTime(),
+              )
+              .map((m) => ({
+                at: m.createdAt.getTime(),
+                input: m.kind === "inbound" ? m.body : null,
+                output: m.kind === "reply" ? `[pessoa] ${m.body}` : null,
+              })),
+          ]
+            .sort((x, y) => x.at - y.at)
+            .slice(-40)
+            .map(({ input, output }) => ({ input, output })),
           requesterChain: r.requesterChain,
           organizationId: r.organizationId,
           workspaceId: r.workspaceId,
@@ -1153,6 +1172,8 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
             delivery: input.delivery,
             createdBy: ctx.userId,
             createdAt: now(),
+            handledBy: null,
+            handledSince: null,
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
             environment: ctx.environment,
@@ -1195,6 +1216,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
             conversationId: input.conversationId,
             body: input.body,
             position: last + 1,
+            kind: input.kind ?? ("inbound" as const),
             status: input.status,
             runId: input.runId,
             createdBy: ctx.userId,
@@ -1206,6 +1228,44 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           queue.push(message);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = message;
           return visible;
+        },
+        async listExchanges(conversationId) {
+          return queue
+            .filter(
+              (m) => scoped(m) && m.conversationId === conversationId && (m.status === "held" || m.status === "sent"),
+            )
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, ...m }) => m);
+        },
+        async listInbox() {
+          return conversations
+            .filter(scoped)
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, ...conversation }) => {
+              const own = runs.filter((r) => r.conversationId === conversation.id);
+              const last = own.at(-1);
+              const messages = queue.filter((m) => m.conversationId === conversation.id);
+              const times = [
+                conversation.createdAt,
+                ...own.map((r) => r.createdAt),
+                ...messages.map((m) => m.createdAt),
+              ];
+              return {
+                conversation,
+                lastRun: last === undefined ? null : toRunRecord(last),
+                waiting: messages.filter((m) => m.status === "held" || m.status === "queued").length,
+                lastActivityAt: new Date(Math.max(...times.map((d) => d.getTime()))),
+              };
+            })
+            .sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
+        },
+        async setConversationHandler(id, handledBy) {
+          const index = conversations.findIndex((c) => c.id === id && scoped(c));
+          const c = conversations[index];
+          if (c === undefined) return "not_found";
+          // Como a guarda do banco: só a pessoa do contexto assume conversa livre, e só quem assumiu devolve.
+          if (handledBy !== null && (c.handledBy !== null || handledBy !== ctx.userId)) return "conflict";
+          if (handledBy === null && c.handledBy !== ctx.userId) return "conflict";
+          conversations[index] = { ...c, handledBy, handledSince: handledBy === null ? null : now() };
+          return "ok";
         },
         async getQueuedMessage(id) {
           const m = queue.find((x) => x.id === id && scoped(x));

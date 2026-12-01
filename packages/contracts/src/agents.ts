@@ -148,7 +148,19 @@ export const conversation = z.object({
   delivery,
   createdBy: z.uuid(),
   createdAt: z.iso.datetime({ offset: true }),
+  /** Pessoa que assumiu a conversa (spec 015); `null` com o agente. */
+  handledBy: z.uuid().nullable(),
+  handledSince: z.iso.datetime({ offset: true }).nullable(),
 });
+/** Mensagem que ficou com a pessoa (`inbound`) ou resposta dela (`reply`), no handoff (spec 015). */
+export const exchange = z.object({
+  id: z.uuid(),
+  kind: z.enum(["inbound", "reply"]),
+  body: z.string(),
+  createdBy: z.uuid(),
+  createdAt: z.iso.datetime({ offset: true }),
+});
+export type Exchange = z.infer<typeof exchange>;
 export const queuedMessage = z.object({
   id: z.uuid(),
   body: z.string(),
@@ -159,7 +171,7 @@ export const queuedMessage = z.object({
 });
 /** Começou um turno, foi direcionada ao turno em andamento ou entrou na fila; `reason` diz por que não deu para direcionar. */
 export const sendOutcome = z.object({
-  outcome: z.enum(["started", "steered", "queued"]),
+  outcome: z.enum(["started", "steered", "queued", "held"]),
   runId: z.uuid().nullable(),
   messageId: z.uuid().nullable(),
   reason: z.enum(["not_running", "awaiting_approval"]).nullable(),
@@ -174,7 +186,11 @@ export const conversationsContract = {
   create: oc
     .input(z.object({ agentId: z.string(), title: z.string().trim().min(1).max(120), delivery }))
     .output(conversation),
-  get: oc.input(idInput).output(z.object({ conversation, runs: z.array(agentRun), queue: z.array(queuedMessage) })),
+  get: oc
+    .input(idInput)
+    .output(
+      z.object({ conversation, runs: z.array(agentRun), queue: z.array(queuedMessage), exchanges: z.array(exchange) }),
+    ),
   send: oc
     .input(
       z.object({
@@ -192,4 +208,22 @@ export const conversationsContract = {
     .output(z.object({ id: z.string() })),
   removeMessage: oc.input(idInput).output(z.object({ id: z.string() })),
   sendNow: oc.input(idInput).output(sendOutcome),
+};
+
+/** Inbox e handoff (spec 015). Tudo exige `agents.run`; só quem assumiu responde e devolve. */
+export const inboxItem = z.object({
+  conversation,
+  lastRun: agentRun.nullable(),
+  /** Mensagens esperando: com a pessoa (conversa assumida) ou na fila. */
+  waiting: z.number().int(),
+  lastActivityAt: z.iso.datetime({ offset: true }),
+});
+export type InboxItem = z.infer<typeof inboxItem>;
+export const inboxContract = {
+  list: oc.output(z.array(inboxItem)),
+  take: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
+  reply: oc
+    .input(z.object({ conversationId: z.string(), body: z.string().trim().min(1).max(20000) }))
+    .output(z.object({ id: z.string() })),
+  release: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string(), runId: z.string().nullable() })),
 };

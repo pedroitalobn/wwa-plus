@@ -77,6 +77,10 @@ export const ROUTE_ACCESS = {
   "conversations.moveMessage": "agents.run",
   "conversations.removeMessage": "agents.run",
   "conversations.sendNow": "agents.run",
+  "inbox.list": "agents.run",
+  "inbox.take": "agents.run",
+  "inbox.reply": "agents.run",
+  "inbox.release": "agents.run",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

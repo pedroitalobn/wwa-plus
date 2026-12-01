@@ -47,6 +47,7 @@ import {
   listAudit,
   listConversations,
   listFunctions,
+  listInbox,
   listMembers,
   listNotes,
   listProxyProfiles,
@@ -63,10 +64,12 @@ import {
   type RunDetail,
   type RunRecord,
   redeliverWebhook,
+  releaseConversation,
   removeFromTeam,
   removeNote,
   removeProxyProfile,
   removeQueuedMessage,
+  replyAsPerson,
   revokeApiKey,
   runSystemStatus,
   type SecretBox,
@@ -84,6 +87,7 @@ import {
   systemRoleRef,
   type TenancyError,
   type TenantContext,
+  takeConversation,
   testProxyProfile,
   Unavailable,
   unassignFunction,
@@ -214,6 +218,15 @@ const toConversation = (c: ConversationRecord) => ({
   delivery: c.delivery,
   createdBy: c.createdBy,
   createdAt: c.createdAt.toISOString(),
+  handledBy: c.handledBy,
+  handledSince: c.handledSince?.toISOString() ?? null,
+});
+const toExchange = (m: QueuedMessageRecord) => ({
+  id: m.id,
+  kind: m.kind,
+  body: m.body,
+  createdBy: m.createdBy,
+  createdAt: m.createdAt.toISOString(),
 });
 const toQueued = (m: QueuedMessageRecord) => ({
   id: m.id,
@@ -715,6 +728,7 @@ export function createApp(deps: AppDeps): Hono {
           conversation: toConversation(view.conversation),
           runs: view.runs.map(toRun),
           queue: view.queue.map(toQueued),
+          exchanges: view.exchanges.map(toExchange),
         };
       }),
       send: os.conversations.send.handler(({ context, input }) =>
@@ -735,6 +749,25 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    inbox: {
+      list: os.inbox.list.handler(async ({ context }) =>
+        (await inTenant("inbox.list", context.headers, (t) => (ctx) => listInbox(t.store, ctx))).map((item) => ({
+          conversation: toConversation(item.conversation),
+          lastRun: item.lastRun === null ? null : toRun(item.lastRun),
+          waiting: item.waiting,
+          lastActivityAt: item.lastActivityAt.toISOString(),
+        })),
+      ),
+      take: os.inbox.take.handler(({ context, input }) =>
+        inTenant("inbox.take", context.headers, (t) => (ctx) => takeConversation(t.store, ctx, input.id)),
+      ),
+      reply: os.inbox.reply.handler(({ context, input }) =>
+        inTenant("inbox.reply", context.headers, (t) => (ctx) => replyAsPerson(t.store, ctx, input)),
+      ),
+      release: os.inbox.release.handler(({ context, input }) =>
+        inTenant("inbox.release", context.headers, (t) => (ctx) => releaseConversation(t.store, ctx, input.id)),
       ),
     },
     approvals: {

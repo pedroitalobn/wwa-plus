@@ -181,8 +181,11 @@ export interface ClaimedRun {
   /** Teto de gasto da execução em micro-dólares (null = sem teto além dos passos máximos). */
   readonly budgetMicros: number | null;
   readonly doneWhen: DoneWhen | null;
-  /** Turnos anteriores da conversa (spec 152), do mais antigo ao mais novo. */
-  readonly history: readonly { readonly input: string; readonly output: string | null }[];
+  /**
+   * Turnos anteriores da conversa (spec 152), do mais antigo ao mais novo; mensagens que ficaram com a pessoa vêm só com `input`, e as
+   * respostas dela só com `output` (spec 015).
+   */
+  readonly history: readonly { readonly input: string | null; readonly output: string | null }[];
   readonly requesterChain: readonly ChainLink[];
   readonly organizationId: string;
   readonly workspaceId: string;
@@ -289,6 +292,17 @@ export interface ConversationRecord {
   readonly delivery: "queue" | "steer";
   readonly createdBy: string;
   readonly createdAt: Date;
+  /** Pessoa que assumiu a conversa (spec 015); `null` com o agente. */
+  readonly handledBy: string | null;
+  readonly handledSince: Date | null;
+}
+
+/** Linha do inbox (spec 015): a conversa, o último turno e quantas mensagens esperam a pessoa. */
+export interface InboxItem {
+  readonly conversation: ConversationRecord;
+  readonly lastRun: RunRecord | null;
+  readonly waiting: number;
+  readonly lastActivityAt: Date;
 }
 
 /** Mensagem na fila da conversa. */
@@ -297,7 +311,8 @@ export interface QueuedMessageRecord {
   readonly conversationId: string;
   readonly body: string;
   readonly position: number;
-  readonly status: "queued" | "steer_pending" | "steered" | "started" | "removed";
+  readonly kind: "inbound" | "reply";
+  readonly status: "queued" | "steer_pending" | "steered" | "started" | "removed" | "held" | "sent";
   readonly runId: string | null;
   readonly createdBy: string;
   readonly createdAt: Date;

@@ -25,6 +25,19 @@ export function createSimulatedModel(): ModelProvider {
         };
       }
       const lastTool = [...messages].reverse().find((m) => m.role === "tool");
+      // Retomar depois do handoff (spec 015): mostra que o histórico traz a troca com a pessoa.
+      if (/resuma a conversa/i.test(task)) {
+        const earlier = messages.filter((m) => m.role === "user" && m.origin === "history").length;
+        const human = [...messages].reverse().find((m) => m.role === "assistant" && m.content.startsWith("[pessoa] "));
+        const said = human === undefined ? "nenhuma" : `"${human.content.slice("[pessoa] ".length)}"`;
+        return {
+          turn: {
+            type: "final",
+            text: `Retomei a conversa: ${earlier} mensagens antes; última resposta da pessoa: ${said}.`,
+          },
+          usage,
+        };
+      }
       const delegation = /deleg(?:ue|ar)\s+(?:a|ao|à|para)\s+([^:]+?):\s*(.+)$/iu.exec(task);
       if (delegation !== null) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };

@@ -280,4 +280,50 @@ describe("agentes e execuções pela API (spec 010)", () => {
     expect(await codeOf(ana.conversations.send({ conversationId: c.id, body: " " }))).toBe("BAD_REQUEST");
     expect(await codeOf(ana.conversations.editMessage({ id: a.messageId ?? "", body: "x" }))).toBe("CONFLICT");
   });
+
+  it("inbox (spec 015): assumir, responder como pessoa e devolver; outro tenant não alcança", async () => {
+    const { store, ana, bruno } = setup();
+    const deps = {
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "t",
+      leaseSeconds: 5,
+    };
+    const agent = await ana.agents.create({ name: "Atendente", instructions: "", model: "simulated/scripted" });
+    const c = await ana.conversations.create({ agentId: agent.id, title: "Cliente", delivery: "queue" });
+    const first = await ana.conversations.send({ conversationId: c.id, body: "Faça 5 passos de 0 segundos" });
+    const [item] = await ana.inbox.list();
+    expect(item).toMatchObject({
+      conversation: { id: c.id, handledBy: null },
+      lastRun: { status: "queued" },
+      waiting: 0,
+    });
+
+    await ana.inbox.take({ id: c.id });
+    expect((await ana.runs.get({ id: first.runId ?? "" })).status).toBe("canceled");
+    expect(await ana.conversations.send({ conversationId: c.id, body: "Quero falar com alguém" })).toMatchObject({
+      outcome: "held",
+    });
+    await ana.inbox.reply({ conversationId: c.id, body: "Aqui é a Ana." });
+    const view = await ana.conversations.get({ id: c.id });
+    expect(view.conversation.handledBy).toBe(DEV_IDS.ana);
+    expect(view.exchanges.map((m) => [m.kind, m.body])).toEqual([
+      ["inbound", "Quero falar com alguém"],
+      ["reply", "Aqui é a Ana."],
+    ]);
+
+    expect(await codeOf(bruno.inbox.take({ id: c.id }))).toBe("NOT_FOUND");
+    expect(await bruno.inbox.list()).toEqual([]);
+    expect(await codeOf(ana.inbox.reply({ conversationId: c.id, body: " " }))).toBe("BAD_REQUEST");
+
+    expect(await ana.inbox.release({ id: c.id })).toEqual({ id: c.id, runId: null });
+    expect(await codeOf(ana.inbox.release({ id: c.id }))).toBe("CONFLICT");
+    expect(await codeOf(ana.inbox.reply({ conversationId: c.id, body: "oi" }))).toBe("CONFLICT");
+    const next = await ana.conversations.send({ conversationId: c.id, body: "Resuma a conversa" });
+    await runOnce(deps);
+    expect((await ana.runs.get({ id: next.runId ?? "" })).output).toBe(
+      'Retomei a conversa: 1 mensagens antes; última resposta da pessoa: "Aqui é a Ana.".',
+    );
+  });
 });

@@ -64,12 +64,12 @@ export function nextStep(input: {
   /** "Concluído quando" (spec 110); sem ele, o fechamento é PRECISA CONFERIR. */
   doneWhen?: DoneWhen | null;
   /** Turnos anteriores da conversa (spec 152). */
-  history?: readonly { readonly input: string; readonly output: string | null }[];
+  history?: readonly { readonly input: string | null; readonly output: string | null }[];
 }): NextStep {
   const messages: ModelMessage[] = [];
   if (input.instructions.trim() !== "") messages.push({ role: "system", content: input.instructions });
   for (const turn of input.history ?? []) {
-    messages.push({ role: "user", content: turn.input, origin: "history" });
+    if (turn.input !== null) messages.push({ role: "user", content: turn.input, origin: "history" });
     if (turn.output !== null) messages.push({ role: "assistant", content: turn.output });
   }
   messages.push({ role: "user", content: input.task });

@@ -38,6 +38,7 @@ import {
   hmacHex,
   listAccess,
   listApprovals,
+  listInbox,
   listNotes,
   listRuns,
   listWebhooks,
@@ -46,8 +47,10 @@ import {
   ProxyNameTaken,
   type RunnerDeps,
   type RunQueue,
+  releaseConversation,
   removeFromTeam,
   removeNote,
+  replyAsPerson,
   resolveAuthorizedTenant,
   revokeApiKey,
   runOnce,
@@ -64,6 +67,7 @@ import {
   startRun,
   type TenancyStore,
   type TenantContext,
+  takeConversation,
   unassignFunction,
   updateDepartment,
   verifyReceipt,
@@ -1786,6 +1790,96 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       // fica de fora (limite 2) e o outro agente da Alfa vem depois.
       expect(order).toEqual([created[0]?.id, created[4]?.id, created[1]?.id, created[3]?.id]);
       for (const r of created) await okOf(cancelRun(store, r.ctx, r.id));
+    });
+  });
+
+  describe("inbox e handoff (spec 015)", () => {
+    const settings = (userId: string) => ({
+      user_id: userId,
+      organization_id: DEV_IDS.alfaVarejo,
+      workspace_id: DEV_IDS.atendimento,
+      environment: "test",
+    });
+    const deps = (): RunnerDeps => ({
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "H",
+      leaseSeconds: 5,
+    });
+
+    it("assumir cancela o turno e segura as mensagens; só quem assumiu responde e devolve; o agente retoma com a troca", async () => {
+      const ctxOf = (userId: string) =>
+        okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));
+      const ana = await ctxOf(DEV_IDS.ana);
+      const caio = await ctxOf(CAIO);
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Atendente ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const c = await okOf(createConversation(store, ana, { agentId: agent.id, title: "Cliente", delivery: "queue" }));
+      const first = await okOf(sendMessage(store, ana, { conversationId: c.id, body: "Faça 5 passos de 0 segundos" }));
+      await okOf(sendMessage(store, ana, { conversationId: c.id, body: "Faça 1 passo de 0 segundos" }));
+
+      await okOf(takeConversation(store, ana, c.id));
+      expect((await okOf(getRun(store, ana, first.runId ?? ""))).status).toBe("canceled");
+      // Com a conversa assumida, o fim do turno não começou o próximo da fila.
+      expect((await okOf(getConversation(store, ana, c.id))).runs).toHaveLength(1);
+      expect(await tagOf(takeConversation(store, caio, c.id))).toBe("Conflict");
+
+      // A guarda do banco: ninguém responde nem devolve no lugar de quem assumiu, nem assume no lugar de outra pessoa.
+      await expect(
+        asApp(
+          `insert into conversation_messages (partner_id, enterprise_id, organization_id, workspace_id, environment, conversation_id,
+                                              body, position, kind, status, created_by)
+           values ($1, $2, $3, $4, 'test', $5, 'x', 99, 'reply', 'sent', $6)`,
+          settings(CAIO),
+          [DEV_IDS.partner, DEV_IDS.grupoAlfa, DEV_IDS.alfaVarejo, DEV_IDS.atendimento, c.id, CAIO],
+        ),
+      ).rejects.toThrow(/só quem assumiu responde/);
+      await expect(
+        asApp("update agent_conversations set handled_by = null where id = $1", settings(CAIO), [c.id]),
+      ).rejects.toThrow(/só quem assumiu devolve/);
+      await expect(
+        asApp("update agent_conversations set handled_by = $2 where id = $1", settings(DEV_IDS.ana), [c.id, CAIO]),
+      ).rejects.toThrow(/conversa já assumida/);
+
+      expect(
+        await okOf(sendMessage(store, caio, { conversationId: c.id, body: "Quero falar com alguém" })),
+      ).toMatchObject({
+        outcome: "held",
+      });
+      await okOf(replyAsPerson(store, ana, { conversationId: c.id, body: "Aqui é a Ana, já resolvi." }));
+      const view = await okOf(getConversation(store, ana, c.id));
+      expect(view.exchanges.map((m) => [m.kind, m.status, m.body])).toEqual([
+        ["inbound", "held", "Quero falar com alguém"],
+        ["reply", "sent", "Aqui é a Ana, já resolvi."],
+      ]);
+      const item = (await okOf(listInbox(store, ana))).find((x) => x.conversation.id === c.id);
+      expect(item).toMatchObject({
+        conversation: { handledBy: DEV_IDS.ana },
+        lastRun: { status: "canceled" },
+        waiting: 2,
+      });
+
+      // Devolver: o primeiro da fila vira turno e o histórico leva a troca com a pessoa.
+      const released = await okOf(releaseConversation(store, ana, c.id));
+      expect(released.runId).not.toBeNull();
+      const claim = await store.runs.claim("H", 5);
+      expect(claim?.history).toEqual([
+        { input: "Quero falar com alguém", output: null },
+        { input: null, output: "[pessoa] Aqui é a Ana, já resolvi." },
+      ]);
+      if (claim !== null) await executeRun(deps(), claim);
+      const audit = await asApp<{ action: string }>(
+        "select action from audit_log where target_id = $1 and action like 'conversation.%' order by at",
+        settings(DEV_IDS.ana),
+        [c.id],
+      );
+      expect(audit.map((a) => a.action)).toEqual([
+        "conversation.created",
+        "conversation.taken",
+        "conversation.released",
+      ]);
     });
   });
 });

@@ -6,6 +6,7 @@ import type {
   ApprovalRecord,
   ConversationRecord,
   DoneWhen,
+  InboxItem,
   QueuedMessageRecord,
   RunDetail,
   RunQueue,
@@ -145,13 +146,20 @@ export interface TenantTx {
   /** Mensagens que ainda esperam (na fila ou para direcionar), na ordem. */
   listQueue(conversationId: string): Promise<QueuedMessageRecord[]>;
   activeConversationRun(conversationId: string): Promise<RunRecord | null>;
-  /** Acrescenta no fim da fila (posição = maior + 1). */
+  /** Acrescenta no fim da fila (posição = maior + 1). `held` e `reply` são do handoff (spec 015). */
   insertQueuedMessage(input: {
     conversationId: string;
     body: string;
-    status: "queued" | "steer_pending" | "started";
+    status: "queued" | "steer_pending" | "started" | "held" | "sent";
     runId: string | null;
+    kind?: "inbound" | "reply";
   }): Promise<QueuedMessageRecord>;
+  /** Mensagens que ficaram com a pessoa e as respostas dela, na ordem (spec 015). */
+  listExchanges(conversationId: string): Promise<QueuedMessageRecord[]>;
+  /** Inbox do workspace e ambiente (spec 015), mais recente primeiro. */
+  listInbox(): Promise<InboxItem[]>;
+  /** Assume (pessoa do contexto) ou devolve (`null`) a conversa; o banco confere quem pode. */
+  setConversationHandler(id: string, handledBy: string | null): Promise<"ok" | "not_found" | "conflict">;
   getQueuedMessage(id: string): Promise<QueuedMessageRecord | null>;
   updateQueuedMessage(
     id: string,

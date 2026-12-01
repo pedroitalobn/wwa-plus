@@ -10,6 +10,7 @@ export {
   sendMessage,
   sendQueuedNow,
 } from "./conversations.ts";
+export { listInbox, releaseConversation, replyAsPerson, takeConversation } from "./inbox.ts";
 export { canonicalJson, type NextStep, nextStep } from "./kernel.ts";
 export { MODEL_PRICES, turnUsage, usdToMicros } from "./pricing.ts";
 export {
@@ -44,6 +45,7 @@ export {
   type Escalation,
   type Evidence,
   type HarnessTool,
+  type InboxItem,
   type JournalEvent,
   LeaseLost,
   MODEL_CATALOG,

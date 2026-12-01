@@ -149,6 +149,10 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "conversations.moveMessage": { id: SOME_ID, direction: "up" },
   "conversations.removeMessage": { id: SOME_ID },
   "conversations.sendNow": { id: SOME_ID },
+  "inbox.list": undefined,
+  "inbox.take": { id: SOME_ID },
+  "inbox.reply": { conversationId: SOME_ID, body: "oi" },
+  "inbox.release": { id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

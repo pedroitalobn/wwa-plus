@@ -187,8 +187,10 @@ interface ConversationRow {
   delivery: "queue" | "steer";
   created_by: string;
   created_at: Date;
+  handled_by: string | null;
+  handled_since: Date | null;
 }
-const CONVERSATION_COLUMNS = "id, agent_id, title, delivery, created_by, created_at";
+const CONVERSATION_COLUMNS = "id, agent_id, title, delivery, created_by, created_at, handled_by, handled_since";
 const toConversation = (r: ConversationRow): ConversationRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -196,23 +198,27 @@ const toConversation = (r: ConversationRow): ConversationRecord => ({
   delivery: r.delivery,
   createdBy: r.created_by,
   createdAt: r.created_at,
+  handledBy: r.handled_by,
+  handledSince: r.handled_since,
 });
 interface MessageRow {
   id: string;
   conversation_id: string;
   body: string;
   position: number;
+  kind: "inbound" | "reply";
   status: QueuedMessageRecord["status"];
   run_id: string | null;
   created_by: string;
   created_at: Date;
 }
-const MESSAGE_COLUMNS = "id, conversation_id, body, position, status, run_id, created_by, created_at";
+const MESSAGE_COLUMNS = "id, conversation_id, body, position, kind, status, run_id, created_by, created_at";
 const toMessage = (r: MessageRow): QueuedMessageRecord => ({
   id: r.id,
   conversationId: r.conversation_id,
   body: r.body,
   position: r.position,
+  kind: r.kind,
   status: r.status,
   runId: r.run_id,
   createdBy: r.created_by,
@@ -1520,10 +1526,10 @@ export function createPostgresTenancy(
             ]);
             const r = await c.query<MessageRow>(
               `insert into conversation_messages (partner_id, enterprise_id, organization_id, workspace_id, environment,
-                                                  conversation_id, body, position, status, run_id, created_by)
+                                                  conversation_id, body, position, status, run_id, created_by, kind)
                values ($1, $2, $3, $4, $5, $6, $7,
                        (select coalesce(max(position), 0) + 1 from conversation_messages where conversation_id = $6),
-                       $8, $9, $10)
+                       $8, $9, $10, $11)
                returning ${MESSAGE_COLUMNS}`,
               [
                 ctx.partnerId,
@@ -1536,11 +1542,82 @@ export function createPostgresTenancy(
                 input.status,
                 input.runId,
                 ctx.userId,
+                input.kind ?? "inbound",
               ],
             );
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toMessage(row);
+          },
+          async listExchanges(conversationId) {
+            const r = await c.query<MessageRow>(
+              `select ${MESSAGE_COLUMNS} from conversation_messages
+                where ${scope} and conversation_id = $4 and status in ('held', 'sent')
+                order by created_at, id`,
+              [...scopeArgs, conversationId],
+            );
+            return r.rows.map(toMessage);
+          },
+          async listInbox() {
+            const r = await c.query<
+              ConversationRow & { last_run_id: string | null; waiting: string; last_activity_at: Date }
+            >(
+              `select ${CONVERSATION_COLUMNS.split(", ")
+                .map((col) => `c.${col}`)
+                .join(", ")},
+                      (select x.id from agent_runs x where x.conversation_id = c.id order by x.created_at desc limit 1) as last_run_id,
+                      (select count(*) from conversation_messages m
+                        where m.conversation_id = c.id and m.status in ('held', 'queued')) as waiting,
+                      greatest(c.created_at,
+                               (select max(x.created_at) from agent_runs x where x.conversation_id = c.id),
+                               (select max(m.created_at) from conversation_messages m where m.conversation_id = c.id))
+                        as last_activity_at
+                 from agent_conversations c
+                where c.organization_id = $1 and c.workspace_id = $2 and c.environment = $3 and c.archived_at is null
+                order by last_activity_at desc, c.id
+                limit 100`,
+              scopeArgs,
+            );
+            const ids = r.rows.map((row) => row.last_run_id).filter((id): id is string => id !== null);
+            const runs =
+              ids.length === 0
+                ? []
+                : (
+                    await c.query<RunRow>(
+                      `select ${RUN_COLUMNS} from agent_runs where ${scope} and id = any($4::uuid[])`,
+                      [...scopeArgs, ids],
+                    )
+                  ).rows;
+            return r.rows.map((row) => {
+              const last = runs.find((x) => x.id === row.last_run_id);
+              return {
+                conversation: toConversation(row),
+                lastRun: last === undefined ? null : toRun(last),
+                waiting: Number(row.waiting),
+                lastActivityAt: row.last_activity_at,
+              };
+            });
+          },
+          async setConversationHandler(id, handledBy) {
+            const found = await c.query<{ handled_by: string | null }>(
+              `select handled_by from agent_conversations where ${scope} and id = $4 for update`,
+              [...scopeArgs, id],
+            );
+            const current = found.rows[0];
+            if (current === undefined) return "not_found";
+            if (
+              handledBy !== null
+                ? current.handled_by !== null || handledBy !== ctx.userId
+                : current.handled_by !== ctx.userId
+            )
+              return "conflict";
+            // A guarda do banco confere de novo e preenche handled_since.
+            await c.query(`update agent_conversations set handled_by = $5 where ${scope} and id = $4`, [
+              ...scopeArgs,
+              id,
+              handledBy,
+            ]);
+            return "ok";
           },
           async getQueuedMessage(id) {
             const r = await c.query<MessageRow>(
