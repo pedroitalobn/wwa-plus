@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
+  addDevMember,
   createBetterAuth,
   createCrawl4aiScraper,
   createDevOutbox,
@@ -135,6 +136,7 @@ const app = createApp({
     store: tenancy.store,
     identities: production ? auth.sessions : firstIdentity(auth.sessions, tenancy.devIdentities),
     devIdentities: production ? null : () => listDevIdentities(ownerUrl),
+    devAddMember: production ? null : (input) => addDevMember(ownerUrl, input),
   },
   ports: [createPostgresHealth(appUrl), createNatsHealth(env.NATS_URL ?? "nats://localhost:4223")],
   config: { version, environment },

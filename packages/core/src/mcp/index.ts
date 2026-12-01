@@ -1,5 +1,14 @@
 export { definitionHash, undoFromAnnotations } from "./definitions.ts";
-export { acceptMcpTool, connectMcp, finishMcpAuthorization, listMcp, type McpDeps, refreshMcp } from "./programs.ts";
+export {
+  acceptMcpTool,
+  checkAllMcp,
+  connectMcp,
+  connectPersonalMcp,
+  finishMcpAuthorization,
+  listMcp,
+  type McpDeps,
+  refreshMcp,
+} from "./programs.ts";
 export type {
   ListToolsResult,
   McpConnectionRecord,

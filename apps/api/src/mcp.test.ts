@@ -113,4 +113,17 @@ describe("gateway MCP pela API (spec 127)", () => {
     const { ana } = setup(false);
     expect(await codeOf(ana.mcp.connect({ name: "ERP", url: open.url }))).toBe("SERVICE_UNAVAILABLE");
   });
+
+  it("conexão pessoal com agents.run, verificar todas e desligar a pessoa revoga a pessoal dela (spec 129)", async () => {
+    const { ana } = setup();
+    const personal = await ana.mcp.connectPersonal({ name: "Meu ERP", url: open.url });
+    expect(personal.connection).toMatchObject({ scope: "personal", createdBy: DEV_IDS.ana, consecutiveFailures: 0 });
+    expect(personal.connection.lastOkAt).not.toBeNull();
+    const checked = await ana.mcp.checkAll();
+    expect(checked.find((c) => c.id === personal.connection.id)?.status).toBe("active");
+    // A dona não se desliga.
+    expect(await codeOf(ana.members.offboard({ organizationId: DEV_IDS.alfaVarejo, userId: DEV_IDS.ana }))).toBe(
+      "CONFLICT",
+    );
+  });
 });

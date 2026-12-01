@@ -62,7 +62,14 @@ const check = (deps: McpDeps, ctx: TenantContext, connection: McpConnectionRecor
     if (listed.kind === "ok") {
       yield* inTenant(deps.store, ctx, async (tx) => {
         const r = await syncTools(tx, connection.id, listed.tools);
-        await tx.updateMcpConnection(connection.id, { status: "active", lastError: null, checkedAt: new Date() });
+        const at = new Date();
+        await tx.updateMcpConnection(connection.id, {
+          status: "active",
+          lastError: null,
+          checkedAt: at,
+          lastOkAt: at,
+          consecutiveFailures: 0,
+        });
         if (r.quarantined > 0)
           await tx.appendAudit({
             action: "mcp.tools_quarantined",
@@ -80,7 +87,12 @@ const check = (deps: McpDeps, ctx: TenantContext, connection: McpConnectionRecor
       );
       const pendingSealed = yield* call(() => deps.box.seal(JSON.stringify(started.pending)));
       yield* inTenant(deps.store, ctx, (tx) =>
-        tx.updateMcpConnection(connection.id, { status: "needs_auth", pendingSealed, checkedAt: new Date() }),
+        tx.updateMcpConnection(connection.id, {
+          status: "needs_auth",
+          pendingSealed,
+          checkedAt: new Date(),
+          consecutiveFailures: connection.consecutiveFailures + 1,
+        }),
       );
       return { authorizationUrl: started.authorizationUrl };
     }
@@ -89,6 +101,7 @@ const check = (deps: McpDeps, ctx: TenantContext, connection: McpConnectionRecor
         status: "error",
         lastError: listed.message.slice(0, 500),
         checkedAt: new Date(),
+        consecutiveFailures: connection.consecutiveFailures + 1,
       }),
     );
     return { authorizationUrl: null as string | null };
@@ -107,8 +120,15 @@ export const listMcp = (store: TenancyStore, ctx: TenantContext) =>
     tools: await tx.listMcpTools(null),
   }));
 
-/** Conecta só com a URL (quem chama já passou por `agents.manage`). */
-export const connectMcp = (deps: McpDeps, ctx: TenantContext, input: { name: string; url: string }) =>
+/**
+ * Conecta só com a URL. Do workspace: quem chama já passou por `agents.manage`; pessoal (`connectPersonalMcp`): basta `agents.run`, e a
+ * conexão é da pessoa do pedido.
+ */
+export const connectMcp = (
+  deps: McpDeps,
+  ctx: TenantContext,
+  input: { name: string; url: string; scope?: "workspace" | "personal" },
+) =>
   Effect.gen(function* () {
     const name = input.name.trim();
     if (name.length < 1 || name.length > 80) return yield* Effect.fail(new InvalidInput({ field: "name" }));
@@ -121,7 +141,7 @@ export const connectMcp = (deps: McpDeps, ctx: TenantContext, input: { name: str
     if ((url.protocol !== "https:" && url.protocol !== "http:") || url.href.length > 2048)
       return yield* Effect.fail(new InvalidInput({ field: "url" }));
     const created = yield* inTenant(deps.store, ctx, async (tx) => {
-      const c = await tx.insertMcpConnection({ name, url: url.href });
+      const c = await tx.insertMcpConnection({ name, url: url.href, scope: input.scope ?? "workspace" });
       await tx.appendAudit({
         action: "mcp.connected",
         targetType: "mcp_connection",
@@ -161,11 +181,15 @@ export const finishMcpAuthorization = (deps: McpDeps, ctx: TenantContext, input:
     return yield* reload(deps, ctx, id);
   });
 
-/** Lê de novo as tools: definição mudada vai para quarentena. */
+export const connectPersonalMcp = (deps: McpDeps, ctx: TenantContext, input: { name: string; url: string }) =>
+  connectMcp(deps, ctx, { ...input, scope: "personal" });
+
+/** Lê de novo as tools: definição mudada vai para quarentena. Conexão revogada não volta sozinha: precisa conectar de novo. */
 export const refreshMcp = (deps: McpDeps, ctx: TenantContext, id: string) =>
   Effect.gen(function* () {
     if (!UUID.test(id)) return yield* Effect.fail(new NotFound());
     const connection = yield* reload(deps, ctx, id);
+    if (connection.status === "revoked") return yield* Effect.fail(new Conflict());
     const sealed = connection.authSealed;
     const tokens = sealed === null ? null : (JSON.parse(yield* call(() => deps.box.open(sealed))) as McpTokens);
     const result = yield* check(deps, ctx, connection, tokens);
@@ -200,4 +224,16 @@ export const acceptMcpTool = (store: TenancyStore, ctx: TenantContext, id: strin
     if (result === "not_found") return yield* Effect.fail(new NotFound());
     if (result === "conflict") return yield* Effect.fail(new Conflict());
     return { id };
+  });
+
+/** "Verificar todas" (spec 129): confere a saúde de cada conexão que não foi revogada, uma por vez. */
+export const checkAllMcp = (deps: McpDeps, ctx: TenantContext) =>
+  Effect.gen(function* () {
+    const connections = yield* inTenant(deps.store, ctx, (tx) => tx.listMcpConnections());
+    for (const c of connections.filter((x) => x.status !== "revoked")) {
+      const sealed = c.authSealed;
+      const tokens = sealed === null ? null : (JSON.parse(yield* call(() => deps.box.open(sealed))) as McpTokens);
+      yield* check(deps, ctx, c, tokens);
+    }
+    return yield* inTenant(deps.store, ctx, (tx) => tx.listMcpConnections());
   });

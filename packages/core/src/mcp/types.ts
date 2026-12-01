@@ -43,7 +43,7 @@ export interface McpGateway {
   }): Promise<McpTokens>;
 }
 
-export type McpConnectionStatus = "connecting" | "needs_auth" | "active" | "error";
+export type McpConnectionStatus = "connecting" | "needs_auth" | "active" | "error" | "revoked";
 
 export interface McpConnectionRecord {
   readonly id: string;
@@ -55,6 +55,12 @@ export interface McpConnectionRecord {
   readonly lastError: string | null;
   readonly checkedAt: Date | null;
   readonly createdAt: Date;
+  /** Do workspace ou pessoal (a conta de uma pessoa); a pessoal cai quando ela sai da organização (spec 129). */
+  readonly scope: "workspace" | "personal";
+  readonly createdBy: string;
+  /** Saúde: falhas seguidas e a última verificação boa. */
+  readonly consecutiveFailures: number;
+  readonly lastOkAt: Date | null;
 }
 
 export interface McpToolRecord {

@@ -13,8 +13,10 @@ import {
   type BillingView,
   type ConversationRecord,
   cancelRun,
+  checkAllMcp,
   confirmCheckout,
   connectMcp,
+  connectPersonalMcp,
   createAgent,
   createApiKey,
   createConversation,
@@ -65,6 +67,7 @@ import {
   MODEL_CATALOG,
   moveQueuedMessage,
   myPermissions,
+  offboardMember,
   type PaymentProvider,
   PERMISSIONS,
   type ProxyProfileRecord,
@@ -256,6 +259,10 @@ const toMcpConnection = (c: McpConnectionRecord) => ({
   lastError: c.lastError,
   checkedAt: c.checkedAt?.toISOString() ?? null,
   createdAt: c.createdAt.toISOString(),
+  scope: c.scope,
+  createdBy: c.createdBy,
+  consecutiveFailures: c.consecutiveFailures,
+  lastOkAt: c.lastOkAt?.toISOString() ?? null,
 });
 const toMcpTool = (t: McpToolRecord) => ({
   id: t.id,
@@ -800,6 +807,19 @@ export function createApp(deps: AppDeps): Hono {
         );
         return { connection: toMcpConnection(r.connection), authorizationUrl: r.authorizationUrl };
       }),
+      connectPersonal: os.mcp.connectPersonal.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "mcp.connectPersonal",
+          context.headers,
+          (t) => (ctx) => withMcp(t, (m) => connectPersonalMcp(m, ctx, input)),
+        );
+        return { connection: toMcpConnection(r.connection), authorizationUrl: r.authorizationUrl };
+      }),
+      checkAll: os.mcp.checkAll.handler(async ({ context }) =>
+        (await inTenant("mcp.checkAll", context.headers, (t) => (ctx) => withMcp(t, (m) => checkAllMcp(m, ctx)))).map(
+          toMcpConnection,
+        ),
+      ),
       finishAuthorization: os.mcp.finishAuthorization.handler(async ({ context, input }) =>
         toMcpConnection(
           await inTenant(
@@ -854,6 +874,9 @@ export function createApp(deps: AppDeps): Hono {
       list: os.members.list.handler(({ context, input }) =>
         asIdentity(context.headers, (t) => (i) => listMembers(t.store, i, input.organizationId)),
       ),
+      offboard: os.members.offboard.handler(({ context, input }) =>
+        asIdentity(context.headers, (t) => (i) => offboardMember(t.store, i, input.organizationId, input.userId)),
+      ),
     },
     dev: {
       payCheckout: os.dev.payCheckout.handler(({ input }) => {
@@ -864,6 +887,11 @@ export function createApp(deps: AppDeps): Hono {
       emails: os.dev.emails.handler(({ input }) => {
         if (deps.config.environment === "production" || deps.devOutbox === undefined) throw new ORPCError("NOT_FOUND");
         return deps.devOutbox.list(input.to).map((e) => ({ ...e, sentAt: e.sentAt.toISOString() }));
+      }),
+      addMember: os.dev.addMember.handler(async ({ input }) => {
+        const add = deps.config.environment === "production" ? null : deps.tenancy?.devAddMember;
+        if (add === null || add === undefined) throw new ORPCError("NOT_FOUND");
+        return add(input);
       }),
       identities: os.dev.identities.handler(async () => {
         const lister = deps.config.environment === "production" ? null : deps.tenancy?.devIdentities;

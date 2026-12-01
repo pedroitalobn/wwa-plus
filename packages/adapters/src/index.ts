@@ -13,6 +13,7 @@ export {
   runSql,
 } from "./providers/database/postgres/migrate.ts";
 export {
+  addDevMember,
   createPostgresTenancy,
   type DevIdentity,
   listDevIdentities,

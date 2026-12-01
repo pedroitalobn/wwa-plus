@@ -101,7 +101,9 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   finishedAt: r.finishedAt,
 });
 
-export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () => new Date()): TenancyStore {
+export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date = () => new Date()): TenancyStore {
+  // Cópia: desligar uma pessoa (spec 129) muda a lista de membros sem vazar para outro store criado com a mesma semente.
+  const seed = structuredClone(seedInput) as MemorySeed;
   const notes: StoredNote[] = [];
   const requireTwoFactor = new Map(seed.organizations.map((o) => [o.id, o.requireTwoFactor === true]));
   const orgAudit: { organizationId: string; action: string; actorId: string }[] = [];
@@ -947,6 +949,49 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           assignments.splice(index, 1);
           return true;
         },
+        async offboard(target) {
+          // Como wwa_offboard_member no banco.
+          const org = orgOf(organizationId);
+          if (org === undefined || !org.members.includes(target)) return "not_found";
+          if (target === userId || (org.owners ?? []).includes(target)) return "conflict";
+          let revokedConnections = 0;
+          for (const [i, c] of mcpConnections.entries()) {
+            if (
+              c.organizationId === organizationId &&
+              c.scope === "personal" &&
+              c.createdBy === target &&
+              c.status !== "revoked"
+            ) {
+              mcpConnections[i] = {
+                ...c,
+                status: "revoked",
+                authSealed: null,
+                pendingSealed: null,
+                lastError: "a pessoa saiu da organização",
+              };
+              revokedConnections += 1;
+            }
+          }
+          let releasedConversations = 0;
+          for (const [i, c] of conversations.entries()) {
+            if (c.organizationId === organizationId && c.handledBy === target) {
+              conversations[i] = { ...c, handledBy: null, handledSince: null };
+              releasedConversations += 1;
+            }
+          }
+          const before = assignments.length;
+          for (let i = assignments.length - 1; i >= 0; i -= 1) {
+            const a = assignments[i];
+            if (a !== undefined && a.organizationId === organizationId && a.userId === target) assignments.splice(i, 1);
+          }
+          (org.members as string[]).splice(org.members.indexOf(target), 1);
+          return {
+            revokedConnections,
+            transferredAgents: 0,
+            releasedConversations,
+            removedAssignments: before - assignments.length,
+          };
+        },
         async listMembers() {
           const org = orgOf(organizationId);
           return (org?.members ?? []).map((id) => {
@@ -1247,6 +1292,10 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
             lastError: null,
             checkedAt: null,
             createdAt: now(),
+            scope: input.scope,
+            createdBy: ctx.userId,
+            consecutiveFailures: 0,
+            lastOkAt: null,
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
             environment: ctx.environment,

@@ -1,15 +1,24 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-/** Gateway MCP (spec 127). Tudo exige `agents.manage`. Tokens e estado do OAuth nunca saem da API. */
+/**
+ * Gateway MCP (spec 127). Listar e conectar a sua conexão pessoal exigem `agents.run`; o resto, `agents.manage`. Tokens e estado do OAuth
+ * nunca saem da API.
+ */
 export const mcpConnection = z.object({
   id: z.uuid(),
   name: z.string(),
   url: z.string(),
-  status: z.enum(["connecting", "needs_auth", "active", "error"]),
+  status: z.enum(["connecting", "needs_auth", "active", "error", "revoked"]),
   lastError: z.string().nullable(),
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
+  /** Do workspace ou pessoal; a pessoal cai quando a pessoa sai da organização (spec 129). */
+  scope: z.enum(["workspace", "personal"]),
+  createdBy: z.uuid(),
+  /** Saúde: falhas seguidas e a última verificação boa. */
+  consecutiveFailures: z.number().int(),
+  lastOkAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export const mcpTool = z.object({
   id: z.uuid(),
@@ -32,6 +41,12 @@ export const mcpContract = {
   connect: oc
     .input(z.object({ name: z.string().trim().min(1).max(80), url: z.string().trim().min(8).max(2048) }))
     .output(connected),
+  /** Conexão pessoal (a conta da própria pessoa, spec 129). */
+  connectPersonal: oc
+    .input(z.object({ name: z.string().trim().min(1).max(80), url: z.string().trim().min(8).max(2048) }))
+    .output(connected),
+  /** Confere a saúde de todas as conexões que não foram revogadas. */
+  checkAll: oc.output(z.array(mcpConnection)),
   /** Retorno do OAuth: a página da web recebe `code` e `state` do provedor e chama aqui com a identidade da pessoa. */
   finishAuthorization: oc
     .input(z.object({ state: z.string().min(1).max(200), code: z.string().min(1).max(2048) }))

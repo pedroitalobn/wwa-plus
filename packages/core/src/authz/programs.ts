@@ -231,3 +231,15 @@ export const unassignFunction = (access: AccessStore, identity: Identity, organi
       return { id };
     }),
   );
+
+/** Desliga uma pessoa da organização (spec 129): exige `access.manage`; a dona e a própria pessoa não podem ser desligadas. */
+export const offboardMember = (access: AccessStore, identity: Identity, organizationId: string, userId: string) =>
+  managed(access, identity, organizationId, () =>
+    Effect.gen(function* () {
+      if (!isUuid(userId)) return yield* Effect.fail(new NotFound());
+      const result = yield* inOrg(access, identity, organizationId, (tx) => tx.offboard(userId));
+      if (result === "not_found") return yield* Effect.fail(new NotFound());
+      if (result === "conflict") return yield* Effect.fail(new Conflict());
+      return result;
+    }),
+  );

@@ -20,6 +20,10 @@ export interface TenancyDeps {
   readonly identities: IdentityResolver | null;
   /** Lista para o seletor "Entrar como"; `null` em produção. */
   readonly devIdentities: (() => Promise<DevIdentity[]>) | null;
+  /** Pessoa descartável para o e2e (spec 129); `null` em produção. */
+  readonly devAddMember?:
+    | ((input: { organizationId: string; name: string; email: string }) => Promise<{ id: string }>)
+    | null;
 }
 
 export interface RequestContext {

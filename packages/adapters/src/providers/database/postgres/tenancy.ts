@@ -25,6 +25,7 @@ import {
   type McpToolDefinition,
   type McpToolRecord,
   type NoteRecord,
+  type OffboardResult,
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
@@ -193,8 +194,14 @@ interface McpConnectionRow {
   last_error: string | null;
   checked_at: Date | null;
   created_at: Date;
+  scope: "workspace" | "personal";
+  created_by: string;
+  consecutive_failures: number;
+  last_ok_at: Date | null;
 }
-const MCP_CONNECTION_COLUMNS = "id, name, url, status, auth_sealed, pending_sealed, last_error, checked_at, created_at";
+const MCP_CONNECTION_COLUMNS =
+  "id, name, url, status, auth_sealed, pending_sealed, last_error, checked_at, created_at, scope, created_by, " +
+  "consecutive_failures, last_ok_at";
 const toMcpConnection = (r: McpConnectionRow): McpConnectionRecord => ({
   id: r.id,
   name: r.name,
@@ -205,6 +212,10 @@ const toMcpConnection = (r: McpConnectionRow): McpConnectionRecord => ({
   lastError: r.last_error,
   checkedAt: r.checked_at,
   createdAt: r.created_at,
+  scope: r.scope,
+  createdBy: r.created_by,
+  consecutiveFailures: r.consecutive_failures,
+  lastOkAt: r.last_ok_at,
 });
 interface McpToolRow {
   id: string;
@@ -715,6 +726,25 @@ export function createPostgresTenancy(
               id,
             ]);
             return r.rowCount === 1;
+          },
+          async offboard(target) {
+            await c.query("savepoint offboard");
+            try {
+              const r = await c.query<{ result: OffboardResult }>("select wwa_offboard_member($1, $2) as result", [
+                organizationId,
+                target,
+              ]);
+              await c.query("release savepoint offboard");
+              const result = r.rows[0]?.result;
+              if (result === undefined) throw new Error("desligamento sem retorno");
+              return result;
+            } catch (error) {
+              await c.query("rollback to savepoint offboard");
+              const code = (error as { code?: string }).code;
+              if (code === "P0002") return "not_found";
+              if (code === "23514") return "conflict";
+              throw error;
+            }
           },
           async listMembers() {
             const r = await c.query<{ user_id: string; name: string; email: string; role: string }>(
@@ -1611,8 +1641,9 @@ export function createPostgresTenancy(
           },
           async insertMcpConnection(input) {
             const r = await c.query<McpConnectionRow>(
-              `insert into mcp_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, name, url, created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8) returning ${MCP_CONNECTION_COLUMNS}`,
+              `insert into mcp_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, name, url, created_by,
+                                            scope)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${MCP_CONNECTION_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1622,6 +1653,7 @@ export function createPostgresTenancy(
                 input.name,
                 input.url,
                 ctx.userId,
+                input.scope,
               ],
             );
             const row = r.rows[0];
@@ -1648,6 +1680,8 @@ export function createPostgresTenancy(
             if (patch.pendingSealed !== undefined) add("pending_sealed", patch.pendingSealed);
             if (patch.lastError !== undefined) add("last_error", patch.lastError);
             if (patch.checkedAt !== undefined) add("checked_at", patch.checkedAt);
+            if (patch.consecutiveFailures !== undefined) add("consecutive_failures", patch.consecutiveFailures);
+            if (patch.lastOkAt !== undefined) add("last_ok_at", patch.lastOkAt);
             if (sets.length === 0) return;
             await c.query(`update mcp_connections set ${sets.join(", ")} where ${scope} and id = $4`, args);
           },
@@ -2125,6 +2159,39 @@ export interface DevIdentity {
 }
 
 /** Lista pessoas e organizações para o seletor "Entrar como" (só fora de produção; lida com o papel dono). */
+/**
+ * Pessoa descartável para testes ponta a ponta (spec 129): cria a pessoa e a põe na organização como membro. Só fora de produção, pelo
+ * papel dono, como a lista de identidades de desenvolvimento.
+ */
+export async function addDevMember(
+  ownerConnectionString: string,
+  input: { organizationId: string; name: string; email: string },
+): Promise<{ id: string }> {
+  const client = new pg.Client({ connectionString: ownerConnectionString });
+  await client.connect();
+  try {
+    await client.query("begin");
+    const user = await client.query<{ id: string }>(
+      `insert into users (email, name, email_verified) values ($1, $2, true)
+       on conflict (email) do update set name = excluded.name returning id`,
+      [input.email, input.name],
+    );
+    const id = user.rows[0]?.id;
+    if (id === undefined) throw new Error("pessoa sem id");
+    await client.query(
+      "insert into organization_members (organization_id, user_id, role) values ($1, $2, 'member') on conflict do nothing",
+      [input.organizationId, id],
+    );
+    await client.query("commit");
+    return { id };
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function listDevIdentities(ownerConnectionString: string): Promise<DevIdentity[]> {
   const client = new pg.Client({ connectionString: ownerConnectionString });
   await client.connect();

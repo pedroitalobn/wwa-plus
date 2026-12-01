@@ -25,6 +25,7 @@ export {
   listMembers,
   listRoles,
   myPermissions,
+  offboardMember,
   unassignFunction,
 } from "./programs.ts";
 export {
@@ -36,4 +37,5 @@ export {
   type CustomRole,
   type JobFunction,
   type Member,
+  type OffboardResult,
 } from "./types.ts";

@@ -43,6 +43,7 @@ import {
   listRuns,
   listWebhooks,
   myPermissions,
+  offboardMember,
   type PaymentProvider,
   ProxyNameTaken,
   type RunnerDeps,
@@ -78,7 +79,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { billingOps } from "./billing.ts";
 import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "./migrate.ts";
-import { createPostgresTenancy, listDevIdentities, type PostgresTenancy } from "./tenancy.ts";
+import { addDevMember, createPostgresTenancy, listDevIdentities, type PostgresTenancy } from "./tenancy.ts";
 
 /**
  * Testes contra um Postgres real (spec 002, SC-001, SC-002, SC-004). Rodam quando WWA_TEST_DATABASE_URL aponta para um servidor
@@ -1882,6 +1883,81 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "conversation.taken",
         "conversation.released",
       ]);
+    });
+  });
+
+  describe("saída de pessoas (spec 129)", () => {
+    it("desligar revoga as conexões pessoais, devolve as conversas e tira o acesso, numa transação, com auditoria", async () => {
+      const eva = await addDevMember(ownerUrl, {
+        organizationId: DEV_IDS.alfaVarejo,
+        name: "Eva Temporária",
+        email: `eva-${Date.now()}@alfa.example`,
+      });
+      const ctxOf = (userId: string) =>
+        okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));
+      const ana = await ctxOf(DEV_IDS.ana);
+      const evaCtx = await ctxOf(eva.id);
+      const personal = await store.inTenant(evaCtx, async (tx) => {
+        const c = await tx.insertMcpConnection({
+          name: "CRM da Eva",
+          url: "https://crm.example/mcp",
+          scope: "personal",
+        });
+        await tx.updateMcpConnection(c.id, { status: "active", authSealed: "v1.abc.def" });
+        return c;
+      });
+      const shared = await store.inTenant(ana, (tx) =>
+        tx.insertMcpConnection({ name: "ERP", url: "https://erp.example/mcp", scope: "workspace" }),
+      );
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Atendente ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const c = await okOf(createConversation(store, ana, { agentId: agent.id, title: "Cliente", delivery: "queue" }));
+      await okOf(takeConversation(store, evaCtx, c.id));
+
+      const anaId = { userId: DEV_IDS.ana, via: "dev" as const };
+      expect(await tagOf(offboardMember(store, { userId: CAIO, via: "dev" }, DEV_IDS.alfaVarejo, eva.id))).toBe(
+        "Forbidden",
+      );
+      expect(await tagOf(offboardMember(store, anaId, DEV_IDS.alfaVarejo, DEV_IDS.ana))).toBe("Conflict");
+      const result = await okOf(offboardMember(store, anaId, DEV_IDS.alfaVarejo, eva.id));
+      expect(result).toMatchObject({ revokedConnections: 1, releasedConversations: 1 });
+
+      const after = await store.inTenant(ana, async (tx) => ({
+        personal: await tx.getMcpConnection(personal.id),
+        shared: await tx.getMcpConnection(shared.id),
+        conversation: await tx.getConversation(c.id),
+      }));
+      expect(after.personal).toMatchObject({
+        status: "revoked",
+        authSealed: null,
+        lastError: "a pessoa saiu da organização",
+      });
+      expect(after.shared?.status).toBe("connecting");
+      expect(after.conversation?.handledBy).toBeNull();
+      // Quem saiu perde o acesso na hora.
+      expect(
+        await tagOf(
+          resolveAuthorizedTenant(store, { userId: eva.id, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+        ),
+      ).toBe("NotFound");
+      expect(await tagOf(offboardMember(store, anaId, DEV_IDS.alfaVarejo, eva.id))).toBe("NotFound");
+      const audit = await asApp<{ action: string; data: { revokedConnections: number } }>(
+        "select action, data from organization_audit_log where action = 'member.offboarded' and target_id = $1",
+        { user_id: DEV_IDS.ana, organization_id: DEV_IDS.alfaVarejo },
+        [eva.id],
+      );
+      expect(audit).toMatchObject([{ action: "member.offboarded", data: { revokedConnections: 1 } }]);
+      // Conexão revogada não guarda credencial (o banco recusa).
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        await expect(
+          admin.query("update mcp_connections set auth_sealed = 'v1.x.y' where id = $1", [personal.id]),
+        ).rejects.toThrow(/mcp_connections_revoked_without_tokens/);
+      } finally {
+        await admin.end();
+      }
     });
   });
 });

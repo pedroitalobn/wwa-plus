@@ -33,6 +33,13 @@ export interface Member {
 }
 
 /** Operações de acesso numa transação presa à organização (o banco aplica o RLS com a pessoa e a organização do contexto). */
+export interface OffboardResult {
+  readonly revokedConnections: number;
+  readonly transferredAgents: number;
+  readonly releasedConversations: number;
+  readonly removedAssignments: number;
+}
+
 export interface AccessTx {
   listRoles(): Promise<CustomRole[]>;
   /** Lança `AccessNameTaken` se o nome já existe na organização. */
@@ -50,6 +57,11 @@ export interface AccessTx {
   }): Promise<Assignment | "not_member" | "not_found">;
   unassign(id: string): Promise<boolean>;
   listMembers(): Promise<Member[]>;
+  /**
+   * Desliga a pessoa da organização (spec 129): conexões pessoais revogadas, atribuições removidas, agentes passam para quem desliga,
+   * conversas assumidas voltam ao agente. `conflict` para a dona ou a própria pessoa.
+   */
+  offboard(userId: string): Promise<OffboardResult | "not_found" | "conflict">;
   appendAudit(entry: {
     action: string;
     targetType: string;

@@ -162,7 +162,11 @@ export interface TenantTx {
   listInbox(): Promise<InboxItem[]>;
   /** Gateway MCP (spec 127). */
   listMcpConnections(): Promise<McpConnectionRecord[]>;
-  insertMcpConnection(input: { name: string; url: string }): Promise<McpConnectionRecord>;
+  insertMcpConnection(input: {
+    name: string;
+    url: string;
+    scope: "workspace" | "personal";
+  }): Promise<McpConnectionRecord>;
   getMcpConnection(id: string): Promise<McpConnectionRecord | null>;
   updateMcpConnection(
     id: string,
@@ -172,6 +176,8 @@ export interface TenantTx {
       pendingSealed?: string | null;
       lastError?: string | null;
       checkedAt?: Date;
+      consecutiveFailures?: number;
+      lastOkAt?: Date;
     },
   ): Promise<void>;
   listMcpTools(connectionId: string | null): Promise<McpToolRecord[]>;
