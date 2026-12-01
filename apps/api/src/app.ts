@@ -7,12 +7,14 @@ import {
   type ApprovalRecord,
   type Assignment,
   acceptMcpTool,
+  addColumn,
   addToTeam,
   assignFunction,
   authorize,
   type BillingView,
   type ConversationRecord,
   cancelRun,
+  changeRow,
   checkAllMcp,
   confirmCheckout,
   connectMcp,
@@ -25,6 +27,7 @@ import {
   createNote,
   createProxyProfile,
   createRole,
+  createTable,
   createTeam,
   createWebhookEndpoint,
   DEFAULT_MEMBER_ROLE,
@@ -47,6 +50,7 @@ import {
   getGalleryItem,
   getReach,
   getRun,
+  getTable,
   groupOf,
   type HealthPort,
   handleProviderEvent,
@@ -70,6 +74,7 @@ import {
   listProxyProfiles,
   listRoles,
   listRuns,
+  listTables,
   listWebhooks,
   liveTeam,
   type McpConnectionRecord,
@@ -81,6 +86,8 @@ import {
   moveQueuedMessage,
   myAgents,
   myPermissions,
+  type OrgTableRecord,
+  type OrgTableRow,
   offboardMember,
   type PaymentProvider,
   PERMISSIONS,
@@ -107,10 +114,12 @@ import {
   sendMessage,
   sendQueuedNow,
   setRequireTwoFactor,
+  setTableAccess,
   setVisibilityRule,
   startCheckout,
   startRun,
   systemRoleRef,
+  type TableAccess,
   type TenancyError,
   type TenantContext,
   takeConversation,
@@ -204,6 +213,24 @@ const toAgent = (a: AgentRecord) => ({
   model: a.model,
   area: a.area,
   createdAt: a.createdAt.toISOString(),
+});
+const toTable = (t: OrgTableRecord, access: TableAccess) => ({
+  id: t.id,
+  name: t.name,
+  columns: t.columns.map((c) => ({ ...c })),
+  ownerUserId: t.ownerUserId,
+  createdAt: t.createdAt.toISOString(),
+  grants: t.grants.map((g) => ({ ...g })),
+  access,
+});
+const toTableRow = (r: OrgTableRow) => ({
+  id: r.id,
+  data: { ...r.data },
+  version: r.version,
+  createdByKind: r.createdByKind,
+  createdBy: r.createdBy,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
 });
 const toLive = (l: LiveTeam) => ({
   at: l.at.toISOString(),
@@ -862,6 +889,66 @@ export function createApp(deps: AppDeps): Hono {
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
       ),
+    },
+    tables: {
+      list: os.tables.list.handler(async ({ context }) =>
+        (await inTenant("tables.list", context.headers, (t) => (ctx) => listTables(t.store, ctx))).map((x) =>
+          toTable(x.table, x.access),
+        ),
+      ),
+      create: os.tables.create.handler(async ({ context, input }) =>
+        toTable(
+          await inTenant("tables.create", context.headers, (t) => (ctx) => createTable(t.store, ctx, input)),
+          "owner",
+        ),
+      ),
+      get: os.tables.get.handler(async ({ context, input }) => {
+        const r = await inTenant("tables.get", context.headers, (t) => (ctx) => getTable(t.store, ctx, input.id));
+        return {
+          table: toTable(r.table, r.access),
+          rows: r.rows.map(toTableRow),
+          history: r.history.map((h) => ({ ...h, at: h.at.toISOString() })),
+        };
+      }),
+      addColumn: os.tables.addColumn.handler(async ({ context, input }) => {
+        await inTenant(
+          "tables.addColumn",
+          context.headers,
+          (t) => (ctx) => addColumn(t.store, ctx, input.id, input.column),
+        );
+        return { id: input.id };
+      }),
+      setAccess: os.tables.setAccess.handler(async ({ context, input }) => {
+        await inTenant("tables.setAccess", context.headers, (t) => (ctx) => setTableAccess(t.store, ctx, input));
+        return { id: input.id };
+      }),
+      insertRow: os.tables.insertRow.handler(async ({ context, input }) => {
+        const row = await inTenant(
+          "tables.insertRow",
+          context.headers,
+          (t) => (ctx) => changeRow(t.store, ctx, input.id, { kind: "insert", values: input.values }),
+        );
+        if (row === null) throw new Error("inserção sem linha");
+        return toTableRow(row);
+      }),
+      updateRow: os.tables.updateRow.handler(async ({ context, input }) => {
+        const row = await inTenant(
+          "tables.updateRow",
+          context.headers,
+          (t) => (ctx) =>
+            changeRow(t.store, ctx, input.id, { kind: "update", rowId: input.rowId, values: input.values }),
+        );
+        if (row === null) throw new Error("edição sem linha");
+        return toTableRow(row);
+      }),
+      deleteRow: os.tables.deleteRow.handler(async ({ context, input }) => {
+        await inTenant(
+          "tables.deleteRow",
+          context.headers,
+          (t) => (ctx) => changeRow(t.store, ctx, input.id, { kind: "delete", rowId: input.rowId }),
+        );
+        return { rowId: input.rowId };
+      }),
     },
     live: {
       team: os.live.team.handler(async ({ context }) =>

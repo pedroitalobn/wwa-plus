@@ -25,11 +25,13 @@ import {
 } from "../harness/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
+import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
 import type {
   ApiKeyRecord,
   AuditRecord,
+  EnvironmentName,
   NoteRecord,
   Reach,
   TenancyStore,
@@ -77,12 +79,41 @@ interface StoredProxy extends ProxyProfileRecord {
 interface StoredAudit extends AuditRecord {
   readonly organizationId: string;
   readonly workspaceId: string;
+  readonly data?: unknown;
+}
+
+interface StoredTable extends OrgTableRecord {
+  readonly organizationId: string;
+  readonly workspaceId: string;
+  readonly environment: string;
+}
+interface StoredRow extends OrgTableRow {
+  readonly tableId: string;
+  readonly deleted: boolean;
 }
 
 /**
  * TenancyStore em memória com as mesmas regras do banco (membresia, organização, workspace e ambiente), para testes do core e da
  * API sem Postgres. Não é usado em produção.
  */
+const toTable = (t: OrgTableRecord): OrgTableRecord => ({
+  id: t.id,
+  name: t.name,
+  columns: t.columns,
+  ownerUserId: t.ownerUserId,
+  createdAt: t.createdAt,
+  grants: t.grants,
+});
+const toRow = (r: OrgTableRow): OrgTableRow => ({
+  id: r.id,
+  data: r.data,
+  version: r.version,
+  createdByKind: r.createdByKind,
+  createdBy: r.createdBy,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
+});
+
 const toRunRecord = (r: RunRecord): RunRecord => ({
   id: r.id,
   agentId: r.agentId,
@@ -261,6 +292,12 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   // Agentes e execuções duráveis (spec 010), com aluguel e fencing como no banco.
   type RunScope = { organizationId: string; workspaceId: string; environment: string };
   const agents: (AgentRecord & RunScope)[] = [];
+  // Tabelas da organização (spec 151).
+  const orgTables: StoredTable[] = [];
+  const tableRows: StoredRow[] = [];
+  const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  const COLUMN_OK = (type: string, v: unknown) =>
+    type === "number" ? typeof v === "number" : type === "boolean" ? typeof v === "boolean" : typeof v === "string";
   const agentResponsible = new Map<string, string>();
   const runs: (RunRecord &
     RunScope & { maxSteps: number; token: number; leaseUntil: number; cancelRequested: boolean; createdBy: string })[] =
@@ -509,6 +546,55 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async tableInsert(runId, token, tableName, values) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const t = orgTables.find(
+          (x) =>
+            x.workspaceId === r.workspaceId &&
+            x.environment === r.environment &&
+            x.name.toLowerCase() === tableName.trim().toLowerCase(),
+        );
+        if (t === undefined) return { status: "not_found" };
+        const member = agents.find((a) => a.id === r.agentId)?.memberId ?? null;
+        const mine = member === null ? [] : teamsOf(member);
+        if (!t.grants.some((g) => g.access === "write" && mine.includes(g.teamId))) return { status: "forbidden" };
+        const entries = Object.entries(values);
+        if (entries.length === 0) return { status: "invalid", field: "values" };
+        for (const [key, value] of entries) {
+          const column = t.columns.find((c) => c.key === key);
+          if (column === undefined || !COLUMN_OK(column.type, value)) return { status: "invalid", field: key };
+        }
+        const at = now();
+        const row: StoredRow = {
+          id: nextId(),
+          tableId: t.id,
+          data: { ...values },
+          version: 1,
+          createdByKind: "agent",
+          createdBy: r.agentId,
+          createdAt: at,
+          updatedAt: at,
+          deleted: false,
+        };
+        tableRows.push(row);
+        rowVersions.push({ rowId: row.id, version: 1, data: row.data, deleted: false });
+        audit.push({
+          id: nextId(),
+          actorId: r.agentId,
+          actorKind: "agent",
+          action: "table.row_inserted",
+          targetType: "org_table",
+          targetId: t.id,
+          at,
+          environment: r.environment as EnvironmentName,
+          organizationId: r.organizationId,
+          workspaceId: r.workspaceId,
+          data: { rowId: row.id, runId: r.id, values },
+        });
+        return { status: "ok", rowId: row.id };
       },
       async requestApproval(runId, token, call) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -1078,6 +1164,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       const scoped = inScope(ctx);
       const pendingNotes = notes.map((n) => ({ ...n }));
       const pendingAudit = [...audit];
+      const tableHere = (id: string) => orgTables.some((t) => t.id === id && scoped(t));
       const pendingProxies = proxies.map((p) => ({ ...p }));
       const publicProxy = ({ organizationId, workspaceId, environment, credentialsSealed, ...profile }: StoredProxy) =>
         profile as ProxyProfileRecord;
@@ -1243,6 +1330,103 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async listOrgTables() {
+          return orgTables.filter(scoped).map(toTable);
+        },
+        async getOrgTable(id) {
+          const t = orgTables.find((x) => x.id === id && scoped(x));
+          return t === undefined ? null : toTable(t);
+        },
+        async insertOrgTable(input) {
+          if (orgTables.some((x) => scoped(x) && x.name.toLowerCase() === input.name.toLowerCase()))
+            return "name_taken";
+          const t: StoredTable = {
+            id: nextId(),
+            name: input.name,
+            columns: [...input.columns],
+            ownerUserId: ctx.userId,
+            createdAt: now(),
+            grants: [],
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          orgTables.push(t);
+          return toTable(t);
+        },
+        async updateOrgTableColumns(id, columns) {
+          const i = orgTables.findIndex((x) => x.id === id && scoped(x));
+          const t = orgTables[i];
+          if (t !== undefined) orgTables[i] = { ...t, columns: [...columns] };
+        },
+        async setOrgTableGrant(tableId, teamId, access) {
+          const i = orgTables.findIndex((x) => x.id === tableId && scoped(x));
+          const t = orgTables[i];
+          if (t === undefined) return;
+          const others = t.grants.filter((g) => g.teamId !== teamId);
+          orgTables[i] = { ...t, grants: access === null ? others : [...others, { teamId, access }] };
+        },
+        async listOrgTableRows(tableId) {
+          return tableRows.filter((r) => r.tableId === tableId && !r.deleted && tableHere(tableId)).map(toRow);
+        },
+        async insertOrgTableRow(tableId, data) {
+          const at = now();
+          const row: StoredRow = {
+            id: nextId(),
+            tableId,
+            data: { ...data },
+            version: 1,
+            createdByKind: "person",
+            createdBy: ctx.userId,
+            createdAt: at,
+            updatedAt: at,
+            deleted: false,
+          };
+          tableRows.push(row);
+          rowVersions.push({ rowId: row.id, version: 1, data: row.data, deleted: false });
+          return toRow(row);
+        },
+        async updateOrgTableRow(tableId, rowId, data) {
+          const i = tableRows.findIndex(
+            (r) => r.id === rowId && r.tableId === tableId && !r.deleted && tableHere(tableId),
+          );
+          const r = tableRows[i];
+          if (r === undefined) return null;
+          const next = { ...r, data: { ...r.data, ...data }, version: r.version + 1, updatedAt: now() };
+          tableRows[i] = next;
+          rowVersions.push({ rowId, version: next.version, data: next.data, deleted: false });
+          return toRow(next);
+        },
+        async deleteOrgTableRow(tableId, rowId) {
+          const i = tableRows.findIndex(
+            (r) => r.id === rowId && r.tableId === tableId && !r.deleted && tableHere(tableId),
+          );
+          const r = tableRows[i];
+          if (r === undefined) return false;
+          tableRows[i] = { ...r, deleted: true, version: r.version + 1, updatedAt: now() };
+          rowVersions.push({ rowId, version: r.version + 1, data: r.data, deleted: true });
+          return true;
+        },
+        async listTableHistory(tableId) {
+          return pendingAudit
+            .filter((e) => scoped(e) && e.targetType === "org_table" && e.targetId === tableId)
+            .sort((a, b) => b.at.getTime() - a.at.getTime())
+            .slice(0, 100)
+            .map((e) => ({
+              actorId: e.actorId,
+              actorKind: e.actorKind,
+              action: e.action,
+              at: e.at,
+              data: e.data ?? {},
+            }));
+        },
+        async listMyTeamIds() {
+          const member = memberOf(ctx.userId, ctx.organizationId);
+          return member === undefined ? [] : teamsOf(member.id);
+        },
+        async hasTeam(teamId) {
+          return teams.some((t) => t.id === teamId && t.organizationId === ctx.organizationId);
         },
         async listLiveRuns(since) {
           const here = runs.filter(scoped);
@@ -1729,6 +1913,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             environment: ctx.environment,
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
+            data: entry.data,
           });
         },
         async listAudit(limit) {

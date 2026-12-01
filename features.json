@@ -475,7 +475,7 @@
     "category": "E6",
     "description": "Tabelas da organização compartilhadas por agentes, mini apps e pessoas (spec 151)",
     "steps": ["Criar uma tabela", "Fazer um agente inserir linhas", "Ver a auditoria e a permissão por time"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-007",

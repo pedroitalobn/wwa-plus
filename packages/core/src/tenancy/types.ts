@@ -17,6 +17,7 @@ import type {
 } from "../harness/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type { StaffStore } from "../staff/types.ts";
+import type { OrgTableRecord, OrgTableRow, TableColumn, TableHistoryEntry } from "../tables/types.ts";
 import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -226,6 +227,24 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Tabelas da organização (spec 151): o armazenamento guarda; quem pode ler e escrever o núcleo decide. */
+  listOrgTables(): Promise<OrgTableRecord[]>;
+  getOrgTable(id: string): Promise<OrgTableRecord | null>;
+  insertOrgTable(input: { name: string; columns: readonly TableColumn[] }): Promise<OrgTableRecord | "name_taken">;
+  updateOrgTableColumns(id: string, columns: readonly TableColumn[]): Promise<void>;
+  setOrgTableGrant(tableId: string, teamId: string, access: "read" | "write" | null): Promise<void>;
+  listOrgTableRows(tableId: string): Promise<OrgTableRow[]>;
+  insertOrgTableRow(tableId: string, data: Readonly<Record<string, unknown>>): Promise<OrgTableRow>;
+  updateOrgTableRow(
+    tableId: string,
+    rowId: string,
+    data: Readonly<Record<string, unknown>>,
+  ): Promise<OrgTableRow | null>;
+  deleteOrgTableRow(tableId: string, rowId: string): Promise<boolean>;
+  listTableHistory(tableId: string): Promise<TableHistoryEntry[]>;
+  /** Times da organização em que a pessoa do contexto está. */
+  listMyTeamIds(): Promise<string[]>;
+  hasTeam(teamId: string): Promise<boolean>;
   /** Time ao vivo (spec 125): as execuções ativas, as criadas ou terminadas desde `since` e a mais recente de cada agente. */
   listLiveRuns(since: Date): Promise<RunRecord[]>;
   /** Nome no diretório de cada pessoa da organização (para as pontas das linhas do time ao vivo). */

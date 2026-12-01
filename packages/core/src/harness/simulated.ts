@@ -56,6 +56,32 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Anote na tabela Clientes: cliente=Loja X; valor=120; pago=false" (spec 151).
+      const note = /anote\s+na\s+tabela\s+([^:]+?):\s*(.+)$/iu.exec(task);
+      if (note !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        const values: Record<string, unknown> = {};
+        for (const pair of (note[2] ?? "").split(";")) {
+          const [key, ...rest] = pair.split("=");
+          const raw = rest.join("=").trim();
+          if (key === undefined || key.trim() === "") continue;
+          values[key.trim()] = /^-?\d+(?:\.\d+)?$/.test(raw)
+            ? Number(raw)
+            : raw === "true"
+              ? true
+              : raw === "false"
+                ? false
+                : raw;
+        }
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou anotar na tabela.",
+            calls: [{ id: "tabela-1", name: "table_insert", arguments: { table: (note[1] ?? "").trim(), values } }],
+          },
+          usage,
+        };
+      }
       if (/liste\s+os\s+membros/i.test(task)) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
         return {

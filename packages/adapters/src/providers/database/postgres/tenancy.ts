@@ -29,6 +29,8 @@ import {
   type McpToolRecord,
   type NoteRecord,
   type OffboardResult,
+  type OrgTableRecord,
+  type OrgTableRow,
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
@@ -39,6 +41,8 @@ import {
   type RunStatus,
   type StaffRole,
   sha256Hex,
+  type TableColumn,
+  type TableInsertResult,
   type TenancyStore,
   type TenantContext,
   type TenantTx,
@@ -180,6 +184,73 @@ interface AgentRow {
   created_at: Date;
 }
 const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, created_at";
+interface TableRowDb {
+  id: string;
+  name: string;
+  columns: TableColumn[];
+  owner_user_id: string;
+  created_at: Date;
+  grants: { teamId: string; access: "read" | "write" }[];
+}
+const TABLE_COLUMNS = `t.id, t.name, t.columns, t.owner_user_id, t.created_at,
+  coalesce((select jsonb_agg(jsonb_build_object('teamId', g.team_id, 'access', g.access) order by g.created_at)
+              from org_table_grants g where g.table_id = t.id), '[]'::jsonb) as grants`;
+const toOrgTable = (r: TableRowDb): OrgTableRecord => ({
+  id: r.id,
+  name: r.name,
+  columns: r.columns,
+  ownerUserId: r.owner_user_id,
+  createdAt: r.created_at,
+  grants: r.grants,
+});
+interface OrgRowDb {
+  id: string;
+  data: Record<string, unknown>;
+  version: number;
+  created_by_kind: "person" | "agent";
+  created_by: string;
+  created_at: Date;
+  updated_at: Date;
+}
+const ROW_COLUMNS = "id, data, version, created_by_kind, created_by, created_at, updated_at";
+const toOrgRow = (r: OrgRowDb): OrgTableRow => ({
+  id: r.id,
+  data: r.data,
+  version: r.version,
+  createdByKind: r.created_by_kind,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+/** Cada mudança de linha vira uma versão (spec 151). */
+async function insertRowVersion(
+  c: pg.PoolClient,
+  ctx: TenantContext,
+  rowId: string,
+  version: number,
+  data: unknown,
+  deleted: boolean,
+) {
+  await c.query(
+    `insert into org_table_row_versions (partner_id, enterprise_id, organization_id, workspace_id, environment, row_id, version,
+                                         data, deleted, changed_by_kind, changed_by)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'person', $10)`,
+    [
+      ctx.partnerId,
+      ctx.enterpriseId,
+      ctx.organizationId,
+      ctx.workspaceId,
+      ctx.environment,
+      rowId,
+      version,
+      JSON.stringify(data),
+      deleted,
+      ctx.userId,
+    ],
+  );
+}
+
 const toAgent = (r: AgentRow): AgentRecord => ({
   id: r.id,
   name: r.name,
@@ -898,6 +969,17 @@ export function createPostgresTenancy(
           }),
         );
       },
+      tableInsert(runId, token, table, values) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ result: TableInsertResult }>(
+              "select wwa_run_table_insert($1, $2, $3, $4) as result",
+              [runId, token, table, JSON.stringify(values)],
+            );
+            return r.rows[0]?.result ?? { status: "not_found" };
+          }),
+        );
+      },
       requestApproval(runId, token, call) {
         return leased(() =>
           transaction({}, async (c) => {
@@ -1553,6 +1635,163 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async listOrgTables() {
+            const r = await c.query<TableRowDb>(
+              `select ${TABLE_COLUMNS} from org_tables t where ${scope} and archived_at is null order by lower(name), id`,
+              scopeArgs,
+            );
+            return r.rows.map(toOrgTable);
+          },
+          async getOrgTable(id) {
+            const r = await c.query<TableRowDb>(
+              `select ${TABLE_COLUMNS} from org_tables t where ${scope} and archived_at is null and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toOrgTable(row);
+          },
+          async insertOrgTable(input) {
+            const taken = await c.query(
+              `select 1 from org_tables where ${scope} and archived_at is null and lower(name) = lower($4)`,
+              [...scopeArgs, input.name],
+            );
+            if ((taken.rowCount ?? 0) > 0) return "name_taken";
+            const r = await c.query<TableRowDb>(
+              `insert into org_tables (partner_id, enterprise_id, organization_id, workspace_id, environment, name, columns, owner_user_id)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)
+               returning ${TABLE_COLUMNS.replaceAll("t.", "org_tables.")}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.name,
+                JSON.stringify(input.columns),
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toOrgTable(row);
+          },
+          async updateOrgTableColumns(id, columns) {
+            await c.query(`update org_tables set columns = $5 where ${scope} and id = $4`, [
+              ...scopeArgs,
+              id,
+              JSON.stringify(columns),
+            ]);
+          },
+          async setOrgTableGrant(tableId, teamId, access) {
+            if (access === null) {
+              await c.query(`delete from org_table_grants where ${scope} and table_id = $4 and team_id = $5`, [
+                ...scopeArgs,
+                tableId,
+                teamId,
+              ]);
+              return;
+            }
+            await c.query(
+              `insert into org_table_grants (partner_id, enterprise_id, organization_id, workspace_id, environment, table_id, team_id, access)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)
+               on conflict (table_id, team_id) do update set access = excluded.access`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                tableId,
+                teamId,
+                access,
+              ],
+            );
+          },
+          async listOrgTableRows(tableId) {
+            const r = await c.query<OrgRowDb>(
+              `select ${ROW_COLUMNS} from org_table_rows where ${scope} and table_id = $4 and deleted_at is null
+                order by created_at, id`,
+              [...scopeArgs, tableId],
+            );
+            return r.rows.map(toOrgRow);
+          },
+          async insertOrgTableRow(tableId, data) {
+            const r = await c.query<OrgRowDb>(
+              `insert into org_table_rows (partner_id, enterprise_id, organization_id, workspace_id, environment, table_id, data, created_by_kind, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, 'person', $8) returning ${ROW_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                tableId,
+                JSON.stringify(data),
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            await insertRowVersion(c, ctx, row.id, row.version, row.data, false);
+            return toOrgRow(row);
+          },
+          async updateOrgTableRow(tableId, rowId, data) {
+            const r = await c.query<OrgRowDb>(
+              `update org_table_rows set data = data || $6, version = version + 1, updated_at = now()
+                where ${scope} and table_id = $4 and id = $5 and deleted_at is null returning ${ROW_COLUMNS}`,
+              [...scopeArgs, tableId, rowId, JSON.stringify(data)],
+            );
+            const row = r.rows[0];
+            if (row === undefined) return null;
+            await insertRowVersion(c, ctx, row.id, row.version, row.data, false);
+            return toOrgRow(row);
+          },
+          async deleteOrgTableRow(tableId, rowId) {
+            const r = await c.query<OrgRowDb>(
+              `update org_table_rows set deleted_at = now(), version = version + 1, updated_at = now()
+                where ${scope} and table_id = $4 and id = $5 and deleted_at is null returning ${ROW_COLUMNS}`,
+              [...scopeArgs, tableId, rowId],
+            );
+            const row = r.rows[0];
+            if (row === undefined) return false;
+            await insertRowVersion(c, ctx, row.id, row.version, row.data, true);
+            return true;
+          },
+          async listTableHistory(tableId) {
+            const r = await c.query<{
+              actor_id: string;
+              actor_kind: "person" | "agent";
+              action: string;
+              at: Date;
+              data: unknown;
+            }>(
+              `select actor_id, actor_kind, action, at, data from audit_log
+                where ${scope} and target_type = 'org_table' and target_id = $4 order by at desc, id limit 100`,
+              [...scopeArgs, tableId],
+            );
+            return r.rows.map((x) => ({
+              actorId: x.actor_id,
+              actorKind: x.actor_kind,
+              action: x.action,
+              at: x.at,
+              data: x.data,
+            }));
+          },
+          async listMyTeamIds() {
+            const r = await c.query<{ team_id: string }>(
+              `select tm.team_id from team_memberships tm join members m on m.id = tm.member_id
+                where m.organization_id = $1 and m.user_id = $2`,
+              [ctx.organizationId, ctx.userId],
+            );
+            return r.rows.map((x) => x.team_id);
+          },
+          async hasTeam(teamId) {
+            const r = await c.query("select 1 from teams where organization_id = $1 and id = $2", [
+              ctx.organizationId,
+              teamId,
+            ]);
+            return (r.rowCount ?? 0) > 0;
           },
           async listRuns(limit) {
             const r = await c.query<RunRow>(

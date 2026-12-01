@@ -6,6 +6,7 @@ import {
   type CheckoutResult,
   type ClaimedRun,
   cancelRun,
+  changeRow,
   confirmCheckout,
   createAgent,
   createApiKey,
@@ -16,6 +17,7 @@ import {
   createReceiptSigner,
   createRole,
   createSimulatedModel,
+  createTable,
   createTeam,
   createWebhookEndpoint,
   DEFAULT_TOOLS,
@@ -35,6 +37,7 @@ import {
   getDirectory,
   getGalleryItem,
   getRun,
+  getTable,
   type HarnessTool,
   handleProviderEvent,
   hmacHex,
@@ -69,6 +72,7 @@ import {
   sendMessage,
   sendQueuedNow,
   setRequireTwoFactor,
+  setTableAccess,
   staffAudit,
   staffImpersonate,
   staffOrganizations,
@@ -243,6 +247,10 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "mcp_tools",
         "members",
         "notes",
+        "org_table_grants",
+        "org_table_row_versions",
+        "org_table_rows",
+        "org_tables",
         "organization_audit_log",
         "organization_members",
         "proxy_profiles",
@@ -2045,6 +2053,85 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("tabelas da organização (spec 151)", () => {
+    it("acesso por time no banco, versões e o agente que insere pela execução com auditoria", async () => {
+      const who = { userId: DEV_IDS.ana, via: "dev" as const };
+      const org = DEV_IDS.alfaVarejo;
+      const ana = await okOf(resolveAuthorizedTenant(store, who, DEV_IDS.atendimento, "test", "agents.run"));
+      const stamp = Date.now();
+      const table = await okOf(
+        createTable(store, ana, {
+          name: `Pedidos ${stamp}`,
+          columns: [
+            { key: "pedido", label: "Pedido", type: "text" },
+            { key: "valor", label: "Valor", type: "number" },
+          ],
+        }),
+      );
+      const row = await okOf(changeRow(store, ana, table.id, { kind: "insert", values: { pedido: "P-1", valor: 10 } }));
+      await okOf(changeRow(store, ana, table.id, { kind: "update", rowId: row?.id ?? "", values: { valor: 12 } }));
+      const versions = await asApp<{ version: number; data: { valor: number } }>(
+        "select version, data from org_table_row_versions where row_id = $1 order by version",
+        { user_id: DEV_IDS.ana, organization_id: org, workspace_id: DEV_IDS.atendimento, environment: "test" },
+        [row?.id],
+      );
+      expect(versions.map((v) => [v.version, v.data.valor])).toEqual([
+        [1, 10],
+        [2, 12],
+      ]);
+      // Outro workspace não enxerga a tabela (RLS).
+      expect(
+        await asApp(
+          "select 1 from org_tables where id = $1",
+          {
+            user_id: DEV_IDS.ana,
+            organization_id: org,
+            workspace_id: DEV_IDS.ecommerce,
+            environment: "test",
+          },
+          [table.id],
+        ),
+      ).toEqual([]);
+
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Anotador ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 5,
+        receipts,
+      };
+      const task = `Anote na tabela Pedidos ${stamp}: pedido=P-2; valor=30`;
+      const denied = await okOf(startRun(store, ana, { agentId: agent.id, input: task }));
+      for (let i = 0; i < 6 && (await okOf(getRun(store, ana, denied.id))).status !== "completed"; i++)
+        await runOnce(deps);
+      expect((await okOf(getRun(store, ana, denied.id))).output).toContain("Sem acesso de escrita");
+
+      const dept = await okOf(createDepartment(store, who, org, { name: `Tabelas ${stamp}`, parentId: null }));
+      const team = await okOf(createTeam(store, who, org, { name: "Pedidos", departmentId: dept.id }));
+      await okOf(addToTeam(store, who, org, { teamId: team.id, memberId: agent.memberId ?? "", role: "member" }));
+      await okOf(setTableAccess(store, ana, { id: table.id, teamId: team.id, access: "write" }));
+      const allowed = await okOf(startRun(store, ana, { agentId: agent.id, input: task }));
+      for (let i = 0; i < 6 && (await okOf(getRun(store, ana, allowed.id))).status !== "completed"; i++)
+        await runOnce(deps);
+      expect((await okOf(getRun(store, ana, allowed.id))).output).toBe(`Linha inserida na tabela Pedidos ${stamp}.`);
+
+      const view = await okOf(getTable(store, ana, table.id));
+      expect(view.rows.map((r) => [r.data.pedido, r.createdByKind])).toEqual([
+        ["P-1", "person"],
+        ["P-2", "agent"],
+      ]);
+      expect(view.history.find((h) => h.actorKind === "agent")).toMatchObject({
+        action: "table.row_inserted",
+        actorId: agent.id,
+      });
     });
   });
 

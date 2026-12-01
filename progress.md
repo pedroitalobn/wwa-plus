@@ -314,3 +314,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E6-003** passa (projeção, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 151, tabelas da organização)
+
+**Feito**
+- Spec 151 na fase E6-006: tabelas com dono da estrutura, acesso por time, versões, exclusão lógica, exportação CSV e auditoria; agentes
+  inserem pela execução quando estão num time com escrita. Detalhes em `specs/151-tabelas-organizacao/progress.md`.
+
+**Verificado**
+- **E6-006** passa (núcleo, banco, API e e2e no navegador).

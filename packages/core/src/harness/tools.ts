@@ -99,10 +99,35 @@ export const listMembersTool: HarnessTool = {
   },
 };
 
+/** Insere uma linha numa tabela da organização (spec 151). Desfazer custa limpeza: a linha fica com versão e pode ser apagada. */
+export const tableInsertTool: HarnessTool = {
+  spec: {
+    name: "table_insert",
+    description: "Insere uma linha numa tabela da organização. Informe o nome da tabela e os valores por coluna.",
+    parameters: {
+      type: "object",
+      properties: { table: { type: "string" }, values: { type: "object" } },
+      required: ["table", "values"],
+    },
+    undo: "cleanup",
+  },
+  async run(args, _signal, context) {
+    const table = typeof args.table === "string" ? args.table : "";
+    const values =
+      typeof args.values === "object" && args.values !== null ? (args.values as Record<string, unknown>) : {};
+    const r = await context.tableInsert(table, values);
+    if (r.status === "ok") return `Linha inserida na tabela ${table}.`;
+    if (r.status === "invalid") return `Valor inválido na coluna ${r.field}.`;
+    if (r.status === "not_found") return `Não achei a tabela ${table}.`;
+    return `Sem acesso de escrita à tabela ${table}: o agente precisa estar num time com acesso.`;
+  },
+};
+
 export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   waitTool,
   checkTool,
   sendEmailTool,
   delegateTool,
   listMembersTool,
+  tableInsertTool,
 ];

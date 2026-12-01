@@ -18,6 +18,7 @@ export {
   runSystemStatus,
   type StatusConfig,
 } from "./status.ts";
+export * from "./tables/index.ts";
 export * from "./tenancy/index.ts";
 export * from "./views/index.ts";
 export * from "./web/index.ts";

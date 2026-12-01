@@ -8,6 +8,7 @@ import { galleryContract } from "./gallery.ts";
 import { liveContract } from "./live.ts";
 import { mcpContract } from "./mcp.ts";
 import { systemContract } from "./system.ts";
+import { tablesContract } from "./tables.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
 import { viewsContract } from "./views.ts";
 import { proxiesContract, webContract } from "./web.ts";
@@ -25,6 +26,7 @@ export * from "./live.ts";
 export * from "./mcp.ts";
 export * from "./public.ts";
 export * from "./system.ts";
+export * from "./tables.ts";
 export * from "./tenancy.ts";
 export * from "./views.ts";
 export * from "./web.ts";
@@ -61,6 +63,7 @@ export const contract = {
   gallery: galleryContract,
   views: viewsContract,
   live: liveContract,
+  tables: tablesContract,
 };
 
 export type Contract = typeof contract;

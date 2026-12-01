@@ -32,7 +32,15 @@ export {
 } from "./receipts.ts";
 export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
-export { checkTool, DEFAULT_TOOLS, delegateTool, listMembersTool, sendEmailTool, waitTool } from "./tools.ts";
+export {
+  checkTool,
+  DEFAULT_TOOLS,
+  delegateTool,
+  listMembersTool,
+  sendEmailTool,
+  tableInsertTool,
+  waitTool,
+} from "./tools.ts";
 export {
   type ActionReceipt,
   AGENT_AREAS,

@@ -12,6 +12,7 @@ import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
 import { StatusPage } from "./routes/status.tsx";
+import { TablesPage } from "./routes/tabelas.tsx";
 import { WebPage } from "./routes/web.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
 import { Shell } from "./shell.tsx";
@@ -39,6 +40,7 @@ const galleryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/gale
 const doneForMeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/para-mim", component: DoneForMePage });
 const myAgentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/meus-agentes", component: MyAgentsPage });
 const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/time", component: TeamPage });
+const tablesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/tabelas", component: TablesPage });
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ao-vivo", component: LiveTeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
@@ -61,6 +63,7 @@ export const router = createRouter({
     galleryRoute,
     doneForMeRoute,
     liveRoute,
+    tablesRoute,
     myAgentsRoute,
     teamRoute,
     connectionsRoute,

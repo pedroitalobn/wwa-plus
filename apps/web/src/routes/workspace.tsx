@@ -37,6 +37,12 @@ const KNOWN_ACTIONS = [
   "mcp.tool_accepted",
   "member.offboarded",
   "gallery.installed",
+  "table.created",
+  "table.column_added",
+  "table.access_changed",
+  "table.row_inserted",
+  "table.row_updated",
+  "table.row_deleted",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

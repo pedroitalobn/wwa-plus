@@ -1,4 +1,5 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
+import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
 
 export interface ToolCall {
@@ -37,6 +38,8 @@ export interface ToolSpec {
 export interface ToolContext {
   /** Delega uma tarefa a outro agente do mesmo workspace; a cadeia de quem pediu segue junto. `null` se o agente não existe. */
   delegate(agentName: string, task: string): Promise<string | null>;
+  /** Insere uma linha numa tabela da organização como o agente (spec 151): o agente precisa estar num time com acesso de escrita. */
+  tableInsert(table: string, values: Readonly<Record<string, unknown>>): Promise<TableInsertResult>;
 }
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
@@ -202,6 +205,13 @@ export interface RunQueue {
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
   /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
   delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
+  /** Insere uma linha numa tabela da organização como o agente da execução (spec 151). */
+  tableInsert(
+    runId: string,
+    token: number,
+    table: string,
+    values: Readonly<Record<string, unknown>>,
+  ): Promise<TableInsertResult>;
   /** Pede a assinatura de uma pessoa para uma chamada sem desfazer: grava o pedido, para a execução e solta o aluguel (spec 111). */
   requestApproval(runId: string, token: number, call: ToolCall): Promise<string>;
   finish(
