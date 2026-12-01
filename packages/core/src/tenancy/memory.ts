@@ -1,4 +1,5 @@
 import { sha256Hex } from "../apikeys/programs.ts";
+import type { ArtifactComment, ArtifactKind, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
 import type { Permission, RoleRef } from "../authz/catalog.ts";
 import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
@@ -311,6 +312,17 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const orgTables: StoredTable[] = [];
   const tableRows: StoredRow[] = [];
   const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  // Artefatos de tipo (spec 121).
+  const artifacts: (ArtifactRecord & RunScope & { deleted: boolean })[] = [];
+  const artifactVersions: (ArtifactVersion & { artifactId: string })[] = [];
+  const artifactComments: (ArtifactComment & { artifactId: string })[] = [];
+  const toArtifact = ({
+    organizationId: _o,
+    workspaceId: _w,
+    environment: _e,
+    deleted: _d,
+    ...a
+  }: (typeof artifacts)[number]) => a;
   // Skills (specs 148 e 149).
   const skills: (SkillRecord & RunScope & { deleted: boolean; createdBy: string })[] = [];
   const agentSkills: { agentId: string; skillId: string; enabled: boolean }[] = [];
@@ -620,6 +632,64 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async artifactWrite(runId, token, input) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        if (input.content.length < 1 || input.content.length > 200_000) return { status: "invalid" };
+        const at = now();
+        let index: number;
+        let version: number;
+        if (input.artifactId === null) {
+          if (!["documento", "relatorio", "apresentacao"].includes(input.kind) || input.title.trim() === "")
+            return { status: "invalid" };
+          artifacts.push({
+            id: nextId(),
+            agentId: r.agentId,
+            runId: r.id,
+            kind: input.kind as ArtifactKind,
+            title: input.title.trim().slice(0, 200),
+            currentVersion: 1,
+            createdAt: at,
+            updatedAt: at,
+            organizationId: r.organizationId,
+            workspaceId: r.workspaceId,
+            environment: r.environment,
+            deleted: false,
+          });
+          index = artifacts.length - 1;
+          version = 1;
+        } else {
+          index = artifacts.findIndex(
+            (a) =>
+              a.id === input.artifactId &&
+              a.workspaceId === r.workspaceId &&
+              a.environment === r.environment &&
+              !a.deleted,
+          );
+          const a = artifacts[index];
+          if (a === undefined) return { status: "not_found" };
+          version = a.currentVersion + 1;
+          artifacts[index] = { ...a, currentVersion: version, updatedAt: at };
+        }
+        const artifact = artifacts[index];
+        if (artifact === undefined) return { status: "not_found" };
+        artifactVersions.push({
+          artifactId: artifact.id,
+          version,
+          content: input.content,
+          authorKind: "agent",
+          authorId: r.agentId,
+          runId: r.id,
+          note: input.note?.slice(0, 500) ?? null,
+          createdAt: at,
+        });
+        artifactComments.forEach((c, i) => {
+          if (c.artifactId === artifact.id && c.runId === r.id && c.status === "open")
+            artifactComments[i] = { ...c, status: "applied", appliedVersion: version };
+        });
+        return { status: "ok", artifactId: artifact.id, version };
       },
       async dueRoutines(limit) {
         const t = now().getTime();
@@ -1538,6 +1608,41 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async listArtifacts() {
+          return artifacts
+            .filter((a) => scoped(a) && !a.deleted)
+            .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+            .map(toArtifact);
+        },
+        async getArtifact(id) {
+          const a = artifacts.find((x) => x.id === id && scoped(x) && !x.deleted);
+          if (a === undefined) return null;
+          return {
+            artifact: toArtifact(a),
+            versions: artifactVersions
+              .filter((v) => v.artifactId === id)
+              .map(({ artifactId: _a, ...v }) => v)
+              .sort((x, y) => x.version - y.version),
+            comments: artifactComments.filter((c) => c.artifactId === id).map(({ artifactId: _a, ...c }) => c),
+          };
+        },
+        async insertArtifactComment(input) {
+          const comment = {
+            id: nextId(),
+            artifactId: input.artifactId,
+            version: input.version,
+            excerpt: input.excerpt,
+            body: input.body,
+            createdBy: ctx.userId,
+            status: "open" as const,
+            appliedVersion: null,
+            runId: input.runId,
+            createdAt: now(),
+          };
+          artifactComments.push(comment);
+          const { artifactId: _a, ...visible } = comment;
+          return visible;
         },
         async listSkills() {
           return skills

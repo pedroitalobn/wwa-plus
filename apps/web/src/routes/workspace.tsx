@@ -69,6 +69,9 @@ const KNOWN_ACTIONS = [
   "skill.enabled",
   "skill.disabled",
   "skill.removed",
+  "artifact.version_created",
+  "artifact.commented",
+  "artifact.exported",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

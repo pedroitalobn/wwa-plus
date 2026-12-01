@@ -360,3 +360,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E5-004** passa (núcleo, adaptador, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 121, artefatos de tipo)
+
+**Feito**
+- Fase E5-005: relatório, documento e apresentação escritos pelos agentes, com versões, comentários por trecho que voltam ao agente e a
+  exportação em PDF e PPTX. Detalhes em `specs/121-artefatos-de-tipo/progress.md`.
+
+**Verificado**
+- **E5-005** passa (adaptador, banco, API e e2e no navegador).

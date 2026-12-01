@@ -21,10 +21,13 @@
     "@wwa/core": "workspace:*",
     "@wwa/db": "workspace:*",
     "better-auth": "1.7.25",
-    "pg": "^8.23.1"
+    "pdf-lib": "1.17.1",
+    "pg": "^8.23.1",
+    "pptxgenjs": "4.0.1"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "effect": "^4.1.7"
+    "effect": "^4.1.7",
+    "jszip": "3.10.1"
   }
 }

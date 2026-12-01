@@ -11,6 +11,7 @@ import {
   cancelRun,
   changeRoutine,
   changeRow,
+  commentArtifact,
   confirmCheckout,
   createAgent,
   createApiKey,
@@ -40,6 +41,7 @@ import {
   executeRun,
   fireDueRoutines,
   forgetEverywhere,
+  getArtifact,
   getBilling,
   getConversation,
   getDirectory,
@@ -58,6 +60,7 @@ import {
   listAccess,
   listAgents,
   listApprovals,
+  listArtifacts,
   listFiles,
   listGallery,
   listInbox,
@@ -255,6 +258,9 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "agent_skills",
         "agents",
         "api_keys",
+        "artifact_comments",
+        "artifact_versions",
+        "artifacts",
         "audit_log",
         "billing_accounts",
         "conversation_messages",
@@ -2080,6 +2086,62 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           workspace_id: DEV_IDS.suporte,
           environment: "test",
         }),
+      ).toEqual([]);
+    });
+  });
+
+  describe("artefatos de tipo (spec 121)", () => {
+    it("o agente cria pelo banco, o comentário volta como execução e a nova versão aplica o trecho", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+      const stamp = Date.now();
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Relator ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "A",
+        leaseSeconds: 5,
+        receipts,
+      };
+      const settle = async (id: string) => {
+        for (let i = 0; i < 6 && (await okOf(getRun(store, ana, id))).status !== "completed"; i++) await runOnce(deps);
+      };
+      const run = await okOf(
+        startRun(store, ana, { agentId: agent.id, input: `Faça uma apresentação sobre vendas ${stamp}` }),
+      );
+      await settle(run.id);
+      const artifact = (await okOf(listArtifacts(store, ana))).find((a) => a.title === `Apresentação: vendas ${stamp}`);
+      expect(artifact).toMatchObject({ kind: "apresentacao", currentVersion: 1, agentId: agent.id });
+      const { run: revision } = await okOf(
+        commentArtifact(store, ana, {
+          id: artifact?.id ?? "",
+          excerpt: "3 atrasos",
+          body: 'troque por "nenhum atraso"',
+        }),
+      );
+      await settle(revision.id);
+      const view = await okOf(getArtifact(store, ana, artifact?.id ?? ""));
+      expect(view.artifact.currentVersion).toBe(2);
+      expect(view.versions[1]).toMatchObject({ version: 2, authorKind: "agent", runId: revision.id });
+      expect(view.versions[1]?.content).toContain("nenhum atraso");
+      expect(view.comments).toMatchObject([{ status: "applied", appliedVersion: 2 }]);
+      // Outro workspace não enxerga o artefato (RLS).
+      expect(
+        await asApp(
+          "select 1 from artifacts where id = $1",
+          {
+            user_id: DEV_IDS.ana,
+            organization_id: DEV_IDS.alfaVarejo,
+            workspace_id: DEV_IDS.ecommerce,
+            environment: "test",
+          },
+          [artifact?.id],
+        ),
       ).toEqual([]);
     });
   });

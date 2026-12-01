@@ -8,6 +8,7 @@ import {
   createHttpWebhookSender,
   createLocalSecretBox,
   createNatsHealth,
+  createOfficeExporter,
   createPostgresHealth,
   createPostgresTenancy,
   createRemoteMcpGateway,
@@ -136,6 +137,7 @@ const skills = createSkillCatalog({
 
 const app = createApp({
   skills,
+  exporter: createOfficeExporter(),
   ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
   ...(mcp ? { mcp } : {}),
   ...(webhooks ? { webhooks } : {}),

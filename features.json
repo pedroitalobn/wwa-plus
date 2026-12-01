@@ -379,7 +379,7 @@
     "category": "E5",
     "description": "Artefatos de tipo com versões, comentários por trecho e exportação para formatos de escritório (spec 121)",
     "steps": ["Pedir um relatório ao agente", "Comentar um trecho e ver a nova versão", "Exportar em PDF e PPTX"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-006",

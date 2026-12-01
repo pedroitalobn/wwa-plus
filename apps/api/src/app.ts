@@ -6,6 +6,8 @@ import {
   type AgentRecord,
   type ApiKeyRecord,
   type ApprovalRecord,
+  type ArtifactComment,
+  type ArtifactRecord,
   type Assignment,
   acceptMcpTool,
   addColumn,
@@ -23,6 +25,7 @@ import {
   changeRoutine,
   changeRow,
   checkAllMcp,
+  commentArtifact,
   confirmCheckout,
   connectMcp,
   connectPersonalMcp,
@@ -41,6 +44,7 @@ import {
   createWebhookEndpoint,
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
+  type DocumentExporter,
   decideApproval,
   decideProposal,
   deleteDepartment,
@@ -51,7 +55,9 @@ import {
   deleteTeam,
   deleteWebhookEndpoint,
   doneForMe,
+  EXPORTS,
   editQueuedMessage,
+  exportArtifact,
   type FileMeta,
   finishMcpAuthorization,
   forgetEverywhere,
@@ -59,6 +65,7 @@ import {
   type GalleryItemRecord,
   type GalleryVersionRecord,
   getAgentDefaults,
+  getArtifact,
   getBilling,
   getConversation,
   getDirectory,
@@ -81,6 +88,7 @@ import {
   listAgents,
   listApiKeys,
   listApprovals,
+  listArtifacts,
   listAssignments,
   listAudit,
   listConversations,
@@ -211,6 +219,8 @@ export interface AppDeps {
   };
   /** Gateway MCP (spec 127): cliente remoto, cofre dos tokens e a página da web que recebe o retorno do OAuth. */
   readonly mcp?: { readonly gateway: McpGateway; readonly box: SecretBox; readonly redirectUri: string };
+  /** Exportação dos artefatos para formatos de escritório (spec 121). */
+  readonly exporter?: DocumentExporter;
   /** Catálogo de skills de fora: link e registros do mercado para o Batedor (specs 148 e 149). */
   readonly skills?: SkillCatalogPort;
   /** Chave pública Ed25519 dos recibos (spec 111), para conferir os recibos do diário; sem ela, `verified` volta `null`. */
@@ -293,6 +303,13 @@ const toLive = (l: LiveTeam) => ({
   })),
   indicators: { ...l.indicators },
 });
+const toArtifact = (a: ArtifactRecord) => ({
+  ...a,
+  createdAt: a.createdAt.toISOString(),
+  updatedAt: a.updatedAt.toISOString(),
+  exports: [...EXPORTS[a.kind]],
+});
+const toArtifactComment = (c: ArtifactComment) => ({ ...c, createdAt: c.createdAt.toISOString() });
 const toSkill = (s: SkillRecord) => ({
   ...s,
   tools: toolPrices(s.tools),
@@ -965,6 +982,44 @@ export function createApp(deps: AppDeps): Hono {
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
       ),
+    },
+    artifacts: {
+      list: os.artifacts.list.handler(async ({ context }) =>
+        (await inTenant("artifacts.list", context.headers, (t) => (ctx) => listArtifacts(t.store, ctx))).map(
+          toArtifact,
+        ),
+      ),
+      get: os.artifacts.get.handler(async ({ context, input }) => {
+        const r = await inTenant("artifacts.get", context.headers, (t) => (ctx) => getArtifact(t.store, ctx, input.id));
+        return {
+          artifact: toArtifact(r.artifact),
+          versions: r.versions.map((v) => ({ ...v, createdAt: v.createdAt.toISOString() })),
+          comments: r.comments.map(toArtifactComment),
+        };
+      }),
+      comment: os.artifacts.comment.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "artifacts.comment",
+          context.headers,
+          (t) => (ctx) => commentArtifact(t.store, ctx, input),
+        );
+        return { comment: toArtifactComment(r.comment), run: toRun(r.run) };
+      }),
+      export: os.artifacts.export.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "artifacts.export",
+          context.headers,
+          (t) => (ctx) =>
+            deps.exporter === undefined
+              ? Effect.fail(new Unavailable({ cause: "sem exportador" }))
+              : exportArtifact(t.store, ctx, deps.exporter, {
+                  id: input.id,
+                  version: input.version ?? null,
+                  format: input.format,
+                }),
+        );
+        return { fileName: r.fileName, mime: r.mime, base64: Buffer.from(r.bytes).toString("base64") };
+      }),
     },
     skills: {
       list: os.skills.list.handler(async ({ context }) =>

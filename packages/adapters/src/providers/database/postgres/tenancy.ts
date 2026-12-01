@@ -4,6 +4,10 @@ import {
   type AgentArea,
   type AgentRecord,
   type ApiKeyRecord,
+  type ArtifactComment,
+  type ArtifactKind,
+  type ArtifactRecord,
+  type ArtifactWriteResult,
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
@@ -195,6 +199,51 @@ interface AgentRow {
   created_at: Date;
 }
 const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+interface ArtifactDb {
+  id: string;
+  agent_id: string;
+  run_id: string | null;
+  kind: ArtifactKind;
+  title: string;
+  current_version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+const ARTIFACT_COLUMNS = "id, agent_id, run_id, kind, title, current_version, created_at, updated_at";
+const toArtifact = (r: ArtifactDb): ArtifactRecord => ({
+  id: r.id,
+  agentId: r.agent_id,
+  runId: r.run_id,
+  kind: r.kind,
+  title: r.title,
+  currentVersion: r.current_version,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+interface CommentDb {
+  id: string;
+  version: number;
+  excerpt: string;
+  body: string;
+  created_by: string;
+  status: "open" | "applied";
+  applied_version: number | null;
+  run_id: string | null;
+  created_at: Date;
+}
+const COMMENT_COLUMNS = "id, version, excerpt, body, created_by, status, applied_version, run_id, created_at";
+const toComment = (r: CommentDb): ArtifactComment => ({
+  id: r.id,
+  version: r.version,
+  excerpt: r.excerpt,
+  body: r.body,
+  createdBy: r.created_by,
+  status: r.status,
+  appliedVersion: r.applied_version,
+  runId: r.run_id,
+  createdAt: r.created_at,
+});
+
 interface SkillDb {
   id: string;
   name: string;
@@ -1126,6 +1175,17 @@ export function createPostgresTenancy(
           }),
         );
       },
+      artifactWrite(runId, token, input) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ result: ArtifactWriteResult }>(
+              "select wwa_run_artifact_write($1, $2, $3, $4, $5, $6, $7) as result",
+              [runId, token, input.artifactId, input.kind, input.title, input.content, input.note],
+            );
+            return r.rows[0]?.result ?? { status: "invalid" };
+          }),
+        );
+      },
       async dueRoutines(limit) {
         return transaction({}, async (c) => {
           const r = await c.query<{
@@ -1866,6 +1926,73 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async listArtifacts() {
+            const r = await c.query<ArtifactDb>(
+              `select ${ARTIFACT_COLUMNS} from artifacts where ${scope} and deleted_at is null order by updated_at desc, id limit 200`,
+              scopeArgs,
+            );
+            return r.rows.map(toArtifact);
+          },
+          async getArtifact(id) {
+            const a = await c.query<ArtifactDb>(
+              `select ${ARTIFACT_COLUMNS} from artifacts where ${scope} and deleted_at is null and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = a.rows[0];
+            if (row === undefined) return null;
+            const versions = await c.query<{
+              version: number;
+              content: string;
+              author_kind: "agent" | "person";
+              author_id: string;
+              run_id: string | null;
+              note: string | null;
+              created_at: Date;
+            }>(
+              `select version, content, author_kind, author_id, run_id, note, created_at from artifact_versions
+                where ${scope} and artifact_id = $4 order by version`,
+              [...scopeArgs, id],
+            );
+            const comments = await c.query<CommentDb>(
+              `select ${COMMENT_COLUMNS} from artifact_comments where ${scope} and artifact_id = $4 order by created_at, id`,
+              [...scopeArgs, id],
+            );
+            return {
+              artifact: toArtifact(row),
+              versions: versions.rows.map((v) => ({
+                version: v.version,
+                content: v.content,
+                authorKind: v.author_kind,
+                authorId: v.author_id,
+                runId: v.run_id,
+                note: v.note,
+                createdAt: v.created_at,
+              })),
+              comments: comments.rows.map(toComment),
+            };
+          },
+          async insertArtifactComment(input) {
+            const r = await c.query<CommentDb>(
+              `insert into artifact_comments (partner_id, enterprise_id, organization_id, workspace_id, environment, artifact_id, version, excerpt, body, created_by, run_id)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${COMMENT_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.artifactId,
+                input.version,
+                input.excerpt,
+                input.body,
+                ctx.userId,
+                input.runId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("comentário sem retorno");
+            return toComment(row);
           },
           async listSkills() {
             const r = await c.query<SkillDb>(

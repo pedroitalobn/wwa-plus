@@ -1,3 +1,4 @@
+import type { ArtifactWrite } from "../artifacts/types.ts";
 import type { MapProposal } from "../map/types.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
@@ -172,6 +173,7 @@ export async function executeRun(
           mapPropose: (proposal: MapProposal) => deps.queue.mapPropose(claim.runId, claim.token, proposal),
           saveFile: (name: string, mime: string, content: string) =>
             deps.queue.saveFile(claim.runId, claim.token, name, mime, content),
+          artifactWrite: (input: ArtifactWrite) => deps.queue.artifactWrite(claim.runId, claim.token, input),
         };
         const output =
           tool === undefined

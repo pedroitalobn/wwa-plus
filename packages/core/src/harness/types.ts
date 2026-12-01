@@ -1,4 +1,5 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
+import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
 import type { TableInsertResult } from "../tables/types.ts";
@@ -48,6 +49,8 @@ export interface ToolContext {
   mapPropose(proposal: MapProposal): Promise<MapProposeResult>;
   /** Salva um arquivo do agente na biblioteca (spec 143); devolve o id. */
   saveFile(name: string, mime: string, content: string): Promise<string>;
+  /** Cria um artefato de tipo ou grava a próxima versão (spec 121). */
+  artifactWrite(input: ArtifactWrite): Promise<ArtifactWriteResult>;
 }
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
@@ -216,6 +219,8 @@ export interface RunQueue {
   /** Rotinas vencidas e o disparo de uma vez (agenda, spec 141); `null` se outra já disparou. */
   dueRoutines(limit: number): Promise<DueRoutine[]>;
   fireRoutine(id: string, expected: Date, next: Date): Promise<string | null>;
+  /** Escreve um artefato como o agente da execução (spec 121). */
+  artifactWrite(runId: string, token: number, input: ArtifactWrite): Promise<ArtifactWriteResult>;
   /** Salva um arquivo como o agente da execução (spec 143). */
   saveFile(runId: string, token: number, name: string, mime: string, content: string): Promise<string>;
   /** Propõe no Mapa Vivo como o agente da execução (spec 100). */

@@ -33,6 +33,7 @@ export {
 export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
 export {
+  artifactWriteTool,
   checkTool,
   DEFAULT_TOOLS,
   delegateTool,

@@ -200,6 +200,43 @@ export const saveFileTool: HarnessTool = {
   },
 };
 
+/**
+ * Escreve um artefato de tipo (spec 121): sem `artifactId` cria (documento, relatório ou apresentação); com ele, grava a próxima versão.
+ * O conteúdo é markdown simples que o tipo valida e desenha. Desfazer em um clique: a versão anterior continua lá.
+ */
+export const artifactWriteTool: HarnessTool = {
+  spec: {
+    name: "artifact_write",
+    description:
+      "Cria um artefato (documento, relatório ou apresentação) em markdown ou grava a próxima versão de um artefato existente.",
+    parameters: {
+      type: "object",
+      properties: {
+        artifactId: { type: "string" },
+        kind: { type: "string", enum: ["documento", "relatorio", "apresentacao"] },
+        title: { type: "string" },
+        content: { type: "string" },
+        note: { type: "string" },
+      },
+      required: ["content"],
+    },
+    undo: "one_click",
+  },
+  async run(args, _signal, context) {
+    const text = (key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
+    const r = await context.artifactWrite({
+      artifactId: text("artifactId") || null,
+      kind: text("kind"),
+      title: text("title"),
+      content: text("content"),
+      note: text("note") || null,
+    });
+    if (r.status === "ok")
+      return r.version === 1 ? `Artefato criado: ${text("title")}.` : `Versão ${r.version} gravada.`;
+    return r.status === "not_found" ? "Artefato não encontrado." : "Artefato inválido.";
+  },
+};
+
 export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   waitTool,
   checkTool,
@@ -210,4 +247,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   rememberTool,
   mapProposeTool,
   saveFileTool,
+  artifactWriteTool,
 ];

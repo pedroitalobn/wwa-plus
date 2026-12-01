@@ -3,6 +3,7 @@ import { AccessPage } from "./routes/acessos.tsx";
 import { AgentsPage } from "./routes/agentes.tsx";
 import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/ajustes.tsx";
 import { LiveTeamPage } from "./routes/ao-vivo.tsx";
+import { ArtifactsPage } from "./routes/artefatos.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
 import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
@@ -52,6 +53,7 @@ const defaultsRoute = createRoute({
   component: AgentDefaultsPage,
 });
 const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const artifactsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/artefatos", component: ArtifactsPage });
 const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skills", component: SkillsPage });
 const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/painel", component: PanelPage });
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
@@ -82,6 +84,7 @@ export const router = createRouter({
     mapRoute,
     panelRoute,
     skillsRoute,
+    artifactsRoute,
     agendaRoute,
     libraryRoute,
     settingsRoute,

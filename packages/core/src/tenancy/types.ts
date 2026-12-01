@@ -1,3 +1,4 @@
+import type { ArtifactComment, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
@@ -233,6 +234,18 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Artefatos de tipo (spec 121). */
+  listArtifacts(): Promise<ArtifactRecord[]>;
+  getArtifact(
+    id: string,
+  ): Promise<{ artifact: ArtifactRecord; versions: ArtifactVersion[]; comments: ArtifactComment[] } | null>;
+  insertArtifactComment(input: {
+    artifactId: string;
+    version: number;
+    excerpt: string;
+    body: string;
+    runId: string;
+  }): Promise<ArtifactComment>;
   /** Skills (specs 148 e 149). */
   listSkills(): Promise<SkillRecord[]>;
   insertSkill(skill: NewSkill): Promise<SkillRecord>;

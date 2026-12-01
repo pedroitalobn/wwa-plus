@@ -108,6 +108,67 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // Revisão pedida num comentário por trecho (spec 121): aplica o comentário no trecho e grava a próxima versão.
+      const revise =
+        /^Revise o artefato ([0-9a-f-]{36}) \("([^"]*)"\)\. Trecho: «([\s\S]+?)»\. Comentário: ([\s\S]+?)\n\n---\n([\s\S]*)$/u.exec(
+          task,
+        );
+      if (revise !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        const [, id, , excerpt = "", comment = "", content = ""] = revise;
+        const swap = /^troque\s+(?:por|para)\s+"([^"]+)"\.?$/iu.exec(comment.trim());
+        const replaced = swap !== null ? (swap[1] ?? excerpt) : `${excerpt} (${comment.trim()})`;
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou ajustar o trecho.",
+            calls: [
+              {
+                id: "artefato-revisao",
+                name: "artifact_write",
+                arguments: {
+                  artifactId: id,
+                  content: content.replace(excerpt, replaced),
+                  note: `Ajuste pedido: ${comment.trim()}`,
+                },
+              },
+            ],
+          },
+          usage,
+        };
+      }
+      // "Faça um relatório sobre X" ou "Faça uma apresentação sobre X" (spec 121): artefato de tipo com seções.
+      const make = /fa[çc]a\s+um[a]?\s+(relat[óo]rio|apresenta[çc][ãa]o|documento)\s+sobre\s+(.+?)\.?$/iu.exec(task);
+      if (make !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        const raw = (make[1] ?? "").toLowerCase();
+        const kind = raw.startsWith("relat") ? "relatorio" : raw.startsWith("apresenta") ? "apresentacao" : "documento";
+        const topic = (make[2] ?? "").trim();
+        const label = kind === "relatorio" ? "Relatório" : kind === "apresentacao" ? "Apresentação" : "Documento";
+        const title = `${label}: ${topic}`;
+        const content = [
+          `# ${title}`,
+          "",
+          "## Resumo",
+          `Na semana, ${topic} somou 42 pedidos, 3 atrasos e prazo médio de 2 dias.`,
+          "",
+          "## O que chamou atenção",
+          "- Os atrasos se concentram nas entregas do interior.",
+          "- O prazo médio caiu meio dia em relação à semana anterior.",
+          "",
+          "## Próximos passos",
+          "- Rever a transportadora das entregas do interior.",
+          "- Acompanhar o prazo médio na próxima semana.",
+        ].join("\n");
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou montar o artefato.",
+            calls: [{ id: "artefato-1", name: "artifact_write", arguments: { kind, title, content } }],
+          },
+          usage,
+        };
+      }
       // "Quais skills você tem?" (spec 148): responde pelas instruções, onde entram as skills ativas do agente.
       if (/quais\s+(skills|habilidades)\s+voc[eê]\s+tem/iu.test(task)) {
         const system = messages.find((m) => m.role === "system")?.content ?? "";

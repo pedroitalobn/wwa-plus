@@ -64,6 +64,10 @@ export const VENDOR_PACKAGES: readonly string[] = [
   "@neondatabase/",
   "@planetscale/",
   "@supabase/",
+  // documentos de escritório (spec 121)
+  "pdf-lib",
+  "pptxgenjs",
+  "jszip",
   // protocolos de ferramentas (spec 127)
   "@modelcontextprotocol/",
   // mensageria
