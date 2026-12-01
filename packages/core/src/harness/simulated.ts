@@ -10,11 +10,50 @@ export function createSimulatedModel(): ModelProvider {
   return {
     id: "simulated",
     async complete({ messages }) {
-      const task = messages.find((m) => m.role === "user")?.content ?? "";
+      // A tarefa é a mensagem da pessoa sem origem; histórico, direcionamentos e feedback vêm marcados.
+      const task = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
+      const steer = [...messages].reverse().find((m) => m.role === "user" && m.origin === "steer");
       const steps = Math.min(Math.max(Number(/(\d+)\s*passos?/i.exec(task)?.[1] ?? 3), 1), 20);
       const seconds = Math.min(Math.max(Number(/(\d+(?:\.\d+)?)\s*segundos?/i.exec(task)?.[1] ?? 1), 0), 30);
       const done = messages.filter((m) => m.role === "tool").length;
       const usage = { inputTokens: messages.reduce((n, m) => n + m.content.length, 0), outputTokens: 12 };
+      // Direcionamento com "pare" encerra o turno: mostra que o agente considerou a mensagem no passo seguinte.
+      if (steer !== undefined && /\bpare\b/i.test(steer.content)) {
+        return {
+          turn: { type: "final", text: `Parei depois de ${done} passos, a pedido: "${steer.content}".` },
+          usage,
+        };
+      }
+      const lastTool = [...messages].reverse().find((m) => m.role === "tool");
+      const delegation = /deleg(?:ue|ar)\s+(?:a|ao|à|para)\s+([^:]+?):\s*(.+)$/iu.exec(task);
+      if (delegation !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou delegar.",
+            calls: [
+              {
+                id: "delegar-1",
+                name: "delegate",
+                arguments: { agent: delegation[1]?.trim(), task: delegation[2]?.trim() },
+              },
+            ],
+          },
+          usage,
+        };
+      }
+      if (/liste\s+os\s+membros/i.test(task)) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou listar.",
+            calls: [{ id: "membros-1", name: "list_members", arguments: {} }],
+          },
+          usage,
+        };
+      }
       const email =
         /envi[ae]\s+(?:o\s+|um\s+)?e-?mail\s+(?:de\s+)?(.*?)\s*para\s+([^\s,;]+@[^\s,;]+?)\.?(?:\s|$)/iu.exec(task);
       if (email !== null) {

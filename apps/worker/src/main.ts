@@ -1,6 +1,16 @@
 import { hostname } from "node:os";
 import { createPostgresTenancy } from "@wwa/adapters";
-import { createReceiptSigner, createSimulatedModel, DEFAULT_TOOLS, DEV_RECEIPTS_SEED, runOnce } from "@wwa/core";
+import {
+  authorize,
+  type ClaimedRun,
+  createReceiptSigner,
+  createSimulatedModel,
+  DEFAULT_TOOLS,
+  DEV_RECEIPTS_SEED,
+  type Permission,
+  runOnce,
+} from "@wwa/core";
+import { Effect } from "effect";
 
 /**
  * Trabalhador das execuções duráveis (spec 010). Pega execuções com aluguel, roda o kernel e grava cada passo no diário; se este
@@ -35,6 +45,20 @@ const deps = {
   leaseSeconds,
   log,
   receipts,
+  // Cadeia de quem pediu (spec 152): a ferramenta nunca passa do direito da pessoa que começou.
+  permits: async (claim: ClaimedRun, permission: string) => {
+    const first = claim.requesterChain[0];
+    if (first?.kind !== "person") return false;
+    const result = await Effect.runPromise(
+      Effect.result(
+        authorize(tenancy.store, { userId: first.id, via: "dev" }, permission as Permission, {
+          organizationId: claim.organizationId,
+          workspaceId: claim.workspaceId,
+        }),
+      ),
+    );
+    return result._tag === "Success";
+  },
 };
 
 let running = true;

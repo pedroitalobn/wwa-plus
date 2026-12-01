@@ -1,3 +1,15 @@
+export {
+  createConversation,
+  type Delivery,
+  editQueuedMessage,
+  getConversation,
+  listConversations,
+  moveQueuedMessage,
+  removeQueuedMessage,
+  type SendOutcome,
+  sendMessage,
+  sendQueuedNow,
+} from "./conversations.ts";
 export { canonicalJson, type NextStep, nextStep } from "./kernel.ts";
 export { MODEL_PRICES, turnUsage, usdToMicros } from "./pricing.ts";
 export {
@@ -17,15 +29,17 @@ export {
   sha256Base64Url,
   verifyReceipt,
 } from "./receipts.ts";
-export { executeRun, REFUSED_OUTPUT, type RunnerDeps, runOnce } from "./runner.ts";
+export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
-export { checkTool, DEFAULT_TOOLS, sendEmailTool, waitTool } from "./tools.ts";
+export { checkTool, DEFAULT_TOOLS, delegateTool, listMembersTool, sendEmailTool, waitTool } from "./tools.ts";
 export {
   type ActionReceipt,
   type AgentRecord,
   type ApprovalRecord,
+  type ChainLink,
   type ClaimedRun,
   type Closing,
+  type ConversationRecord,
   type DoneWhen,
   type Escalation,
   type Evidence,
@@ -36,12 +50,14 @@ export {
   type ModelMessage,
   type ModelProvider,
   type ModelTurn,
+  type QueuedMessageRecord,
   type RunDetail,
   type RunQueue,
   type RunRecord,
   type RunStatus,
   type SignedReceipt,
   type ToolCall,
+  type ToolContext,
   type ToolSpec,
   type TurnUsage,
   type UndoPrice,

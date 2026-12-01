@@ -15,8 +15,10 @@ import type {
 import {
   type AgentRecord,
   type ApprovalRecord,
+  type ConversationRecord,
   type JournalEvent,
   LeaseLost,
+  type QueuedMessageRecord,
   type RunDetail,
   type RunRecord,
 } from "../harness/types.ts";
@@ -91,6 +93,9 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   doneWhen: r.doneWhen,
   closing: r.closing,
   evidence: r.evidence,
+  conversationId: r.conversationId,
+  parentRunId: r.parentRunId,
+  requesterChain: r.requesterChain,
   createdAt: r.createdAt,
   finishedAt: r.finishedAt,
 });
@@ -255,6 +260,80 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     [];
   const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
   const approvals: (ApprovalRecord & RunScope)[] = [];
+  const conversations: (ConversationRecord & RunScope)[] = [];
+  const queue: (QueuedMessageRecord & RunScope)[] = [];
+  const FINAL = ["completed", "failed", "canceled", "escalated"];
+  const ACTIVE = ["queued", "running", "awaiting_approval"];
+  const runningCount = (pred: (r: (typeof runs)[number]) => boolean) =>
+    runs.filter((x) => pred(x) && x.status === "running" && x.leaseUntil >= now().getTime()).length;
+  const newRun = (input: {
+    scope: RunScope;
+    agentId: string;
+    input: string;
+    createdBy: string;
+    conversationId: string | null;
+    parentRunId: string | null;
+    requesterChain: readonly { kind: "person" | "agent"; id: string }[];
+    budgetMicros: number | null;
+    doneWhen: { tool: string; contains: string } | null;
+  }) => {
+    const run = {
+      id: nextId(),
+      agentId: input.agentId,
+      input: input.input,
+      status: "queued" as const,
+      output: null,
+      error: null,
+      claims: 0,
+      budgetMicros: input.budgetMicros,
+      spentMicros: 0,
+      escalation: null,
+      doneWhen: input.doneWhen,
+      closing: null,
+      evidence: null,
+      conversationId: input.conversationId,
+      parentRunId: input.parentRunId,
+      requesterChain: input.requesterChain,
+      createdAt: now(),
+      finishedAt: null,
+      maxSteps: 50,
+      token: 0,
+      leaseUntil: 0,
+      cancelRequested: false,
+      createdBy: input.createdBy,
+      ...input.scope,
+    };
+    runs.push(run);
+    return run;
+  };
+  // Como o gatilho do banco: no fim do turno, direcionamento tardio volta ao começo da fila e a primeira da fila vira o próximo turno.
+  const nextTurn = (runId: string) => {
+    const r = runs[runBy(runId)];
+    if (r === undefined || r.conversationId === null || !FINAL.includes(r.status)) return;
+    if (runs.some((x) => x.conversationId === r.conversationId && x.id !== r.id && ACTIVE.includes(x.status))) return;
+    const waiting = queue.filter((m) => m.conversationId === r.conversationId && m.status === "queued");
+    const front = Math.min(1, ...waiting.map((m) => m.position)) - 1;
+    for (const [i, m] of queue.entries()) {
+      if (m.conversationId === r.conversationId && m.status === "steer_pending")
+        queue[i] = { ...m, status: "queued", position: front };
+    }
+    const next = queue
+      .filter((m) => m.conversationId === r.conversationId && m.status === "queued")
+      .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime())[0];
+    if (next === undefined) return;
+    const child = newRun({
+      scope: { organizationId: r.organizationId, workspaceId: r.workspaceId, environment: r.environment },
+      agentId: r.agentId,
+      input: next.body,
+      createdBy: next.createdBy,
+      conversationId: r.conversationId,
+      parentRunId: null,
+      requesterChain: [{ kind: "person", id: next.createdBy }],
+      budgetMicros: null,
+      doneWhen: null,
+    });
+    queue[queue.findIndex((m) => m.id === next.id)] = { ...next, status: "started", runId: child.id };
+  };
   const pushEvent = (runId: string, kind: string, data: unknown) => {
     const seq = runEvents.filter((e) => e.runId === runId).length + 1;
     runEvents.push({ runId, seq, kind, data: JSON.parse(JSON.stringify(data ?? {})), at: now() });
@@ -292,13 +371,21 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     },
     runs: {
       async claim(_worker, leaseSeconds) {
+        // Como o banco: pula agentes no limite de concorrência e prioriza a organização com menos execuções rodando.
+        const limitOf = (agentId: string) => agents.find((a) => a.id === agentId)?.maxConcurrency ?? 2;
         const r = runs
           .filter(
             (x) =>
               !x.cancelRequested &&
-              (x.status === "queued" || (x.status === "running" && x.leaseUntil < now().getTime())),
+              (x.status === "queued" || (x.status === "running" && x.leaseUntil < now().getTime())) &&
+              runningCount((y) => y.agentId === x.agentId) < limitOf(x.agentId),
           )
-          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+          .sort(
+            (a, b) =>
+              runningCount((y) => y.organizationId === a.organizationId) -
+                runningCount((y) => y.organizationId === b.organizationId) ||
+              a.createdAt.getTime() - b.createdAt.getTime(),
+          )[0];
         if (r === undefined) return null;
         const agent = agents.find((a) => a.id === r.agentId);
         const claimed = {
@@ -318,6 +405,20 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           maxSteps: r.maxSteps,
           budgetMicros: r.budgetMicros,
           doneWhen: r.doneWhen,
+          history: runs
+            .filter(
+              (p) =>
+                r.conversationId !== null &&
+                p.conversationId === r.conversationId &&
+                p.id !== r.id &&
+                p.status === "completed" &&
+                p.createdAt.getTime() <= r.createdAt.getTime(),
+            )
+            .slice(-20)
+            .map((p) => ({ input: p.input, output: p.output })),
+          requesterChain: r.requesterChain,
+          organizationId: r.organizationId,
+          workspaceId: r.workspaceId,
         };
       },
       async journal(runId, token) {
@@ -337,6 +438,47 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
         const r = runs[index];
         if (cost > 0 && r !== undefined) runs[index] = { ...r, spentMicros: r.spentMicros + Math.floor(cost) };
         return seq;
+      },
+      async takeSteers(runId, token) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined || r.conversationId === null) return [];
+        const taken: { seq: number; body: string }[] = [];
+        const pending = queue
+          .filter((m) => m.conversationId === r.conversationId && m.status === "steer_pending")
+          .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime());
+        for (const m of pending) {
+          const seq = pushEvent(runId, "steer", { messageId: m.id, body: m.body, by: m.createdBy });
+          queue[queue.findIndex((x) => x.id === m.id)] = { ...m, status: "steered", runId };
+          taken.push({ seq, body: m.body });
+        }
+        return taken;
+      },
+      async delegate(runId, token, agentName, task) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const target = agents
+          .filter(
+            (a) =>
+              a.workspaceId === r.workspaceId &&
+              a.environment === r.environment &&
+              a.name.toLowerCase() === agentName.trim().toLowerCase(),
+          )
+          .at(-1);
+        if (target === undefined) return null;
+        const child = newRun({
+          scope: { organizationId: r.organizationId, workspaceId: r.workspaceId, environment: r.environment },
+          agentId: target.id,
+          input: task.slice(0, 20000),
+          createdBy: r.createdBy,
+          conversationId: null,
+          parentRunId: r.id,
+          requesterChain: [...r.requesterChain, { kind: "agent", id: r.agentId }],
+          budgetMicros: null,
+          doneWhen: null,
+        });
+        return child.id;
       },
       async requestApproval(runId, token, call) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -399,6 +541,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           finishedAt: now(),
           leaseUntil: 0,
         };
+        nextTurn(runId);
       },
     },
     webhooks: {
@@ -916,6 +1059,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           const agent = {
             id: nextId(),
             ...input,
+            maxConcurrency: 2,
             createdAt: now(),
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
@@ -927,32 +1071,19 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
         },
         async insertRun(input) {
           if (!agents.some((a) => a.id === input.agentId && scoped(a))) return null;
-          const run = {
-            id: nextId(),
+          const conversationId = input.conversationId ?? null;
+          if (conversationId !== null && !conversations.some((c) => c.id === conversationId && scoped(c))) return null;
+          const run = newRun({
+            scope: { organizationId: ctx.organizationId, workspaceId: ctx.workspaceId, environment: ctx.environment },
             agentId: input.agentId,
             input: input.input,
-            status: "queued" as const,
-            output: null,
-            error: null,
-            claims: 0,
-            budgetMicros: input.budgetMicros,
-            spentMicros: 0,
-            escalation: null,
-            doneWhen: input.doneWhen,
-            closing: null,
-            evidence: null,
-            createdAt: now(),
-            finishedAt: null,
-            maxSteps: 50,
-            token: 0,
-            leaseUntil: 0,
-            cancelRequested: false,
             createdBy: ctx.userId,
-            organizationId: ctx.organizationId,
-            workspaceId: ctx.workspaceId,
-            environment: ctx.environment,
-          };
-          runs.push(run);
+            conversationId,
+            parentRunId: null,
+            requesterChain: [{ kind: "person", id: ctx.userId }],
+            budgetMicros: input.budgetMicros,
+            doneWhen: input.doneWhen,
+          });
           return toRunRecord(run);
         },
         async listRuns(limit) {
@@ -979,6 +1110,7 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
               ? { status: "canceled" as const, finishedAt: now() }
               : {}),
           };
+          nextTurn(id);
           return true;
         },
         async listApprovals() {
@@ -1005,6 +1137,88 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           const r = runs[runIndex];
           if (r !== undefined && r.status === "awaiting_approval") runs[runIndex] = { ...r, status: "queued" };
           return "ok";
+        },
+        async listConversations(agentId) {
+          return conversations
+            .filter((c) => scoped(c) && (agentId === null || c.agentId === agentId))
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, ...c }) => c)
+            .reverse();
+        },
+        async insertConversation(input) {
+          if (!agents.some((a) => a.id === input.agentId && scoped(a))) return null;
+          const conversation = {
+            id: nextId(),
+            agentId: input.agentId,
+            title: input.title,
+            delivery: input.delivery,
+            createdBy: ctx.userId,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          conversations.push(conversation);
+          const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = conversation;
+          return visible;
+        },
+        async getConversation(id) {
+          const c = conversations.find((x) => x.id === id && scoped(x));
+          if (c === undefined) return null;
+          const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = c;
+          return visible;
+        },
+        async listConversationRuns(conversationId) {
+          return runs.filter((r) => scoped(r) && r.conversationId === conversationId).map(toRunRecord);
+        },
+        async listQueue(conversationId) {
+          return queue
+            .filter(
+              (m) =>
+                scoped(m) &&
+                m.conversationId === conversationId &&
+                (m.status === "queued" || m.status === "steer_pending"),
+            )
+            .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime())
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, ...m }) => m);
+        },
+        async activeConversationRun(conversationId) {
+          const r = runs.find((x) => scoped(x) && x.conversationId === conversationId && ACTIVE.includes(x.status));
+          return r === undefined ? null : toRunRecord(r);
+        },
+        async insertQueuedMessage(input) {
+          const last = Math.max(
+            0,
+            ...queue.filter((m) => m.conversationId === input.conversationId).map((m) => m.position),
+          );
+          const message = {
+            id: nextId(),
+            conversationId: input.conversationId,
+            body: input.body,
+            position: last + 1,
+            status: input.status,
+            runId: input.runId,
+            createdBy: ctx.userId,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          queue.push(message);
+          const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = message;
+          return visible;
+        },
+        async getQueuedMessage(id) {
+          const m = queue.find((x) => x.id === id && scoped(x));
+          if (m === undefined) return null;
+          const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = m;
+          return visible;
+        },
+        async updateQueuedMessage(id, patch) {
+          const index = queue.findIndex((x) => x.id === id && scoped(x));
+          const m = queue[index];
+          if (m === undefined || m.status !== "queued") return false;
+          queue[index] = { ...m, ...patch };
+          return true;
         },
         async listWebhookEndpoints() {
           return endpoints

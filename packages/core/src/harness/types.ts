@@ -13,7 +13,9 @@ export type ModelTurn =
   | { readonly type: "tools"; readonly text: string; readonly calls: readonly ToolCall[] };
 
 export type ModelMessage =
-  | { readonly role: "system" | "user"; readonly content: string }
+  | { readonly role: "system"; readonly content: string }
+  /** `origin`: de onde veio a mensagem da pessoa além da tarefa (histórico da conversa, direcionamento, feedback da verificação). */
+  | { readonly role: "user"; readonly content: string; readonly origin?: "history" | "steer" | "feedback" }
   | { readonly role: "assistant"; readonly content: string; readonly calls?: readonly ToolCall[] }
   | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string };
 
@@ -27,6 +29,20 @@ export interface ToolSpec {
   readonly description: string;
   readonly parameters: Readonly<Record<string, unknown>>;
   readonly undo?: UndoPrice;
+  /** Permissão que a pessoa que começou a cadeia precisa ter para a ferramenta rodar (spec 152). */
+  readonly requires?: string;
+}
+
+/** O que o harness oferece às ferramentas durante a execução. */
+export interface ToolContext {
+  /** Delega uma tarefa a outro agente do mesmo workspace; a cadeia de quem pediu segue junto. `null` se o agente não existe. */
+  delegate(agentName: string, task: string): Promise<string | null>;
+}
+
+/** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
+export interface ChainLink {
+  readonly kind: "person" | "agent";
+  readonly id: string;
 }
 
 /** Porta do modelo (spec 006 traz os provedores reais; aqui o contrato e o simulado). */
@@ -43,7 +59,7 @@ export interface ModelProvider {
 /** Ferramenta do harness. `run` pode demorar; o resultado volta como texto para o modelo. */
 export interface HarnessTool {
   readonly spec: ToolSpec;
-  run(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<string>;
+  run(args: Readonly<Record<string, unknown>>, signal: AbortSignal, context: ToolContext): Promise<string>;
 }
 
 /** Recibo de uma ação com efeito que rodou (spec 111): assinado em Ed25519 sobre o JSON canônico de `receipt`. */
@@ -143,6 +159,7 @@ export type JournalEvent =
       };
     }
   | { readonly seq: number; readonly kind: "receipt"; readonly data: SignedReceipt }
+  | { readonly seq: number; readonly kind: "steer"; readonly data: { readonly body: string } }
   | {
       readonly seq: number;
       readonly kind: "verification";
@@ -164,6 +181,11 @@ export interface ClaimedRun {
   /** Teto de gasto da execução em micro-dólares (null = sem teto além dos passos máximos). */
   readonly budgetMicros: number | null;
   readonly doneWhen: DoneWhen | null;
+  /** Turnos anteriores da conversa (spec 152), do mais antigo ao mais novo. */
+  readonly history: readonly { readonly input: string; readonly output: string | null }[];
+  readonly requesterChain: readonly ChainLink[];
+  readonly organizationId: string;
+  readonly workspaceId: string;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
@@ -173,6 +195,10 @@ export interface RunQueue {
   /** Grava um passo; lança `LeaseLost` se o aluguel foi perdido. */
   append(runId: string, token: number, kind: JournalEvent["kind"], data: unknown): Promise<number>;
   heartbeat(runId: string, token: number, leaseSeconds: number): Promise<"ok" | "lost" | "canceled">;
+  /** Consome as mensagens direcionadas ao turno (spec 152): viram eventos `steer` no diário, na ordem da fila. */
+  takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
+  /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
+  delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
   /** Pede a assinatura de uma pessoa para uma chamada sem desfazer: grava o pedido, para a execução e solta o aluguel (spec 111). */
   requestApproval(runId: string, token: number, call: ToolCall): Promise<string>;
   finish(
@@ -200,6 +226,8 @@ export interface AgentRecord {
   readonly name: string;
   readonly instructions: string;
   readonly model: string;
+  /** Quantas execuções do agente rodam ao mesmo tempo (spec 152). */
+  readonly maxConcurrency: number;
   readonly createdAt: Date;
 }
 
@@ -232,6 +260,9 @@ export interface RunRecord {
   readonly doneWhen: DoneWhen | null;
   readonly closing: Closing | null;
   readonly evidence: Evidence | null;
+  readonly conversationId: string | null;
+  readonly parentRunId: string | null;
+  readonly requesterChain: readonly ChainLink[];
   readonly createdAt: Date;
   readonly finishedAt: Date | null;
 }
@@ -249,3 +280,25 @@ export interface RunDetail extends RunRecord {
 export const MODEL_CATALOG = ["simulated/scripted"] as const;
 
 export type { EnvironmentName };
+
+/** Conversa com um agente (spec 152): cada mensagem enviada vira um turno; o modo padrão decide entre direcionar e enfileirar. */
+export interface ConversationRecord {
+  readonly id: string;
+  readonly agentId: string;
+  readonly title: string;
+  readonly delivery: "queue" | "steer";
+  readonly createdBy: string;
+  readonly createdAt: Date;
+}
+
+/** Mensagem na fila da conversa. */
+export interface QueuedMessageRecord {
+  readonly id: string;
+  readonly conversationId: string;
+  readonly body: string;
+  readonly position: number;
+  readonly status: "queued" | "steer_pending" | "steered" | "started" | "removed";
+  readonly runId: string | null;
+  readonly createdBy: string;
+  readonly createdAt: Date;
+}

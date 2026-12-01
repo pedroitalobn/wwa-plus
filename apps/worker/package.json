@@ -15,9 +15,7 @@
   },
   "dependencies": {
     "@wwa/adapters": "workspace:*",
-    "@wwa/core": "workspace:*"
-  },
-  "devDependencies": {
+    "@wwa/core": "workspace:*",
     "effect": "^4.1.7"
   }
 }

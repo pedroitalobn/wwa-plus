@@ -1,7 +1,16 @@
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
-import type { AgentRecord, ApprovalRecord, DoneWhen, RunDetail, RunQueue, RunRecord } from "../harness/types.ts";
+import type {
+  AgentRecord,
+  ApprovalRecord,
+  ConversationRecord,
+  DoneWhen,
+  QueuedMessageRecord,
+  RunDetail,
+  RunQueue,
+  RunRecord,
+} from "../harness/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -121,7 +130,33 @@ export interface TenantTx {
     input: string;
     budgetMicros: number | null;
     doneWhen: DoneWhen | null;
+    conversationId?: string | null;
   }): Promise<RunRecord | null>;
+  /** Conversas e fila de mensagens (spec 152). */
+  listConversations(agentId: string | null): Promise<ConversationRecord[]>;
+  /** `null` se o agente não existe neste workspace e ambiente. */
+  insertConversation(input: {
+    agentId: string;
+    title: string;
+    delivery: "queue" | "steer";
+  }): Promise<ConversationRecord | null>;
+  getConversation(id: string): Promise<ConversationRecord | null>;
+  listConversationRuns(conversationId: string): Promise<RunRecord[]>;
+  /** Mensagens que ainda esperam (na fila ou para direcionar), na ordem. */
+  listQueue(conversationId: string): Promise<QueuedMessageRecord[]>;
+  activeConversationRun(conversationId: string): Promise<RunRecord | null>;
+  /** Acrescenta no fim da fila (posição = maior + 1). */
+  insertQueuedMessage(input: {
+    conversationId: string;
+    body: string;
+    status: "queued" | "steer_pending" | "started";
+    runId: string | null;
+  }): Promise<QueuedMessageRecord>;
+  getQueuedMessage(id: string): Promise<QueuedMessageRecord | null>;
+  updateQueuedMessage(
+    id: string,
+    patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
+  ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
   getRun(id: string): Promise<RunDetail | null>;
   requestCancel(id: string): Promise<boolean>;

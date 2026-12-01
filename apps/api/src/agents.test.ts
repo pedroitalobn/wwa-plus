@@ -60,6 +60,8 @@ describe("agentes e execuções pela API (spec 010)", () => {
         { name: "wait", undo: "one_click" },
         { name: "check", undo: "one_click" },
         { name: "send_email", undo: "none" },
+        { name: "delegate", undo: "one_click" },
+        { name: "list_members", undo: "one_click" },
       ],
     });
     const agent = await ana.agents.create({

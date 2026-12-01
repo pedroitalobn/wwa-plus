@@ -63,9 +63,15 @@ export function nextStep(input: {
   undoOf: (tool: string) => UndoPrice;
   /** "Concluído quando" (spec 110); sem ele, o fechamento é PRECISA CONFERIR. */
   doneWhen?: DoneWhen | null;
+  /** Turnos anteriores da conversa (spec 152). */
+  history?: readonly { readonly input: string; readonly output: string | null }[];
 }): NextStep {
   const messages: ModelMessage[] = [];
   if (input.instructions.trim() !== "") messages.push({ role: "system", content: input.instructions });
+  for (const turn of input.history ?? []) {
+    messages.push({ role: "user", content: turn.input, origin: "history" });
+    if (turn.output !== null) messages.push({ role: "assistant", content: turn.output });
+  }
   messages.push({ role: "user", content: input.task });
   let lastTurn: ModelTurn | null = null;
   let turns = 0;
@@ -97,7 +103,10 @@ export function nextStep(input: {
       messages.push({
         role: "user",
         content: `VERIFICAÇÃO FALHOU · ESPERADO ${event.data.expected} · VISTO ${event.data.seen}`,
+        origin: "feedback",
       });
+    } else if (event.kind === "steer") {
+      messages.push({ role: "user", content: event.data.body, origin: "steer" });
     } else if (event.kind === "approval") {
       decisions.set(event.data.callId, {
         decision: event.data.decision,

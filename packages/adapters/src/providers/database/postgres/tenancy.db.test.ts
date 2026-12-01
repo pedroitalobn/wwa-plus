@@ -4,10 +4,12 @@ import {
   assignFunction,
   authorize,
   type CheckoutResult,
+  type ClaimedRun,
   cancelRun,
   confirmCheckout,
   createAgent,
   createApiKey,
+  createConversation,
   createDepartment,
   createFunction,
   createNote,
@@ -24,9 +26,11 @@ import {
   deleteFunction,
   deleteRole,
   deleteTeam,
+  deniedOutput,
   dispatchWebhooks,
   executeRun,
   getBilling,
+  getConversation,
   getDirectory,
   getRun,
   type HarnessTool,
@@ -35,10 +39,12 @@ import {
   listAccess,
   listApprovals,
   listNotes,
+  listRuns,
   listWebhooks,
   myPermissions,
   type PaymentProvider,
   ProxyNameTaken,
+  type RunnerDeps,
   type RunQueue,
   removeFromTeam,
   removeNote,
@@ -47,6 +53,8 @@ import {
   runOnce,
   type SignedReceipt,
   scrapePage,
+  sendMessage,
+  sendQueuedNow,
   setRequireTwoFactor,
   staffAudit,
   staffImpersonate,
@@ -201,12 +209,14 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       ).rows[0];
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
+        "agent_conversations",
         "agent_run_events",
         "agent_runs",
         "agents",
         "api_keys",
         "audit_log",
         "billing_accounts",
+        "conversation_messages",
         "credit_ledger",
         "departments",
         "function_assignments",
@@ -1591,6 +1601,191 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         [run.id],
       );
       expect(audit).toHaveLength(1);
+    });
+  });
+
+  describe("fila de mensagens, conversas e cadeia de quem pediu (spec 152)", () => {
+    const settings = {
+      user_id: DEV_IDS.ana,
+      organization_id: DEV_IDS.alfaVarejo,
+      workspace_id: DEV_IDS.atendimento,
+      environment: "test",
+    };
+    const permits = async (claim: ClaimedRun, permission: string) => {
+      const first = claim.requesterChain[0];
+      if (first?.kind !== "person") return false;
+      const r = await Effect.runPromise(
+        Effect.result(
+          authorize(store, { userId: first.id, via: "dev" }, permission as never, {
+            organizationId: claim.organizationId,
+            workspaceId: claim.workspaceId,
+          }),
+        ),
+      );
+      return r._tag === "Success";
+    };
+    const deps = (): RunnerDeps => ({
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "F",
+      leaseSeconds: 5,
+      permits,
+    });
+    const ctxOf = (userId: string, workspaceId: string = DEV_IDS.atendimento) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, workspaceId, "test", "agents.run"));
+
+    it("fila pelo banco: o fim do turno começa o próximo com o histórico; a aplicação não forja cadeia nem mexe fora da fila", async () => {
+      const ana = await ctxOf(DEV_IDS.ana);
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Fila ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const c = await okOf(
+        createConversation(store, ana, { agentId: agent.id, title: "Relatório", delivery: "queue" }),
+      );
+      const first = await okOf(sendMessage(store, ana, { conversationId: c.id, body: "Faça 1 passo de 0 segundos" }));
+      const second = await okOf(sendMessage(store, ana, { conversationId: c.id, body: "Faça 2 passos de 0 segundos" }));
+      expect([first.outcome, second.outcome]).toEqual(["started", "queued"]);
+
+      await runOnce(deps());
+      let view = await okOf(getConversation(store, ana, c.id));
+      expect(view.runs.map((r) => [r.input, r.status])).toEqual([
+        ["Faça 1 passo de 0 segundos", "completed"],
+        ["Faça 2 passos de 0 segundos", "queued"],
+      ]);
+      expect(view.queue).toEqual([]);
+      const claim = await store.runs.claim("F", 5);
+      expect(claim?.history).toEqual([{ input: "Faça 1 passo de 0 segundos", output: "Concluí os 1 passos." }]);
+      if (claim === null) return;
+      await executeRun(deps(), claim);
+      view = await okOf(getConversation(store, ana, c.id));
+      expect(view.runs.map((r) => r.status)).toEqual(["completed", "completed"]);
+
+      // A aplicação não escolhe a cadeia nem a execução mãe.
+      const forged = await asApp<{ requester_chain: unknown; parent_run_id: string | null; created_by: string }>(
+        `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
+                                 requester_chain, parent_run_id)
+         values ($1, $2, $3, $4, 'test', $5, 'x', $6, '[{"kind":"person","id":"00000000-0000-4000-8000-00000000bbbb"}]', $7)
+         returning requester_chain, parent_run_id, created_by`,
+        settings,
+        [
+          DEV_IDS.partner,
+          DEV_IDS.grupoAlfa,
+          DEV_IDS.alfaVarejo,
+          DEV_IDS.atendimento,
+          agent.id,
+          DEV_IDS.bruno,
+          claim.runId,
+        ],
+      );
+      expect(forged).toEqual([
+        { requester_chain: [{ kind: "person", id: DEV_IDS.ana }], parent_run_id: null, created_by: DEV_IDS.ana },
+      ]);
+      await okOf(cancelRun(store, ana, (await okOf(listRuns(store, ana)))[0]?.id ?? ""));
+      // Mensagem que já virou turno não volta para a fila nem muda de texto.
+      const started = await asApp<{ id: string }>(
+        "select id from conversation_messages where conversation_id = $1 and status = 'started' limit 1",
+        settings,
+        [c.id],
+      );
+      await expect(
+        asApp("update conversation_messages set status = 'queued' where id = $1", settings, [started[0]?.id]),
+      ).rejects.toThrow(/mensagem fora da fila/);
+    });
+
+    it("enviar agora direciona ao turno em andamento: o trabalhador grava o direcionamento e o agente para", async () => {
+      const ana = await ctxOf(DEV_IDS.ana);
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Longo ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const c = await okOf(createConversation(store, ana, { agentId: agent.id, title: "Longa", delivery: "steer" }));
+      const started = await okOf(
+        sendMessage(store, ana, { conversationId: c.id, body: "Faça 5 passos de 0 segundos" }),
+      );
+      const queued = await okOf(sendMessage(store, ana, { conversationId: c.id, body: "pare agora", mode: "queue" }));
+      const claim = await store.runs.claim("F", 5);
+      expect(claim?.runId).toBe(started.runId);
+      if (claim === null) return;
+      expect(await okOf(sendQueuedNow(store, ana, queued.messageId ?? ""))).toMatchObject({ outcome: "steered" });
+      await executeRun(deps(), claim);
+      const run = await okOf(getRun(store, ana, started.runId ?? ""));
+      expect(run.output).toBe('Parei depois de 0 passos, a pedido: "pare agora".');
+      expect(run.events.filter((e) => e.kind === "steer").map((e) => (e.data as { body: string }).body)).toEqual([
+        "pare agora",
+      ]);
+      expect((await okOf(getConversation(store, ana, c.id))).queue).toEqual([]);
+    });
+
+    it("delegação leva a cadeia; a ferramenta final roda para a Ana e é negada pelo direito do Caio", async () => {
+      const ana = await ctxOf(DEV_IDS.ana);
+      const caio = await ctxOf(CAIO);
+      const stamp = Date.now();
+      const a = await okOf(
+        createAgent(store, ana, { name: `Coordenador ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const b = await okOf(
+        createAgent(store, ana, { name: `Diretório ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      for (const [ctx, allowed] of [
+        [ana, true],
+        [caio, false],
+      ] as const) {
+        const parent = await okOf(
+          startRun(store, ctx, { agentId: a.id, input: `Delegue a Diretório ${stamp}: Liste os membros` }),
+        );
+        await runOnce(deps());
+        const child = (await okOf(listRuns(store, ctx))).find((r) => r.parentRunId === parent.id);
+        expect(child).toMatchObject({
+          agentId: b.id,
+          requesterChain: [
+            { kind: "person", id: ctx.userId },
+            { kind: "agent", id: a.id },
+          ],
+        });
+        await runOnce(deps());
+        const done = await okOf(getRun(store, ctx, child?.id ?? ""));
+        expect(done.status).toBe("completed");
+        if (allowed) expect(done.output).toContain("Membros da organização");
+        else expect(done.output).toBe(deniedOutput("members.read"));
+      }
+      const audit = await asApp<{ action: string }>(
+        "select action from audit_log where action = 'run.delegated' and actor_id = $1",
+        settings,
+        [a.id],
+      );
+      expect(audit).toHaveLength(2);
+    });
+
+    it("limite de concorrência por agente e justiça entre organizações no claim", async () => {
+      const ana = await ctxOf(DEV_IDS.ana);
+      const bruno = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.bruno, via: "dev" }, DEV_IDS.suporte, "test", "agents.run"),
+      );
+      const stamp = Date.now();
+      const busy = await okOf(
+        createAgent(store, ana, { name: `Ocupado ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const other = await okOf(
+        createAgent(store, ana, { name: `Outro ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const beta = await okOf(
+        createAgent(store, bruno, { name: `Beta ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const created: { ctx: typeof ana; id: string }[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        created.push({ ctx: ana, id: (await okOf(startRun(store, ana, { agentId: busy.id, input: "x" }))).id });
+      }
+      created.push({ ctx: ana, id: (await okOf(startRun(store, ana, { agentId: other.id, input: "x" }))).id });
+      created.push({ ctx: bruno, id: (await okOf(startRun(store, bruno, { agentId: beta.id, input: "x" }))).id });
+      const order: string[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        const claim = await store.runs.claim(`G${i}`, 30);
+        if (claim !== null) order.push(claim.runId);
+      }
+      // Com a Alfa já rodando uma, a Beta (nenhuma rodando) passa na frente das mais antigas da Alfa; o terceiro do agente ocupado
+      // fica de fora (limite 2) e o outro agente da Alfa vem depois.
+      expect(order).toEqual([created[0]?.id, created[4]?.id, created[1]?.id, created[3]?.id]);
+      for (const r of created) await okOf(cancelRun(store, r.ctx, r.id));
     });
   });
 });

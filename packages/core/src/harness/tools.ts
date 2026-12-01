@@ -66,4 +66,43 @@ export const sendEmailTool: HarnessTool = {
   },
 };
 
-export const DEFAULT_TOOLS: readonly HarnessTool[] = [waitTool, checkTool, sendEmailTool];
+/** Delega uma tarefa a outro agente do workspace (spec 152). Cria uma tarefa que pode ser cancelada: um clique para desfazer. */
+export const delegateTool: HarnessTool = {
+  spec: {
+    name: "delegate",
+    description: "Delega uma tarefa a outro agente do workspace.",
+    parameters: {
+      type: "object",
+      properties: { agent: { type: "string" }, task: { type: "string" } },
+      required: ["agent", "task"],
+    },
+    undo: "one_click",
+  },
+  async run(args, _signal, context) {
+    const agent = String(args.agent ?? "").trim();
+    const child = await context.delegate(agent, String(args.task ?? ""));
+    return child === null ? `agente não encontrado: ${agent}` : `delegado para ${agent} (execução ${child})`;
+  },
+};
+
+/** Ferramenta de teste que exige ver o diretório (spec 152): a cadeia de quem pediu decide se roda. */
+export const listMembersTool: HarnessTool = {
+  spec: {
+    name: "list_members",
+    description: "Lista as pessoas da organização (simulada).",
+    parameters: { type: "object", properties: {} },
+    undo: "one_click",
+    requires: "members.read",
+  },
+  async run() {
+    return "Membros da organização (simulado): Ana Alfa, Caio Colaborador, Duda Atendente";
+  },
+};
+
+export const DEFAULT_TOOLS: readonly HarnessTool[] = [
+  waitTool,
+  checkTool,
+  sendEmailTool,
+  delegateTool,
+  listMembersTool,
+];

@@ -12,7 +12,16 @@ export interface RunnerDeps {
   readonly log?: (entry: Record<string, unknown>) => void;
   /** Assina os recibos das ações com efeito (spec 111); sem ele, uma ação com efeito faz a execução falhar. */
   readonly receipts?: ReceiptSigner;
+  /**
+   * Confere se a pessoa que começou a cadeia de quem pediu tem a permissão que a ferramenta exige (spec 152). Sem ele, ferramenta que
+   * exige permissão é negada.
+   */
+  readonly permits?: (claim: ClaimedRun, permission: string) => Promise<boolean>;
 }
+
+/** Ferramenta negada pela cadeia de quem pediu: nunca passa do direito de quem começou. */
+export const deniedOutput = (permission: string) =>
+  `NEGADO: quem começou a cadeia não tem a permissão ${permission}; nada foi executado.`;
 
 /** Mensagem que volta ao modelo quando a pessoa recusa (a ferramenta não roda). */
 export const REFUSED_OUTPUT = "RECUSADO pela pessoa: nada foi executado.";
@@ -55,6 +64,7 @@ export async function executeRun(
         maxSteps: claim.maxSteps,
         budgetMicros: claim.budgetMicros,
         doneWhen: claim.doneWhen,
+        history: claim.history,
         undoOf: (name) => deps.tools.find((t) => t.spec.name === name)?.spec.undo ?? "none",
       });
       if (step.action === "request_approval") {
@@ -117,6 +127,12 @@ export async function executeRun(
         continue;
       }
       if (step.action === "call_model") {
+        // Mensagens direcionadas ao turno entram no diário antes de o modelo responder (spec 152).
+        const steers = await deps.queue.takeSteers(claim.runId, claim.token);
+        if (steers.length > 0) {
+          for (const s of steers) journal.push({ seq: s.seq, kind: "steer", data: { body: s.body } });
+          continue;
+        }
         if (provider === undefined) {
           await deps.queue.finish(claim.runId, claim.token, {
             status: "failed",
@@ -140,8 +156,20 @@ export async function executeRun(
         // Ação com efeito só roda se der para emitir o recibo depois (spec 111).
         if ((tool?.spec.undo ?? "none") !== "one_click" && deps.receipts === undefined)
           throw new Error("trabalhador sem chave de recibos");
+        const required = tool?.spec.requires;
+        if (required !== undefined && !(await (deps.permits?.(claim, required) ?? Promise.resolve(false)))) {
+          const data = { callId: call.id, name: call.name, output: deniedOutput(required), refused: true };
+          const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
+          journal.push({ seq, kind: "tool_result", data });
+          continue;
+        }
+        const context = {
+          delegate: (agentName: string, task: string) => deps.queue.delegate(claim.runId, claim.token, agentName, task),
+        };
         const output =
-          tool === undefined ? `ferramenta desconhecida: ${call.name}` : await tool.run(call.arguments, abort.signal);
+          tool === undefined
+            ? `ferramenta desconhecida: ${call.name}`
+            : await tool.run(call.arguments, abort.signal, context);
         const data = { callId: call.id, name: call.name, output };
         const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
         journal.push({ seq, kind: "tool_result", data });

@@ -6,7 +6,9 @@ import {
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
+  type ChainLink,
   type Closing,
+  type ConversationRecord,
   type Department,
   type DirectoryTx,
   type DoneWhen,
@@ -23,6 +25,7 @@ import {
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
+  type QueuedMessageRecord,
   type Reach,
   type RoleRef,
   type RunRecord,
@@ -164,13 +167,55 @@ interface AgentRow {
   name: string;
   instructions: string;
   model: string;
+  max_concurrency: number;
   created_at: Date;
 }
+const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, created_at";
 const toAgent = (r: AgentRow): AgentRecord => ({
   id: r.id,
   name: r.name,
   instructions: r.instructions,
   model: r.model,
+  maxConcurrency: r.max_concurrency,
+  createdAt: r.created_at,
+});
+
+interface ConversationRow {
+  id: string;
+  agent_id: string;
+  title: string;
+  delivery: "queue" | "steer";
+  created_by: string;
+  created_at: Date;
+}
+const CONVERSATION_COLUMNS = "id, agent_id, title, delivery, created_by, created_at";
+const toConversation = (r: ConversationRow): ConversationRecord => ({
+  id: r.id,
+  agentId: r.agent_id,
+  title: r.title,
+  delivery: r.delivery,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+});
+interface MessageRow {
+  id: string;
+  conversation_id: string;
+  body: string;
+  position: number;
+  status: QueuedMessageRecord["status"];
+  run_id: string | null;
+  created_by: string;
+  created_at: Date;
+}
+const MESSAGE_COLUMNS = "id, conversation_id, body, position, status, run_id, created_by, created_at";
+const toMessage = (r: MessageRow): QueuedMessageRecord => ({
+  id: r.id,
+  conversationId: r.conversation_id,
+  body: r.body,
+  position: r.position,
+  status: r.status,
+  runId: r.run_id,
+  createdBy: r.created_by,
   createdAt: r.created_at,
 });
 
@@ -188,12 +233,15 @@ interface RunRow {
   done_when: DoneWhen | null;
   closing: Closing | null;
   evidence: Evidence | null;
+  conversation_id: string | null;
+  parent_run_id: string | null;
+  requester_chain: ChainLink[];
   created_at: Date;
   finished_at: Date | null;
 }
 const RUN_COLUMNS =
   "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, " +
-  "created_at, finished_at";
+  "conversation_id, parent_run_id, requester_chain, created_at, finished_at";
 const toRun = (r: RunRow): RunRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -208,6 +256,9 @@ const toRun = (r: RunRow): RunRecord => ({
   doneWhen: r.done_when,
   closing: r.closing,
   evidence: r.evidence,
+  conversationId: r.conversation_id,
+  parentRunId: r.parent_run_id,
+  requesterChain: r.requester_chain,
   createdAt: r.created_at,
   finishedAt: r.finished_at,
 });
@@ -654,6 +705,10 @@ export function createPostgresTenancy(
               max_steps: number;
               budget_micros: string | null;
               done_when: DoneWhen | null;
+              history: { input: string; output: string | null }[];
+              requester_chain: ChainLink[];
+              organization_id: string;
+              workspace_id: string;
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -667,6 +722,10 @@ export function createPostgresTenancy(
                 maxSteps: r.max_steps,
                 budgetMicros: r.budget_micros === null ? null : Number(r.budget_micros),
                 doneWhen: r.done_when,
+                history: r.history,
+                requesterChain: r.requester_chain,
+                organizationId: r.organization_id,
+                workspaceId: r.workspace_id,
               };
         });
       },
@@ -691,6 +750,30 @@ export function createPostgresTenancy(
               JSON.stringify(data ?? {}),
             ]);
             return r.rows[0]?.seq ?? 0;
+          }),
+        );
+      },
+      takeSteers(runId, token) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ seq: number; body: string }>("select * from wwa_run_take_steers($1, $2)", [
+              runId,
+              token,
+            ]);
+            return r.rows;
+          }),
+        );
+      },
+      delegate(runId, token, agentName, task) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ id: string | null }>("select wwa_run_delegate($1, $2, $3, $4) as id", [
+              runId,
+              token,
+              agentName,
+              task,
+            ]);
+            return r.rows[0]?.id ?? null;
           }),
         );
       },
@@ -1267,7 +1350,7 @@ export function createPostgresTenancy(
           },
           async listAgents() {
             const r = await c.query<AgentRow>(
-              `select id, name, instructions, model, created_at from agents where ${scope} and archived_at is null
+              `select ${AGENT_COLUMNS} from agents where ${scope} and archived_at is null
                 order by created_at desc, id`,
               scopeArgs,
             );
@@ -1277,7 +1360,7 @@ export function createPostgresTenancy(
             const r = await c.query<AgentRow>(
               `insert into agents (partner_id, enterprise_id, organization_id, workspace_id, environment, name, instructions, model,
                                    created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, name, instructions, model, created_at`,
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${AGENT_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1300,10 +1383,18 @@ export function createPostgresTenancy(
               input.agentId,
             ]);
             if (agent.rowCount !== 1) return null;
+            const conversationId = input.conversationId ?? null;
+            if (conversationId !== null) {
+              const found = await c.query(`select 1 from agent_conversations where ${scope} and id = $4`, [
+                ...scopeArgs,
+                conversationId,
+              ]);
+              if (found.rowCount !== 1) return null;
+            }
             const r = await c.query<RunRow>(
               `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
-                                       budget_micros, done_when)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${RUN_COLUMNS}`,
+                                       budget_micros, done_when, conversation_id)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${RUN_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -1315,6 +1406,7 @@ export function createPostgresTenancy(
                 ctx.userId,
                 input.budgetMicros,
                 input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
+                conversationId,
               ],
             );
             const row = r.rows[0];
@@ -1350,6 +1442,121 @@ export function createPostgresTenancy(
               ...scopeArgs,
               id,
             ]);
+            return r.rowCount === 1;
+          },
+          async listConversations(agentId) {
+            const r = await c.query<ConversationRow>(
+              `select ${CONVERSATION_COLUMNS} from agent_conversations
+                where ${scope} and archived_at is null and ($4::uuid is null or agent_id = $4)
+                order by created_at desc, id`,
+              [...scopeArgs, agentId],
+            );
+            return r.rows.map(toConversation);
+          },
+          async insertConversation(input) {
+            const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
+              ...scopeArgs,
+              input.agentId,
+            ]);
+            if (agent.rowCount !== 1) return null;
+            const r = await c.query<ConversationRow>(
+              `insert into agent_conversations (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, title,
+                                                delivery, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${CONVERSATION_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.agentId,
+                input.title,
+                input.delivery,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toConversation(row);
+          },
+          async getConversation(id) {
+            const r = await c.query<ConversationRow>(
+              `select ${CONVERSATION_COLUMNS} from agent_conversations where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toConversation(row);
+          },
+          async listConversationRuns(conversationId) {
+            const r = await c.query<RunRow>(
+              `select ${RUN_COLUMNS} from agent_runs where ${scope} and conversation_id = $4 order by created_at, id`,
+              [...scopeArgs, conversationId],
+            );
+            return r.rows.map(toRun);
+          },
+          async listQueue(conversationId) {
+            const r = await c.query<MessageRow>(
+              `select ${MESSAGE_COLUMNS} from conversation_messages
+                where ${scope} and conversation_id = $4 and status in ('queued', 'steer_pending')
+                order by position, created_at, id`,
+              [...scopeArgs, conversationId],
+            );
+            return r.rows.map(toMessage);
+          },
+          async activeConversationRun(conversationId) {
+            const r = await c.query<RunRow>(
+              `select ${RUN_COLUMNS} from agent_runs
+                where ${scope} and conversation_id = $4 and status in ('queued', 'running', 'awaiting_approval')
+                order by created_at limit 1`,
+              [...scopeArgs, conversationId],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toRun(row);
+          },
+          async insertQueuedMessage(input) {
+            // A trava da conversa põe as posições em fila (duas mensagens ao mesmo tempo não pegam a mesma posição).
+            await c.query(`select 1 from agent_conversations where ${scope} and id = $4 for update`, [
+              ...scopeArgs,
+              input.conversationId,
+            ]);
+            const r = await c.query<MessageRow>(
+              `insert into conversation_messages (partner_id, enterprise_id, organization_id, workspace_id, environment,
+                                                  conversation_id, body, position, status, run_id, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7,
+                       (select coalesce(max(position), 0) + 1 from conversation_messages where conversation_id = $6),
+                       $8, $9, $10)
+               returning ${MESSAGE_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.conversationId,
+                input.body,
+                input.status,
+                input.runId,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toMessage(row);
+          },
+          async getQueuedMessage(id) {
+            const r = await c.query<MessageRow>(
+              `select ${MESSAGE_COLUMNS} from conversation_messages where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toMessage(row);
+          },
+          async updateQueuedMessage(id, patch) {
+            const r = await c.query(
+              `update conversation_messages
+                  set body = coalesce($5, body), position = coalesce($6, position), status = coalesce($7, status)
+                where ${scope} and id = $4 and status = 'queued'`,
+              [...scopeArgs, id, patch.body ?? null, patch.position ?? null, patch.status ?? null],
+            );
             return r.rowCount === 1;
           },
           async listApprovals() {
