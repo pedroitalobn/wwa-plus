@@ -153,6 +153,11 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "inbox.take": { id: SOME_ID },
   "inbox.reply": { conversationId: SOME_ID, body: "oi" },
   "inbox.release": { id: SOME_ID },
+  "mcp.list": undefined,
+  "mcp.connect": { name: "ERP", url: "https://mcp.example/mcp" },
+  "mcp.finishAuthorization": { state: `${SOME_ID}.x`, code: "c" },
+  "mcp.refresh": { id: SOME_ID },
+  "mcp.acceptTool": { id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

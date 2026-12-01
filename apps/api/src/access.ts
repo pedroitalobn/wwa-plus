@@ -81,6 +81,11 @@ export const ROUTE_ACCESS = {
   "inbox.take": "agents.run",
   "inbox.reply": "agents.run",
   "inbox.release": "agents.run",
+  "mcp.list": "agents.manage",
+  "mcp.connect": "agents.manage",
+  "mcp.finishAuthorization": "agents.manage",
+  "mcp.refresh": "agents.manage",
+  "mcp.acceptTool": "agents.manage",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

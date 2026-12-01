@@ -54,6 +54,12 @@ export default defineConfig({
       },
       reuseExistingServer: !process.env.CI,
     },
+    // Servidores MCP de teste (spec 127): um aberto e um com OAuth mínimo.
+    ...[4331, 4332].map((port) => ({
+      command: `node ../../packages/adapters/src/providers/mcp/remote/test-server.ts ${port}${port === 4332 ? " --auth" : ""}`,
+      url: `http://127.0.0.1:${port}/.well-known/oauth-authorization-server`,
+      reuseExistingServer: !process.env.CI,
+    })),
     {
       // Backoffice (spec 008): app separado, mesma API.
       command: "vite --port 5321 --strictPort --bypass-lock",

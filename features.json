@@ -314,7 +314,7 @@
       "Ver as tools com o preço de desfazer",
       "Mudar a descrição de uma tool no servidor e ver a quarentena"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E4-006",

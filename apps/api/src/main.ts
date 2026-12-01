@@ -9,6 +9,7 @@ import {
   createNatsHealth,
   createPostgresHealth,
   createPostgresTenancy,
+  createRemoteMcpGateway,
   createSimulatedPayments,
   createStripePayments,
   listDevIdentities,
@@ -109,12 +110,22 @@ if (webhookBox) {
   ).unref();
 }
 
+// Gateway MCP (spec 127): o retorno do OAuth volta para a página da web, que chama a API com a identidade da pessoa.
+const mcp = webhookBox
+  ? {
+      gateway: createRemoteMcpGateway({ allowInternal: !production }),
+      box: webhookBox,
+      redirectUri: `${publicUrl}/conexoes/oauth`,
+    }
+  : undefined;
+
 // Chave pública dos recibos assinados pelo trabalhador (spec 111). Fora de produção, a da semente de desenvolvimento.
 const receiptsPublicKey =
   env.WWA_RECEIPTS_PUBLIC_KEY ?? (production ? undefined : (await createReceiptSigner(DEV_RECEIPTS_SEED)).publicKey);
 
 const app = createApp({
   ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
+  ...(mcp ? { mcp } : {}),
   ...(webhooks ? { webhooks } : {}),
   ...(billing ? { billing } : {}),
   auth,

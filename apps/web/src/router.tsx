@@ -3,6 +3,7 @@ import { AccessPage } from "./routes/acessos.tsx";
 import { AgentsPage } from "./routes/agentes.tsx";
 import { ApiKeysPage } from "./routes/chaves.tsx";
 import { BillingPage } from "./routes/cobranca.tsx";
+import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
@@ -21,6 +22,16 @@ const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/acess
 const apiKeysRoute = createRoute({ getParentRoute: () => rootRoute, path: "/desenvolvedores", component: ApiKeysPage });
 const agentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agentes", component: AgentsPage });
 const inboxRoute = createRoute({ getParentRoute: () => rootRoute, path: "/inbox", component: InboxPage });
+const connectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/conexoes",
+  component: ConnectionsPage,
+});
+const connectionsOAuthRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/conexoes/oauth",
+  component: ConnectionsOAuthPage,
+});
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -39,6 +50,8 @@ export const router = createRouter({
     apiKeysRoute,
     agentsRoute,
     inboxRoute,
+    connectionsRoute,
+    connectionsOAuthRoute,
     billingRoute,
     simulatedRoute,
     statusRoute,

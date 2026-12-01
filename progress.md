@@ -257,3 +257,14 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - **E4-003** passa (core, banco, API e e2e no navegador).
 
+## 2026-12-01 · Sessão de código 11 (spec 127, gateway MCP)
+
+**Feito**
+- Spec 127 na fase E4-005: conectar servidor MCP só com a URL (com OAuth plug and play), tools com o preço de desfazer e fixação das
+  definições com quarentena. Detalhes em `specs/127-gateway-mcp/progress.md`.
+- `docs/99` #16 (celular nativo para a E4-004: contas Apple, Firebase e Expo, ou celular pelo navegador no v0) e #17 (deploy no
+  Dokploy).
+
+**Verificado**
+- **E4-005** passa (core, adaptador, banco, API e e2e no navegador). **E4-004** fica esperando a decisão do `docs/99` #16.
+

@@ -24,6 +24,8 @@ export type {
   InboxItem,
   JobFunction,
   LedgerEntry,
+  McpConnection,
+  McpTool,
   Member,
   Note,
   PermissionCatalog,

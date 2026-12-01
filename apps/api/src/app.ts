@@ -6,6 +6,7 @@ import {
   type ApiKeyRecord,
   type ApprovalRecord,
   type Assignment,
+  acceptMcpTool,
   addToTeam,
   assignFunction,
   authorize,
@@ -13,6 +14,7 @@ import {
   type ConversationRecord,
   cancelRun,
   confirmCheckout,
+  connectMcp,
   createAgent,
   createApiKey,
   createConversation,
@@ -32,6 +34,7 @@ import {
   deleteTeam,
   deleteWebhookEndpoint,
   editQueuedMessage,
+  finishMcpAuthorization,
   getBilling,
   getConversation,
   getDirectory,
@@ -48,12 +51,17 @@ import {
   listConversations,
   listFunctions,
   listInbox,
+  listMcp,
   listMembers,
   listNotes,
   listProxyProfiles,
   listRoles,
   listRuns,
   listWebhooks,
+  type McpConnectionRecord,
+  type McpDeps,
+  type McpGateway,
+  type McpToolRecord,
   MODEL_CATALOG,
   moveQueuedMessage,
   myPermissions,
@@ -64,6 +72,7 @@ import {
   type RunDetail,
   type RunRecord,
   redeliverWebhook,
+  refreshMcp,
   releaseConversation,
   removeFromTeam,
   removeNote,
@@ -139,6 +148,8 @@ export interface AppDeps {
     readonly publicUrl: string;
     readonly simulated?: { pay(sessionId: string): boolean; abandon(sessionId: string): boolean };
   };
+  /** Gateway MCP (spec 127): cliente remoto, cofre dos tokens e a página da web que recebe o retorno do OAuth. */
+  readonly mcp?: { readonly gateway: McpGateway; readonly box: SecretBox; readonly redirectUri: string };
   /** Chave pública Ed25519 dos recibos (spec 111), para conferir os recibos do diário; sem ela, `verified` volta `null`. */
   readonly receiptsPublicKey?: string;
   /** Webhooks de saída (spec 007): cofre para o segredo de assinatura e se aceita destino interno (só fora de produção). */
@@ -237,6 +248,26 @@ const toQueued = (m: QueuedMessageRecord) => ({
   createdAt: m.createdAt.toISOString(),
 });
 
+const toMcpConnection = (c: McpConnectionRecord) => ({
+  id: c.id,
+  name: c.name,
+  url: c.url,
+  status: c.status,
+  lastError: c.lastError,
+  checkedAt: c.checkedAt?.toISOString() ?? null,
+  createdAt: c.createdAt.toISOString(),
+});
+const toMcpTool = (t: McpToolRecord) => ({
+  id: t.id,
+  connectionId: t.connectionId,
+  name: t.name,
+  description: t.definition.description,
+  undo: t.undo,
+  status: t.status,
+  pendingDescription: t.pendingDefinition?.description ?? null,
+  updatedAt: t.updatedAt.toISOString(),
+});
+
 const toApproval = (a: ApprovalRecord) => ({
   id: a.id,
   runId: a.runId,
@@ -313,6 +344,11 @@ export function createApp(deps: AppDeps): Hono {
     if (deps.web === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
     return deps.web;
   };
+  /** Gateway MCP (spec 127): sem cliente ou cofre configurado, responde SERVICE_UNAVAILABLE. */
+  const withMcp = <A>(t: TenancyDeps, program: (m: McpDeps) => Effect.Effect<A, TenancyError | WebError>) =>
+    deps.mcp === undefined
+      ? Effect.fail(new Unavailable({ cause: "sem gateway MCP" }))
+      : program({ store: t.store, ...deps.mcp });
 
   const router = os.router({
     system: {
@@ -749,6 +785,40 @@ export function createApp(deps: AppDeps): Hono {
       ),
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
+      ),
+    },
+    mcp: {
+      list: os.mcp.list.handler(async ({ context }) => {
+        const view = await inTenant("mcp.list", context.headers, (t) => (ctx) => listMcp(t.store, ctx));
+        return { connections: view.connections.map(toMcpConnection), tools: view.tools.map(toMcpTool) };
+      }),
+      connect: os.mcp.connect.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "mcp.connect",
+          context.headers,
+          (t) => (ctx) => withMcp(t, (m) => connectMcp(m, ctx, input)),
+        );
+        return { connection: toMcpConnection(r.connection), authorizationUrl: r.authorizationUrl };
+      }),
+      finishAuthorization: os.mcp.finishAuthorization.handler(async ({ context, input }) =>
+        toMcpConnection(
+          await inTenant(
+            "mcp.finishAuthorization",
+            context.headers,
+            (t) => (ctx) => withMcp(t, (m) => finishMcpAuthorization(m, ctx, input)),
+          ),
+        ),
+      ),
+      refresh: os.mcp.refresh.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "mcp.refresh",
+          context.headers,
+          (t) => (ctx) => withMcp(t, (m) => refreshMcp(m, ctx, input.id)),
+        );
+        return { connection: toMcpConnection(r.connection), authorizationUrl: r.authorizationUrl };
+      }),
+      acceptTool: os.mcp.acceptTool.handler(({ context, input }) =>
+        inTenant("mcp.acceptTool", context.headers, (t) => (ctx) => acceptMcpTool(t.store, ctx, input.id)),
       ),
     },
     inbox: {
