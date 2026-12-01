@@ -181,7 +181,18 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@24.19.4)(jiti@2.7.0)
 
-  apps/worker: {}
+  apps/worker:
+    dependencies:
+      '@wwa/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@wwa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      effect:
+        specifier: ^4.1.7
+        version: 4.1.7
 
   packages/adapters:
     dependencies:
