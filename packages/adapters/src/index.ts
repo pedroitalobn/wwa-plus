@@ -20,6 +20,8 @@ export {
 } from "./providers/database/postgres/tenancy.ts";
 export { createTestDatabase, type TestDatabase } from "./providers/database/postgres/testing.ts";
 export { createDevOutbox, type DevOutbox, type OutboxEntry } from "./providers/email/dev-outbox/index.ts";
+export { createRemoteMcpGateway } from "./providers/mcp/remote/index.ts";
+export { startTestMcpServer, type TestMcpServer } from "./providers/mcp/remote/test-server.ts";
 export { createNatsHealth } from "./providers/messaging/nats/index.ts";
 export { createSimulatedPayments, type SimulatedPayments } from "./providers/payments/simulated/index.ts";
 export { createStripePayments, type StripeOptions } from "./providers/payments/stripe/index.ts";

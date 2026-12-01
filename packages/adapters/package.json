@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.25",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@nats-io/transport-node": "^3.5.0",
     "@wwa/core": "workspace:*",
     "@wwa/db": "workspace:*",

@@ -11,7 +11,9 @@ import type {
   RunDetail,
   RunQueue,
   RunRecord,
+  UndoPrice,
 } from "../harness/types.ts";
+import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -158,6 +160,40 @@ export interface TenantTx {
   listExchanges(conversationId: string): Promise<QueuedMessageRecord[]>;
   /** Inbox do workspace e ambiente (spec 015), mais recente primeiro. */
   listInbox(): Promise<InboxItem[]>;
+  /** Gateway MCP (spec 127). */
+  listMcpConnections(): Promise<McpConnectionRecord[]>;
+  insertMcpConnection(input: { name: string; url: string }): Promise<McpConnectionRecord>;
+  getMcpConnection(id: string): Promise<McpConnectionRecord | null>;
+  updateMcpConnection(
+    id: string,
+    patch: {
+      status?: McpConnectionRecord["status"];
+      authSealed?: string | null;
+      pendingSealed?: string | null;
+      lastError?: string | null;
+      checkedAt?: Date;
+    },
+  ): Promise<void>;
+  listMcpTools(connectionId: string | null): Promise<McpToolRecord[]>;
+  getMcpTool(id: string): Promise<McpToolRecord | null>;
+  insertMcpTool(input: {
+    connectionId: string;
+    name: string;
+    definition: McpToolDefinition;
+    definitionHash: string;
+    undo: UndoPrice;
+  }): Promise<McpToolRecord>;
+  updateMcpTool(
+    id: string,
+    patch: {
+      definition?: McpToolDefinition;
+      definitionHash?: string;
+      undo?: UndoPrice;
+      status?: McpToolRecord["status"];
+      pendingDefinition?: McpToolDefinition | null;
+      pendingHash?: string | null;
+    },
+  ): Promise<void>;
   /** Assume (pessoa do contexto) ou devolve (`null`) a conversa; o banco confere quem pode. */
   setConversationHandler(id: string, handledBy: string | null): Promise<"ok" | "not_found" | "conflict">;
   getQueuedMessage(id: string): Promise<QueuedMessageRecord | null>;

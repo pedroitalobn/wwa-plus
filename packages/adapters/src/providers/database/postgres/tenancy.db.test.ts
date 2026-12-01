@@ -228,6 +228,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "impersonation_sessions",
         "job_function_roles",
         "job_functions",
+        "mcp_connections",
+        "mcp_tools",
         "members",
         "notes",
         "organization_audit_log",

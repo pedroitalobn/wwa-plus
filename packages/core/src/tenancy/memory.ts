@@ -22,6 +22,7 @@ import {
   type RunDetail,
   type RunRecord,
 } from "../harness/types.ts";
+import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
@@ -261,6 +262,9 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
   const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
   const approvals: (ApprovalRecord & RunScope)[] = [];
   const conversations: (ConversationRecord & RunScope)[] = [];
+  const mcpConnections: (McpConnectionRecord & RunScope)[] = [];
+  const mcpTools: (McpToolRecord & RunScope)[] = [];
+  const unscope = <T extends RunScope>({ organizationId: _o, workspaceId: _w, environment: _e, ...rest }: T) => rest;
   const queue: (QueuedMessageRecord & RunScope)[] = [];
   const FINAL = ["completed", "failed", "canceled", "escalated"];
   const ACTIVE = ["queued", "running", "awaiting_approval"];
@@ -1228,6 +1232,65 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           queue.push(message);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = message;
           return visible;
+        },
+        async listMcpConnections() {
+          return mcpConnections.filter(scoped).map(unscope).reverse();
+        },
+        async insertMcpConnection(input) {
+          const c = {
+            id: nextId(),
+            name: input.name,
+            url: input.url,
+            status: "connecting" as const,
+            authSealed: null,
+            pendingSealed: null,
+            lastError: null,
+            checkedAt: null,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          mcpConnections.push(c);
+          return unscope(c);
+        },
+        async getMcpConnection(id) {
+          const c = mcpConnections.find((x) => x.id === id && scoped(x));
+          return c === undefined ? null : unscope(c);
+        },
+        async updateMcpConnection(id, patch) {
+          const index = mcpConnections.findIndex((x) => x.id === id && scoped(x));
+          const c = mcpConnections[index];
+          if (c !== undefined) mcpConnections[index] = { ...c, ...patch };
+        },
+        async listMcpTools(connectionId) {
+          return mcpTools
+            .filter((t) => scoped(t) && (connectionId === null || t.connectionId === connectionId))
+            .map(unscope);
+        },
+        async getMcpTool(id) {
+          const t = mcpTools.find((x) => x.id === id && scoped(x));
+          return t === undefined ? null : unscope(t);
+        },
+        async insertMcpTool(input) {
+          const t = {
+            id: nextId(),
+            ...input,
+            status: "active" as const,
+            pendingDefinition: null,
+            pendingHash: null,
+            updatedAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          mcpTools.push(t);
+          return unscope(t);
+        },
+        async updateMcpTool(id, patch) {
+          const index = mcpTools.findIndex((x) => x.id === id && scoped(x));
+          const t = mcpTools[index];
+          if (t !== undefined) mcpTools[index] = { ...t, ...patch, updatedAt: now() };
         },
         async listExchanges(conversationId) {
           return queue

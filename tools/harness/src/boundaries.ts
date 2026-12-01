@@ -64,6 +64,8 @@ export const VENDOR_PACKAGES: readonly string[] = [
   "@neondatabase/",
   "@planetscale/",
   "@supabase/",
+  // protocolos de ferramentas (spec 127)
+  "@modelcontextprotocol/",
   // mensageria
   "nats",
   "@nats-io/",

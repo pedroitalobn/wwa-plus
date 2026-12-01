@@ -21,6 +21,9 @@ import {
   type JobFunction,
   type JournalEvent,
   LeaseLost,
+  type McpConnectionRecord,
+  type McpToolDefinition,
+  type McpToolRecord,
   type NoteRecord,
   type Permission,
   ProxyNameTaken,
@@ -178,6 +181,56 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   model: r.model,
   maxConcurrency: r.max_concurrency,
   createdAt: r.created_at,
+});
+
+interface McpConnectionRow {
+  id: string;
+  name: string;
+  url: string;
+  status: McpConnectionRecord["status"];
+  auth_sealed: string | null;
+  pending_sealed: string | null;
+  last_error: string | null;
+  checked_at: Date | null;
+  created_at: Date;
+}
+const MCP_CONNECTION_COLUMNS = "id, name, url, status, auth_sealed, pending_sealed, last_error, checked_at, created_at";
+const toMcpConnection = (r: McpConnectionRow): McpConnectionRecord => ({
+  id: r.id,
+  name: r.name,
+  url: r.url,
+  status: r.status,
+  authSealed: r.auth_sealed,
+  pendingSealed: r.pending_sealed,
+  lastError: r.last_error,
+  checkedAt: r.checked_at,
+  createdAt: r.created_at,
+});
+interface McpToolRow {
+  id: string;
+  connection_id: string;
+  name: string;
+  definition: McpToolDefinition;
+  definition_hash: string;
+  undo: McpToolRecord["undo"];
+  status: McpToolRecord["status"];
+  pending_definition: McpToolDefinition | null;
+  pending_hash: string | null;
+  updated_at: Date;
+}
+const MCP_TOOL_COLUMNS =
+  "id, connection_id, name, definition, definition_hash, undo, status, pending_definition, pending_hash, updated_at";
+const toMcpTool = (r: McpToolRow): McpToolRecord => ({
+  id: r.id,
+  connectionId: r.connection_id,
+  name: r.name,
+  definition: r.definition,
+  definitionHash: r.definition_hash,
+  undo: r.undo,
+  status: r.status,
+  pendingDefinition: r.pending_definition,
+  pendingHash: r.pending_hash,
+  updatedAt: r.updated_at,
 });
 
 interface ConversationRow {
@@ -1548,6 +1601,114 @@ export function createPostgresTenancy(
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toMessage(row);
+          },
+          async listMcpConnections() {
+            const r = await c.query<McpConnectionRow>(
+              `select ${MCP_CONNECTION_COLUMNS} from mcp_connections where ${scope} order by created_at desc, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toMcpConnection);
+          },
+          async insertMcpConnection(input) {
+            const r = await c.query<McpConnectionRow>(
+              `insert into mcp_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, name, url, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8) returning ${MCP_CONNECTION_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.name,
+                input.url,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toMcpConnection(row);
+          },
+          async getMcpConnection(id) {
+            const r = await c.query<McpConnectionRow>(
+              `select ${MCP_CONNECTION_COLUMNS} from mcp_connections where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toMcpConnection(row);
+          },
+          async updateMcpConnection(id, patch) {
+            const sets: string[] = [];
+            const args: unknown[] = [...scopeArgs, id];
+            const add = (column: string, value: unknown) => {
+              args.push(value);
+              sets.push(`${column} = $${args.length}`);
+            };
+            if (patch.status !== undefined) add("status", patch.status);
+            if (patch.authSealed !== undefined) add("auth_sealed", patch.authSealed);
+            if (patch.pendingSealed !== undefined) add("pending_sealed", patch.pendingSealed);
+            if (patch.lastError !== undefined) add("last_error", patch.lastError);
+            if (patch.checkedAt !== undefined) add("checked_at", patch.checkedAt);
+            if (sets.length === 0) return;
+            await c.query(`update mcp_connections set ${sets.join(", ")} where ${scope} and id = $4`, args);
+          },
+          async listMcpTools(connectionId) {
+            const r = await c.query<McpToolRow>(
+              `select ${MCP_TOOL_COLUMNS} from mcp_tools
+                where ${scope} and ($4::uuid is null or connection_id = $4) order by first_seen_at, name`,
+              [...scopeArgs, connectionId],
+            );
+            return r.rows.map(toMcpTool);
+          },
+          async getMcpTool(id) {
+            const r = await c.query<McpToolRow>(
+              `select ${MCP_TOOL_COLUMNS} from mcp_tools where ${scope} and id = $4`,
+              [...scopeArgs, id],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toMcpTool(row);
+          },
+          async insertMcpTool(input) {
+            const r = await c.query<McpToolRow>(
+              `insert into mcp_tools (partner_id, enterprise_id, organization_id, workspace_id, environment, connection_id, name,
+                                      definition, definition_hash, undo)
+               select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+                where exists (select 1 from mcp_connections where id = $6 and workspace_id = $4 and environment = $5)
+               returning ${MCP_TOOL_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.connectionId,
+                input.name,
+                JSON.stringify(input.definition),
+                input.definitionHash,
+                input.undo,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("conexão MCP não encontrada");
+            return toMcpTool(row);
+          },
+          async updateMcpTool(id, patch) {
+            const sets: string[] = ["updated_at = now()"];
+            const args: unknown[] = [...scopeArgs, id];
+            const add = (column: string, value: unknown) => {
+              args.push(value);
+              sets.push(`${column} = $${args.length}`);
+            };
+            if (patch.definition !== undefined) add("definition", JSON.stringify(patch.definition));
+            if (patch.definitionHash !== undefined) add("definition_hash", patch.definitionHash);
+            if (patch.undo !== undefined) add("undo", patch.undo);
+            if (patch.status !== undefined) add("status", patch.status);
+            if (patch.pendingDefinition !== undefined)
+              add(
+                "pending_definition",
+                patch.pendingDefinition === null ? null : JSON.stringify(patch.pendingDefinition),
+              );
+            if (patch.pendingHash !== undefined) add("pending_hash", patch.pendingHash);
+            await c.query(`update mcp_tools set ${sets.join(", ")} where ${scope} and id = $4`, args);
           },
           async listExchanges(conversationId) {
             const r = await c.query<MessageRow>(

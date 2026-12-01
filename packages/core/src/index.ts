@@ -4,6 +4,7 @@ export * from "./billing/index.ts";
 export * from "./directory/index.ts";
 export * from "./harness/index.ts";
 export * from "./identity/index.ts";
+export * from "./mcp/index.ts";
 export * from "./staff/index.ts";
 export {
   checkSystemStatus,
