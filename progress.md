@@ -389,3 +389,11 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E6-002** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 12 (fim do loop do v0)
+
+**Estado**
+- 29 de 51 features passam. As 22 restantes dependem de decisão ou credencial do dono do produto, todas em `docs/99`: #11 (OAuth Google e
+  Microsoft, E1-005), Stripe (E2-001), #18 (chave de modelo: E2-002, E2-003, E2-005, E2-006, E2-008, E3-005 a E3-007, E5-001, E5-002,
+  E6-001, E6-004), #15 (ADR 100: E3-009, E3-010, E6-009), #16 (celular, E4-004) e, registradas nesta sessão, #20 (Uniq, E4-001),
+  #21 (Composio e Pipedream, E4-006) e #22 (onde roda o motor de fala, E4-002 e E5-009). O loop parou aqui.
