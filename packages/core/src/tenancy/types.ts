@@ -15,6 +15,7 @@ import type {
   RunRecord,
   UndoPrice,
 } from "../harness/types.ts";
+import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { StaffStore } from "../staff/types.ts";
@@ -228,6 +229,16 @@ export interface TenantTx {
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
   listRuns(limit: number): Promise<RunRecord[]>;
+  /** Mapa Vivo (spec 100): pessoas afirmam direto (aceito); propostas de agentes vêm pela execução. */
+  listMapEntities(): Promise<MapEntity[]>;
+  listMapFacts(): Promise<MapFact[]>;
+  listMapLinks(): Promise<MapLink[]>;
+  upsertMapEntity(kind: EntityKind, name: string): Promise<MapEntity>;
+  insertMapFact(entityId: string, text: string): Promise<MapFact | null>;
+  /** `null` se uma das entidades não existe; `"duplicate"` se a mesma ligação já existe. */
+  insertMapLink(fromId: string, toId: string, relation: string): Promise<MapLink | null | "duplicate">;
+  /** Só decide o que está como proposta. */
+  decideMapItem(kind: "fact" | "link", id: string, decision: "accepted" | "rejected"): Promise<boolean>;
   /** Padrões dos agentes e memória (spec 147). */
   getAgentDefaults(): Promise<AgentDefaults>;
   setAgentDefaults(input: { area: AgentArea; runBudgetMicros: number | null }): Promise<AgentDefaults>;

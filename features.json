@@ -492,7 +492,7 @@
     "category": "E6",
     "description": "Mapa Vivo básico com as lentes conhecimento e trabalho e visão em lista (spec 100)",
     "steps": ["Abrir o Mapa Vivo", "Clicar num cliente e ver o que se sabe e quais agentes trabalham nele"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-009",

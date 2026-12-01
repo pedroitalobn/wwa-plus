@@ -82,6 +82,32 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Registre no mapa: cliente Loja Azul: paga por boleto" ou "... contrato 123 -> é do -> cliente Loja Azul" (spec 100).
+      const mapa = /registre\s+no\s+mapa:\s*(cliente|produto|contrato|processo|pessoa)\s+(.+)$/iu.exec(task);
+      if (mapa !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        const rest = (mapa[2] ?? "").trim();
+        const args: Record<string, unknown> = { kind: (mapa[1] ?? "").toLowerCase() };
+        if (rest.includes("->")) {
+          const [name, relation, target] = rest.split("->").map((p) => p.trim());
+          const t = /^(cliente|produto|contrato|processo|pessoa)\s+(.+)$/iu.exec(target ?? "");
+          Object.assign(args, { name, relation, targetKind: t?.[1]?.toLowerCase() ?? "", targetName: t?.[2] ?? "" });
+        } else {
+          const i = rest.indexOf(":");
+          Object.assign(
+            args,
+            i < 0 ? { name: rest } : { name: rest.slice(0, i).trim(), fact: rest.slice(i + 1).trim() },
+          );
+        }
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou propor no mapa.",
+            calls: [{ id: "mapa-1", name: "map_propose", arguments: args }],
+          },
+          usage,
+        };
+      }
       // "Lembre que o cliente X prefere boleto" (spec 147).
       const memo = /^\s*lembr[ea]\s+que\s+(.+)$/iu.exec(task);
       if (memo !== null) {

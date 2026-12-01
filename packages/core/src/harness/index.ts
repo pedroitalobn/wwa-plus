@@ -37,6 +37,7 @@ export {
   DEFAULT_TOOLS,
   delegateTool,
   listMembersTool,
+  mapProposeTool,
   rememberTool,
   sendEmailTool,
   tableInsertTool,

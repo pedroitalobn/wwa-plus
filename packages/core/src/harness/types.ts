@@ -1,4 +1,5 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
+import type { MapProposal, MapProposeResult } from "../map/types.ts";
 import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
 
@@ -42,6 +43,8 @@ export interface ToolContext {
   tableInsert(table: string, values: Readonly<Record<string, unknown>>): Promise<TableInsertResult>;
   /** Guarda uma memória do agente (spec 147). */
   remember(content: string): Promise<string>;
+  /** Propõe uma entidade, um fato ou uma ligação no Mapa Vivo (spec 100). */
+  mapPropose(proposal: MapProposal): Promise<MapProposeResult>;
 }
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
@@ -207,6 +210,8 @@ export interface RunQueue {
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
   /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
   delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
+  /** Propõe no Mapa Vivo como o agente da execução (spec 100). */
+  mapPropose(runId: string, token: number, proposal: MapProposal): Promise<MapProposeResult>;
   /** Guarda uma memória do agente da execução (spec 147); devolve o id. */
   remember(runId: string, token: number, content: string): Promise<string>;
   /** Insere uma linha numa tabela da organização como o agente da execução (spec 151). */

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  addEntity,
   addMemory,
   addToTeam,
   assignFunction,
@@ -25,6 +26,7 @@ import {
   DEV_IDS,
   DEV_RECEIPTS_SEED,
   decideApproval,
+  decideProposal,
   deleteDepartment,
   deleteFunction,
   deleteRole,
@@ -38,6 +40,7 @@ import {
   getConversation,
   getDirectory,
   getGalleryItem,
+  getMap,
   getRun,
   getTable,
   type HarnessTool,
@@ -250,6 +253,9 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "impersonation_sessions",
         "job_function_roles",
         "job_functions",
+        "map_entities",
+        "map_facts",
+        "map_links",
         "mcp_connections",
         "mcp_tools",
         "members",
@@ -2059,6 +2065,70 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           workspace_id: DEV_IDS.suporte,
           environment: "test",
         }),
+      ).toEqual([]);
+    });
+  });
+
+  describe("Mapa Vivo (spec 100)", () => {
+    it("pessoa afirma, agente propõe pelo banco com recibo, lente Trabalho e revisão", async () => {
+      const ana = await okOf(
+        resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"),
+      );
+      const stamp = Date.now();
+      const cliente = `Cliente ${stamp}`;
+      const entity = await okOf(addEntity(store, ana, { kind: "cliente", name: cliente, fact: "compra todo mês" }));
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Mapeador ${stamp}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const run = await okOf(
+        startRun(store, ana, {
+          agentId: agent.id,
+          input: `Registre no mapa: contrato C-${stamp} -> é do -> cliente ${cliente}`,
+        }),
+      );
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "P",
+        leaseSeconds: 5,
+        receipts,
+      };
+      for (let i = 0; i < 6 && (await okOf(getRun(store, ana, run.id))).status !== "completed"; i++)
+        await runOnce(deps);
+
+      const map = await okOf(getMap(store, ana));
+      const contrato = map.entities.find((e) => e.name === `C-${stamp}`);
+      expect(contrato?.kind).toBe("contrato");
+      const link = map.links.find((l) => l.toId === entity.id);
+      expect(link).toMatchObject({
+        fromId: contrato?.id,
+        relation: "é do",
+        status: "proposed",
+        sourceKind: "agent",
+        runId: run.id,
+      });
+      expect(map.facts.find((f) => f.entityId === entity.id)).toMatchObject({
+        text: "compra todo mês",
+        status: "accepted",
+      });
+      expect(map.work.some((w) => w.entityId === entity.id && w.runId === run.id && w.agentId === agent.id)).toBe(true);
+
+      await okOf(decideProposal(store, ana, { kind: "link", id: link?.id ?? "", decision: "rejected" }));
+      expect((await okOf(getMap(store, ana))).links.some((l) => l.id === link?.id)).toBe(false);
+      // Outro workspace não enxerga as entidades (RLS).
+      expect(
+        await asApp(
+          "select 1 from map_entities where id = $1",
+          {
+            user_id: DEV_IDS.ana,
+            organization_id: DEV_IDS.alfaVarejo,
+            workspace_id: DEV_IDS.ecommerce,
+            environment: "test",
+          },
+          [entity.id],
+        ),
       ).toEqual([]);
     });
   });

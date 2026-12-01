@@ -13,6 +13,7 @@ import {
   type Department,
   type DirectoryTx,
   type DoneWhen,
+  type EntityKind,
   type EnvironmentName,
   type Escalation,
   type Evidence,
@@ -24,6 +25,7 @@ import {
   type JobFunction,
   type JournalEvent,
   LeaseLost,
+  type MapProposeResult,
   type McpConnectionRecord,
   type McpToolDefinition,
   type McpToolRecord,
@@ -186,6 +188,33 @@ interface AgentRow {
   created_at: Date;
 }
 const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+interface ReceiptDb {
+  status: "accepted" | "proposed" | "rejected";
+  source_kind: "person" | "agent";
+  source_id: string;
+  run_id: string | null;
+  created_at: Date;
+}
+interface MapFactDb extends ReceiptDb {
+  id: string;
+  entity_id: string;
+  text: string;
+}
+interface MapLinkDb extends ReceiptDb {
+  id: string;
+  from_id: string;
+  to_id: string;
+  relation: string;
+}
+const RECEIPT_COLUMNS = "status, source_kind, source_id, run_id, created_at";
+const toReceipt = (x: ReceiptDb) => ({
+  status: x.status,
+  sourceKind: x.source_kind,
+  sourceId: x.source_id,
+  runId: x.run_id,
+  createdAt: x.created_at,
+});
+
 interface MemoryRowDb {
   id: string;
   agent_id: string;
@@ -992,6 +1021,17 @@ export function createPostgresTenancy(
           }),
         );
       },
+      mapPropose(runId, token, p) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ result: MapProposeResult }>(
+              "select wwa_run_map_propose($1, $2, $3, $4, $5, $6, $7, $8) as result",
+              [runId, token, p.kind, p.name, p.fact, p.relation, p.targetKind, p.targetName],
+            );
+            return r.rows[0]?.result ?? { status: "invalid" };
+          }),
+        );
+      },
       remember(runId, token, content) {
         return leased(() =>
           transaction({}, async (c) => {
@@ -1672,6 +1712,106 @@ export function createPostgresTenancy(
               [ctx.organizationId],
             );
             return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
+          },
+          async listMapEntities() {
+            const r = await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(
+              `select id, kind, name, created_at from map_entities where ${scope} order by kind, lower(name), id`,
+              scopeArgs,
+            );
+            return r.rows.map((x) => ({ id: x.id, kind: x.kind, name: x.name, createdAt: x.created_at }));
+          },
+          async listMapFacts() {
+            const r = await c.query<MapFactDb>(
+              `select id, entity_id, text, ${RECEIPT_COLUMNS} from map_facts where ${scope} order by created_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map((x) => ({ id: x.id, entityId: x.entity_id, text: x.text, ...toReceipt(x) }));
+          },
+          async listMapLinks() {
+            const r = await c.query<MapLinkDb>(
+              `select id, from_id, to_id, relation, ${RECEIPT_COLUMNS} from map_links where ${scope} order by created_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map((x) => ({
+              id: x.id,
+              fromId: x.from_id,
+              toId: x.to_id,
+              relation: x.relation,
+              ...toReceipt(x),
+            }));
+          },
+          async upsertMapEntity(kind, name) {
+            await c.query(
+              `insert into map_entities (partner_id, enterprise_id, organization_id, workspace_id, environment, kind, name) values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
+              [ctx.partnerId, ctx.enterpriseId, ctx.organizationId, ctx.workspaceId, ctx.environment, kind, name],
+            );
+            const r = await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(
+              `select id, kind, name, created_at from map_entities where ${scope} and kind = $4 and lower(name) = lower($5)`,
+              [...scopeArgs, kind, name],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("entidade sem retorno");
+            return { id: row.id, kind: row.kind, name: row.name, createdAt: row.created_at };
+          },
+          async insertMapFact(entityId, text) {
+            const exists = await c.query(`select 1 from map_entities where ${scope} and id = $4`, [
+              ...scopeArgs,
+              entityId,
+            ]);
+            if ((exists.rowCount ?? 0) === 0) return null;
+            const r = await c.query<MapFactDb>(
+              `insert into map_facts (partner_id, enterprise_id, organization_id, workspace_id, environment, entity_id, text, status, source_kind, source_id)
+               values ($1, $2, $3, $4, $5, $6, $7, 'accepted', 'person', $8)
+               returning id, entity_id, text, ${RECEIPT_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                entityId,
+                text,
+                ctx.userId,
+              ],
+            );
+            const x = r.rows[0];
+            return x === undefined ? null : { id: x.id, entityId: x.entity_id, text: x.text, ...toReceipt(x) };
+          },
+          async insertMapLink(fromId, toId, relation) {
+            const exists = await c.query<{ n: string }>(
+              `select count(*) as n from map_entities where ${scope} and id in ($4, $5)`,
+              [...scopeArgs, fromId, toId],
+            );
+            if (Number(exists.rows[0]?.n ?? 0) < 2) return null;
+            const r = await c.query<MapLinkDb>(
+              `insert into map_links (partner_id, enterprise_id, organization_id, workspace_id, environment, from_id, to_id, relation, status, source_kind, source_id)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, 'accepted', 'person', $9)
+               on conflict (from_id, to_id, relation) do nothing
+               returning id, from_id, to_id, relation, ${RECEIPT_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                fromId,
+                toId,
+                relation,
+                ctx.userId,
+              ],
+            );
+            const x = r.rows[0];
+            if (x === undefined) return "duplicate";
+            return { id: x.id, fromId: x.from_id, toId: x.to_id, relation: x.relation, ...toReceipt(x) };
+          },
+          async decideMapItem(kind, id, decision) {
+            const table = kind === "fact" ? "map_facts" : "map_links";
+            const r = await c.query(
+              `update ${table} set status = $5, decided_by = $6, decided_at = now()
+                where ${scope} and id = $4 and status = 'proposed'`,
+              [...scopeArgs, id, decision, ctx.userId],
+            );
+            return (r.rowCount ?? 0) > 0;
           },
           async getAgentDefaults() {
             const r = await c.query<{ area: AgentArea; run_budget_micros: string | null; updated_at: Date }>(

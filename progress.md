@@ -332,3 +332,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - **E6-007** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 100, Mapa Vivo básico)
+
+**Feito**
+- Spec 100 na fase E6-008: entidades, fatos e ligações com recibo; agentes propõem e pessoas revisam; lentes Conhecimento e Trabalho no
+  mesmo canvas e a visão em lista. Detalhes em `specs/100-mapa-vivo/progress.md`.
+
+**Verificado**
+- **E6-008** passa (núcleo, banco, API e e2e no navegador).

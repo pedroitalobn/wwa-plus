@@ -9,6 +9,7 @@ import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
 import { SignInPage } from "./routes/entrar.tsx";
 import { GalleryPage } from "./routes/galeria.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
+import { LivingMapPage } from "./routes/mapa.tsx";
 import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
 import { SecurityPage } from "./routes/seguranca.tsx";
 import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
@@ -49,6 +50,7 @@ const defaultsRoute = createRoute({
   component: AgentDefaultsPage,
 });
 const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const mapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/mapa", component: LivingMapPage });
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ao-vivo", component: LiveTeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
 const simulatedRoute = createRoute({
@@ -71,6 +73,7 @@ export const router = createRouter({
     galleryRoute,
     doneForMeRoute,
     liveRoute,
+    mapRoute,
     settingsRoute,
     defaultsRoute,
     memoryRoute,

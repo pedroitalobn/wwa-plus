@@ -50,6 +50,12 @@ const KNOWN_ACTIONS = [
   "memory.corrected",
   "memory.deleted",
   "memory.forgotten",
+  "map.entity_added",
+  "map.fact_added",
+  "map.link_added",
+  "map.proposed",
+  "map.proposal_accepted",
+  "map.proposal_rejected",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

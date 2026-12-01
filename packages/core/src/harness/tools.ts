@@ -139,6 +139,44 @@ export const rememberTool: HarnessTool = {
   },
 };
 
+/** Propõe no Mapa Vivo (spec 100): a entidade, um fato sobre ela ou uma ligação; vira proposta com a execução como recibo. */
+export const mapProposeTool: HarnessTool = {
+  spec: {
+    name: "map_propose",
+    description:
+      "Propõe no mapa da empresa uma entidade (cliente, produto, contrato, processo ou pessoa), um fato sobre ela ou uma ligação com outra.",
+    parameters: {
+      type: "object",
+      properties: {
+        kind: { type: "string" },
+        name: { type: "string" },
+        fact: { type: "string" },
+        relation: { type: "string" },
+        targetKind: { type: "string" },
+        targetName: { type: "string" },
+      },
+      required: ["kind", "name"],
+    },
+    undo: "one_click",
+  },
+  async run(args, _signal, context) {
+    const text = (key: string) =>
+      typeof args[key] === "string" && (args[key] as string).trim() !== "" ? (args[key] as string) : null;
+    const name = text("name") ?? "";
+    const r = await context.mapPropose({
+      kind: text("kind") ?? "",
+      name,
+      fact: text("fact"),
+      relation: text("relation"),
+      targetKind: text("targetKind"),
+      targetName: text("targetName"),
+    });
+    return r.status === "ok"
+      ? `Proposta registrada no mapa sobre ${name}, aguardando revisão.`
+      : "Proposta inválida para o mapa.";
+  },
+};
+
 export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   waitTool,
   checkTool,
@@ -147,4 +185,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   listMembersTool,
   tableInsertTool,
   rememberTool,
+  mapProposeTool,
 ];

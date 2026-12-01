@@ -9,6 +9,8 @@ import {
   type Assignment,
   acceptMcpTool,
   addColumn,
+  addEntity,
+  addLink,
   addMemory,
   addToTeam,
   assignFunction,
@@ -36,6 +38,7 @@ import {
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
   decideApproval,
+  decideProposal,
   deleteDepartment,
   deleteFunction,
   deleteMemory,
@@ -54,6 +57,7 @@ import {
   getConversation,
   getDirectory,
   getGalleryItem,
+  getMap,
   getReach,
   getRun,
   getTable,
@@ -910,6 +914,35 @@ export function createApp(deps: AppDeps): Hono {
       sendNow: os.conversations.sendNow.handler(({ context, input }) =>
         inTenant("conversations.sendNow", context.headers, (t) => (ctx) => sendQueuedNow(t.store, ctx, input.id)),
       ),
+    },
+    map: {
+      get: os.map.get.handler(async ({ context }) => {
+        const m = await inTenant("map.get", context.headers, (t) => (ctx) => getMap(t.store, ctx));
+        const iso = <T extends { createdAt: Date }>(x: T) => ({ ...x, createdAt: x.createdAt.toISOString() });
+        return {
+          entities: m.entities.map(iso),
+          facts: m.facts.map(iso),
+          links: m.links.map(iso),
+          agents: m.agents,
+          work: m.work.map((w) => ({ ...w })),
+        };
+      }),
+      addEntity: os.map.addEntity.handler(async ({ context, input }) => {
+        const e = await inTenant(
+          "map.addEntity",
+          context.headers,
+          (t) => (ctx) => addEntity(t.store, ctx, { kind: input.kind, name: input.name, fact: input.fact ?? null }),
+        );
+        return { ...e, createdAt: e.createdAt.toISOString() };
+      }),
+      addLink: os.map.addLink.handler(async ({ context, input }) => {
+        const l = await inTenant("map.addLink", context.headers, (t) => (ctx) => addLink(t.store, ctx, input));
+        return { ...l, createdAt: l.createdAt.toISOString() };
+      }),
+      decide: os.map.decide.handler(async ({ context, input }) => {
+        await inTenant("map.decide", context.headers, (t) => (ctx) => decideProposal(t.store, ctx, input));
+        return { id: input.id };
+      }),
     },
     settings: {
       agentDefaults: os.settings.agentDefaults.handler(async ({ context }) => {

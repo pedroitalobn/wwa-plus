@@ -23,6 +23,7 @@ import {
   type RunDetail,
   type RunRecord,
 } from "../harness/types.ts";
+import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
@@ -307,6 +308,25 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const orgTables: StoredTable[] = [];
   const tableRows: StoredRow[] = [];
   const rowVersions: { rowId: string; version: number; data: unknown; deleted: boolean }[] = [];
+  // Mapa Vivo (spec 100).
+  const mapEntities: (MapEntity & RunScope)[] = [];
+  const mapFacts: (MapFact & RunScope)[] = [];
+  const mapLinks: (MapLink & RunScope)[] = [];
+  const KINDS = ["cliente", "produto", "contrato", "processo", "pessoa"];
+  const upsertEntity = (scope: RunScope, kind: EntityKind, name: string) => {
+    const found = mapEntities.find(
+      (e) =>
+        e.workspaceId === scope.workspaceId &&
+        e.environment === scope.environment &&
+        e.kind === kind &&
+        e.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (found !== undefined) return found;
+    const entity = { id: nextId(), kind, name, createdAt: now(), ...scope };
+    mapEntities.push(entity);
+    return entity;
+  };
+  const stripScope = <T extends RunScope>({ organizationId: _o, workspaceId: _w, environment: _e, ...rest }: T) => rest;
   // Padrões dos agentes e memória (spec 147).
   const agentDefaults = new Map<string, AgentDefaults>();
   const memories: (MemoryRecord & RunScope & { deleted: boolean })[] = [];
@@ -562,6 +582,38 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async mapPropose(runId, token, p) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const name = p.name.trim();
+        if (!KINDS.includes(p.kind) || name.length < 1 || name.length > 120) return { status: "invalid" };
+        if (p.targetKind !== null && !KINDS.includes(p.targetKind)) return { status: "invalid" };
+        const scope = { organizationId: r.organizationId, workspaceId: r.workspaceId, environment: r.environment };
+        const entity = upsertEntity(scope, p.kind as EntityKind, name);
+        const receipt = {
+          status: "proposed" as const,
+          sourceKind: "agent" as const,
+          sourceId: r.agentId,
+          runId: r.id,
+          createdAt: now(),
+          ...scope,
+        };
+        if (p.fact !== null && p.fact.trim() !== "") {
+          mapFacts.push({ id: nextId(), entityId: entity.id, text: p.fact.trim().slice(0, 500), ...receipt });
+        }
+        if (p.relation !== null && p.targetKind !== null && (p.targetName ?? "").trim() !== "") {
+          const target = upsertEntity(scope, p.targetKind as EntityKind, (p.targetName ?? "").trim());
+          const relation = p.relation.trim().slice(0, 80);
+          if (
+            target.id !== entity.id &&
+            !mapLinks.some((l) => l.fromId === entity.id && l.toId === target.id && l.relation === relation)
+          ) {
+            mapLinks.push({ id: nextId(), fromId: entity.id, toId: target.id, relation, ...receipt });
+          }
+        }
+        return { status: "ok", entityId: entity.id };
       },
       async remember(runId, token, content) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -1381,6 +1433,72 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async listMapEntities() {
+          return mapEntities.filter(scoped).map(stripScope);
+        },
+        async listMapFacts() {
+          return mapFacts.filter(scoped).map(stripScope);
+        },
+        async listMapLinks() {
+          return mapLinks.filter(scoped).map(stripScope);
+        },
+        async upsertMapEntity(kind, name) {
+          return stripScope(
+            upsertEntity(
+              { organizationId: ctx.organizationId, workspaceId: ctx.workspaceId, environment: ctx.environment },
+              kind,
+              name,
+            ),
+          );
+        },
+        async insertMapFact(entityId, text) {
+          if (!mapEntities.some((e) => e.id === entityId && scoped(e))) return null;
+          const fact = {
+            id: nextId(),
+            entityId,
+            text,
+            status: "accepted" as const,
+            sourceKind: "person" as const,
+            sourceId: ctx.userId,
+            runId: null,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          mapFacts.push(fact);
+          return stripScope(fact);
+        },
+        async insertMapLink(fromId, toId, relation) {
+          const here = (id: string) => mapEntities.some((e) => e.id === id && scoped(e));
+          if (!here(fromId) || !here(toId)) return null;
+          if (mapLinks.some((l) => l.fromId === fromId && l.toId === toId && l.relation === relation))
+            return "duplicate";
+          const link = {
+            id: nextId(),
+            fromId,
+            toId,
+            relation,
+            status: "accepted" as const,
+            sourceKind: "person" as const,
+            sourceId: ctx.userId,
+            runId: null,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          mapLinks.push(link);
+          return stripScope(link);
+        },
+        async decideMapItem(kind, id, decision) {
+          const list: (MapReceipt & RunScope & { id: string })[] = kind === "fact" ? mapFacts : mapLinks;
+          const i = list.findIndex((x) => x.id === id && scoped(x) && x.status === "proposed");
+          const item = list[i];
+          if (item === undefined) return false;
+          list[i] = { ...item, status: decision };
+          return true;
         },
         async getAgentDefaults() {
           return agentDefaults.get(scopeKey(ctx)) ?? { area: "atendimento", runBudgetMicros: null, updatedAt: null };

@@ -1,3 +1,4 @@
+import type { MapProposal } from "../map/types.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
@@ -168,6 +169,7 @@ export async function executeRun(
           tableInsert: (table: string, values: Readonly<Record<string, unknown>>) =>
             deps.queue.tableInsert(claim.runId, claim.token, table, values),
           remember: (content: string) => deps.queue.remember(claim.runId, claim.token, content),
+          mapPropose: (proposal: MapProposal) => deps.queue.mapPropose(claim.runId, claim.token, proposal),
         };
         const output =
           tool === undefined
