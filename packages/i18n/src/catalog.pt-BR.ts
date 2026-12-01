@@ -323,6 +323,21 @@ export const ptBR = {
   "simulado.desistir": "Desistir",
   "web.erro.creditos":
     "Os créditos do plano acabaram neste ciclo. Assine um plano em Cobrança ou espere o próximo ciclo.",
+  "nav.desenvolvedores": "API",
+  "chaves.titulo": "Chaves de *API*",
+  "chaves.subtitulo": "Integre pelo código: REST em /v1, com chaves presas a este workspace e ambiente.",
+  "chaves.ambiente": "Estas chaves só alcançam o ambiente {ambiente} deste workspace.",
+  "chaves.nome": "Nome da chave",
+  "chaves.escopos": "O que a chave pode fazer",
+  "chaves.criar": "Criar chave",
+  "chaves.segredo": "Copie agora: este segredo não aparece de novo.",
+  "chaves.vazio": "Nenhuma chave neste ambiente.",
+  "chaves.revogar": "Revogar",
+  "chaves.revogada": "Revogada",
+  "chaves.ultimoUso": "Último uso {data}",
+  "chaves.nuncaUsada": "Nunca usada",
+  "chaves.documentacao": "Documentação OpenAPI",
+  "chaves.exemplo": "Exemplo",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

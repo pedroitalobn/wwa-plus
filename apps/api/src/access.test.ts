@@ -126,6 +126,9 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "billing.get": { organizationId: ORG },
   "billing.checkout": { organizationId: ORG, planKey: "pro" },
   "billing.confirm": { organizationId: ORG, sessionId: "cs_test_x" },
+  "apiKeys.list": undefined,
+  "apiKeys.create": { name: "k", scopes: ["notes.read"] },
+  "apiKeys.revoke": { id: SOME_ID },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

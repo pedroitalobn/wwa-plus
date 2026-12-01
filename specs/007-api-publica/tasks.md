@@ -8,9 +8,15 @@
 
 ## Phase 2: US1–US3 (P1) 🎯
 
-- [ ] T004 Contrato `apiKeys.*` (RPC) e `publicContract` com rotas `/v1`; `OpenAPIHandler`, `/v1/openapi.json`, `WWA-Version`, `Idempotency-Key`
-- [ ] T005 Tela "Chaves de API"; e2e dos três passos
+- [x] T004 Contrato `apiKeys.*` (RPC) e `publicContract` com rotas `/v1`; `OpenAPIHandler`, `/v1/openapi.json`, `WWA-Version`, `Idempotency-Key`
+- [x] T005 Tela "Chaves de API"; e2e dos três passos
 
-## Phase 3: Polish
+## Phase 3: Webhooks assinados (a feature E2-004 promete)
+
+- [ ] T007 Webhooks de saída: endpoints por workspace e ambiente (URL, eventos, segredo no cofre), envio com `WWA-Signature`
+  (HMAC-SHA256 com carimbo de tempo), novas tentativas com espera crescente, registro de entregas e reenvio manual; guarda SSRF no destino
+- [ ] T008 Tela dos webhooks na tela de API e teste ponta a ponta com um receptor local
+
+## Phase 4: Polish
 
 - [ ] T006 `progress.md`, `features.json` (E2-004) só com verificação real

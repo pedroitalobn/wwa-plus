@@ -4,6 +4,7 @@
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
 import type {
+  ApiKey,
   AssignmentScope,
   AuditEntry,
   BillingView,
@@ -148,6 +149,18 @@ type ExpectedBilling = {
   }[];
 };
 
+type ExpectedApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  environment: "live" | "test";
+  createdBy: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+};
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
@@ -166,4 +179,5 @@ export type ContractShapes = [
   Expect<Equal<PermissionCatalog, ExpectedCatalog>>,
   Expect<Equal<Directory, ExpectedDirectory>>,
   Expect<Equal<BillingView, ExpectedBilling>>,
+  Expect<Equal<ApiKey, ExpectedApiKey>>,
 ];

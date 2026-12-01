@@ -2,12 +2,14 @@ import { implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@wwa/contracts";
 import {
+  type ApiKeyRecord,
   type Assignment,
   addToTeam,
   assignFunction,
   authorize,
   type BillingView,
   confirmCheckout,
+  createApiKey,
   createDepartment,
   createFunction,
   createNote,
@@ -25,6 +27,7 @@ import {
   type HealthPort,
   handleProviderEvent,
   type Identity,
+  listApiKeys,
   listAssignments,
   listAudit,
   listFunctions,
@@ -39,6 +42,7 @@ import {
   removeFromTeam,
   removeNote,
   removeProxyProfile,
+  revokeApiKey,
   runSystemStatus,
   type SecretBox,
   type StatusConfig,
@@ -62,6 +66,7 @@ import {
 import { Effect } from "effect";
 import { Hono } from "hono";
 import type { PermissionRoute } from "./access.ts";
+import { createPublicApi } from "./public.ts";
 import {
   identityOf,
   type Log,
@@ -121,6 +126,18 @@ const toAssignment = (a: Assignment) => ({
       ? { type: "workspace" as const, workspaceId: a.scope.workspaceId }
       : { type: "organization" as const },
   createdAt: a.createdAt.toISOString(),
+});
+
+const toApiKey = (k: ApiKeyRecord) => ({
+  id: k.id,
+  name: k.name,
+  prefix: k.prefix,
+  scopes: [...k.scopes],
+  environment: k.environment,
+  createdBy: k.createdBy,
+  createdAt: k.createdAt.toISOString(),
+  lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
+  revokedAt: k.revokedAt?.toISOString() ?? null,
 });
 
 const toBillingView = (v: BillingView) => ({
@@ -473,6 +490,22 @@ export function createApp(deps: AppDeps): Hono {
         ),
       ),
     },
+    apiKeys: {
+      list: os.apiKeys.list.handler(async ({ context }) =>
+        (await inTenant("apiKeys.list", context.headers, (t) => (ctx) => listApiKeys(t.store, ctx))).map(toApiKey),
+      ),
+      create: os.apiKeys.create.handler(async ({ context, input }) => {
+        const created = await inTenant(
+          "apiKeys.create",
+          context.headers,
+          (t) => (ctx) => createApiKey(t.store, ctx, input),
+        );
+        return { key: toApiKey(created.key), secret: created.secret };
+      }),
+      revoke: os.apiKeys.revoke.handler(({ context, input }) =>
+        inTenant("apiKeys.revoke", context.headers, (t) => (ctx) => revokeApiKey(t.store, ctx, input.id)),
+      ),
+    },
     members: {
       list: os.members.list.handler(({ context, input }) =>
         asIdentity(context.headers, (t) => (i) => listMembers(t.store, i, input.organizationId)),
@@ -517,6 +550,10 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // API pública REST (spec 007): chave de API, idempotência, versão por data e OpenAPI.
+  const publicApi = createPublicApi({ tenancy: deps.tenancy, ...(log ? { log } : {}) });
+  app.all("/v1/*", (c) => publicApi.handle(c.req.raw));
 
   // Avisos do provedor de pagamento (spec 005): corpo cru para conferir a assinatura; 400 se não confere.
   app.post("/api/billing/webhook/:provider", async (c) => {

@@ -29,7 +29,13 @@ export function Shell() {
               <Rich text={t("app.marca")} />
             </span>
             <nav className="flex gap-1">
-              <Link to="/" className={link} activeProps={{ className: active }} activeOptions={{ exact: true }}>
+              <Link
+                to="/"
+                data-testid="nav-workspace"
+                className={link}
+                activeProps={{ className: active }}
+                activeOptions={{ exact: true }}
+              >
                 {t("nav.workspace")}
               </Link>
               {can("web.scrape") && (
@@ -45,6 +51,11 @@ export function Shell() {
               {canInOrg("billing.manage") && (
                 <Link to="/cobranca" data-testid="nav-cobranca" className={link} activeProps={{ className: active }}>
                   {t("nav.cobranca")}
+                </Link>
+              )}
+              {can("api_keys.manage") && (
+                <Link to="/desenvolvedores" data-testid="nav-api" className={link} activeProps={{ className: active }}>
+                  {t("nav.desenvolvedores")}
                 </Link>
               )}
               <Link to="/status" className={link} activeProps={{ className: active }}>

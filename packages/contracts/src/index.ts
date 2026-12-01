@@ -1,3 +1,4 @@
+import { apiKeysContract } from "./apikeys.ts";
 import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
@@ -6,11 +7,13 @@ import { systemContract } from "./system.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
 import { proxiesContract, webContract } from "./web.ts";
 
+export * from "./apikeys.ts";
 export * from "./auth.ts";
 export * from "./authz.ts";
 export * from "./billing.ts";
 export * from "./desktop.ts";
 export * from "./directory.ts";
+export * from "./public.ts";
 export * from "./system.ts";
 export * from "./tenancy.ts";
 export * from "./web.ts";
@@ -36,6 +39,7 @@ export const contract = {
   teams: teamsContract,
   memberships: membershipsContract,
   billing: billingContract,
+  apiKeys: apiKeysContract,
 };
 
 export type Contract = typeof contract;

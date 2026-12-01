@@ -54,6 +54,9 @@ export const ROUTE_ACCESS = {
   "billing.checkout": "billing.manage",
   "billing.confirm": "billing.manage",
   "dev.payCheckout": "dev",
+  "apiKeys.list": "api_keys.manage",
+  "apiKeys.create": "api_keys.manage",
+  "apiKeys.revoke": "api_keys.manage",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */

@@ -1,4 +1,5 @@
 export type {
+  ApiKey,
   AssignmentScope,
   AuditEntry,
   AuthProviders,
