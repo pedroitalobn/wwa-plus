@@ -4,12 +4,15 @@ import {
   assignFunction,
   authorize,
   type CheckoutResult,
+  cancelRun,
   confirmCheckout,
+  createAgent,
   createApiKey,
   createDepartment,
   createFunction,
   createNote,
   createRole,
+  createSimulatedModel,
   createTeam,
   createWebhookEndpoint,
   DEV_IDS,
@@ -18,8 +21,10 @@ import {
   deleteRole,
   deleteTeam,
   dispatchWebhooks,
+  executeRun,
   getBilling,
   getDirectory,
+  getRun,
   handleProviderEvent,
   hmacHex,
   listAccess,
@@ -28,10 +33,12 @@ import {
   myPermissions,
   type PaymentProvider,
   ProxyNameTaken,
+  type RunQueue,
   removeFromTeam,
   removeNote,
   resolveAuthorizedTenant,
   revokeApiKey,
+  runOnce,
   scrapePage,
   setRequireTwoFactor,
   staffAudit,
@@ -39,6 +46,7 @@ import {
   staffOrganizations,
   staffOrganizationView,
   startCheckout,
+  startRun,
   type TenancyStore,
   type TenantContext,
   unassignFunction,
@@ -185,6 +193,9 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       ).rows[0];
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
+        "agent_run_events",
+        "agent_runs",
+        "agents",
         "api_keys",
         "audit_log",
         "billing_accounts",
@@ -491,7 +502,12 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
     const ecommerce = { organizationId: org, workspaceId: DEV_IDS.ecommerce };
 
     it("Supervisor no Atendimento lê a auditoria lá e não no E-commerce; remover a atribuição tira na hora", async () => {
-      expect(await okOf(myPermissions(store, caio, atendimento))).toEqual(["notes.read", "notes.write", "web.scrape"]);
+      expect(await okOf(myPermissions(store, caio, atendimento))).toEqual([
+        "agents.run",
+        "notes.read",
+        "notes.write",
+        "web.scrape",
+      ]);
       const role = await okOf(createRole(store, ana, org, { name: "Ler auditoria", permissions: ["audit.read"] }));
       const fn = await okOf(
         createFunction(store, ana, org, { name: "Supervisor", roles: ["system:operator", role.id] }),
@@ -706,10 +722,14 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       const second = await open();
       try {
         await first.query("update departments set parent_id = $2 where id = $1", [a.id, b.id]);
-        const racing = second.query("update departments set parent_id = $2 where id = $1", [c.id, a.id]);
+        // O resultado é capturado na hora: a recusa pode chegar logo depois do commit, antes de o teste olhar.
+        const racing = second.query("update departments set parent_id = $2 where id = $1", [c.id, a.id]).then(
+          () => null,
+          (error: unknown) => error,
+        );
         await new Promise((resolve) => setTimeout(resolve, 200));
         await first.query("commit");
-        await expect(racing).rejects.toThrow(/departamento em ciclo/);
+        expect(String(await racing)).toMatch(/departamento em ciclo/);
         await second.query("rollback");
       } finally {
         await first.end();
@@ -1159,6 +1179,95 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         await admin.end();
       }
       expect(await tagOf(staffOrganizationView(store, SOFIA, DEV_IDS.betaServicos))).toBe("Forbidden");
+    });
+  });
+  describe("execuções duráveis (spec 010)", () => {
+    const tool = (calls: number[]) => ({
+      spec: { name: "wait", description: "", parameters: {} },
+      run: async (args: Readonly<Record<string, unknown>>) => {
+        calls.push(Number(args.step));
+        return `passo ${String(args.step)} feito`;
+      },
+    });
+
+    it("trabalhador morre no meio; outro retoma pelo diário depois do aluguel e termina sem repetir passos", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Longo ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const run = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 4 passos de 0 segundos" }));
+      const calls: number[] = [];
+      let appends = 0;
+      const dying: RunQueue = {
+        ...store.runs,
+        append: async (id, token, kind, data) => {
+          if (kind === "tool_result" && appends >= 2) throw new Error("processo morreu");
+          if (kind === "tool_result") appends += 1;
+          return store.runs.append(id, token, kind, data);
+        },
+        finish: async () => undefined,
+      };
+      const claimA = await store.runs.claim("A", 5);
+      expect(claimA?.runId).toBe(run.id);
+      if (claimA === null) return;
+      await executeRun(
+        { queue: dying, models: [createSimulatedModel()], tools: [tool(calls)], worker: "A", leaseSeconds: 5 },
+        claimA,
+      );
+      expect(await store.runs.claim("B", 5)).toBeNull(); // aluguel de A ainda vale
+      await new Promise((resolve) => setTimeout(resolve, 5500));
+      expect(
+        await runOnce({
+          queue: store.runs,
+          models: [createSimulatedModel()],
+          tools: [tool(calls)],
+          worker: "B",
+          leaseSeconds: 5,
+        }),
+      ).toBe(true);
+      const detail = await okOf(getRun(store, ctx, run.id));
+      expect(detail).toMatchObject({ status: "completed", output: "Concluí os 4 passos.", claims: 2 });
+      expect(
+        detail.events.filter((e) => e.kind === "tool_result").map((e) => (e.data as { callId: string }).callId),
+      ).toEqual(["passo-1", "passo-2", "passo-3", "passo-4"]);
+      // Fencing: o token antigo de A é recusado pelo banco.
+      await expect(store.runs.append(run.id, claimA.token, "tool_result", {})).rejects.toThrow(/aluguel/);
+      // Outro tenant não vê a execução nem o diário.
+      expect(
+        await asApp("select id from agent_run_events", {
+          user_id: DEV_IDS.bruno,
+          organization_id: DEV_IDS.betaServicos,
+          workspace_id: DEV_IDS.suporte,
+          environment: "test",
+        }),
+      ).toEqual([]);
+    }, 20_000);
+
+    it("cancelar na fila encerra na hora e o trabalhador nunca pega", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Cancelável ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const run = await okOf(startRun(store, ctx, { agentId: agent.id, input: "2 passos" }));
+      await okOf(cancelRun(store, ctx, run.id));
+      expect((await okOf(getRun(store, ctx, run.id))).status).toBe("canceled");
+      expect(await store.runs.claim("C", 5)).toBeNull();
     });
   });
 });

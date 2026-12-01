@@ -60,6 +60,7 @@ describe("gestão de acesso (spec 004)", () => {
     expect(await tag(authorize(store, caio, "audit.read", inAtendimento))).toBe("Success");
     expect(await tag(authorize(store, caio, "audit.read", inEcommerce))).toBe("Forbidden");
     expect(await ok(myPermissions(store, caio, inAtendimento))).toEqual([
+      "agents.run",
       "audit.read",
       "notes.read",
       "notes.write",

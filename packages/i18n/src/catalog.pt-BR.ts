@@ -264,6 +264,8 @@ export const ptBR = {
   "permissao.visibility.all": "Ver o trabalho de todos no workspace",
   "permissao.billing.manage": "Ver e gerir plano, créditos e pagamentos",
   "permissao.api_keys.manage": "Criar e revogar chaves de API",
+  "permissao.agents.manage": "Criar e configurar agentes",
+  "permissao.agents.run": "Executar tarefas com agentes",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (nenhuma permissão)",
   "diretorio.titulo": "Departamentos e times",

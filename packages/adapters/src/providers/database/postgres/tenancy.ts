@@ -1,6 +1,7 @@
 import {
   AccessNameTaken,
   type AccessTx,
+  type AgentRecord,
   type ApiKeyRecord,
   type Assignment,
   type AssignmentScope,
@@ -12,12 +13,16 @@ import {
   type Identity,
   type IdentityResolver,
   type JobFunction,
+  type JournalEvent,
+  LeaseLost,
   type NoteRecord,
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
   type Reach,
   type RoleRef,
+  type RunRecord,
+  type RunStatus,
   type StaffRole,
   sha256Hex,
   type TenancyStore,
@@ -150,6 +155,45 @@ const toApiKey = (r: ApiKeyRow): ApiKeyRecord => ({
   revokedAt: r.revoked_at,
 });
 
+interface AgentRow {
+  id: string;
+  name: string;
+  instructions: string;
+  model: string;
+  created_at: Date;
+}
+const toAgent = (r: AgentRow): AgentRecord => ({
+  id: r.id,
+  name: r.name,
+  instructions: r.instructions,
+  model: r.model,
+  createdAt: r.created_at,
+});
+
+interface RunRow {
+  id: string;
+  agent_id: string;
+  input: string;
+  status: RunStatus;
+  output: string | null;
+  error: string | null;
+  claims: number;
+  created_at: Date;
+  finished_at: Date | null;
+}
+const RUN_COLUMNS = "id, agent_id, input, status, output, error, claims, created_at, finished_at";
+const toRun = (r: RunRow): RunRecord => ({
+  id: r.id,
+  agentId: r.agent_id,
+  input: r.input,
+  status: r.status,
+  output: r.output,
+  error: r.error,
+  claims: r.claims,
+  createdAt: r.created_at,
+  finishedAt: r.finished_at,
+});
+
 export interface PostgresTenancy {
   readonly store: TenancyStore;
   readonly devIdentities: IdentityResolver;
@@ -202,6 +246,16 @@ export function createPostgresTenancy(
       return await transaction({ user_id: userId }, work);
     } catch (error) {
       if ((error as { code?: string }).code === "42501") return "forbidden";
+      throw error;
+    }
+  }
+
+  /** Recusa de aluguel do banco (WW001) vira `LeaseLost` para o trabalhador parar. */
+  async function leased<A>(work: () => Promise<A>): Promise<A> {
+    try {
+      return await work();
+    } catch (error) {
+      if ((error as { code?: string }).code === "WW001") throw new LeaseLost();
       throw error;
     }
   }
@@ -567,6 +621,79 @@ export function createPostgresTenancy(
         };
         return work(tx);
       });
+    },
+
+    runs: {
+      claim(worker, leaseSeconds) {
+        return transaction({}, async (c) => {
+          const r = (
+            await c.query<{
+              run_id: string;
+              token: string;
+              model: string;
+              instructions: string;
+              input: string;
+              max_steps: number;
+            }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
+          ).rows[0];
+          return r === undefined
+            ? null
+            : {
+                runId: r.run_id,
+                token: Number(r.token),
+                model: r.model,
+                instructions: r.instructions,
+                input: r.input,
+                maxSteps: r.max_steps,
+              };
+        });
+      },
+      journal(runId, token) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ seq: number; kind: JournalEvent["kind"]; data: unknown }>(
+              "select * from wwa_run_journal($1, $2)",
+              [runId, token],
+            );
+            return r.rows.map((e) => ({ seq: e.seq, kind: e.kind, data: e.data }) as JournalEvent);
+          }),
+        );
+      },
+      append(runId, token, kind, data) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ seq: number }>("select wwa_run_append($1, $2, $3, $4) as seq", [
+              runId,
+              token,
+              kind,
+              JSON.stringify(data ?? {}),
+            ]);
+            return r.rows[0]?.seq ?? 0;
+          }),
+        );
+      },
+      heartbeat(runId, token, leaseSeconds) {
+        return transaction({}, async (c) => {
+          const r = await c.query<{ state: "ok" | "lost" | "canceled" }>(
+            "select wwa_run_heartbeat($1, $2, $3) as state",
+            [runId, token, leaseSeconds],
+          );
+          return r.rows[0]?.state ?? "lost";
+        });
+      },
+      async finish(runId, token, outcome) {
+        await leased(() =>
+          transaction({}, (c) =>
+            c.query("select wwa_run_finish($1, $2, $3, $4, $5)", [
+              runId,
+              token,
+              outcome.status,
+              outcome.output,
+              outcome.error,
+            ]),
+          ),
+        );
+      },
     },
 
     webhooks: {
@@ -1097,6 +1224,90 @@ export function createPostgresTenancy(
           },
           async deleteProxyProfile(id) {
             const r = await c.query(`delete from proxy_profiles where ${scope} and id = $4`, [...scopeArgs, id]);
+            return r.rowCount === 1;
+          },
+          async listAgents() {
+            const r = await c.query<AgentRow>(
+              `select id, name, instructions, model, created_at from agents where ${scope} and archived_at is null
+                order by created_at desc, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toAgent);
+          },
+          async insertAgent(input) {
+            const r = await c.query<AgentRow>(
+              `insert into agents (partner_id, enterprise_id, organization_id, workspace_id, environment, name, instructions, model,
+                                   created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, name, instructions, model, created_at`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.name,
+                input.instructions,
+                input.model,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toAgent(row);
+          },
+          async insertRun(input) {
+            const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
+              ...scopeArgs,
+              input.agentId,
+            ]);
+            if (agent.rowCount !== 1) return null;
+            const r = await c.query<RunRow>(
+              `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8) returning ${RUN_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.agentId,
+                input.input,
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toRun(row);
+          },
+          async listRuns(limit) {
+            const r = await c.query<RunRow>(
+              `select ${RUN_COLUMNS} from agent_runs where ${scope} order by created_at desc, id limit $4`,
+              [...scopeArgs, limit],
+            );
+            return r.rows.map(toRun);
+          },
+          async getRun(id) {
+            const run = (
+              await c.query<RunRow>(`select ${RUN_COLUMNS} from agent_runs where ${scope} and id = $4`, [
+                ...scopeArgs,
+                id,
+              ])
+            ).rows[0];
+            if (run === undefined) return null;
+            const events = await c.query<{ seq: number; kind: string; data: unknown; created_at: Date }>(
+              `select seq, kind, data, created_at from agent_run_events where ${scope} and run_id = $4 order by seq`,
+              [...scopeArgs, id],
+            );
+            return {
+              ...toRun(run),
+              events: events.rows.map((e) => ({ seq: e.seq, kind: e.kind, data: e.data, at: e.created_at })),
+            };
+          },
+          async requestCancel(id) {
+            const r = await c.query(`update agent_runs set cancel_requested = true where ${scope} and id = $4`, [
+              ...scopeArgs,
+              id,
+            ]);
             return r.rowCount === 1;
           },
           async listWebhookEndpoints() {

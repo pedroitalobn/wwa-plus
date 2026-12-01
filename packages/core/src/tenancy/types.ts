@@ -1,6 +1,7 @@
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
+import type { AgentRecord, RunDetail, RunQueue, RunRecord } from "../harness/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -111,6 +112,14 @@ export interface TenantTx {
   /** Marca o início de uma escrita idempotente; diz se é nova, repetida (com a resposta guardada), em andamento ou conflitante. */
   idempotencyBegin(input: { apiKeyId: string; key: string; requestHash: string }): Promise<IdempotencyBegin>;
   idempotencyFinish(input: { apiKeyId: string; key: string; status: number; body: unknown }): Promise<void>;
+  /** Agentes e execuções (spec 010). */
+  listAgents(): Promise<AgentRecord[]>;
+  insertAgent(input: { name: string; instructions: string; model: string }): Promise<AgentRecord>;
+  /** `null` se o agente não existe neste workspace e ambiente. */
+  insertRun(input: { agentId: string; input: string }): Promise<RunRecord | null>;
+  listRuns(limit: number): Promise<RunRecord[]>;
+  getRun(id: string): Promise<RunDetail | null>;
+  requestCancel(id: string): Promise<boolean>;
   /** Webhooks de saída (spec 007). */
   listWebhookEndpoints(): Promise<WebhookEndpointRecord[]>;
   insertWebhookEndpoint(input: {
@@ -138,6 +147,8 @@ export interface TenantTx {
 export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver, StaffStore {
   /** Fila de entregas de webhooks para o despachante (todos os tenants). */
   readonly webhooks: WebhookQueue;
+  /** Fila de execuções do harness para o trabalhador (todos os tenants). */
+  readonly runs: RunQueue;
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**

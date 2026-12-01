@@ -12,6 +12,7 @@ import type {
   TeamMembership,
   VisibilityRule,
 } from "../directory/types.ts";
+import { type AgentRecord, type JournalEvent, LeaseLost, type RunDetail, type RunRecord } from "../harness/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
@@ -69,6 +70,18 @@ interface StoredAudit extends AuditRecord {
  * TenancyStore em memória com as mesmas regras do banco (membresia, organização, workspace e ambiente), para testes do core e da
  * API sem Postgres. Não é usado em produção.
  */
+const toRunRecord = (r: RunRecord): RunRecord => ({
+  id: r.id,
+  agentId: r.agentId,
+  input: r.input,
+  status: r.status,
+  output: r.output,
+  error: r.error,
+  claims: r.claims,
+  createdAt: r.createdAt,
+  finishedAt: r.finishedAt,
+});
+
 export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () => new Date()): TenancyStore {
   const notes: StoredNote[] = [];
   const requireTwoFactor = new Map(seed.organizations.map((o) => [o.id, o.requireTwoFactor === true]));
@@ -221,6 +234,21 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
       .filter((i) => i.organizationId === organizationId && i.expiresAt.getTime() > now().getTime())
       .sort((a, b) => b.expiresAt.getTime() - a.expiresAt.getTime())[0];
 
+  // Agentes e execuções duráveis (spec 010), com aluguel e fencing como no banco.
+  type RunScope = { organizationId: string; workspaceId: string; environment: string };
+  const agents: (AgentRecord & RunScope)[] = [];
+  const runs: (RunRecord &
+    RunScope & { maxSteps: number; token: number; leaseUntil: number; cancelRequested: boolean; createdBy: string })[] =
+    [];
+  const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
+  const runBy = (id: string) => runs.findIndex((r) => r.id === id);
+  const leaseState = (id: string, token: number): "ok" | "lost" | "canceled" => {
+    const r = runs[runBy(id)];
+    if (r === undefined) return "lost";
+    if (r.cancelRequested) return "canceled";
+    return r.status === "running" && r.token === token && r.leaseUntil >= now().getTime() ? "ok" : "lost";
+  };
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -242,6 +270,68 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           .filter((a) => a.organizationId === organizationId && a.userId === userId)
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
       };
+    },
+    runs: {
+      async claim(_worker, leaseSeconds) {
+        const r = runs
+          .filter(
+            (x) =>
+              !x.cancelRequested &&
+              (x.status === "queued" || (x.status === "running" && x.leaseUntil < now().getTime())),
+          )
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+        if (r === undefined) return null;
+        const agent = agents.find((a) => a.id === r.agentId);
+        const claimed = {
+          ...r,
+          status: "running" as const,
+          token: r.token + 1,
+          leaseUntil: now().getTime() + leaseSeconds * 1000,
+          claims: r.claims + 1,
+        };
+        runs[runBy(r.id)] = claimed;
+        return {
+          runId: r.id,
+          token: claimed.token,
+          model: agent?.model ?? "",
+          instructions: agent?.instructions ?? "",
+          input: r.input,
+          maxSteps: r.maxSteps,
+        };
+      },
+      async journal(runId, token) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        return runEvents
+          .filter((e) => e.runId === runId)
+          .map((e) => ({ seq: e.seq, kind: e.kind, data: e.data }) as JournalEvent);
+      },
+      async append(runId, token, kind, data) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const seq = runEvents.filter((e) => e.runId === runId).length + 1;
+        runEvents.push({ runId, seq, kind, data: JSON.parse(JSON.stringify(data)), at: now() });
+        return seq;
+      },
+      async heartbeat(runId, token, leaseSeconds) {
+        const state = leaseState(runId, token);
+        const index = runBy(runId);
+        const r = runs[index];
+        if (state === "ok" && r !== undefined)
+          runs[index] = { ...r, leaseUntil: now().getTime() + leaseSeconds * 1000 };
+        return state;
+      },
+      async finish(runId, token, outcome) {
+        const index = runBy(runId);
+        const r = runs[index];
+        if (r === undefined || r.status !== "running" || r.token !== token) throw new LeaseLost();
+        runs[index] = {
+          ...r,
+          status: outcome.status,
+          output: outcome.output,
+          error: outcome.error,
+          finishedAt: now(),
+          leaseUntil: 0,
+        };
+      },
     },
     webhooks: {
       async claim(batch) {
@@ -749,6 +839,70 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           const index = pendingProxies.findIndex((p) => p.id === id && scoped(p));
           if (index < 0) return false;
           pendingProxies.splice(index, 1);
+          return true;
+        },
+        async listAgents() {
+          return agents.filter(scoped).map(({ organizationId: _o, workspaceId: _w, environment: _e, ...a }) => a);
+        },
+        async insertAgent(input) {
+          const agent = {
+            id: nextId(),
+            ...input,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          agents.push(agent);
+          const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = agent;
+          return visible;
+        },
+        async insertRun(input) {
+          if (!agents.some((a) => a.id === input.agentId && scoped(a))) return null;
+          const run = {
+            id: nextId(),
+            agentId: input.agentId,
+            input: input.input,
+            status: "queued" as const,
+            output: null,
+            error: null,
+            claims: 0,
+            createdAt: now(),
+            finishedAt: null,
+            maxSteps: 50,
+            token: 0,
+            leaseUntil: 0,
+            cancelRequested: false,
+            createdBy: ctx.userId,
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          runs.push(run);
+          return toRunRecord(run);
+        },
+        async listRuns(limit) {
+          return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
+        },
+        async getRun(id): Promise<RunDetail | null> {
+          const r = runs.find((x) => x.id === id && scoped(x));
+          if (r === undefined) return null;
+          return {
+            ...toRunRecord(r),
+            events: runEvents
+              .filter((e) => e.runId === id)
+              .map((e) => ({ seq: e.seq, kind: e.kind, data: e.data, at: e.at })),
+          };
+        },
+        async requestCancel(id) {
+          const index = runs.findIndex((x) => x.id === id && scoped(x));
+          const r = runs[index];
+          if (r === undefined) return false;
+          runs[index] = {
+            ...r,
+            cancelRequested: true,
+            ...(r.status === "queued" ? { status: "canceled" as const, finishedAt: now() } : {}),
+          };
           return true;
         },
         async listWebhookEndpoints() {

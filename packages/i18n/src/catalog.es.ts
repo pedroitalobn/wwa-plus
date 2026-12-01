@@ -267,6 +267,8 @@ export const es: Catalog = {
   "permissao.visibility.all": "Ver el trabajo de todos en el workspace",
   "permissao.billing.manage": "Ver y gestionar plan, créditos y pagos",
   "permissao.api_keys.manage": "Crear y revocar claves de API",
+  "permissao.agents.manage": "Crear y configurar agentes",
+  "permissao.agents.run": "Ejecutar tareas con agentes",
   "cli.permissoes.linha": "  {descricao} ({chave})",
   "cli.permissoes.nenhuma": "  (sin permisos)",
   "diretorio.titulo": "Departamentos y equipos",

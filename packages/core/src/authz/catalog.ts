@@ -15,6 +15,8 @@ export const PERMISSIONS = [
   "visibility.all",
   "billing.manage",
   "api_keys.manage",
+  "agents.manage",
+  "agents.run",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -34,7 +36,7 @@ export const SYSTEM_ROLES = {
     "members.read",
     "api_keys.manage",
   ],
-  operator: ["notes.read", "notes.write", "web.scrape"],
+  operator: ["notes.read", "notes.write", "web.scrape", "agents.run"],
   analyst: ["notes.read", "audit.read", "members.read"],
   viewer: ["notes.read"],
   billing: ["members.read", "billing.manage"],
