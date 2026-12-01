@@ -1,5 +1,6 @@
-import { nextStep } from "./kernel.ts";
+import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
+import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
 import { type ClaimedRun, type HarnessTool, LeaseLost, type ModelProvider, type RunQueue } from "./types.ts";
 
 export interface RunnerDeps {
@@ -9,7 +10,12 @@ export interface RunnerDeps {
   readonly worker: string;
   readonly leaseSeconds: number;
   readonly log?: (entry: Record<string, unknown>) => void;
+  /** Assina os recibos das ações com efeito (spec 111); sem ele, uma ação com efeito faz a execução falhar. */
+  readonly receipts?: ReceiptSigner;
 }
+
+/** Mensagem que volta ao modelo quando a pessoa recusa (a ferramenta não roda). */
+export const REFUSED_OUTPUT = "RECUSADO pela pessoa: nada foi executado.";
 
 /**
  * Executa uma execução já pega até terminar, perder o aluguel ou ser cancelada. Cada passo vai para o diário antes do seguinte; em
@@ -18,7 +24,7 @@ export interface RunnerDeps {
 export async function executeRun(
   deps: RunnerDeps,
   claim: ClaimedRun,
-): Promise<"completed" | "failed" | "canceled" | "escalated" | "lost"> {
+): Promise<"completed" | "failed" | "canceled" | "escalated" | "awaiting_approval" | "lost"> {
   const abort = new AbortController();
   // Estado do aluguel atualizado pela renovação em segundo plano.
   const lease: { state: "ok" | "lost" | "canceled" } = { state: "ok" };
@@ -48,7 +54,37 @@ export async function executeRun(
         journal,
         maxSteps: claim.maxSteps,
         budgetMicros: claim.budgetMicros,
+        undoOf: (name) => deps.tools.find((t) => t.spec.name === name)?.spec.undo ?? "none",
       });
+      if (step.action === "request_approval") {
+        deps.log?.({ level: "info", msg: "aprovação pedida", run: claim.runId, tool: step.call.name });
+        await deps.queue.requestApproval(claim.runId, claim.token, step.call);
+        return "awaiting_approval";
+      }
+      if (step.action === "refuse_tool") {
+        const data = { callId: step.call.id, name: step.call.name, output: REFUSED_OUTPUT, refused: true };
+        const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
+        journal.push({ seq, kind: "tool_result", data });
+        continue;
+      }
+      if (step.action === "issue_receipt") {
+        if (deps.receipts === undefined) throw new Error("trabalhador sem chave de recibos");
+        const signed = await deps.receipts.sign({
+          version: 1,
+          runId: claim.runId,
+          callId: step.call.id,
+          tool: step.call.name,
+          undo: step.undo,
+          argumentsSha256: await sha256Base64Url(canonicalJson(step.call.arguments)),
+          resultSha256: await sha256Base64Url(step.output),
+          approvalId: step.approval?.id ?? null,
+          approvedBy: step.approval?.by ?? null,
+          issuedAt: new Date().toISOString(),
+        });
+        const seq = await deps.queue.append(claim.runId, claim.token, "receipt", signed);
+        journal.push({ seq, kind: "receipt", data: signed });
+        continue;
+      }
       if (step.action === "escalate") {
         deps.log?.({ level: "info", msg: "execução escalada", run: claim.runId, reason: step.escalation.reason });
         await deps.queue.finish(claim.runId, claim.token, {
@@ -88,6 +124,9 @@ export async function executeRun(
       }
       for (const call of step.calls) {
         const tool = deps.tools.find((t) => t.spec.name === call.name);
+        // Ação com efeito só roda se der para emitir o recibo depois (spec 111).
+        if ((tool?.spec.undo ?? "none") !== "one_click" && deps.receipts === undefined)
+          throw new Error("trabalhador sem chave de recibos");
         const output =
           tool === undefined ? `ferramenta desconhecida: ${call.name}` : await tool.run(call.arguments, abort.signal);
         const data = { callId: call.id, name: call.name, output };

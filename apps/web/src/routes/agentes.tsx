@@ -210,6 +210,8 @@ function Agents({ canManage }: { canManage: boolean }) {
         </p>
       )}
 
+      <Approvals canManage={canManage} />
+
       <div className={card}>
         <h2 className="m-0 text-xl font-medium">{t("agentes.execucoes")}</h2>
         {runs.data?.length === 0 && <p className="m-0 text-[var(--text2)]">{t("agentes.semExecucoes")}</p>}
@@ -308,8 +310,11 @@ function Run({ run, agentName }: { run: AgentRun; agentName: string }) {
       {open && (
         <ol data-testid="execucao-diario" className="m-0 flex flex-col gap-1 pl-5 text-xs text-[var(--text3)]">
           {detail.data?.events.map((e) => (
-            <li key={e.seq}>
+            <li key={e.seq} data-testid={`diario-${e.kind}`}>
               {t(`agentes.evento.${e.kind}` as MessageKey)} · {formatDate(e.at, locale)}
+              {e.verified === null
+                ? ""
+                : ` · ${t(e.verified ? "agentes.recibo.conferido" : "agentes.recibo.naoConferido")}`}
             </li>
           ))}
         </ol>
@@ -326,4 +331,73 @@ function usd(micros: number, locale: Locale) {
     minimumFractionDigits: 2,
     maximumFractionDigits: micros < 10_000 ? 6 : 4,
   });
+}
+
+/** Pedidos de aprovação de ações sem desfazer (spec 111): quem tem `agents.manage` aprova ou recusa; os demais só veem. */
+function Approvals({ canManage }: { canManage: boolean }) {
+  const { t, locale } = usePreferences();
+  const selection = useSelection();
+  const client = useQueryClient();
+  const scope = [selection.devUserId, selection.workspaceId, selection.environment];
+  const approvals = useQuery({
+    queryKey: ["approvals", ...scope],
+    queryFn: () => api.approvals.list(),
+    retry: false,
+    refetchInterval: 1000,
+  });
+  const decide = useMutation({
+    mutationFn: (input: { id: string; decision: "approved" | "refused" }) => api.approvals.decide(input),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["approvals"] });
+      await client.invalidateQueries({ queryKey: ["runs"] });
+    },
+  });
+  if ((approvals.data?.length ?? 0) === 0) return null;
+  return (
+    <div className={card} data-testid="aprovacoes">
+      <h2 className="m-0 text-xl font-medium">{t("agentes.aprovacoes")}</h2>
+      <p className="m-0 text-sm text-[var(--text2)]">{t("agentes.aprovacoesExplica")}</p>
+      {decide.error && (
+        <p role="alert" className="m-0 text-[var(--error)]">
+          {t(errorKey(decide.error))}
+        </p>
+      )}
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {approvals.data?.map((a) => (
+          <li key={a.id} data-testid="aprovacao" className={row}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="font-medium">
+                <code>{a.tool}</code> · {formatDate(a.requestedAt, locale)}
+              </span>
+              {canManage ? (
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    data-testid="aprovar"
+                    className={secondary}
+                    disabled={decide.isPending}
+                    onClick={() => decide.mutate({ id: a.id, decision: "approved" })}
+                  >
+                    {t("agentes.aprovar")}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="recusar"
+                    className={secondary}
+                    disabled={decide.isPending}
+                    onClick={() => decide.mutate({ id: a.id, decision: "refused" })}
+                  >
+                    {t("agentes.recusar")}
+                  </button>
+                </span>
+              ) : (
+                <span className="text-xs text-[var(--text3)]">{t("agentes.aprovacaoSemPermissao")}</span>
+              )}
+            </div>
+            <code className="break-all text-sm text-[var(--text2)]">{JSON.stringify(a.arguments)}</code>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

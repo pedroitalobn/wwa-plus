@@ -5,6 +5,7 @@ export const waitTool: HarnessTool = {
   spec: {
     name: "wait",
     description: "Espera alguns segundos (trabalho longo de exemplo).",
+    undo: "one_click",
     parameters: {
       type: "object",
       properties: { seconds: { type: "number", minimum: 0, maximum: 60 }, step: { type: "integer" } },
@@ -34,6 +35,7 @@ export const checkTool: HarnessTool = {
   spec: {
     name: "check",
     description: "Confere um item e devolve o esperado e o visto.",
+    undo: "one_click",
     parameters: { type: "object", properties: { item: { type: "string" } }, required: ["item"] },
   },
   async run(args) {
@@ -42,4 +44,24 @@ export const checkTool: HarnessTool = {
   },
 };
 
-export const DEFAULT_TOOLS: readonly HarnessTool[] = [waitTool, checkTool];
+/**
+ * Ferramenta de teste sem desfazer (spec 111): "envia" um e-mail a um cliente. Não sai nada do sistema (é simulada), mas conta como ação
+ * com efeito: só roda com a assinatura de uma pessoa e gera recibo.
+ */
+export const sendEmailTool: HarnessTool = {
+  spec: {
+    name: "send_email",
+    description: "Envia um e-mail a um cliente (simulado).",
+    parameters: {
+      type: "object",
+      properties: { to: { type: "string" }, subject: { type: "string" } },
+      required: ["to", "subject"],
+    },
+    undo: "none",
+  },
+  async run(args) {
+    return `e-mail "${String(args.subject ?? "")}" enviado para ${String(args.to ?? "")} (simulado)`;
+  },
+};
+
+export const DEFAULT_TOOLS: readonly HarnessTool[] = [waitTool, checkTool, sendEmailTool];

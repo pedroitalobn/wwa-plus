@@ -14,7 +14,7 @@ import {
   listDevIdentities,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
-import { dispatchWebhooks, firstIdentity } from "@wwa/core";
+import { createReceiptSigner, DEV_RECEIPTS_SEED, dispatchWebhooks, firstIdentity } from "@wwa/core";
 import { createApp } from "./app.ts";
 import { verificationEmail } from "./emails.ts";
 
@@ -109,7 +109,12 @@ if (webhookBox) {
   ).unref();
 }
 
+// Chave pública dos recibos assinados pelo trabalhador (spec 111). Fora de produção, a da semente de desenvolvimento.
+const receiptsPublicKey =
+  env.WWA_RECEIPTS_PUBLIC_KEY ?? (production ? undefined : (await createReceiptSigner(DEV_RECEIPTS_SEED)).publicKey);
+
 const app = createApp({
+  ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
   ...(webhooks ? { webhooks } : {}),
   ...(billing ? { billing } : {}),
   auth,

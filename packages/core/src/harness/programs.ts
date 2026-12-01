@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
+import { Conflict } from "../web/errors.ts";
 import { usdToMicros } from "./pricing.ts";
 import { MODEL_CATALOG } from "./types.ts";
 
@@ -84,4 +85,25 @@ export const cancelRun = (store: TenancyStore, ctx: TenantContext, id: string) =
     });
     if (!ok) return yield* Effect.fail(new NotFound());
     return { id };
+  });
+
+/** Pedidos de aprovação pendentes no workspace e ambiente (spec 111). */
+export const listApprovals = (store: TenancyStore, ctx: TenantContext) =>
+  inTenant(store, ctx, (tx) => tx.listApprovals());
+
+/**
+ * Decide um pedido (quem chama já passou por `agents.manage`). O banco grava a decisão no diário, audita com a pessoa como autora e
+ * devolve a execução à fila; aprovar roda a ação uma vez, recusar não roda nada.
+ */
+export const decideApproval = (
+  store: TenancyStore,
+  ctx: TenantContext,
+  input: { id: string; decision: "approved" | "refused" },
+) =>
+  Effect.gen(function* () {
+    if (!UUID.test(input.id)) return yield* Effect.fail(new NotFound());
+    const result = yield* inTenant(store, ctx, (tx) => tx.decideApproval(input.id, input.decision));
+    if (result === "not_found") return yield* Effect.fail(new NotFound());
+    if (result === "already_decided") return yield* Effect.fail(new Conflict());
+    return { id: input.id, decision: input.decision };
   });

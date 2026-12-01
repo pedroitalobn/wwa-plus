@@ -1,9 +1,11 @@
 import { ORPCError } from "@orpc/client";
 import {
   createMemoryTenancyStore,
+  createReceiptSigner,
   createSimulatedModel,
   DEFAULT_TOOLS,
   DEV_IDS,
+  DEV_RECEIPTS_SEED,
   DEV_SEED,
   type HealthPort,
   type IdentityResolver,
@@ -21,9 +23,10 @@ const identities: IdentityResolver = {
   },
 };
 
-function setup() {
+function setup(receiptsPublicKey?: string) {
   const store = createMemoryTenancyStore(DEV_SEED);
   const app = createApp({
+    ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
     ports: [up("database"), up("messaging")],
     config: { version: "1.0.0", environment: "development" },
     tenancy: { store, identities, devIdentities: null },
@@ -129,5 +132,56 @@ describe("agentes e execuções pela API (spec 010)", () => {
     for (const budgetUsd of [0, -1, 1001]) {
       expect(await codeOf(ana.runs.start({ agentId: agent.id, input: "x", budgetUsd }))).toBe("BAD_REQUEST");
     }
+  });
+
+  it("portão (spec 111): pedido pela API, decisão só com agents.manage, recibo conferido; recusar não roda", async () => {
+    const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+    const { store, ana, bruno } = setup(receipts.publicKey);
+    const deps = {
+      queue: store.runs,
+      models: [createSimulatedModel()],
+      tools: DEFAULT_TOOLS,
+      worker: "t",
+      leaseSeconds: 5,
+      receipts,
+    };
+    const agent = await ana.agents.create({ name: "Cobrança", instructions: "", model: "simulated/scripted" });
+    const run = await ana.runs.start({
+      agentId: agent.id,
+      input: "Envie o e-mail de cobrança para cliente@exemplo.com",
+    });
+    await runOnce(deps);
+    expect((await ana.runs.get({ id: run.id })).status).toBe("awaiting_approval");
+    const [pending] = await ana.approvals.list();
+    expect(pending).toMatchObject({ runId: run.id, tool: "send_email", arguments: { to: "cliente@exemplo.com" } });
+    if (pending === undefined) return;
+
+    expect(await bruno.approvals.list()).toEqual([]);
+    expect(await codeOf(bruno.approvals.decide({ id: pending.id, decision: "approved" }))).toBe("NOT_FOUND");
+    expect(await codeOf(ana.approvals.decide({ id: pending.id, decision: "talvez" as "approved" }))).toBe(
+      "BAD_REQUEST",
+    );
+
+    expect(await ana.approvals.decide({ id: pending.id, decision: "approved" })).toEqual({
+      id: pending.id,
+      decision: "approved",
+    });
+    expect(await codeOf(ana.approvals.decide({ id: pending.id, decision: "refused" }))).toBe("CONFLICT");
+    await runOnce(deps);
+    const done = await ana.runs.get({ id: run.id });
+    expect(done.status).toBe("completed");
+    const receipt = done.events.find((e) => e.kind === "receipt");
+    expect(receipt?.verified).toBe(true);
+    expect(done.events.filter((e) => e.kind !== "receipt").every((e) => e.verified === null)).toBe(true);
+
+    const refused = await ana.runs.start({ agentId: agent.id, input: "Envie um e-mail para a@b.co" });
+    await runOnce(deps);
+    const [second] = await ana.approvals.list();
+    if (second === undefined) throw new Error("sem pedido");
+    await ana.approvals.decide({ id: second.id, decision: "refused" });
+    await runOnce(deps);
+    const r = await ana.runs.get({ id: refused.id });
+    expect(r).toMatchObject({ status: "completed", output: "Não enviei: a pessoa recusou o envio." });
+    expect(r.events.some((e) => e.kind === "receipt")).toBe(false);
   });
 });

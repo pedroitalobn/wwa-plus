@@ -15,6 +15,31 @@ export function createSimulatedModel(): ModelProvider {
       const seconds = Math.min(Math.max(Number(/(\d+(?:\.\d+)?)\s*segundos?/i.exec(task)?.[1] ?? 1), 0), 30);
       const done = messages.filter((m) => m.role === "tool").length;
       const usage = { inputTokens: messages.reduce((n, m) => n + m.content.length, 0), outputTokens: 12 };
+      const email =
+        /envi[ae]\s+(?:o\s+|um\s+)?e-?mail\s+(?:de\s+)?(.*?)\s*para\s+([^\s,;]+@[^\s,;]+?)\.?(?:\s|$)/iu.exec(task);
+      if (email !== null) {
+        const last = [...messages].reverse().find((m) => m.role === "tool");
+        if (last !== undefined) {
+          const text = last.content.startsWith("RECUSADO")
+            ? "Não enviei: a pessoa recusou o envio."
+            : `E-mail enviado para ${email[2] ?? ""}.`;
+          return { turn: { type: "final", text }, usage };
+        }
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou enviar o e-mail.",
+            calls: [
+              {
+                id: "email-1",
+                name: "send_email",
+                arguments: { to: email[2] ?? "", subject: email[1]?.trim() || "Aviso" },
+              },
+            ],
+          },
+          usage,
+        };
+      }
       const check = /confir[ae]\s+(.+?)(?:\s+em\s+\d+\s*tentativas?|\s*[.,;]\s|\s*[.,;]?$)/iu.exec(task);
       if (check !== null) {
         const tries = Math.min(Math.max(Number(/(\d+)\s*tentativas?/i.exec(task)?.[1] ?? 3), 1), 20);

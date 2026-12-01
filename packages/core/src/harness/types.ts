@@ -17,10 +17,16 @@ export type ModelMessage =
   | { readonly role: "assistant"; readonly content: string; readonly calls?: readonly ToolCall[] }
   | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string };
 
+/**
+ * Preço de desfazer (doc 28 §4, spec 111): um clique, com limpeza ou sem desfazer. Ferramenta sem preço declarado conta como sem desfazer.
+ */
+export type UndoPrice = "one_click" | "cleanup" | "none";
+
 export interface ToolSpec {
   readonly name: string;
   readonly description: string;
   readonly parameters: Readonly<Record<string, unknown>>;
+  readonly undo?: UndoPrice;
 }
 
 /** Porta do modelo (spec 006 traz os provedores reais; aqui o contrato e o simulado). */
@@ -38,6 +44,27 @@ export interface ModelProvider {
 export interface HarnessTool {
   readonly spec: ToolSpec;
   run(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<string>;
+}
+
+/** Recibo de uma ação com efeito que rodou (spec 111): assinado em Ed25519 sobre o JSON canônico de `receipt`. */
+export interface ActionReceipt {
+  readonly version: 1;
+  readonly runId: string;
+  readonly callId: string;
+  readonly tool: string;
+  readonly undo: UndoPrice;
+  readonly argumentsSha256: string;
+  readonly resultSha256: string;
+  readonly approvalId: string | null;
+  readonly approvedBy: string | null;
+  readonly issuedAt: string;
+}
+export interface SignedReceipt {
+  readonly receipt: ActionReceipt;
+  /** Assinatura Ed25519 em base64url. */
+  readonly signature: string;
+  /** Chave pública Ed25519 crua em base64url (quem confere compara com a chave publicada da plataforma). */
+  readonly publicKey: string;
 }
 
 /** Uso de um turno do modelo; `costMicros` é o custo estimado em micro-dólares pela tabela de preços (spec 043). */
@@ -68,8 +95,35 @@ export type JournalEvent =
   | {
       readonly seq: number;
       readonly kind: "tool_result";
-      readonly data: { readonly callId: string; readonly name: string; readonly output: string };
+      readonly data: {
+        readonly callId: string;
+        readonly name: string;
+        readonly output: string;
+        readonly refused?: boolean;
+      };
     }
+  | {
+      readonly seq: number;
+      readonly kind: "approval_requested";
+      readonly data: {
+        readonly approvalId: string;
+        readonly callId: string;
+        readonly tool: string;
+        readonly arguments: Readonly<Record<string, unknown>>;
+      };
+    }
+  | {
+      readonly seq: number;
+      readonly kind: "approval";
+      readonly data: {
+        readonly approvalId: string;
+        readonly callId: string;
+        readonly decision: "approved" | "refused";
+        readonly decidedBy: string;
+        readonly decidedAt: string;
+      };
+    }
+  | { readonly seq: number; readonly kind: "receipt"; readonly data: SignedReceipt }
   | {
       readonly seq: number;
       readonly kind: "resumed";
@@ -94,6 +148,8 @@ export interface RunQueue {
   /** Grava um passo; lança `LeaseLost` se o aluguel foi perdido. */
   append(runId: string, token: number, kind: JournalEvent["kind"], data: unknown): Promise<number>;
   heartbeat(runId: string, token: number, leaseSeconds: number): Promise<"ok" | "lost" | "canceled">;
+  /** Pede a assinatura de uma pessoa para uma chamada sem desfazer: grava o pedido, para a execução e solta o aluguel (spec 111). */
+  requestApproval(runId: string, token: number, call: ToolCall): Promise<string>;
   finish(
     runId: string,
     token: number,
@@ -120,7 +176,20 @@ export interface AgentRecord {
   readonly createdAt: Date;
 }
 
-export type RunStatus = "queued" | "running" | "completed" | "failed" | "canceled" | "escalated";
+export type RunStatus = "queued" | "running" | "awaiting_approval" | "completed" | "failed" | "canceled" | "escalated";
+
+/** Pedido de aprovação de uma ação sem desfazer (spec 111). */
+export interface ApprovalRecord {
+  readonly id: string;
+  readonly runId: string;
+  readonly callId: string;
+  readonly tool: string;
+  readonly arguments: Readonly<Record<string, unknown>>;
+  readonly status: "pending" | "approved" | "refused";
+  readonly requestedAt: Date;
+  readonly decidedBy: string | null;
+  readonly decidedAt: Date | null;
+}
 
 export interface RunRecord {
   readonly id: string;

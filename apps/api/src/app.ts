@@ -4,6 +4,7 @@ import { contract } from "@wwa/contracts";
 import {
   type AgentRecord,
   type ApiKeyRecord,
+  type ApprovalRecord,
   type Assignment,
   addToTeam,
   assignFunction,
@@ -21,6 +22,7 @@ import {
   createTeam,
   createWebhookEndpoint,
   DEFAULT_MEMBER_ROLE,
+  decideApproval,
   deleteDepartment,
   deleteFunction,
   deleteRole,
@@ -35,6 +37,7 @@ import {
   type Identity,
   listAgents,
   listApiKeys,
+  listApprovals,
   listAssignments,
   listAudit,
   listFunctions,
@@ -58,6 +61,7 @@ import {
   revokeApiKey,
   runSystemStatus,
   type SecretBox,
+  type SignedReceipt,
   type StatusConfig,
   SYSTEM_ROLE_KEYS,
   SYSTEM_ROLES,
@@ -74,6 +78,7 @@ import {
   unassignFunction,
   updateDepartment,
   updateNote,
+  verifyReceipt,
   type WebError,
   type WebhookDeliveryRecord,
   type WebhookEndpointRecord,
@@ -119,6 +124,8 @@ export interface AppDeps {
     readonly publicUrl: string;
     readonly simulated?: { pay(sessionId: string): boolean; abandon(sessionId: string): boolean };
   };
+  /** Chave pública Ed25519 dos recibos (spec 111), para conferir os recibos do diário; sem ela, `verified` volta `null`. */
+  readonly receiptsPublicKey?: string;
   /** Webhooks de saída (spec 007): cofre para o segredo de assinatura e se aceita destino interno (só fora de produção). */
   readonly webhooks?: { readonly box: SecretBox; readonly allowInternal: boolean };
   /** Raspagem e cofre (spec 156). Sem eles, web.* e proxies.* respondem SERVICE_UNAVAILABLE. */
@@ -168,9 +175,28 @@ const toRun = (r: RunRecord) => ({
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });
-const toRunDetail = (r: RunDetail) => ({
+const toRunDetail = async (r: RunDetail, receiptsPublicKey: string | undefined) => ({
   ...toRun(r),
-  events: r.events.map((e) => ({ seq: e.seq, kind: e.kind, data: e.data, at: e.at.toISOString() })),
+  events: await Promise.all(
+    r.events.map(async (e) => ({
+      seq: e.seq,
+      kind: e.kind,
+      data: e.data,
+      at: e.at.toISOString(),
+      verified:
+        e.kind === "receipt" && receiptsPublicKey !== undefined
+          ? await verifyReceipt(e.data as SignedReceipt, receiptsPublicKey)
+          : null,
+    })),
+  ),
+});
+const toApproval = (a: ApprovalRecord) => ({
+  id: a.id,
+  runId: a.runId,
+  callId: a.callId,
+  tool: a.tool,
+  arguments: { ...a.arguments },
+  requestedAt: a.requestedAt.toISOString(),
 });
 
 const toApiKey = (k: ApiKeyRecord) => ({
@@ -613,10 +639,23 @@ export function createApp(deps: AppDeps): Hono {
         toRun(await inTenant("runs.start", context.headers, (t) => (ctx) => startRun(t.store, ctx, input))),
       ),
       get: os.runs.get.handler(async ({ context, input }) =>
-        toRunDetail(await inTenant("runs.get", context.headers, (t) => (ctx) => getRun(t.store, ctx, input.id))),
+        toRunDetail(
+          await inTenant("runs.get", context.headers, (t) => (ctx) => getRun(t.store, ctx, input.id)),
+          deps.receiptsPublicKey,
+        ),
       ),
       cancel: os.runs.cancel.handler(({ context, input }) =>
         inTenant("runs.cancel", context.headers, (t) => (ctx) => cancelRun(t.store, ctx, input.id)),
+      ),
+    },
+    approvals: {
+      list: os.approvals.list.handler(async ({ context }) =>
+        (await inTenant("approvals.list", context.headers, (t) => (ctx) => listApprovals(t.store, ctx))).map(
+          toApproval,
+        ),
+      ),
+      decide: os.approvals.decide.handler(({ context, input }) =>
+        inTenant("approvals.decide", context.headers, (t) => (ctx) => decideApproval(t.store, ctx, input)),
       ),
     },
     members: {

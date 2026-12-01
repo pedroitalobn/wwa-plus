@@ -682,6 +682,20 @@ export function createPostgresTenancy(
           }),
         );
       },
+      requestApproval(runId, token, call) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ id: string }>("select wwa_run_request_approval($1, $2, $3, $4, $5) as id", [
+              runId,
+              token,
+              call.id,
+              call.name,
+              JSON.stringify(call.arguments ?? {}),
+            ]);
+            return r.rows[0]?.id ?? "";
+          }),
+        );
+      },
       heartbeat(runId, token, leaseSeconds) {
         return transaction({}, async (c) => {
           const r = await c.query<{ state: "ok" | "lost" | "canceled" }>(
@@ -1322,6 +1336,52 @@ export function createPostgresTenancy(
               id,
             ]);
             return r.rowCount === 1;
+          },
+          async listApprovals() {
+            const r = await c.query<{
+              id: string;
+              run_id: string;
+              call_id: string;
+              tool: string;
+              arguments: Record<string, unknown>;
+              status: "pending" | "approved" | "refused";
+              requested_at: Date;
+              decided_by: string | null;
+              decided_at: Date | null;
+            }>(
+              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at
+                 from run_approvals a join agent_runs r on r.id = a.run_id
+                where a.organization_id = $1 and a.workspace_id = $2 and a.environment = $3
+                  and a.status = 'pending' and r.status = 'awaiting_approval'
+                order by a.requested_at, a.id`,
+              scopeArgs,
+            );
+            return r.rows.map((a) => ({
+              id: a.id,
+              runId: a.run_id,
+              callId: a.call_id,
+              tool: a.tool,
+              arguments: a.arguments,
+              status: a.status,
+              requestedAt: a.requested_at,
+              decidedBy: a.decided_by,
+              decidedAt: a.decided_at,
+            }));
+          },
+          async decideApproval(id, decision) {
+            const current = await c.query<{ status: string }>(
+              `select status from run_approvals where ${scope} and id = $4 for update`,
+              [...scopeArgs, id],
+            );
+            const row = current.rows[0];
+            if (row === undefined) return "not_found";
+            if (row.status !== "pending") return "already_decided";
+            await c.query(`update run_approvals set status = $5 where ${scope} and id = $4`, [
+              ...scopeArgs,
+              id,
+              decision,
+            ]);
+            return "ok";
           },
           async listWebhookEndpoints() {
             const r = await c.query<{ id: string; url: string; events: string[]; active: boolean; created_at: Date }>(

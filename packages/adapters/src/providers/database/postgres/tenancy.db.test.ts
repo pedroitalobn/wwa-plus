@@ -11,12 +11,15 @@ import {
   createDepartment,
   createFunction,
   createNote,
+  createReceiptSigner,
   createRole,
   createSimulatedModel,
   createTeam,
   createWebhookEndpoint,
   DEFAULT_TOOLS,
   DEV_IDS,
+  DEV_RECEIPTS_SEED,
+  decideApproval,
   deleteDepartment,
   deleteFunction,
   deleteRole,
@@ -26,9 +29,11 @@ import {
   getBilling,
   getDirectory,
   getRun,
+  type HarnessTool,
   handleProviderEvent,
   hmacHex,
   listAccess,
+  listApprovals,
   listNotes,
   listWebhooks,
   myPermissions,
@@ -40,6 +45,7 @@ import {
   resolveAuthorizedTenant,
   revokeApiKey,
   runOnce,
+  type SignedReceipt,
   scrapePage,
   setRequireTwoFactor,
   staffAudit,
@@ -52,6 +58,7 @@ import {
   type TenantContext,
   unassignFunction,
   updateDepartment,
+  verifyReceipt,
 } from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import { Effect } from "effect";
@@ -213,6 +220,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "organization_members",
         "proxy_profiles",
         "roles",
+        "run_approvals",
         "team_memberships",
         "teams",
         "webhook_deliveries",
@@ -1184,7 +1192,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
   });
   describe("execuções duráveis (spec 010)", () => {
     const tool = (calls: number[]) => ({
-      spec: { name: "wait", description: "", parameters: {} },
+      spec: { name: "wait", description: "", parameters: {}, undo: "one_click" as const },
       run: async (args: Readonly<Record<string, unknown>>) => {
         calls.push(Number(args.step));
         return `passo ${String(args.step)} feito`;
@@ -1354,6 +1362,152 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(audit).toEqual([
         { actor_id: agent.id, actor_kind: "agent", data: expect.objectContaining({ reason: "repeated_result" }) },
       ]);
+    }, 20_000);
+  });
+
+  describe("portões pelo preço de desfazer e recibos (spec 111)", () => {
+    const settings = {
+      user_id: DEV_IDS.ana,
+      organization_id: DEV_IDS.alfaVarejo,
+      workspace_id: DEV_IDS.atendimento,
+      environment: "test",
+    };
+    const setup = async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Cobrança ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const sent: string[] = [];
+      const email: HarnessTool = {
+        spec: { name: "send_email", description: "", parameters: {}, undo: "none" },
+        run: async (args) => {
+          sent.push(String(args.to));
+          return `enviado para ${String(args.to)}`;
+        },
+      };
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: [...DEFAULT_TOOLS.filter((t) => t.spec.name !== "send_email"), email],
+        worker: "P",
+        leaseSeconds: 5,
+        receipts,
+      };
+      return { ctx, agent, sent, deps, receipts };
+    };
+    const pendingOf = async (ctx: TenantContext, runId: string) => {
+      const pending = (await okOf(listApprovals(store, ctx))).find((a) => a.runId === runId);
+      if (pending === undefined) throw new Error("sem pedido de aprovação");
+      return pending;
+    };
+
+    it("pede aprovação sem rodar; a decisão só pelo banco; aprovar roda uma vez com recibo na auditoria", async () => {
+      const { ctx, agent, sent, deps, receipts } = await setup();
+      const run = await okOf(
+        startRun(store, ctx, { agentId: agent.id, input: "Envie o e-mail de cobrança para cliente@exemplo.com" }),
+      );
+      expect(await runOnce(deps)).toBe(true);
+      expect((await okOf(getRun(store, ctx, run.id))).status).toBe("awaiting_approval");
+      expect(sent).toEqual([]);
+      expect(await store.runs.claim("Q", 5)).toBeNull();
+      const pending = await pendingOf(ctx, run.id);
+      expect(pending).toMatchObject({
+        tool: "send_email",
+        arguments: { to: "cliente@exemplo.com" },
+        status: "pending",
+      });
+
+      // A aplicação não cria pedido, não escolhe quem decidiu e não alcança pedido de outro tenant.
+      await expect(
+        asApp("update run_approvals set decided_by = $2 where id = $1", settings, [pending.id, DEV_IDS.bruno]),
+      ).rejects.toThrow(/permission denied/);
+      await expect(asApp("insert into run_approvals (run_id) values ($1)", settings, [run.id])).rejects.toThrow(
+        /permission denied/,
+      );
+      expect(
+        await asApp(
+          "update run_approvals set status = 'approved' where id = $1 returning id",
+          {
+            user_id: DEV_IDS.bruno,
+            organization_id: DEV_IDS.betaServicos,
+            workspace_id: DEV_IDS.suporte,
+            environment: "test",
+          },
+          [pending.id],
+        ),
+      ).toEqual([]);
+
+      await okOf(decideApproval(store, ctx, { id: pending.id, decision: "approved" }));
+      expect(await tagOf(decideApproval(store, ctx, { id: pending.id, decision: "refused" }))).toBe("Conflict");
+      expect(await runOnce(deps)).toBe(true);
+      const detail = await okOf(getRun(store, ctx, run.id));
+      expect(detail).toMatchObject({ status: "completed", output: "E-mail enviado para cliente@exemplo.com." });
+      expect(sent).toEqual(["cliente@exemplo.com"]);
+      const signed = detail.events.find((e) => e.kind === "receipt")?.data as SignedReceipt;
+      expect(signed.receipt).toMatchObject({
+        runId: run.id,
+        tool: "send_email",
+        approvalId: pending.id,
+        approvedBy: DEV_IDS.ana,
+      });
+      expect(await verifyReceipt(signed, receipts.publicKey)).toBe(true);
+
+      const audit = await asApp<{ action: string; actor_kind: string; actor_id: string; data: SignedReceipt }>(
+        "select action, actor_kind, actor_id, data from audit_log where target_id = $1 order by at, action",
+        settings,
+        [run.id],
+      );
+      expect(audit.map((a) => [a.action, a.actor_kind])).toEqual([
+        ["run.started", "person"],
+        ["approval.requested", "agent"],
+        ["approval.granted", "person"],
+        ["action.executed", "agent"],
+      ]);
+      const executed = audit.find((a) => a.action === "action.executed");
+      expect(executed && (await verifyReceipt(executed.data, receipts.publicKey))).toBe(true);
+    });
+
+    it("recusar não roda nada nem gera recibo; queda depois de rodar emite o recibo sem rodar de novo", async () => {
+      const { ctx, agent, sent, deps } = await setup();
+      const refused = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Envie um e-mail para a@b.co" }));
+      await runOnce(deps);
+      await okOf(decideApproval(store, ctx, { id: (await pendingOf(ctx, refused.id)).id, decision: "refused" }));
+      await runOnce(deps);
+      const r1 = await okOf(getRun(store, ctx, refused.id));
+      expect(r1).toMatchObject({ status: "completed", output: "Não enviei: a pessoa recusou o envio." });
+      expect(r1.events.some((e) => e.kind === "receipt")).toBe(false);
+      expect(sent).toEqual([]);
+
+      const crash = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Envie um e-mail para c@d.co" }));
+      await runOnce(deps);
+      await okOf(decideApproval(store, ctx, { id: (await pendingOf(ctx, crash.id)).id, decision: "approved" }));
+      const dying: RunQueue = {
+        ...store.runs,
+        append: async (id, token, kind, data) => {
+          if (kind === "receipt") throw new Error("processo morreu");
+          return store.runs.append(id, token, kind, data);
+        },
+        finish: async () => undefined,
+      };
+      const claim = await store.runs.claim("A", 5);
+      if (claim === null) throw new Error("sem execução");
+      await executeRun({ ...deps, queue: dying, worker: "A" }, claim);
+      expect(sent).toEqual(["c@d.co"]);
+      await new Promise((resolve) => setTimeout(resolve, 5500));
+      await runOnce(deps);
+      const r2 = await okOf(getRun(store, ctx, crash.id));
+      expect(r2.status).toBe("completed");
+      expect(sent).toEqual(["c@d.co"]);
+      expect(r2.events.filter((e) => e.kind === "receipt")).toHaveLength(1);
     }, 20_000);
   });
 });

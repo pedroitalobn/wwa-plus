@@ -24,6 +24,10 @@ const KNOWN_ACTIONS = [
   "run.started",
   "run.cancel_requested",
   "run.escalated",
+  "approval.requested",
+  "approval.granted",
+  "approval.refused",
+  "action.executed",
 ] as const;
 const auditKey = (action: string): MessageKey | null =>
   (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;

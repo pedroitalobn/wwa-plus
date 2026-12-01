@@ -34,7 +34,7 @@ const result = (seq: number, id: string, output: string): JournalEvent => ({
   kind: "tool_result",
   data: { callId: id, name: "check", output },
 });
-const base = { instructions: "", task: "t", maxSteps: 50 };
+const base = { instructions: "", task: "t", maxSteps: 50, undoOf: () => "one_click" as const };
 
 describe("Supervisor e Governor no kernel (spec 043)", () => {
   it("o mesmo resultado da mesma ferramenta com os mesmos argumentos escala na segunda vez", () => {

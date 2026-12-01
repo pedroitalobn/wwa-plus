@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { createPostgresTenancy } from "@wwa/adapters";
-import { createSimulatedModel, DEFAULT_TOOLS, runOnce } from "@wwa/core";
+import { createReceiptSigner, createSimulatedModel, DEFAULT_TOOLS, DEV_RECEIPTS_SEED, runOnce } from "@wwa/core";
 
 /**
  * Trabalhador das execuções duráveis (spec 010). Pega execuções com aluguel, roda o kernel e grava cada passo no diário; se este
@@ -15,6 +15,17 @@ const worker = `${hostname()}:${process.pid}`;
 const log = (entry: Record<string, unknown>) =>
   console.log(JSON.stringify({ time: new Date().toISOString(), worker, ...entry }));
 
+// Chave dos recibos assinados (spec 111): semente Ed25519 de 32 bytes em base64. Em produção é obrigatória; fora dela, a de desenvolvimento.
+const seedText = env.WWA_RECEIPTS_SEED;
+if (seedText === undefined && env.WWA_ENV === "production") {
+  log({ level: "error", msg: "WWA_RECEIPTS_SEED é obrigatória em produção (32 bytes em base64)" });
+  process.exit(1);
+}
+const seed = seedText === undefined ? DEV_RECEIPTS_SEED : new Uint8Array(Buffer.from(seedText, "base64"));
+const receipts = await createReceiptSigner(seed);
+if (seedText === undefined)
+  log({ level: "warn", msg: "recibos com a chave de desenvolvimento", publicKey: receipts.publicKey });
+
 const tenancy = createPostgresTenancy(appUrl, { max: concurrency + 2 });
 const deps = {
   queue: tenancy.store.runs,
@@ -23,6 +34,7 @@ const deps = {
   worker,
   leaseSeconds,
   log,
+  receipts,
 };
 
 let running = true;
@@ -47,6 +59,6 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-log({ level: "info", msg: "trabalhador pronto", leaseSeconds, concurrency });
+log({ level: "info", msg: "trabalhador pronto", leaseSeconds, concurrency, receiptsPublicKey: receipts.publicKey });
 await Promise.all(Array.from({ length: concurrency }, (_, i) => loop(i)));
 await tenancy.close();

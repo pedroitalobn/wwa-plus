@@ -10,7 +10,15 @@ export const agent = z.object({
   createdAt: z.iso.datetime({ offset: true }),
 });
 
-export const runStatus = z.enum(["queued", "running", "completed", "failed", "canceled", "escalated"]);
+export const runStatus = z.enum([
+  "queued",
+  "running",
+  "awaiting_approval",
+  "completed",
+  "failed",
+  "canceled",
+  "escalated",
+]);
 
 /** Por que a execução parou e precisa da pessoa (spec 043). Valores em micro-dólares. */
 export const runEscalation = z.discriminatedUnion("reason", [
@@ -46,7 +54,28 @@ export const agentRunEvent = z.object({
   kind: z.string(),
   data: z.unknown(),
   at: z.iso.datetime({ offset: true }),
+  /** Só em eventos `receipt`: a assinatura confere com a chave pública da plataforma (spec 111); `null` nos demais. */
+  verified: z.boolean().nullable(),
 });
+
+/** Pedido de aprovação de uma ação sem desfazer (spec 111). */
+export const runApproval = z.object({
+  id: z.uuid(),
+  runId: z.uuid(),
+  callId: z.string(),
+  tool: z.string(),
+  arguments: z.record(z.string(), z.unknown()),
+  requestedAt: z.iso.datetime({ offset: true }),
+});
+export type RunApproval = z.infer<typeof runApproval>;
+
+/** Listar exige `agents.run`; decidir, `agents.manage`. */
+export const approvalsContract = {
+  list: oc.output(z.array(runApproval)),
+  decide: oc
+    .input(z.object({ id: z.string(), decision: z.enum(["approved", "refused"]) }))
+    .output(z.object({ id: z.string(), decision: z.enum(["approved", "refused"]) })),
+};
 
 export type Agent = z.infer<typeof agent>;
 export type AgentRun = z.infer<typeof agentRun>;

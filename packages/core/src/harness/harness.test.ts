@@ -19,7 +19,7 @@ const ok = async <A, E>(e: Effect.Effect<A, E>): Promise<A> => {
 function countingTool() {
   const calls: number[] = [];
   const tool: HarnessTool = {
-    spec: { name: "wait", description: "", parameters: {} },
+    spec: { name: "wait", description: "", parameters: {}, undo: "one_click" },
     run: async (args) => {
       calls.push(Number(args.step));
       return `passo ${String(args.step)} feito`;
@@ -30,7 +30,7 @@ function countingTool() {
 
 describe("kernel do harness (spec 010)", () => {
   it("decide o próximo passo só pelo diário", () => {
-    const base = { instructions: "", task: "3 passos", maxSteps: 50 };
+    const base = { instructions: "", task: "3 passos", maxSteps: 50, undoOf: () => "one_click" as const };
     expect(nextStep({ ...base, journal: [] }).action).toBe("call_model");
     const turn = { type: "tools" as const, text: "", calls: [{ id: "c1", name: "wait", arguments: {} }] };
     expect(nextStep({ ...base, journal: [{ seq: 1, kind: "model_turn", data: { turn } }] })).toEqual({

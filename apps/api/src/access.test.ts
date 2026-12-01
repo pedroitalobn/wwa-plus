@@ -139,6 +139,8 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "runs.start": { agentId: SOME_ID, input: "Faça 1 passo" },
   "runs.get": { id: SOME_ID },
   "runs.cancel": { id: SOME_ID },
+  "approvals.list": undefined,
+  "approvals.decide": { id: SOME_ID, decision: "approved" },
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

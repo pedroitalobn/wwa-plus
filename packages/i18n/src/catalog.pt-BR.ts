@@ -414,6 +414,21 @@ export const ptBR = {
   "auditoria.run.started": "Iniciou uma tarefa de agente",
   "auditoria.run.cancel_requested": "Cancelou uma tarefa de agente",
   "auditoria.run.escalated": "Escalou uma tarefa para uma pessoa",
+  "agentes.status.awaiting_approval": "Aguardando aprovação",
+  "agentes.aprovacoes": "Pedidos de aprovação",
+  "agentes.aprovacoesExplica": "Ações sem desfazer só rodam com a assinatura de uma pessoa.",
+  "agentes.aprovar": "Aprovar",
+  "agentes.recusar": "Recusar",
+  "agentes.aprovacaoSemPermissao": "Quem pode aprovar é quem cria e configura agentes.",
+  "agentes.evento.approval_requested": "Pediu aprovação",
+  "agentes.evento.approval": "Pessoa decidiu",
+  "agentes.evento.receipt": "Recibo assinado",
+  "agentes.recibo.conferido": "assinatura conferida",
+  "agentes.recibo.naoConferido": "assinatura não confere",
+  "auditoria.approval.requested": "Agente pediu aprovação para uma ação sem desfazer",
+  "auditoria.approval.granted": "Aprovou uma ação sem desfazer",
+  "auditoria.approval.refused": "Recusou uma ação sem desfazer",
+  "auditoria.action.executed": "Executou uma ação com recibo assinado",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

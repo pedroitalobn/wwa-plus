@@ -195,7 +195,7 @@
       "Aprovar e ver o recibo assinado na auditoria",
       "Recusar e ver que nada rodou"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-004",

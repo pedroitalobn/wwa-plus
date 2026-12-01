@@ -12,7 +12,14 @@ import type {
   TeamMembership,
   VisibilityRule,
 } from "../directory/types.ts";
-import { type AgentRecord, type JournalEvent, LeaseLost, type RunDetail, type RunRecord } from "../harness/types.ts";
+import {
+  type AgentRecord,
+  type ApprovalRecord,
+  type JournalEvent,
+  LeaseLost,
+  type RunDetail,
+  type RunRecord,
+} from "../harness/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
@@ -244,6 +251,12 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
     RunScope & { maxSteps: number; token: number; leaseUntil: number; cancelRequested: boolean; createdBy: string })[] =
     [];
   const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
+  const approvals: (ApprovalRecord & RunScope)[] = [];
+  const pushEvent = (runId: string, kind: string, data: unknown) => {
+    const seq = runEvents.filter((e) => e.runId === runId).length + 1;
+    runEvents.push({ runId, seq, kind, data: JSON.parse(JSON.stringify(data ?? {})), at: now() });
+    return seq;
+  };
   const runBy = (id: string) => runs.findIndex((r) => r.id === id);
   const leaseState = (id: string, token: number): "ok" | "lost" | "canceled" => {
     const r = runs[runBy(id)];
@@ -320,6 +333,38 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
         const r = runs[index];
         if (cost > 0 && r !== undefined) runs[index] = { ...r, spentMicros: r.spentMicros + Math.floor(cost) };
         return seq;
+      },
+      async requestApproval(runId, token, call) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const index = runBy(runId);
+        const r = runs[index];
+        if (r === undefined) throw new LeaseLost();
+        let approval = approvals.find((a) => a.runId === runId && a.callId === call.id);
+        if (approval === undefined) {
+          approval = {
+            id: nextId(),
+            runId,
+            callId: call.id,
+            tool: call.name,
+            arguments: call.arguments,
+            status: "pending",
+            requestedAt: now(),
+            decidedBy: null,
+            decidedAt: null,
+            organizationId: r.organizationId,
+            workspaceId: r.workspaceId,
+            environment: r.environment,
+          };
+          approvals.push(approval);
+          pushEvent(runId, "approval_requested", {
+            approvalId: approval.id,
+            callId: call.id,
+            tool: call.name,
+            arguments: call.arguments,
+          });
+        }
+        runs[index] = { ...r, status: "awaiting_approval", leaseUntil: 0 };
+        return approval.id;
       },
       async heartbeat(runId, token, leaseSeconds) {
         const state = leaseState(runId, token);
@@ -915,9 +960,36 @@ export function createMemoryTenancyStore(seed: MemorySeed, now: () => Date = () 
           runs[index] = {
             ...r,
             cancelRequested: true,
-            ...(r.status === "queued" ? { status: "canceled" as const, finishedAt: now() } : {}),
+            ...(r.status === "queued" || r.status === "awaiting_approval"
+              ? { status: "canceled" as const, finishedAt: now() }
+              : {}),
           };
           return true;
+        },
+        async listApprovals() {
+          return approvals
+            .filter((a) => scoped(a) && a.status === "pending" && runs[runBy(a.runId)]?.status === "awaiting_approval")
+            .map(({ organizationId: _o, workspaceId: _w, environment: _e, ...a }) => a);
+        },
+        async decideApproval(id, decision) {
+          const index = approvals.findIndex((a) => a.id === id && scoped(a));
+          const a = approvals[index];
+          if (a === undefined) return "not_found";
+          if (a.status !== "pending") return "already_decided";
+          const decided = { ...a, status: decision, decidedBy: ctx.userId, decidedAt: now() };
+          approvals[index] = decided;
+          // Como o gatilho do banco: evento no diário e a execução de volta à fila.
+          pushEvent(a.runId, "approval", {
+            approvalId: a.id,
+            callId: a.callId,
+            decision,
+            decidedBy: ctx.userId,
+            decidedAt: decided.decidedAt.toISOString(),
+          });
+          const runIndex = runBy(a.runId);
+          const r = runs[runIndex];
+          if (r !== undefined && r.status === "awaiting_approval") runs[runIndex] = { ...r, status: "queued" };
+          return "ok";
         },
         async listWebhookEndpoints() {
           return endpoints

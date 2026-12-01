@@ -222,6 +222,9 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - Spec 043 completa: Governor (teto de gasto por execução) e Supervisor (o mesmo resultado duas vezes escala para a pessoa), no
   kernel e fora do modelo. Detalhes em `specs/043-governor-supervisor/progress.md`. **E3-004** passa (kernel, banco e e2e).
 
+- Spec 111 completa: ação sem desfazer pede a assinatura de uma pessoa, recusa não roda, ação com efeito gera recibo Ed25519 auditado.
+  Detalhes em `specs/111-portoes-recibos/progress.md`. **E3-003** passa (kernel, banco, API e e2e).
+
 **Próximo**
-- E3-002/003/008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
+- E3-002/008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
   de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google (E1-005).

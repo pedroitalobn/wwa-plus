@@ -1,7 +1,7 @@
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
-import type { AgentRecord, RunDetail, RunQueue, RunRecord } from "../harness/types.ts";
+import type { AgentRecord, ApprovalRecord, RunDetail, RunQueue, RunRecord } from "../harness/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -120,6 +120,10 @@ export interface TenantTx {
   listRuns(limit: number): Promise<RunRecord[]>;
   getRun(id: string): Promise<RunDetail | null>;
   requestCancel(id: string): Promise<boolean>;
+  /** Pedidos de aprovação pendentes de execuções que ainda aguardam (spec 111). */
+  listApprovals(): Promise<ApprovalRecord[]>;
+  /** Decide um pedido pendente como a pessoa do contexto; o banco grava no diário, audita e devolve a execução à fila. */
+  decideApproval(id: string, decision: "approved" | "refused"): Promise<"ok" | "not_found" | "already_decided">;
   /** Webhooks de saída (spec 007). */
   listWebhookEndpoints(): Promise<WebhookEndpointRecord[]>;
   insertWebhookEndpoint(input: {
