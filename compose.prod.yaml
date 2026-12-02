@@ -66,7 +66,9 @@ services:
       WWA_AUTH_SECRET: ${WWA_AUTH_SECRET:?defina WWA_AUTH_SECRET}
       WWA_SECRETS_KEY: ${WWA_SECRETS_KEY:?defina WWA_SECRETS_KEY}
       WWA_RECEIPTS_PUBLIC_KEY: ${WWA_RECEIPTS_PUBLIC_KEY:?defina WWA_RECEIPTS_PUBLIC_KEY}
-      WWA_SMTP_URL: ${WWA_SMTP_URL:?defina WWA_SMTP_URL}
+      # E-mail: Maileroo pela chave da API; SMTP (WWA_SMTP_URL) como alternativa. A API não sobe sem um dos dois.
+      WWA_MAILEROO_API_KEY: ${WWA_MAILEROO_API_KEY:-}
+      WWA_SMTP_URL: ${WWA_SMTP_URL:-}
       WWA_EMAIL_FROM: ${WWA_EMAIL_FROM:?defina WWA_EMAIL_FROM}
       WWA_CLIENT_IP_HEADER: x-forwarded-for
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

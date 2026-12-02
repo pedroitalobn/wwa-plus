@@ -8,6 +8,7 @@ import {
   createDevOutbox,
   createHttpWebhookSender,
   createLocalSecretBox,
+  createMailerooSender,
   createNatsHealth,
   createOfficeExporter,
   createPostgresHealth,
@@ -59,13 +60,25 @@ const web =
 // até o provedor de produção ser escolhido (docs/99 #12).
 const authSecret = env.WWA_AUTH_SECRET ?? (production ? "" : "segredo-de-desenvolvimento-troque-no-.env-0000");
 if (authSecret.length < 32) throw new Error("WWA_AUTH_SECRET precisa ter 32 caracteres ou mais");
-// E-mail: SMTP quando configurado (obrigatório em produção, docs/99 #12); fora dele, a caixa de saída de desenvolvimento.
+// E-mail (docs/99 #12): API da Maileroo quando há chave, SMTP quando há URL; um dos dois é obrigatório em produção. Fora dela, sem nenhum, a
+// caixa de saída de desenvolvimento.
+const mailerooKey = env.WWA_MAILEROO_API_KEY ?? "";
 const smtpUrl = env.WWA_SMTP_URL ?? "";
-if (production && (smtpUrl === "" || !env.WWA_EMAIL_FROM))
-  throw new Error("WWA_SMTP_URL e WWA_EMAIL_FROM são obrigatórios em produção");
-const outbox = smtpUrl === "" ? createDevOutbox({ log }) : undefined;
+const emailFrom = env.WWA_EMAIL_FROM ?? "";
+if (production && ((mailerooKey === "" && smtpUrl === "") || emailFrom === ""))
+  throw new Error("em produção defina WWA_EMAIL_FROM e WWA_MAILEROO_API_KEY (ou WWA_SMTP_URL)");
+const outbox = mailerooKey === "" && smtpUrl === "" ? createDevOutbox({ log }) : undefined;
+const sender = emailFrom || "WWA+ <nao-responda@localhost>";
 const emailSender =
-  outbox?.sender ?? createSmtpSender({ url: smtpUrl, from: env.WWA_EMAIL_FROM ?? "WWA+ <nao-responda@localhost>" });
+  outbox?.sender ??
+  (mailerooKey !== ""
+    ? createMailerooSender({
+        apiKey: mailerooKey,
+        from: sender,
+        ...(env.WWA_MAILEROO_BASE_URL ? { baseUrl: env.WWA_MAILEROO_BASE_URL } : {}),
+      })
+    : createSmtpSender({ url: smtpUrl, from: sender }));
+log({ level: "info", msg: "e-mail", provider: outbox ? "caixa de saída" : mailerooKey !== "" ? "maileroo" : "smtp" });
 const oauth = (prefix: "GOOGLE" | "MICROSOFT") =>
   env[`${prefix}_CLIENT_ID`] && env[`${prefix}_CLIENT_SECRET`]
     ? { clientId: env[`${prefix}_CLIENT_ID`] ?? "", clientSecret: env[`${prefix}_CLIENT_SECRET`] ?? "" }

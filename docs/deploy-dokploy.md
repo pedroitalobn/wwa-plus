@@ -32,8 +32,8 @@ Aba **Environment**: copie [`.env.production.example`](../.env.production.exampl
 
 - `WWA_APP_DOMAIN` e `WWA_API_DOMAIN`: os domínios do app e da API, sem `https://` (`app.wwa.plus` e `api.wwa.plus`), iguais aos do
   passo 4. O endereço público do app fica `https://<WWA_APP_DOMAIN>`.
-- `WWA_SMTP_URL` e `WWA_EMAIL_FROM`: o provedor de e-mail (MailerSend: `smtp://<usuário SMTP>:<senha SMTP>@smtp.mailersend.net:587`, com o domínio de envio verificado). Sem isso a API não sobe
-  em produção: o cadastro exige confirmar o e-mail.
+- `WWA_MAILEROO_API_KEY` e `WWA_EMAIL_FROM`: a chave de envio da Maileroo (do domínio `wwa.plus` verificado) e o remetente desse
+  domínio. Sem e-mail a API não sobe em produção: o cadastro exige confirmar o e-mail. Alternativa: `WWA_SMTP_URL` com qualquer SMTP.
 - `OPENAI_API_KEY`: a chave da OpenAI. Já chega à API e ao trabalhador; os agentes passam a usá-la quando o gateway de modelos (E2-002 e
   E2-003) entrar.
 
@@ -65,4 +65,4 @@ Cada novo deploy reaplica só as migrações novas. Backup: o volume `postgres` 
 - Raspador (`apps/scraper`, Python), backoffice (`apps/admin`; o staff é criado por SQL) e cobrança pela Stripe (`WWA_PAYMENTS=stripe`).
 - Login com Google e Microsoft (docs/99 #11): preencha as variáveis e cadastre os retornos `https://app.wwa.plus/api/auth/callback/google` e
   `.../microsoft`.
-- Rede de saída: o onboarding consulta `brasilapi.com.br` e o site da empresa; o envio de e-mail usa o host do SMTP.
+- Rede de saída: o onboarding consulta `brasilapi.com.br` e o site da empresa; o envio de e-mail usa `smtp.maileroo.com` (ou o host do SMTP).

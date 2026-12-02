@@ -23,6 +23,7 @@ export {
 export { createTestDatabase, type TestDatabase } from "./providers/database/postgres/testing.ts";
 export { createOfficeExporter } from "./providers/documents/office/index.ts";
 export { createDevOutbox, type DevOutbox, type OutboxEntry } from "./providers/email/dev-outbox/index.ts";
+export { createMailerooSender } from "./providers/email/maileroo/index.ts";
 export { createSmtpSender } from "./providers/email/smtp/index.ts";
 export { createRemoteMcpGateway } from "./providers/mcp/remote/index.ts";
 export { startTestMcpServer, type TestMcpServer } from "./providers/mcp/remote/test-server.ts";
