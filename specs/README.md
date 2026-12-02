@@ -265,6 +265,20 @@ marco M2 as frentes andam juntas.
 | 158 | **VPS plug and play** (instalar com um comando, criar a VPS na conta do provedor do cliente com cloud-init, saúde e atualização do host, limites por agente, vários harnesses e modelos no mesmo host) | 157 | MVP (E3) · v0.2 |
 | 159 | **Auditoria e Uso** (atividade, uso por pessoa, consumo por modelo, agente, time e host, alertas, exportação e SIEM, retenção por plano) | 005, 142, 157 | MVP (E6) |
 
+### Admin, usuários e infra a partir da Uniq · ver [docs/43](../docs/43-uniq-admin-usuarios-e-infra-mapeados.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 160 | **Bloqueio em cascata** (organização e usuário, sessões derrubadas, agentes, rotinas, canais e webhooks pausados, motivo e aviso; limites de tentativa fora da memória) | 003, 008 | MVP (E6) |
+| 161 | **Comunicados** (faixa e modal no app por público, período e idioma, com leitura registrada) | 008 | v0.2 |
+| 162 | **Controle de recursos** (plano, módulo do workspace, recurso beta e permissão numa decisão só, consultada por telas, API e agentes) | 004, 005 | MVP (E6) |
+| 163 | **Parada de emergência** (global, por organização, agente e canal; pausa execuções, rotinas, envios e webhooks; retomada com registro) | 008, 043 | MVP (E3) |
+| 164 | **Entrada por usuário, celular e link** (nome de usuário, celular com código, link mágico, esqueci a senha que encerra as outras sessões, super admin com usuário pelo env) | 003 | MVP (E1) |
+| 165 | **Convites** (individual e em lote com prévia, reenvio, revogação, validade, papel e time no convite) | 003, 004, 133 | MVP (E1) |
+| 166 | **Exclusão lógica e lixeira** (molde de tabela, gatilho que arquiva exclusões físicas, verificação no harness, lixeira com restauração) | 002 | MVP (E2) |
+| 167 | **Backup e restauração** (backup contínuo do Postgres, restauração a um ponto no tempo, teste automático mensal, runbook) | 001 | MVP (já) |
+| 168 | **Auditoria automática e erro seguro** (middleware que registra toda mutação, filtro central de erro técnico na API e no SDK) | 002, 007 | MVP (E2) |
+| 169 | **Armazenamento de objetos** (S3 compatível, MinIO no compose, links assinados, limites por plano) | 001, 005 | MVP (E4) |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
