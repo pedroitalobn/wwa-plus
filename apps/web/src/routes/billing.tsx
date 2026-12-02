@@ -68,8 +68,8 @@ function Billing({ organizationId }: { organizationId: string }) {
   useEffect(() => {
     if (confirmed.current) return;
     const params = new URLSearchParams(globalThis.location.search);
-    const sessionId = params.get("sessao");
-    if (params.get("cancelado") === "1") setNotice("cobranca.cancelado");
+    const sessionId = params.get("session");
+    if (params.get("canceled") === "1") setNotice("cobranca.cancelado");
     if (sessionId === null) return;
     confirmed.current = true;
     setNotice("cobranca.confirmando");

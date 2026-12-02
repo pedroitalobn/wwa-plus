@@ -18,7 +18,7 @@ import {
   addToTeam,
   agenda,
   approveMiniApp,
-  askBatedor,
+  askScout,
   assignFunction,
   authorize,
   type BillingView,
@@ -874,8 +874,8 @@ export function createApp(deps: AppDeps): Hono {
               const session = yield* startCheckout(t.store, billing.provider, i, input.organizationId, {
                 planKey: input.planKey,
                 holderEmail: reach.user.email,
-                successUrl: `${billing.publicUrl}/cobranca`,
-                cancelUrl: `${billing.publicUrl}/cobranca?cancelado=1`,
+                successUrl: `${billing.publicUrl}/billing`,
+                cancelUrl: `${billing.publicUrl}/billing?canceled=1`,
               });
               return { url: session.url };
             }),
@@ -1183,12 +1183,12 @@ export function createApp(deps: AppDeps): Hono {
         await inTenant("skills.remove", context.headers, (t) => (ctx) => removeSkill(t.store, ctx, input.id));
         return { id: input.id };
       }),
-      batedor: os.skills.batedor.handler(async ({ context, input }) =>
+      scout: os.skills.scout.handler(async ({ context, input }) =>
         (
           await inTenant(
-            "skills.batedor",
+            "skills.scout",
             context.headers,
-            (t) => (ctx) => withCatalog((c) => askBatedor(t.store, ctx, c, input.query)),
+            (t) => (ctx) => withCatalog((c) => askScout(t.store, ctx, c, input.query)),
           )
         ).map(toSkill),
       ),

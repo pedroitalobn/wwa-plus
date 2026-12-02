@@ -1,25 +1,25 @@
 import { createRootRoute, createRoute, createRouter, Outlet, useRouterState } from "@tanstack/react-router";
-import { AccessPage } from "./routes/acessos.tsx";
-import { AgentsPage } from "./routes/agentes.tsx";
-import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/ajustes.tsx";
-import { LiveTeamPage } from "./routes/ao-vivo.tsx";
+import { AccessPage } from "./routes/access.tsx";
+import { AgentsPage } from "./routes/agents.tsx";
 import { MiniAppsPage, PublicMiniAppPage } from "./routes/apps.tsx";
-import { ArtifactsPage } from "./routes/artefatos.tsx";
-import { ApiKeysPage } from "./routes/chaves.tsx";
-import { BillingPage } from "./routes/cobranca.tsx";
-import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/conexoes.tsx";
-import { SignInPage } from "./routes/entrar.tsx";
-import { GalleryPage } from "./routes/galeria.tsx";
+import { ArtifactsPage } from "./routes/artifacts.tsx";
+import { BillingPage } from "./routes/billing.tsx";
+import { SimulatedCheckoutPage } from "./routes/billing-simulated.tsx";
+import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/connections.tsx";
+import { AgendaPage, LibraryPage, PanelPage } from "./routes/dashboard.tsx";
+import { ApiKeysPage } from "./routes/developers.tsx";
+import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/done-for-me.tsx";
+import { GalleryPage } from "./routes/gallery.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
-import { LivingMapPage } from "./routes/mapa.tsx";
-import { NewOrganizationPage } from "./routes/nova-organizacao.tsx";
-import { AgendaPage, LibraryPage, PanelPage } from "./routes/painel.tsx";
-import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/para-mim.tsx";
-import { SecurityPage } from "./routes/seguranca.tsx";
-import { SimulatedCheckoutPage } from "./routes/simulado.tsx";
+import { LiveTeamPage } from "./routes/live.tsx";
+import { LivingMapPage } from "./routes/map.tsx";
+import { NewOrganizationPage } from "./routes/new-organization.tsx";
+import { SecurityPage } from "./routes/security.tsx";
+import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/settings.tsx";
+import { SignInPage } from "./routes/sign-in.tsx";
 import { SkillsPage } from "./routes/skills.tsx";
 import { StatusPage } from "./routes/status.tsx";
-import { TablesPage } from "./routes/tabelas.tsx";
+import { TablesPage } from "./routes/tables.tsx";
 import { WebPage } from "./routes/web.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
 import { Shell } from "./shell.tsx";
@@ -32,34 +32,34 @@ function Root() {
 const rootRoute = createRootRoute({ component: Root });
 const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: WorkspacePage });
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });
-const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/entrar", component: SignInPage });
-const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/seguranca", component: SecurityPage });
-const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/acessos", component: AccessPage });
-const apiKeysRoute = createRoute({ getParentRoute: () => rootRoute, path: "/desenvolvedores", component: ApiKeysPage });
-const agentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agentes", component: AgentsPage });
+const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage });
+const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/security", component: SecurityPage });
+const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/access", component: AccessPage });
+const apiKeysRoute = createRoute({ getParentRoute: () => rootRoute, path: "/developers", component: ApiKeysPage });
+const agentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agents", component: AgentsPage });
 const inboxRoute = createRoute({ getParentRoute: () => rootRoute, path: "/inbox", component: InboxPage });
 const connectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/conexoes",
+  path: "/connections",
   component: ConnectionsPage,
 });
 const connectionsOAuthRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/conexoes/oauth",
+  path: "/connections/oauth",
   component: ConnectionsOAuthPage,
 });
-const galleryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/galeria", component: GalleryPage });
-const doneForMeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/para-mim", component: DoneForMePage });
-const myAgentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/meus-agentes", component: MyAgentsPage });
-const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/time", component: TeamPage });
-const tablesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/tabelas", component: TablesPage });
-const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes", component: SettingsPage });
+const galleryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/gallery", component: GalleryPage });
+const doneForMeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/done-for-me", component: DoneForMePage });
+const myAgentsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/my-agents", component: MyAgentsPage });
+const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: TeamPage });
+const tablesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/tables", component: TablesPage });
+const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage });
 const defaultsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/ajustes/padroes",
+  path: "/settings/defaults",
   component: AgentDefaultsPage,
 });
-const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ajustes/memoria", component: MemoryPage });
+const memoryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings/memory", component: MemoryPage });
 const miniAppsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/apps", component: MiniAppsPage });
 const publicAppRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -71,20 +71,20 @@ const publicAppRoute = createRoute({
 });
 const newOrganizationRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/nova-organizacao",
+  path: "/new-organization",
   component: NewOrganizationPage,
 });
-const artifactsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/artefatos", component: ArtifactsPage });
+const artifactsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/artifacts", component: ArtifactsPage });
 const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skills", component: SkillsPage });
-const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/painel", component: PanelPage });
+const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: PanelPage });
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
-const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/biblioteca", component: LibraryPage });
-const mapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/mapa", component: LivingMapPage });
-const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ao-vivo", component: LiveTeamPage });
-const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cobranca", component: BillingPage });
+const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/library", component: LibraryPage });
+const mapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/map", component: LivingMapPage });
+const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/live", component: LiveTeamPage });
+const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/billing", component: BillingPage });
 const simulatedRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/cobranca/simulado",
+  path: "/billing/simulated",
   component: SimulatedCheckoutPage,
 });
 const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });

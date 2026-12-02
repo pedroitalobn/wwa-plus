@@ -1,7 +1,7 @@
 /** Skills (specs 148 e 149, fase E5-004). */
-export type SkillBadge = "verified" | "batedor" | "community" | "company";
+export type SkillBadge = "verified" | "scout" | "community" | "company";
 export type SkillStatus = "ready" | "candidate" | "blocked";
-export type SkillSourceKind = "link" | "file" | "batedor";
+export type SkillSourceKind = "link" | "file" | "scout";
 
 export interface SkillRecord {
   readonly id: string;
@@ -20,7 +20,7 @@ export interface SkillRecord {
   /** Achados da varredura de segurança (injeção de prompt, comandos perigosos). */
   readonly findings: readonly string[];
   readonly status: SkillStatus;
-  readonly batedorQuery: string | null;
+  readonly scoutQuery: string | null;
   readonly createdAt: Date;
   /** Agentes em que a skill está ativa. */
   readonly agentIds: readonly string[];

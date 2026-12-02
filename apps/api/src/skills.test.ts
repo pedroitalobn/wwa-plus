@@ -159,10 +159,10 @@ describe("skills pela API (specs 148 e 149)", () => {
     expect((await caio.skills.list()).find((s) => s.id === card.id)?.agentIds).toEqual([agent.id]);
 
     // Batedor sob demanda: candidatos convertidos, não verificados; o que tem injeção vem bloqueado.
-    const found = await ana.skills.batedor({ query: "emitir NF-e de serviço em Curitiba" });
+    const found = await ana.skills.scout({ query: "emitir NF-e de serviço em Curitiba" });
     expect(found.map((s) => [s.name, s.badge, s.status])).toEqual([
-      ["Emitir NF-e de serviço", "batedor", "candidate"],
-      ["NF-e turbo", "batedor", "blocked"],
+      ["Emitir NF-e de serviço", "scout", "candidate"],
+      ["NF-e turbo", "scout", "blocked"],
     ]);
     expect(found[1]?.findings).toEqual(["injecao_de_prompt"]);
     const search = await ana.skills.search({ query: "NF-e serviço" });
@@ -172,7 +172,7 @@ describe("skills pela API (specs 148 e 149)", () => {
     await ana.skills.setAgent({ agentId: agent.id, skillId: found[0]?.id ?? "", enabled: true });
     const after = await ana.skills.search({ query: "NF-e serviço" });
     expect(after.company.map((h) => h.title)).toContain("Emitir NF-e de serviço");
-    expect((await ana.skills.batedor({ query: "NF-e de serviço" })).length).toBe(0);
+    expect((await ana.skills.scout({ query: "NF-e de serviço" })).length).toBe(0);
 
     await ana.skills.remove({ id: card.id });
     const again = await ana.runs.start({ agentId: agent.id, input: "Quais skills você tem?" });

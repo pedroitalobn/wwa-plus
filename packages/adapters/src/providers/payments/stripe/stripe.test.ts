@@ -58,14 +58,14 @@ describe("Stripe (spec 005)", () => {
       holderUserId: META.wwa_holder_user_id,
       holderEmail: "ana@alfa.example",
       plan,
-      successUrl: "https://app.test/cobranca",
-      cancelUrl: "https://app.test/cobranca?cancelado=1",
+      successUrl: "https://app.test/billing",
+      cancelUrl: "https://app.test/billing?canceled=1",
     });
     expect(out).toEqual({ sessionId: "cs_test_1", url: "https://checkout.stripe.com/c/cs_test_1" });
     const sent = new URLSearchParams(calls[0]?.body ?? "");
     expect(calls[0]?.auth).toBe("Bearer sk_test_x");
     expect(sent.get("mode")).toBe("subscription");
-    expect(sent.get("success_url")).toBe("https://app.test/cobranca?sessao={CHECKOUT_SESSION_ID}");
+    expect(sent.get("success_url")).toBe("https://app.test/billing?session={CHECKOUT_SESSION_ID}");
     expect(sent.get("line_items[0][price_data][currency]")).toBe("usd");
     expect(sent.get("line_items[0][price_data][unit_amount]")).toBe("2900");
     expect(sent.get("line_items[0][price_data][recurring][interval]")).toBe("month");

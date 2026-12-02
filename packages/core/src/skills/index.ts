@@ -1,6 +1,6 @@
 export { contextTokens, licenseOk, parseSkill, rawSkillUrl, scan, toolPrices } from "./parse.ts";
 export {
-  askBatedor,
+  askScout,
   convert,
   importSkillFile,
   importSkillLink,

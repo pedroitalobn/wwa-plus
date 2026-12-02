@@ -85,7 +85,7 @@ describe("cobrança pela API (spec 005)", () => {
     expect(exhausted.ledger.filter((e) => e.kind === "consume")).toHaveLength(50); // a página traz os 50 mais recentes
 
     const { url } = await ana.billing.checkout({ organizationId: ORG, planKey: "pro" });
-    const sessionId = new URL(url).searchParams.get("sessao") ?? "";
+    const sessionId = new URL(url).searchParams.get("session") ?? "";
     expect(await ana.billing.confirm({ organizationId: ORG, sessionId })).toEqual({ status: "open", applied: false });
     expect(await ana.dev.payCheckout({ sessionId, outcome: "pay" })).toEqual({ ok: true });
     expect(await ana.billing.confirm({ organizationId: ORG, sessionId })).toEqual({ status: "paid", applied: true });

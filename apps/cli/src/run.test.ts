@@ -60,7 +60,7 @@ describe("wwa status", () => {
   });
 });
 
-describe("wwa contexto", () => {
+describe("wwa context", () => {
   const reach = {
     user: { id: "u1", name: "Ana Alfa", email: "ana@alfa.example" },
     organizations: [
@@ -95,7 +95,7 @@ describe("wwa contexto", () => {
   }
   it("mostra a pessoa, as organizações e os workspaces", async () => {
     const h = contextHarness(reach);
-    expect(await run(["contexto", "--como", "u1", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
+    expect(await run(["context", "--as", "u1", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
     expect(h.selections).toEqual([{ devUserId: "u1" }]);
     expect(h.out).toEqual([
       "Ana Alfa <ana@alfa.example>",
@@ -105,22 +105,22 @@ describe("wwa contexto", () => {
   });
   it("usa WWA_DEV_USER e --json", async () => {
     const h = contextHarness(reach, { WWA_DEV_USER: "u9" });
-    expect(await run(["contexto", "--json"], h.io)).toBe(EXIT.ok);
+    expect(await run(["context", "--json"], h.io)).toBe(EXIT.ok);
     expect(h.selections).toEqual([{ devUserId: "u9" }]);
     expect(JSON.parse(h.out.join("\n"))).toEqual(reach);
   });
   it("sem identidade: código 3 com a dica traduzida", async () => {
     const h = contextHarness({ code: "UNAUTHORIZED" });
-    expect(await run(["contexto", "--lang", "en"], h.io)).toBe(EXIT.semIdentidade);
-    expect(h.err[0]).toContain("--como");
+    expect(await run(["context", "--lang", "en"], h.io)).toBe(EXIT.semIdentidade);
+    expect(h.err[0]).toContain("--as");
   });
   it("banco fora: código 4; API fora: código 2", async () => {
-    expect(await run(["contexto"], contextHarness({ code: "SERVICE_UNAVAILABLE" }).io)).toBe(EXIT.indisponivel);
-    expect(await run(["contexto"], contextHarness(new Error("ECONNREFUSED")).io)).toBe(EXIT.semApi);
+    expect(await run(["context"], contextHarness({ code: "SERVICE_UNAVAILABLE" }).io)).toBe(EXIT.indisponivel);
+    expect(await run(["context"], contextHarness(new Error("ECONNREFUSED")).io)).toBe(EXIT.semApi);
   });
 });
 
-describe("wwa raspar", () => {
+describe("wwa scrape", () => {
   function scrapeHarness(result: unknown) {
     const out: string[] = [];
     const err: string[] = [];
@@ -150,7 +150,7 @@ describe("wwa raspar", () => {
 
   it("mostra título, URL e o Markdown", async () => {
     const h = scrapeHarness(page);
-    expect(await run(["raspar", "https://x.com/", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
+    expect(await run(["scrape", "https://x.com/", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
     expect(h.out).toEqual(["Loja · https://x.com/ (200)", "", "# Loja"]);
     expect(h.calls[0]).toEqual({
       selection: { devUserId: "u1", workspaceId: "w1", environment: "live" },
@@ -160,26 +160,26 @@ describe("wwa raspar", () => {
   it("repassa o cookie de sessão de WWA_SESSION_COOKIE", async () => {
     const h = scrapeHarness(page);
     h.io.env = { ...h.io.env, WWA_SESSION_COOKIE: "wwa.session_token=abc" };
-    await run(["raspar", "https://x.com/"], h.io);
+    await run(["scrape", "https://x.com/"], h.io);
     expect(h.calls[0]?.selection).toMatchObject({ sessionCookie: "wwa.session_token=abc" });
   });
-  it("--sem-proxy manda null e --proxy manda o id", async () => {
+  it("--no-proxy manda null e --proxy manda o id", async () => {
     const a = scrapeHarness(page);
-    await run(["raspar", "https://x.com/", "--sem-proxy", "--ambiente", "test"], a.io);
+    await run(["scrape", "https://x.com/", "--no-proxy", "--env", "test"], a.io);
     expect(a.calls[0]).toMatchObject({ selection: { environment: "test" }, input: { proxyProfileId: null } });
     const b = scrapeHarness(page);
-    await run(["raspar", "https://x.com/", "--proxy", "p9"], b.io);
+    await run(["scrape", "https://x.com/", "--proxy", "p9"], b.io);
     expect(b.calls[0]).toMatchObject({ input: { proxyProfileId: "p9" } });
   });
   it("sem URL é uso incorreto; destino interno é recusado com código 5", async () => {
-    expect(await run(["raspar"], scrapeHarness(page).io)).toBe(EXIT.uso);
+    expect(await run(["scrape"], scrapeHarness(page).io)).toBe(EXIT.uso);
     const h = scrapeHarness({ code: "BLOCKED_URL" });
-    expect(await run(["raspar", "http://10.0.0.1/", "--lang", "en"], h.io)).toBe(EXIT.recusado);
+    expect(await run(["scrape", "http://10.0.0.1/", "--lang", "en"], h.io)).toBe(EXIT.recusado);
     expect(h.err[0]).toContain("internal");
   });
 });
 
-describe("wwa eu", () => {
+describe("wwa me", () => {
   it("mostra a pessoa e o 2FA, usando o cookie de sessão de WWA_SESSION_COOKIE", async () => {
     const out: string[] = [];
     let selection: unknown;
@@ -200,13 +200,13 @@ describe("wwa eu", () => {
         return client;
       },
     };
-    expect(await run(["eu", "--lang", "pt-BR"], io)).toBe(EXIT.ok);
+    expect(await run(["me", "--lang", "pt-BR"], io)).toBe(EXIT.ok);
     expect(out).toEqual(["Eva <eva@x.com>", "Verificação em duas etapas: ligada"]);
     expect(selection).toMatchObject({ sessionCookie: "wwa.session_token=abc" });
   });
 });
 
-describe("wwa permissoes", () => {
+describe("wwa permissions", () => {
   const reach = {
     user: { id: "u", name: "Caio", email: "caio@x.com", twoFactorEnabled: false },
     organizations: [
@@ -246,7 +246,7 @@ describe("wwa permissoes", () => {
 
   it("lista as permissões traduzidas no workspace pedido", async () => {
     const h = permHarness({ w1: ["audit.read", "notes.read"] });
-    expect(await run(["permissoes", "--workspace", "w1", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
+    expect(await run(["permissions", "--workspace", "w1", "--lang", "pt-BR"], h.io)).toBe(EXIT.ok);
     expect(h.asked).toEqual([{ organizationId: "o1", workspaceId: "w1" }]);
     expect(h.out).toEqual([
       "Alfa Varejo · Atendimento",
@@ -257,10 +257,10 @@ describe("wwa permissoes", () => {
 
   it("sem --workspace, mostra o nível da organização; --json para scripts", async () => {
     const h = permHarness({});
-    expect(await run(["permissoes", "--lang", "en"], h.io)).toBe(EXIT.ok);
+    expect(await run(["permissions", "--lang", "en"], h.io)).toBe(EXIT.ok);
     expect(h.out).toEqual(["Alfa Varejo", "  (no permissions)"]);
     const j = permHarness({ org: ["members.read"] });
-    await run(["permissoes", "--json"], j.io);
+    await run(["permissions", "--json"], j.io);
     expect(JSON.parse(j.out.join("\n"))).toEqual([
       { organizationId: "o1", workspaceId: null, permissions: ["members.read"] },
     ]);
@@ -268,6 +268,6 @@ describe("wwa permissoes", () => {
 
   it("workspace fora do alcance sai com 3", async () => {
     const h = permHarness({});
-    expect(await run(["permissoes", "--workspace", "w9"], h.io)).toBe(EXIT.semIdentidade);
+    expect(await run(["permissions", "--workspace", "w9"], h.io)).toBe(EXIT.semIdentidade);
   });
 });

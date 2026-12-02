@@ -43,7 +43,7 @@ test("conecta só com a URL, com e sem OAuth, mostra o preço de desfazer e põe
   await connect(page, `CRM ${stamp}`, "http://127.0.0.1:4332/mcp");
   await expect(page.getByRole("heading", { name: "Autorizar o WWA+?" })).toBeVisible();
   await page.getByRole("button", { name: "Autorizar" }).click();
-  await expect(page).toHaveURL(/\/conexoes$/);
+  await expect(page).toHaveURL(/\/connections$/);
   const crm = page.getByTestId("mcp-conexao").filter({ hasText: `CRM ${stamp}` });
   await expect(crm.getByTestId("mcp-estado")).toHaveText("Conectada");
   await expect(crm.getByTestId("mcp-tool")).toHaveCount(3);

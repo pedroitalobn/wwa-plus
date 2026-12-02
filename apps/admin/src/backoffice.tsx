@@ -74,7 +74,7 @@ export function Backoffice() {
       )}
       {me.isError && codeOf(me.error) === "TWO_FACTOR_REQUIRED" && (
         <a
-          href="/seguranca"
+          href="/security"
           data-testid="admin-seguranca"
           className={`${primary} inline-flex items-center no-underline`}
         >
@@ -83,7 +83,7 @@ export function Backoffice() {
       )}
       {/* Em produção o backoffice mora em /admin/ no mesmo domínio do app: o login é o do app. */}
       {me.isError && codeOf(me.error) === "UNAUTHORIZED" && identities.isError && (
-        <a href="/entrar" data-testid="admin-entrar" className={`${primary} inline-flex items-center no-underline`}>
+        <a href="/sign-in" data-testid="admin-entrar" className={`${primary} inline-flex items-center no-underline`}>
           {t("admin.entrar")}
         </a>
       )}

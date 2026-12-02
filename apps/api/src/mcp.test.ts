@@ -54,7 +54,7 @@ describe("gateway MCP pela API (spec 127)", () => {
             mcp: {
               gateway: createRemoteMcpGateway({ allowInternal: true }),
               box,
-              redirectUri: "http://app.test/conexoes/oauth",
+              redirectUri: "http://app.test/connections/oauth",
             },
           }
         : {}),
@@ -77,7 +77,7 @@ describe("gateway MCP pela API (spec 127)", () => {
     expect(pending.connection.status).toBe("needs_auth");
     const approved = await fetch(pending.authorizationUrl ?? "", { method: "POST", redirect: "manual" });
     const back = new URL(approved.headers.get("location") ?? "");
-    expect(`${back.origin}${back.pathname}`).toBe("http://app.test/conexoes/oauth");
+    expect(`${back.origin}${back.pathname}`).toBe("http://app.test/connections/oauth");
     const done = await ana.mcp.finishAuthorization({
       state: back.searchParams.get("state") ?? "",
       code: back.searchParams.get("code") ?? "",

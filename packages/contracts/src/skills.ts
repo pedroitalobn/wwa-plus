@@ -5,13 +5,13 @@ import { z } from "zod";
  * Skills (specs 148 e 149): adicionar por link, arquivo ou Batedor, cartão com licença, segurança e custo de contexto, ativar em agentes
  * e uma busca só. Ler e buscar exigem `agents.run`; adicionar, ativar, apagar e pedir ao Batedor exigem `agents.manage`.
  */
-const badge = z.enum(["verified", "batedor", "community", "company"]);
+const badge = z.enum(["verified", "scout", "community", "company"]);
 export const skillCard = z.object({
   id: z.uuid(),
   name: z.string(),
   description: z.string(),
   instructions: z.string(),
-  sourceKind: z.enum(["link", "file", "batedor"]),
+  sourceKind: z.enum(["link", "file", "scout"]),
   sourceUrl: z.string().nullable(),
   author: z.string().nullable(),
   license: z.string().nullable(),
@@ -22,7 +22,7 @@ export const skillCard = z.object({
   contextTokens: z.number().int(),
   findings: z.array(z.string()),
   status: z.enum(["ready", "candidate", "blocked"]),
-  batedorQuery: z.string().nullable(),
+  scoutQuery: z.string().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   agentIds: z.array(z.uuid()),
 });
@@ -51,5 +51,5 @@ export const skillsContract = {
     .output(z.object({ skillId: z.string() })),
   remove: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
   /** Batedor sob demanda: candidatos do mercado convertidos, não verificados. */
-  batedor: oc.input(z.object({ query: z.string().trim().min(3).max(300) })).output(z.array(skillCard)),
+  scout: oc.input(z.object({ query: z.string().trim().min(3).max(300) })).output(z.array(skillCard)),
 };

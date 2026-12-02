@@ -26,7 +26,7 @@ function totp(secret: string, at = Date.now()): string {
 }
 
 async function signUpAndConfirm(page: Page, email: string, password: string) {
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await page.getByTestId("auth-switch").click();
   await page.getByTestId("auth-name").fill("Eva Teste");
   await page.getByTestId("auth-email").fill(email);
@@ -41,7 +41,7 @@ async function signUpAndConfirm(page: Page, email: string, password: string) {
 test("conta por e-mail: confirmação obrigatória, depois entra", async ({ page }) => {
   const email = `eva.${Date.now()}@exemplo.com`;
   const password = `senha-${randomUUID()}`;
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await page.getByTestId("auth-switch").click();
   await page.getByTestId("auth-name").fill("Eva Teste");
   await page.getByTestId("auth-email").fill(email);
@@ -71,7 +71,7 @@ test("passkey num autenticador virtual e 2FA pedido no login seguinte", async ({
   const password = `senha-${randomUUID()}`;
   await signUpAndConfirm(page, email, password);
 
-  await page.goto("/seguranca");
+  await page.goto("/security");
   await page.getByTestId("seg-passkey-nome").fill("Notebook");
   await page.getByTestId("seg-passkey-adicionar").click();
   await expect(page.getByTestId("seg-passkey")).toContainText("Notebook");
@@ -79,7 +79,7 @@ test("passkey num autenticador virtual e 2FA pedido no login seguinte", async ({
   await page.getByTestId("auth-passkey").click();
   await expect(page.getByTestId("nav-user")).toHaveText("Eva Teste");
 
-  await page.goto("/seguranca");
+  await page.goto("/security");
   await page.getByTestId("seg-2fa-senha").fill(password);
   await page.getByTestId("seg-2fa-acao").click();
   const uri = (await page.getByTestId("seg-2fa-uri").textContent())?.trim() ?? "";

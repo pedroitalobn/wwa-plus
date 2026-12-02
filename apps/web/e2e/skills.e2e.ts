@@ -68,9 +68,9 @@ test("colar o link, ver o cartão, ativar em menos de 30 s, experimentar e pedir
 
   // Batedor: candidatos convertidos e não verificados; o que tem injeção vem bloqueado.
   await page.getByTestId("nav-skills").click();
-  await page.getByTestId("batedor-pedido").fill("emitir NF-e de serviço em Curitiba");
-  await page.getByTestId("batedor-buscar").click();
-  await expect(page.getByTestId("batedor-resultado")).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("scout-pedido").fill("emitir NF-e de serviço em Curitiba");
+  await page.getByTestId("scout-buscar").click();
+  await expect(page.getByTestId("scout-resultado")).toBeVisible({ timeout: 20_000 });
   const candidate = page.getByTestId("skill-cartao").filter({ hasText: "Emitir NF-e de serviço" }).first();
   await expect(candidate.getByTestId("skill-selo")).toHaveText("Descoberto pelo Batedor");
   await expect(candidate.getByTestId("skill-nao-verificada")).toBeVisible();

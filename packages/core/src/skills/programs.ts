@@ -39,8 +39,8 @@ export function convert(
     permissions: parsed.permissions,
     contextTokens: contextTokens(parsed.body),
     findings,
-    status: blocked ? "blocked" : from.kind === "batedor" ? "candidate" : "ready",
-    batedorQuery: from.query,
+    status: blocked ? "blocked" : from.kind === "scout" ? "candidate" : "ready",
+    scoutQuery: from.query,
   };
 }
 
@@ -139,7 +139,7 @@ export const removeSkill = (store: TenancyStore, ctx: TenantContext, id: string)
  * Batedor sob demanda (spec 149): busca nos registros do mercado, baixa cada candidato, confere licença e segurança, converte e guarda
  * como candidato não verificado (ou bloqueado), para a pessoa decidir. Nada vai para a Galeria pública por aqui.
  */
-export const askBatedor = (store: TenancyStore, ctx: TenantContext, catalog: SkillCatalogPort, query: string) =>
+export const askScout = (store: TenancyStore, ctx: TenantContext, catalog: SkillCatalogPort, query: string) =>
   Effect.gen(function* () {
     const q = query.trim();
     if (q.length < 3 || q.length > 300) return yield* Effect.fail(new InvalidInput({ field: "query" }));
@@ -158,9 +158,9 @@ export const askBatedor = (store: TenancyStore, ctx: TenantContext, catalog: Ski
       );
       if (text === null || text.trim() === "") continue;
       const skill = convert(text, {
-        kind: "batedor",
+        kind: "scout",
         url: entry.url,
-        badge: "batedor",
+        badge: "scout",
         query: q,
         fallbackName: entry.name,
       });
@@ -187,7 +187,7 @@ export const searchAll = (store: TenancyStore, ctx: TenantContext, query: string
       .filter((w) => w.length >= 3);
     const score = (text: string) => words.filter((w) => text.toLowerCase().includes(w)).length;
     const [skills, agents, gallery] = await Promise.all([tx.listSkills(), tx.listAgents(), tx.listGalleryItems()]);
-    const rank: Record<SkillBadge, number> = { verified: 3, company: 2, community: 1, batedor: 0 };
+    const rank: Record<SkillBadge, number> = { verified: 3, company: 2, community: 1, scout: 0 };
     const company = [
       ...skills
         .filter((s) => s.status !== "candidate")

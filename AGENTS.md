@@ -10,10 +10,11 @@ Instruções para agentes de código neste repositório. O README é para pessoa
 - Testes: `pnpm test` (Vitest em cada pacote); um arquivo: `pnpm --filter <pacote> exec vitest run <arquivo>`
 - Verificadores do harness (todos dentro do `validate`, cada achado com "como corrigir"):
   `check:manifests` (propósito e dono) · `check:boundaries` (fronteiras) · `check:i18n` (textos e catálogos) ·
-  `check:deps` (versões fixáveis) · `check:context` (tamanho destes arquivos) · `check:features` · `check:links`
+  `check:deps` (versões fixáveis) · `check:context` (tamanho destes arquivos) · `check:features` · `check:links` ·
+  `check:routes` (rotas e nomes públicos em inglês)
 - Subir o ambiente: `pnpm dev` (Postgres e NATS por Docker; sem Docker: `pnpm dev --sem-servicos`) · parar: `pnpm dev:stop` · zerar: `pnpm dev:reset`
 - Banco: `pnpm db:migrate` · `pnpm db:seed` (o `pnpm dev` roda os dois) · testes com Postgres real: `WWA_TEST_DATABASE_URL=... pnpm --filter @wwa/adapters test`
-- CLI: `pnpm wwa status [--json] [--lang en]` · `pnpm wwa contexto --como <id>` · ponta a ponta: `pnpm e2e` (Playwright)
+- CLI: `pnpm wwa status [--json] [--lang en]` · `pnpm wwa context --as <id>` · ponta a ponta: `pnpm e2e` (Playwright)
 - Início determinístico de uma sessão: `./init.sh` · contexto por área: `/prime-backend`, `/prime-web`, `/prime-desktop`, `/validate`
 
 ## Como trabalhamos
@@ -42,6 +43,8 @@ Instruções para agentes de código neste repositório. O README é para pessoa
 - Fronteiras: fornecedor só em `packages/adapters/src/providers/`; contratos sem plataforma; interface sem `electron`/`node:*`; pacote não
   importa app. Superfícies consomem a API só pelo `@wwa/sdk`.
 - TypeScript estrito em tudo (Node roda `.ts` direto: imports com `.ts`, sem `enum`); textos visíveis em pt-BR, en e es pelos catálogos de i18n (nunca texto solto na interface).
+- Produto multi-país (ADR 101): rotas, parâmetros de URL, nomes da API, eventos, comandos da CLI e arquivos de tela em inglês; o
+  `check:routes` confere.
 - Código de terceiros só com licença MIT, Apache-2.0 ou BSD, com atribuição; OpenBot e produtos fechados só como ideia (sala limpa, doc 05).
 - A Uniq é integrada por API, webhooks e MCP; nunca copiar nem fundir código dela.
 

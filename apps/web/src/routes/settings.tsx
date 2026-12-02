@@ -83,25 +83,25 @@ function Sections() {
     {
       key: "pessoal",
       items: [
-        { key: "conta", to: "/seguranca", show: true },
-        { key: "paraMim", to: "/para-mim", show: can("agents.run") },
-        { key: "novaOrganizacao", to: "/nova-organizacao", show: true },
+        { key: "conta", to: "/security", show: true },
+        { key: "paraMim", to: "/done-for-me", show: can("agents.run") },
+        { key: "novaOrganizacao", to: "/new-organization", show: true },
       ],
     },
     {
       key: "workspace",
       items: [
-        { key: "agentes", to: "/agentes", show: can("agents.run") },
-        { key: "padroes", to: "/ajustes/padroes", show: can("agents.run") },
-        { key: "memoria", to: "/ajustes/memoria", show: can("agents.run") },
-        { key: "conexoes", to: "/conexoes", show: can("agents.run") },
-        { key: "tabelas", to: "/tabelas", show: can("agents.run") },
+        { key: "agentes", to: "/agents", show: can("agents.run") },
+        { key: "padroes", to: "/settings/defaults", show: can("agents.run") },
+        { key: "memoria", to: "/settings/memory", show: can("agents.run") },
+        { key: "conexoes", to: "/connections", show: can("agents.run") },
+        { key: "tabelas", to: "/tables", show: can("agents.run") },
         { key: "skills", to: "/skills", show: can("agents.run") },
-        { key: "artefatos", to: "/artefatos", show: can("agents.run") },
+        { key: "artefatos", to: "/artifacts", show: can("agents.run") },
         { key: "apps", to: "/apps", show: can("agents.run") },
         { key: "agenda", to: "/agenda", show: can("agents.run") },
-        { key: "biblioteca", to: "/biblioteca", show: can("agents.run") },
-        { key: "painel", to: "/painel", show: can("agents.run") },
+        { key: "biblioteca", to: "/library", show: can("agents.run") },
+        { key: "painel", to: "/dashboard", show: can("agents.run") },
       ],
     },
     {
@@ -109,14 +109,14 @@ function Sections() {
       items: [
         {
           key: "acessos",
-          to: "/acessos",
+          to: "/access",
           show: canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read")),
         },
         { key: "auditoria", to: "/", show: can("audit.read") },
       ],
     },
-    { key: "cobranca", items: [{ key: "cobranca", to: "/cobranca", show: canInOrg("billing.manage") }] },
-    { key: "desenvolvedores", items: [{ key: "chaves", to: "/desenvolvedores", show: can("api_keys.manage") }] },
+    { key: "cobranca", items: [{ key: "cobranca", to: "/billing", show: canInOrg("billing.manage") }] },
+    { key: "desenvolvedores", items: [{ key: "chaves", to: "/developers", show: can("api_keys.manage") }] },
   ];
   return (
     <div className="grid gap-4 md:grid-cols-2">

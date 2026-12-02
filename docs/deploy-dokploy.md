@@ -57,9 +57,9 @@ No DNS de `wwa.plus`, registros A de `app` e `api` para o IP do servidor. Banco,
 
 - `https://app.wwa.plus/health` e `https://api.wwa.plus/health` devolvem `{"ok":true}`.
 - Os logs do `migrate` terminam com "Login do serviço de auth wwa_auth_api pronto".
-- Cadastre-se em `/entrar`, confirme pelo e-mail e crie a organização em "Nova organização" (site e CNPJ).
+- Cadastre-se em `/sign-in`, confirme pelo e-mail e crie a organização em "Nova organização" (site e CNPJ).
 - Em produção não há semente, identidades de desenvolvimento nem caixa de saída na tela: a primeira pessoa cria a própria organização.
-- Backoffice: entre em `/entrar` com o super admin e abra `https://app.wwa.plus/admin/`. Os logs do `migrate` dizem "Super admin da
+- Backoffice: entre em `/sign-in` com o super admin e abra `https://app.wwa.plus/admin/`. Os logs do `migrate` dizem "Super admin da
   plataforma criado" (ou "pronto").
 
 Cada novo deploy reaplica só as migrações novas. Backup: o volume `postgres` (use o backup do Dokploy ou `pg_dump` agendado).

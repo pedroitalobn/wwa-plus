@@ -109,7 +109,7 @@ function Wizard() {
         <h2 className="m-0 text-xl font-medium">{t("onboarding.pronto", { nome: create.data.created.name })}</h2>
         <p className="m-0 text-[var(--text2)]">{t("onboarding.prontoDica", { n: create.data.agents.length })}</p>
         <Link
-          to="/agentes"
+          to="/agents"
           data-testid="onboarding-ver-time"
           className={`${primary} inline-flex items-center no-underline`}
         >

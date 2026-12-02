@@ -428,3 +428,16 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - Compose de produção: "Super admin da plataforma criado"; `/admin/` sem sessão mostra o botão de entrar; logado sem 2FA, o aviso de
   verificação em duas etapas; depois de ligar o 2FA e entrar de novo com o código, "Você entrou como super admin" com a organização do
   cliente na lista. Senha trocada no ambiente: a antiga é recusada e a nova pede o código de 2FA.
+
+## 2026-12-02 · Sessão de código 13 (rotas e nomes públicos em inglês, ADR 101)
+
+**Feito**
+- WWA+ multi-país: 22 rotas do web em inglês (`/sign-in`, `/security`, `/agents`, `/settings/defaults`, `/billing`…), parâmetros de URL
+  (`session`, `plan`, `back`, `cancel`, `canceled`), arquivos de tela, `skills.batedor` → `skills.scout` na API e no banco (migração
+  0029), comandos da CLI (`me`, `context`, `scrape`, `permissions`; `--as`, `--env`, `--no-proxy`). Textos seguem nos catálogos.
+- ADR 101 em `docs/04-arquitetura.md`, regra no AGENTS.md e o `check:routes` no `validate` (vocabulário em inglês para rotas, telas e
+  CLI; palavras em português que já escaparam, nos contratos da API).
+
+**Verificado**
+- `pnpm validate` verde; banco (103 testes); CLI (17); e2e completo num banco novo: 40 passaram, 2 pulados; o de skills achou o selo
+  montado pelo valor (`skills.selo.scout`), corrigido e repassado.

@@ -44,7 +44,7 @@ test("Supervisor no Atendimento vê a auditoria lá e não no E-commerce; membro
   await expect(page.getByTestId("tab-audit")).toHaveCount(0);
   await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
   expect(await auditStatus(page, CAIO, ATENDIMENTO)).toBe(403);
-  await page.goto("/acessos");
+  await page.goto("/access");
   await expect(page.getByTestId("acessos").getByRole("status")).toHaveText("Você não tem permissão para isso.");
 
   // A dona monta o papel, a função e a atribuição pela tela.
@@ -129,7 +129,7 @@ test("Admin só num workspace não abre a gestão; gerir acessos sem ver membros
   await enterAs(page, "Caio Colaborador", "Atendimento");
   await expect(page.getByTestId("tab-audit")).toBeVisible();
   await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
-  await page.goto("/acessos");
+  await page.goto("/access");
   await expect(page.getByTestId("acessos").getByRole("status")).toHaveText("Você não tem permissão para isso.");
 
   // Papel com access.manage e sem members.read na organização inteira: gere papéis e funções, sem a lista de pessoas.

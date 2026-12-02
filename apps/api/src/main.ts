@@ -138,7 +138,7 @@ const mcp = webhookBox
   ? {
       gateway: createRemoteMcpGateway({ allowInternal: !production }),
       box: webhookBox,
-      redirectUri: `${publicUrl}/conexoes/oauth`,
+      redirectUri: `${publicUrl}/connections/oauth`,
     }
   : undefined;
 

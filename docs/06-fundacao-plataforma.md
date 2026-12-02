@@ -39,7 +39,7 @@ Plataforma (operador: WWA na cloud, ou o cliente no self-host)
 - Uma PME é uma Enterprise com uma organização e um workspace; as camadas existem sempre no modelo de dados, mas a UI só
   mostra Enterprise e seletor de organização/workspace quando há mais de um.
 - **Organizações não veem dados umas das outras**; workspaces da mesma organização compartilham a estrutura de pessoas e o
-  contexto da empresa, mas recursos de um workspace só são vistos por quem tem acesso a ele.
+  context da empresa, mas recursos de um workspace só são vistos por quem tem acesso a ele.
 - Compartilhamento é explícito: publicar um agente ou pack no catálogo da organização ou da Enterprise.
 
 **Isolamento**

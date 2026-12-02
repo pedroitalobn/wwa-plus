@@ -50,7 +50,7 @@ async function setup(requireAuth: boolean) {
     resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, DEV_IDS.atendimento, "test", "agents.manage"),
   );
   const server = fakeServer(requireAuth);
-  const deps: McpDeps = { store, gateway: server.gateway, box, redirectUri: "http://app.test/conexoes/oauth" };
+  const deps: McpDeps = { store, gateway: server.gateway, box, redirectUri: "http://app.test/connections/oauth" };
   return { store, ctx, server, deps };
 }
 

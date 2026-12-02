@@ -30,12 +30,12 @@ export function createSimulatedPayments(options: { publicUrl: string; now?: () =
         },
       });
       const params = new URLSearchParams({
-        sessao: sessionId,
-        plano: input.plan.name,
-        volta: input.successUrl,
-        cancela: input.cancelUrl,
+        session: sessionId,
+        plan: input.plan.name,
+        back: input.successUrl,
+        cancel: input.cancelUrl,
       });
-      return { sessionId, url: `${options.publicUrl}/cobranca/simulado?${params}` };
+      return { sessionId, url: `${options.publicUrl}/billing/simulated?${params}` };
     },
     async getCheckout(sessionId) {
       return sessions.get(sessionId)?.result ?? null;

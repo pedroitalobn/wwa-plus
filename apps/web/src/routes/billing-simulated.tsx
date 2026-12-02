@@ -14,10 +14,10 @@ const secondary =
 export function SimulatedCheckoutPage() {
   const { t } = usePreferences();
   const params = new URLSearchParams(globalThis.location.search);
-  const sessionId = params.get("sessao") ?? "";
-  const plan = params.get("plano") ?? "";
-  const back = params.get("volta") ?? "/cobranca";
-  const cancel = params.get("cancela") ?? "/cobranca";
+  const sessionId = params.get("session") ?? "";
+  const plan = params.get("plan") ?? "";
+  const back = params.get("back") ?? "/billing";
+  const cancel = params.get("cancel") ?? "/billing";
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const go = async (outcome: "pay" | "abandon") => {
@@ -25,7 +25,7 @@ export function SimulatedCheckoutPage() {
     try {
       await api.dev.payCheckout({ sessionId, outcome });
       const target = new URL(outcome === "pay" ? back : cancel, globalThis.location.origin);
-      if (outcome === "pay") target.searchParams.set("sessao", sessionId);
+      if (outcome === "pay") target.searchParams.set("session", sessionId);
       globalThis.location.assign(`${target.pathname}${target.search}`);
     } catch (error) {
       setFailure(error);

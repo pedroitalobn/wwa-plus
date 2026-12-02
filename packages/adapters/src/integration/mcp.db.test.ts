@@ -61,7 +61,7 @@ describe.skipIf(ADMIN_URL === undefined)("gateway MCP no Postgres", () => {
         store: store(),
         gateway: createRemoteMcpGateway({ allowInternal: true }),
         box: createLocalSecretBox(Buffer.alloc(32, 9).toString("base64")),
-        redirectUri: "http://app.test/conexoes/oauth",
+        redirectUri: "http://app.test/connections/oauth",
       };
       const plain = await okOf(connectMcp(deps, ctx, { name: "ERP", url: open.url }));
       expect(plain).toMatchObject({ connection: { status: "active" }, authorizationUrl: null });
