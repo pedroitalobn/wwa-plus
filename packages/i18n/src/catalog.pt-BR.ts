@@ -1120,6 +1120,15 @@ export const ptBR = {
   "admin.entrar": "Entrar com a conta do staff",
   "admin.doisFatores": "O backoffice exige verificação em duas etapas. Ligue em Segurança e volte aqui.",
   "admin.ligarDoisFatores": "Ligar em Segurança",
+  "auth.palco.titulo": "A IA executa. *Você decide.*",
+  "auth.palco.apoio": "Seu time de agentes trabalha. Você aprova o que importa.",
+  "auth.entrar.subtitulo": "Entre para acompanhar e decidir o que o seu time de agentes faz.",
+  "auth.criar.subtitulo": "Crie a sua conta e monte o time de agentes da sua empresa.",
+  "auth.codigo.subtitulo": "Digite o código do seu aplicativo autenticador para continuar.",
+  "auth.mostrarSenha": "Mostrar a senha",
+  "auth.ocultarSenha": "Ocultar a senha",
+  "auth.provedor.google": "Google",
+  "auth.provedor.microsoft": "Microsoft",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

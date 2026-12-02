@@ -1,4 +1,7 @@
-import { createRootRoute, createRoute, createRouter, Outlet, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
+import { api } from "./api.ts";
+import { useSession } from "./auth.ts";
 import { AccessPage } from "./routes/access.tsx";
 import { AgentsPage } from "./routes/agents.tsx";
 import { MiniAppsPage, PublicMiniAppPage } from "./routes/apps.tsx";
@@ -24,11 +27,31 @@ import { WebPage } from "./routes/web.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
 import { Shell } from "./shell.tsx";
 
-/** O visitante de um mini app publicado (spec 123) vê só o app: `/p/...` não leva a moldura da plataforma. */
+/**
+ * Moldura do app. O visitante de um mini app publicado (spec 123) vê só o app (`/p/...`), e a entrada (`/sign-in`) é tela cheia. Em
+ * produção, quem chega sem sessão vai para a entrada; fora dela, sem sessão, vale a identidade de desenvolvimento escolhida na barra.
+ */
 function Root() {
   const path = useRouterState({ select: (state) => state.location.pathname });
-  return path.startsWith("/p/") ? <Outlet /> : <Shell />;
+  if (path.startsWith("/p/") || path === "/sign-in") return <Outlet />;
+  return <Gate />;
 }
+
+function Gate() {
+  const session = useSession();
+  // O ambiente vem do status da API (sempre responde); decidir pelas identidades de desenvolvimento, que dão erro em produção, fazia a
+  // moldura sumir e voltar a cada nova tentativa.
+  const system = useQuery({
+    queryKey: ["system", "environment"],
+    queryFn: () => api.system.status(),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: 2,
+  });
+  if (session.isPending || system.isPending) return null;
+  if (session.data == null && system.data?.environment === "production") return <Navigate to="/sign-in" replace />;
+  return <Shell />;
+}
+
 const rootRoute = createRootRoute({ component: Root });
 const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: WorkspacePage });
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });

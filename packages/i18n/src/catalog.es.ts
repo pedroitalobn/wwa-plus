@@ -1129,4 +1129,13 @@ export const es: Catalog = {
   "admin.entrar": "Entrar con la cuenta del staff",
   "admin.doisFatores": "El backoffice exige verificación en dos pasos. Actívela en Seguridad y vuelva.",
   "admin.ligarDoisFatores": "Activar en Seguridad",
+  "auth.palco.titulo": "La IA ejecuta. *Usted decide.*",
+  "auth.palco.apoio": "Su equipo de agentes trabaja. Usted aprueba lo que importa.",
+  "auth.entrar.subtitulo": "Entre para seguir y decidir lo que hace su equipo de agentes.",
+  "auth.criar.subtitulo": "Cree su cuenta y arme el equipo de agentes de su empresa.",
+  "auth.codigo.subtitulo": "Escriba el código de su aplicación autenticadora para continuar.",
+  "auth.mostrarSenha": "Mostrar la contraseña",
+  "auth.ocultarSenha": "Ocultar la contraseña",
+  "auth.provedor.google": "Google",
+  "auth.provedor.microsoft": "Microsoft",
 };

@@ -1118,4 +1118,13 @@ export const en: Catalog = {
   "admin.entrar": "Sign in with the staff account",
   "admin.doisFatores": "The backoffice requires two-step verification. Turn it on in Security and come back.",
   "admin.ligarDoisFatores": "Turn on in Security",
+  "auth.palco.titulo": "AI does the work. *You decide.*",
+  "auth.palco.apoio": "Your agent team works. You approve what matters.",
+  "auth.entrar.subtitulo": "Sign in to follow and decide what your agent team does.",
+  "auth.criar.subtitulo": "Create your account and build your company's agent team.",
+  "auth.codigo.subtitulo": "Enter the code from your authenticator app to continue.",
+  "auth.mostrarSenha": "Show password",
+  "auth.ocultarSenha": "Hide password",
+  "auth.provedor.google": "Google",
+  "auth.provedor.microsoft": "Microsoft",
 };

@@ -441,3 +441,19 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - `pnpm validate` verde; banco (103 testes); CLI (17); e2e completo num banco novo: 40 passaram, 2 pulados; o de skills achou o selo
   montado pelo valor (`skills.selo.scout`), corrigido e repassado.
+
+## 2026-12-02 · Sessão de código 13 (tela de entrada nova e redirecionamento)
+
+**Feito**
+- `/sign-in` em tela cheia: palco com fumaça violeta em WebGL (shader próprio com grão, Roxo e Papel, para com `prefers-reduced-motion`),
+  Órbita e "A IA executa. *Você decide.*"; formulário com entrada em foco (desfoque para nítido), mostrar senha, carregando em pontos,
+  passkey, Google e Microsoft quando configurados, criar conta, e-mail enviado e 2FA, com os mesmos `data-testid`. Nada copiado dos
+  componentes de referência (licença não informada); sem dependência nova.
+- Órbita como componente do `@wwa/ui` (`Orbita`), fontes do design system carregadas no web e no backoffice.
+- Em produção, quem abre o app sem sessão vai para `/sign-in`; com sessão, `/sign-in` volta para `/`. A decisão usa o ambiente do status
+  da API (as identidades de desenvolvimento dão erro em produção e provocavam um laço de novas tentativas, achado no teste).
+
+**Verificado**
+- Capturas no Roxo, no Papel e no celular; e2e de entrada, permissões, ajustes, onboarding, cobrança e tenancy (12) passaram.
+- Compose de produção: `/`, `/agents` e `/settings` sem sessão vão para `/sign-in`; entrar leva ao app; o limite de tentativas de
+  entrada responde "Muitas tentativas" depois de vários logins seguidos.
