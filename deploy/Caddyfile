@@ -22,6 +22,16 @@
 	handle /v1/* {
 		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
 	}
+	handle /admin/rpc/* {
+		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
+	}
+	# Backoffice (spec 008) no mesmo domínio: o login é o do app; só staff passa da API.
+	redir /admin /admin/
+	handle /admin/* {
+		root * /srv
+		try_files {path} /admin/index.html
+		file_server
+	}
 	handle /health {
 		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
 	}

@@ -1,7 +1,7 @@
 # Deploy no Dokploy (compose)
 
 Produção do WWA+ com `compose.prod.yaml`: Postgres 16, NATS 2, migrações, API, trabalhador e a SPA servida pelo Caddy, que repassa `/rpc`,
-`/api` e `/v1` para a API pela rede interna. Dois domínios: o do app (`app.wwa.plus`, serviço `web`) e o da API (`api.wwa.plus`, serviço
+`/api` e `/v1` para a API pela rede interna, e o backoffice em `/admin/` no mesmo domínio do app. Dois domínios: o do app (`app.wwa.plus`, serviço `web`) e o da API (`api.wwa.plus`, serviço
 `api`), este para API pública, CLI, SDK, MCP e webhooks; o front não depende dele. Raspador, backoffice e desktop ficam fora desta primeira
 versão. O deploy é feito por uma pessoa (o `AGENTS.md` não deixa uma sessão de agente fazer deploy).
 
@@ -34,6 +34,8 @@ Aba **Environment**: copie [`.env.production.example`](../.env.production.exampl
   passo 4. O endereço público do app fica `https://<WWA_APP_DOMAIN>`.
 - `WWA_MAILEROO_API_KEY` e `WWA_EMAIL_FROM`: a chave de envio da Maileroo (do domínio `wwa.plus` verificado) e o remetente desse
   domínio. Sem e-mail a API não sobe em produção: o cadastro exige confirmar o e-mail. Alternativa: `WWA_SMTP_URL` com qualquer SMTP.
+- `WWA_SUPER_ADMIN_EMAIL`, `WWA_SUPER_ADMIN_NAME` e `WWA_SUPER_ADMIN_PASSWORD`: o super admin da plataforma. O `migrate` cria ou atualiza
+  essa pessoa a cada deploy, com o e-mail confirmado e o papel `super_admin`; trocar a senha aqui troca no próximo deploy.
 - `OPENAI_API_KEY`: a chave da OpenAI. Já chega à API e ao trabalhador; os agentes passam a usá-la quando o gateway de modelos (E2-002 e
   E2-003) entrar.
 
@@ -57,12 +59,15 @@ No DNS de `wwa.plus`, registros A de `app` e `api` para o IP do servidor. Banco,
 - Os logs do `migrate` terminam com "Login do serviço de auth wwa_auth_api pronto".
 - Cadastre-se em `/entrar`, confirme pelo e-mail e crie a organização em "Nova organização" (site e CNPJ).
 - Em produção não há semente, identidades de desenvolvimento nem caixa de saída na tela: a primeira pessoa cria a própria organização.
+- Backoffice: entre em `/entrar` com o super admin e abra `https://app.wwa.plus/admin/`. Os logs do `migrate` dizem "Super admin da
+  plataforma criado" (ou "pronto").
 
 Cada novo deploy reaplica só as migrações novas. Backup: o volume `postgres` (use o backup do Dokploy ou `pg_dump` agendado).
 
 ## O que fica para depois
 
-- Raspador (`apps/scraper`, Python), backoffice (`apps/admin`; o staff é criado por SQL) e cobrança pela Stripe (`WWA_PAYMENTS=stripe`).
+- Raspador (`apps/scraper`, Python) e cobrança pela Stripe (`WWA_PAYMENTS=stripe`). Outros membros do staff (suporte e financeiro) ainda
+  entram por SQL; só o super admin vem do ambiente.
 - Login com Google e Microsoft (docs/99 #11): preencha as variáveis e cadastre os retornos `https://app.wwa.plus/api/auth/callback/google` e
   `.../microsoft`.
 - Rede de saída: o onboarding consulta `brasilapi.com.br` e o site da empresa; o envio de e-mail usa `smtp.maileroo.com` (ou o host do SMTP).

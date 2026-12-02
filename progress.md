@@ -414,3 +414,17 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
   criado. Segundo deploy reaplica só o que é novo.
 - Domínios: `app.wwa.plus` no `web` e `api.wwa.plus` na `api` (porta 4310); o front segue pela própria origem. Conferido: `/health` e
   `/v1/openapi.json` respondem nas duas entradas.
+
+## 2026-12-02 · Sessão de código 13 (e-mail pela Maileroo e super admin pelo ambiente)
+
+**Feito**
+- E-mail pela API v2 da Maileroo (`providers/email/maileroo`), com SMTP como alternativa; a API escolhe pelo ambiente.
+- Super admin da plataforma pelo ambiente (`WWA_SUPER_ADMIN_EMAIL`, `_NAME`, `_PASSWORD`): o `migrate` cria ou atualiza a pessoa, com e-mail
+  confirmado, senha com o hash do Better Auth e o papel `super_admin`; senha nova no ambiente troca a senha e encerra as sessões.
+- Backoffice no mesmo domínio do app (`/admin/`, Caddy repassa `/admin/rpc`), com o botão de entrar e o aviso de 2FA obrigatório.
+
+**Verificado**
+- Banco: criar, repetir sem mudar, trocar a senha (a antiga deixa de valer, sessões encerradas) e promover staff de outro papel.
+- Compose de produção: "Super admin da plataforma criado"; `/admin/` sem sessão mostra o botão de entrar; logado sem 2FA, o aviso de
+  verificação em duas etapas; depois de ligar o 2FA e entrar de novo com o código, "Você entrou como super admin" com a organização do
+  cliente na lista. Senha trocada no ambiente: a antiga é recusada e a nova pede o código de 2FA.

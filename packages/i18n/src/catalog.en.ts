@@ -1111,4 +1111,11 @@ export const en: Catalog = {
   "auditoria.mini_app.publication_rejected": "Rejected a mini app publication",
   "auditoria.mini_app.publication_revoked": "Revoked a mini app link",
   "db.erro.senhaFraca": "{variavel} needs a password with 16 characters or more in production.",
+  "db.superAdmin.created": "Platform super admin created: {email}.",
+  "db.superAdmin.password_rotated": "Platform super admin has a new password: {email} (open sessions ended).",
+  "db.superAdmin.unchanged": "Platform super admin ready: {email}.",
+  "db.superAdmin.ausente": "No WWA_SUPER_ADMIN_EMAIL: no super admin ensured by the environment.",
+  "admin.entrar": "Sign in with the staff account",
+  "admin.doisFatores": "The backoffice requires two-step verification. Turn it on in Security and come back.",
+  "admin.ligarDoisFatores": "Turn on in Security",
 };

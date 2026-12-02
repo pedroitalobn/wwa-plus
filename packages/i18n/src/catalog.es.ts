@@ -1121,4 +1121,12 @@ export const es: Catalog = {
   "auditoria.mini_app.publication_rejected": "Rechazó la publicación de un mini app",
   "auditoria.mini_app.publication_revoked": "Revocó el enlace de un mini app",
   "db.erro.senhaFraca": "{variavel} necesita una contraseña de 16 caracteres o más en producción.",
+  "db.superAdmin.created": "Super admin de la plataforma creado: {email}.",
+  "db.superAdmin.password_rotated":
+    "Super admin de la plataforma con contraseña nueva: {email} (sesiones abiertas cerradas).",
+  "db.superAdmin.unchanged": "Super admin de la plataforma listo: {email}.",
+  "db.superAdmin.ausente": "Sin WWA_SUPER_ADMIN_EMAIL: ningún super admin garantizado por el entorno.",
+  "admin.entrar": "Entrar con la cuenta del staff",
+  "admin.doisFatores": "El backoffice exige verificación en dos pasos. Actívela en Seguridad y vuelva.",
+  "admin.ligarDoisFatores": "Activar en Seguridad",
 };

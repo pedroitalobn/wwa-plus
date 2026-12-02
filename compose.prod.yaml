@@ -53,6 +53,10 @@ services:
     environment:
       <<: *server-env
       DATABASE_URL: postgres://${POSTGRES_USER:-wwa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-wwa}
+      # Super admin da plataforma: criado ou atualizado a cada deploy (spec 008).
+      WWA_SUPER_ADMIN_EMAIL: ${WWA_SUPER_ADMIN_EMAIL:-}
+      WWA_SUPER_ADMIN_NAME: ${WWA_SUPER_ADMIN_NAME:-Super admin}
+      WWA_SUPER_ADMIN_PASSWORD: ${WWA_SUPER_ADMIN_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

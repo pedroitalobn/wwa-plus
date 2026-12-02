@@ -1113,6 +1113,13 @@ export const ptBR = {
   "auditoria.mini_app.publication_rejected": "Recusou a publicação de um mini app",
   "auditoria.mini_app.publication_revoked": "Revogou o link de um mini app",
   "db.erro.senhaFraca": "{variavel} precisa de uma senha com 16 caracteres ou mais em produção.",
+  "db.superAdmin.created": "Super admin da plataforma criado: {email}.",
+  "db.superAdmin.password_rotated": "Super admin da plataforma com senha nova: {email} (sessões abertas encerradas).",
+  "db.superAdmin.unchanged": "Super admin da plataforma pronto: {email}.",
+  "db.superAdmin.ausente": "Sem WWA_SUPER_ADMIN_EMAIL: nenhum super admin garantido pelo ambiente.",
+  "admin.entrar": "Entrar com a conta do staff",
+  "admin.doisFatores": "O backoffice exige verificação em duas etapas. Ligue em Segurança e volte aqui.",
+  "admin.ligarDoisFatores": "Ligar em Segurança",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

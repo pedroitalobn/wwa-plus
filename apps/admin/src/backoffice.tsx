@@ -63,8 +63,29 @@ export function Backoffice() {
       </header>
       {me.isError && (
         <p role="status" data-testid="admin-recusado" className={`m-0 ${card} text-[var(--text2)]`}>
-          {t(codeOf(me.error) === "UNAUTHORIZED" ? "workspace.semIdentidade" : "admin.naoStaff")}
+          {t(
+            codeOf(me.error) === "UNAUTHORIZED"
+              ? "workspace.semIdentidade"
+              : codeOf(me.error) === "TWO_FACTOR_REQUIRED"
+                ? "admin.doisFatores"
+                : "admin.naoStaff",
+          )}
         </p>
+      )}
+      {me.isError && codeOf(me.error) === "TWO_FACTOR_REQUIRED" && (
+        <a
+          href="/seguranca"
+          data-testid="admin-seguranca"
+          className={`${primary} inline-flex items-center no-underline`}
+        >
+          {t("admin.ligarDoisFatores")}
+        </a>
+      )}
+      {/* Em produção o backoffice mora em /admin/ no mesmo domínio do app: o login é o do app. */}
+      {me.isError && codeOf(me.error) === "UNAUTHORIZED" && identities.isError && (
+        <a href="/entrar" data-testid="admin-entrar" className={`${primary} inline-flex items-center no-underline`}>
+          {t("admin.entrar")}
+        </a>
       )}
       {me.data && <Staff role={me.data.role} key={who} />}
     </main>

@@ -1,4 +1,4 @@
-import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "@wwa/adapters";
+import { ensureAppLogin, ensureSuperAdmin, MigrationChangedError, migrate, runSql } from "@wwa/adapters";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import { createTranslator, resolveLocale } from "@wwa/i18n";
 
@@ -40,6 +40,16 @@ async function main(): Promise<number> {
     }
     console.log(t("db.loginApp", { usuario: await ensureAppLogin(ownerUrl, appUrl, "wwa_app") }));
     console.log(t("db.loginAuth", { usuario: await ensureAppLogin(ownerUrl, authUrl, "wwa_auth") }));
+    // Super admin da plataforma pelo ambiente (spec 008): cria ou atualiza a cada deploy; a senha nunca sai no log.
+    const superEmail = (env.WWA_SUPER_ADMIN_EMAIL ?? "").trim();
+    if (superEmail !== "") {
+      const outcome = await ensureSuperAdmin(ownerUrl, {
+        email: superEmail,
+        name: env.WWA_SUPER_ADMIN_NAME ?? "",
+        password: env.WWA_SUPER_ADMIN_PASSWORD ?? "",
+      });
+      console.log(t(`db.superAdmin.${outcome}`, { email: superEmail.toLowerCase() }));
+    } else if (production) console.log(t("db.superAdmin.ausente"));
     return 0;
   }
   if (command === "seed") {
