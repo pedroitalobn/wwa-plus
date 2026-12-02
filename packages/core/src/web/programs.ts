@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { CreditsExhausted } from "../billing/errors.ts";
 import { NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext } from "../tenancy/types.ts";
 import { Conflict, InvalidProxy, InvalidUrl, ScrapeFailed } from "./errors.ts";
@@ -83,8 +84,16 @@ export const scrapePage = (
     if (problem !== null) return yield* Effect.fail(new InvalidUrl({ reason: problem }));
     const found = yield* resolveProfile(deps.store, ctx, input.proxyProfileId);
     const proxy = found === null ? null : yield* toSpec(deps.box, found.profile, found.credentialsSealed);
+    // Créditos de plataforma (spec 005): debita antes de raspar; sem saldo, nada roda. Se a raspagem falhar, devolve.
+    const reference = `web.scrape:${globalThis.crypto.randomUUID()}`;
+    const charged = yield* inTenant<"ok" | "exhausted">(deps.store, ctx, (tx) =>
+      tx.chargeCredits({ resource: "web.scrape", units: 1, reference }),
+    );
+    if (charged === "exhausted") return yield* Effect.fail(new CreditsExhausted({ resource: "web.scrape" }));
     const outcome = yield* callScraper(() =>
       deps.scraper.scrape({ url: input.url, proxy, timeoutMs: input.timeoutMs }),
+    ).pipe(
+      Effect.tapError(() => inTenant(deps.store, ctx, (tx) => tx.refundCredits({ resource: "web.scrape", reference }))),
     );
     const proxyProfileId = found?.profile.id ?? null;
     yield* inTenant(deps.store, ctx, (tx) =>

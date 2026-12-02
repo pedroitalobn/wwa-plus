@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { formatDate, type MessageKey } from "@wwa/i18n";
 import type { AuditEntry } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
@@ -16,8 +17,71 @@ const card = "rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] 
 const input =
   "w-full rounded-[14px] border border-[var(--border-visible)] bg-[var(--surface1)] px-3 py-2 text-[var(--text1)] font-[inherit]";
 
+const KNOWN_ACTIONS = [
+  "note.created",
+  "note.updated",
+  "note.deleted",
+  "agent.created",
+  "run.started",
+  "run.cancel_requested",
+  "run.escalated",
+  "approval.requested",
+  "approval.granted",
+  "approval.refused",
+  "action.executed",
+  "conversation.created",
+  "conversation.taken",
+  "conversation.released",
+  "mcp.connected",
+  "mcp.authorized",
+  "mcp.tools_quarantined",
+  "mcp.tool_accepted",
+  "member.offboarded",
+  "gallery.installed",
+  "table.created",
+  "table.column_added",
+  "table.access_changed",
+  "table.row_inserted",
+  "table.row_updated",
+  "table.row_deleted",
+  "agent_defaults.updated",
+  "agent.budget_changed",
+  "memory.saved",
+  "memory.added",
+  "memory.corrected",
+  "memory.deleted",
+  "memory.forgotten",
+  "map.entity_added",
+  "map.fact_added",
+  "map.link_added",
+  "map.proposed",
+  "map.proposal_accepted",
+  "map.proposal_rejected",
+  "roi.baseline_set",
+  "routine.created",
+  "routine.paused",
+  "routine.resumed",
+  "routine.deleted",
+  "routine.run_now",
+  "routine.fired",
+  "file.saved",
+  "file.deleted",
+  "skill.added",
+  "skill.enabled",
+  "skill.disabled",
+  "skill.removed",
+  "artifact.version_created",
+  "artifact.commented",
+  "artifact.exported",
+  "mini_app.version_created",
+  "mini_app.capabilities_approved",
+  "mini_app.publication_requested",
+  "mini_app.publication_active",
+  "mini_app.publication_rejected",
+  "mini_app.publication_revoked",
+] as const;
 const auditKey = (action: string): MessageKey | null =>
-  action === "note.created" || action === "note.updated" || action === "note.deleted" ? `auditoria.${action}` : null;
+  (KNOWN_ACTIONS as readonly string[]).includes(action) ? (`auditoria.${action}` as MessageKey) : null;
 
 /** Tela do workspace: anotações (recurso de exemplo do tenancy) e auditoria do ambiente atual. */
 export function WorkspacePage() {
@@ -35,7 +99,14 @@ export function WorkspacePage() {
   if (selection.devUserId === undefined && session.data === null) body = <Notice text={t("workspace.semIdentidade")} />;
   else if (reach.isError) body = <Notice text={t(errorKey(reach.error))} tone="error" />;
   else if (reach.data !== undefined && workspacesOf(reach.data).length === 0)
-    body = <Notice text={t("workspace.semWorkspace")} />;
+    body = (
+      <>
+        <Notice text={t("workspace.semWorkspace")} />
+        <Link to="/nova-organizacao" data-testid="criar-organizacao" className="self-start text-[var(--accent)]">
+          {t("workspace.criarOrganizacao")}
+        </Link>
+      </>
+    );
   else if (workspace === undefined || !ready) body = null;
   else if (tab === undefined) body = <Notice text={t("erro.semPermissao")} />;
   else

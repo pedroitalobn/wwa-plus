@@ -1,0 +1,227 @@
+import type { ArtifactWrite } from "../artifacts/types.ts";
+import type { MapProposal } from "../map/types.ts";
+import type { MiniAppWrite } from "../miniapps/types.ts";
+import { canonicalJson, nextStep } from "./kernel.ts";
+import { turnUsage } from "./pricing.ts";
+import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
+import { type ClaimedRun, type HarnessTool, LeaseLost, type ModelProvider, type RunQueue } from "./types.ts";
+
+export interface RunnerDeps {
+  readonly queue: RunQueue;
+  readonly models: readonly ModelProvider[];
+  readonly tools: readonly HarnessTool[];
+  readonly worker: string;
+  readonly leaseSeconds: number;
+  readonly log?: (entry: Record<string, unknown>) => void;
+  /** Assina os recibos das ações com efeito (spec 111); sem ele, uma ação com efeito faz a execução falhar. */
+  readonly receipts?: ReceiptSigner;
+  /**
+   * Confere se a pessoa que começou a cadeia de quem pediu tem a permissão que a ferramenta exige (spec 152). Sem ele, ferramenta que
+   * exige permissão é negada.
+   */
+  readonly permits?: (claim: ClaimedRun, permission: string) => Promise<boolean>;
+}
+
+/** Ferramenta negada pela cadeia de quem pediu: nunca passa do direito de quem começou. */
+export const deniedOutput = (permission: string) =>
+  `NEGADO: quem começou a cadeia não tem a permissão ${permission}; nada foi executado.`;
+
+/** Mensagem que volta ao modelo quando a pessoa recusa (a ferramenta não roda). */
+export const REFUSED_OUTPUT = "RECUSADO pela pessoa: nada foi executado.";
+
+/**
+ * Executa uma execução já pega até terminar, perder o aluguel ou ser cancelada. Cada passo vai para o diário antes do seguinte; em
+ * qualquer momento outro trabalhador pode retomar pelo diário. Renova o aluguel em segundo plano.
+ */
+export async function executeRun(
+  deps: RunnerDeps,
+  claim: ClaimedRun,
+): Promise<"completed" | "failed" | "canceled" | "escalated" | "awaiting_approval" | "lost"> {
+  const abort = new AbortController();
+  // Estado do aluguel atualizado pela renovação em segundo plano.
+  const lease: { state: "ok" | "lost" | "canceled" } = { state: "ok" };
+  const beat = setInterval(
+    () => {
+      deps.queue
+        .heartbeat(claim.runId, claim.token, deps.leaseSeconds)
+        .then((s) => {
+          if (s !== "ok") {
+            lease.state = s;
+            abort.abort();
+          }
+        })
+        .catch(() => undefined);
+    },
+    Math.max(1000, (deps.leaseSeconds * 1000) / 3),
+  );
+  try {
+    const provider = deps.models.find((m) => claim.model.startsWith(`${m.id}/`));
+    const journal = await deps.queue.journal(claim.runId, claim.token);
+    await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
+    for (let guard = 0; guard < 10_000; guard += 1) {
+      if (lease.state !== "ok") break;
+      const step = nextStep({
+        instructions: claim.instructions,
+        task: claim.input,
+        journal,
+        maxSteps: claim.maxSteps,
+        budgetMicros: claim.budgetMicros,
+        doneWhen: claim.doneWhen,
+        history: claim.history,
+        undoOf: (name) => deps.tools.find((t) => t.spec.name === name)?.spec.undo ?? "none",
+      });
+      if (step.action === "request_approval") {
+        deps.log?.({ level: "info", msg: "aprovação pedida", run: claim.runId, tool: step.call.name });
+        await deps.queue.requestApproval(claim.runId, claim.token, step.call);
+        return "awaiting_approval";
+      }
+      if (step.action === "refuse_tool") {
+        const data = { callId: step.call.id, name: step.call.name, output: REFUSED_OUTPUT, refused: true };
+        const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
+        journal.push({ seq, kind: "tool_result", data });
+        continue;
+      }
+      if (step.action === "issue_receipt") {
+        if (deps.receipts === undefined) throw new Error("trabalhador sem chave de recibos");
+        const signed = await deps.receipts.sign({
+          version: 1,
+          runId: claim.runId,
+          callId: step.call.id,
+          tool: step.call.name,
+          undo: step.undo,
+          argumentsSha256: await sha256Base64Url(canonicalJson(step.call.arguments)),
+          resultSha256: await sha256Base64Url(step.output),
+          approvalId: step.approval?.id ?? null,
+          approvedBy: step.approval?.by ?? null,
+          issuedAt: new Date().toISOString(),
+        });
+        const seq = await deps.queue.append(claim.runId, claim.token, "receipt", signed);
+        journal.push({ seq, kind: "receipt", data: signed });
+        continue;
+      }
+      if (step.action === "escalate") {
+        deps.log?.({ level: "info", msg: "execução escalada", run: claim.runId, reason: step.escalation.reason });
+        await deps.queue.finish(claim.runId, claim.token, {
+          status: "escalated",
+          output: null,
+          error: null,
+          escalation: step.escalation,
+        });
+        return "escalated";
+      }
+      if (step.action === "finish") {
+        await deps.queue.finish(claim.runId, claim.token, {
+          status: "completed",
+          output: step.output,
+          error: null,
+          closing: step.closing,
+          evidence: step.evidence,
+        });
+        return "completed";
+      }
+      if (step.action === "fail") {
+        await deps.queue.finish(claim.runId, claim.token, { status: "failed", output: null, error: step.error });
+        return "failed";
+      }
+      if (step.action === "verification_failed") {
+        const data = { passed: false as const, expected: step.expected, seen: step.seen };
+        const seq = await deps.queue.append(claim.runId, claim.token, "verification", data);
+        journal.push({ seq, kind: "verification", data });
+        continue;
+      }
+      if (step.action === "call_model") {
+        // Mensagens direcionadas ao turno entram no diário antes de o modelo responder (spec 152).
+        const steers = await deps.queue.takeSteers(claim.runId, claim.token);
+        if (steers.length > 0) {
+          for (const s of steers) journal.push({ seq: s.seq, kind: "steer", data: { body: s.body } });
+          continue;
+        }
+        if (provider === undefined) {
+          await deps.queue.finish(claim.runId, claim.token, {
+            status: "failed",
+            output: null,
+            error: `modelo indisponível: ${claim.model}`,
+          });
+          return "failed";
+        }
+        const { turn, usage } = await provider.complete({
+          model: claim.model.slice(provider.id.length + 1),
+          messages: step.messages,
+          tools: deps.tools.map((t) => t.spec),
+        });
+        const data = { turn, usage: turnUsage(claim.model, usage) };
+        const seq = await deps.queue.append(claim.runId, claim.token, "model_turn", data);
+        journal.push({ seq, kind: "model_turn", data });
+        continue;
+      }
+      for (const call of step.calls) {
+        const tool = deps.tools.find((t) => t.spec.name === call.name);
+        // Ação com efeito só roda se der para emitir o recibo depois (spec 111).
+        if ((tool?.spec.undo ?? "none") !== "one_click" && deps.receipts === undefined)
+          throw new Error("trabalhador sem chave de recibos");
+        const required = tool?.spec.requires;
+        if (required !== undefined && !(await (deps.permits?.(claim, required) ?? Promise.resolve(false)))) {
+          const data = { callId: call.id, name: call.name, output: deniedOutput(required), refused: true };
+          const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
+          journal.push({ seq, kind: "tool_result", data });
+          continue;
+        }
+        const context = {
+          delegate: (agentName: string, task: string) => deps.queue.delegate(claim.runId, claim.token, agentName, task),
+          tableInsert: (table: string, values: Readonly<Record<string, unknown>>) =>
+            deps.queue.tableInsert(claim.runId, claim.token, table, values),
+          remember: (content: string) => deps.queue.remember(claim.runId, claim.token, content),
+          mapPropose: (proposal: MapProposal) => deps.queue.mapPropose(claim.runId, claim.token, proposal),
+          saveFile: (name: string, mime: string, content: string) =>
+            deps.queue.saveFile(claim.runId, claim.token, name, mime, content),
+          artifactWrite: (input: ArtifactWrite) => deps.queue.artifactWrite(claim.runId, claim.token, input),
+          appWrite: (input: MiniAppWrite) => deps.queue.appWrite(claim.runId, claim.token, input),
+        };
+        const output =
+          tool === undefined
+            ? `ferramenta desconhecida: ${call.name}`
+            : await tool.run(call.arguments, abort.signal, context);
+        const data = { callId: call.id, name: call.name, output };
+        const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
+        journal.push({ seq, kind: "tool_result", data });
+      }
+    }
+    if (lease.state === "canceled") {
+      await deps.queue
+        .finish(claim.runId, claim.token, { status: "canceled", output: null, error: "cancelada" })
+        .catch(() => undefined);
+      return "canceled";
+    }
+    return "lost";
+  } catch (error) {
+    if (error instanceof LeaseLost || lease.state === "lost") return "lost";
+    if (lease.state === "canceled") {
+      await deps.queue
+        .finish(claim.runId, claim.token, { status: "canceled", output: null, error: "cancelada" })
+        .catch(() => undefined);
+      return "canceled";
+    }
+    deps.log?.({ level: "error", msg: "execução falhou", run: claim.runId, error: String(error) });
+    await deps.queue
+      .finish(claim.runId, claim.token, {
+        status: "failed",
+        output: null,
+        error: error instanceof Error ? error.message : "falha",
+      })
+      .catch(() => undefined);
+    return "failed";
+  } finally {
+    clearInterval(beat);
+    abort.abort();
+  }
+}
+
+/** Uma rodada do trabalhador: pega uma execução e roda; `false` se não havia nada na fila. */
+export async function runOnce(deps: RunnerDeps): Promise<boolean> {
+  const claim = await deps.queue.claim(deps.worker, deps.leaseSeconds);
+  if (claim === null) return false;
+  deps.log?.({ level: "info", msg: "execução pega", run: claim.runId, token: claim.token });
+  const outcome = await executeRun(deps, claim);
+  deps.log?.({ level: "info", msg: "execução", run: claim.runId, outcome });
+  return true;
+}

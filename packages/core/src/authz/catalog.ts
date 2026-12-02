@@ -13,6 +13,11 @@ export const PERMISSIONS = [
   "organization.security",
   "teams.manage",
   "visibility.all",
+  "billing.manage",
+  "api_keys.manage",
+  "agents.manage",
+  "agents.run",
+  "live.tv",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -23,11 +28,19 @@ export const isPermission = (value: string): value is Permission => (PERMISSIONS
 export const SYSTEM_ROLES = {
   owner: [...PERMISSIONS],
   admin: [...PERMISSIONS],
-  builder: ["notes.read", "notes.write", "audit.read", "web.scrape", "proxies.manage", "members.read"],
-  operator: ["notes.read", "notes.write", "web.scrape"],
-  analyst: ["notes.read", "audit.read", "members.read"],
+  builder: [
+    "notes.read",
+    "notes.write",
+    "audit.read",
+    "web.scrape",
+    "proxies.manage",
+    "members.read",
+    "api_keys.manage",
+  ],
+  operator: ["notes.read", "notes.write", "web.scrape", "agents.run"],
+  analyst: ["notes.read", "audit.read", "members.read", "live.tv"],
   viewer: ["notes.read"],
-  billing: ["members.read"],
+  billing: ["members.read", "billing.manage"],
 } as const satisfies Record<string, readonly Permission[]>;
 
 export type SystemRoleKey = keyof typeof SYSTEM_ROLES;

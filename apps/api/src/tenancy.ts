@@ -20,6 +20,10 @@ export interface TenancyDeps {
   readonly identities: IdentityResolver | null;
   /** Lista para o seletor "Entrar como"; `null` em produção. */
   readonly devIdentities: (() => Promise<DevIdentity[]>) | null;
+  /** Pessoa descartável para o e2e (spec 129); `null` em produção. */
+  readonly devAddMember?:
+    | ((input: { organizationId: string; name: string; email: string }) => Promise<{ id: string }>)
+    | null;
 }
 
 export interface RequestContext {
@@ -47,6 +51,8 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
         : new ORPCError("BAD_REQUEST");
     case "Conflict":
       return new ORPCError("CONFLICT");
+    case "CreditsExhausted":
+      return new ORPCError("CREDITS_EXHAUSTED", { status: 402 });
     case "ScrapeFailed":
       if (error.code === "UNAVAILABLE") return new ORPCError("SERVICE_UNAVAILABLE");
       return new ORPCError(error.code === "TIMEOUT" ? "SCRAPE_TIMEOUT" : error.code, {

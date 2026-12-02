@@ -173,3 +173,258 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Próximo**
 - E1-008 em diante, na ordem do `features.json`.
+
+## 2026-11-30 · Sessão de código 8 (spec 005, planos e créditos)
+
+**Feito**
+- PR pedroitalobn/wwa-plus#4 mesclado (achado do Codex corrigido antes: mudanças de pai de departamento em fila por organização).
+- `docs/99` #13 e #14 respondidas pelo dono do produto (catálogo proposto; Stripe). Spec 005 na fase E2-001 (T001–T007): planos, conta de
+  cobrança com titular, ledger de créditos, raspagem que debita, bloqueio sem saldo, Stripe e provedor simulado, tela "Cobrança".
+  Detalhes em `specs/005-planos-creditos/progress.md`. PR pedroitalobn/wwa-plus#5 em rascunho.
+
+**Verificado**
+- Débito e bloqueio do Free (core, banco, API); assinatura pelo provedor simulado no navegador; adaptador Stripe offline contra corpos no
+  formato documentado.
+
+**Bloqueado**
+- **E2-001** não passa ainda: assinar em modo de teste da Stripe precisa da chave de teste no ambiente (o dono do produto a cadastra nas
+  configurações do ambiente; esta sessão não consegue pedir a credencial).
+
+## 2026-12-01 · Sessão de código 9 (plano de hosts e spec 007, API pública)
+
+**Feito**
+- Pedido do dono do produto: plano de **hosts da organização compartilhados**, **VPS plug and play** e **Auditoria e Uso** (doc 42,
+  ADR 100 em proposta, specs 157–159, features E3-009, E3-010 e E6-009, `docs/99` #15).
+- Spec 007 na fase E2-004: chaves de API com escopo, REST em `/v1` com OpenAPI, idempotência, versão por data e webhooks assinados.
+  Detalhes em `specs/007-api-publica/progress.md`.
+
+**Verificado**
+- **E2-004**: banco, API e e2e no navegador (chave de leitura, 403 na escrita, uma só anotação com a mesma Idempotency-Key, webhook
+  assinado chegando a um receptor local).
+
+- Spec 008 na fase E2-007: backoffice em `apps/admin` com staff, organizações, impersonação somente leitura com motivo e aviso ao
+  cliente. Detalhes em `specs/008-backoffice/progress.md`. **E2-007** passa (banco, API e e2e).
+
+**Próximo**
+- E2-005, E2-006 e E2-008 dependem do harness (E3-001) e de uma chave de modelo de IA para verificar; E2-001 da chave de teste da
+  Stripe e E1-005 do app OAuth do Google (pendências do dono do produto).
+
+## 2026-12-01 · Sessão de código 10 (spec 010, execuções duráveis)
+
+**Feito**
+- Spec 010 completa (T001–T006): agentes e execuções com diário de eventos, aluguel com fencing no banco, trabalhador em `apps/worker`,
+  API `agents.*`/`runs.*` e tela "Agentes". Detalhes em `specs/010-execucoes-duraveis/progress.md`.
+
+**Verificado**
+- **E3-001** passa: tarefa longa iniciada pela tela; o trabalhador é morto no meio (SIGKILL) e outro continua do ponto em que parou,
+  sem repetir passos (banco, processo real e e2e no navegador).
+
+- Spec 043 completa: Governor (teto de gasto por execução) e Supervisor (o mesmo resultado duas vezes escala para a pessoa), no
+  kernel e fora do modelo. Detalhes em `specs/043-governor-supervisor/progress.md`. **E3-004** passa (kernel, banco e e2e).
+
+- Spec 111 completa: ação sem desfazer pede a assinatura de uma pessoa, recusa não roda, ação com efeito gera recibo Ed25519 auditado.
+  Detalhes em `specs/111-portoes-recibos/progress.md`. **E3-003** passa (kernel, banco, API e e2e).
+
+- Spec 110 completa: "concluído quando" verificável e fechamento ENTREGUE (com evidência) · PRECISA CONFERIR · BLOQUEADO, decidido pelo
+  harness e não pelo modelo. Detalhes em `specs/110-contrato-tarefa/progress.md`. **E3-002** passa (kernel, banco, API e e2e).
+- Correção de um teste instável de chave de API (troca do último caractere do segredo podia dar o mesmo segredo).
+
+**Próximo**
+- E3-008 com o modelo simulado; E3-009/010 aguardam a ADR 100 (`docs/99` #15). Seguem pendentes do dono do produto: chave
+  de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google (E1-005).
+
+## 2026-12-01 · Sessão de código 11 (spec 152, fila de mensagens e cadeia de quem pediu)
+
+**Feito**
+- Spec 152 completa: conversas com agentes, fila editável com direcionar ou enfileirar, várias conversas por agente com limite e justiça
+  entre organizações, delegação com a cadeia de quem pediu limitando a ferramenta final. Detalhes em
+  `specs/152-fila-e-conversas/progress.md`.
+
+**Verificado**
+- **E3-008** passa (core, banco, API e e2e no navegador).
+
+**Próximo**
+- E3-005/006/007 dependem de modelo real para fazer sentido (wiki viva, curador, revisão entre fornecedores); E3-009/010 aguardam a
+  ADR 100 (`docs/99` #15). Pendentes do dono do produto: chave de teste da Stripe (E2-001), chave de modelo de IA, app OAuth do Google
+  (E1-005) e a pergunta sobre priorizar o pacote de deploy para o Dokploy.
+
+## 2026-12-01 · Sessão de código 11 (spec 015, inbox e handoff)
+
+**Feito**
+- Spec 015 completa: inbox com aprovações e o estado de cada conversa, assumir (o agente para), responder como pessoa e devolver ao
+  agente com a troca no histórico. Detalhes em `specs/015-inbox-handoff/progress.md`.
+
+**Verificado**
+- **E4-003** passa (core, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 127, gateway MCP)
+
+**Feito**
+- Spec 127 na fase E4-005: conectar servidor MCP só com a URL (com OAuth plug and play), tools com o preço de desfazer e fixação das
+  definições com quarentena. Detalhes em `specs/127-gateway-mcp/progress.md`.
+- `docs/99` #16 (celular nativo para a E4-004: contas Apple, Firebase e Expo, ou celular pelo navegador no v0) e #17 (deploy no
+  Dokploy).
+
+**Verificado**
+- **E4-005** passa (core, adaptador, banco, API e e2e no navegador). **E4-004** fica esperando a decisão do `docs/99` #16.
+
+## 2026-12-01 · Sessão de código 11 (spec 129, catálogo de conexões e saída de pessoas)
+
+**Feito**
+- Spec 129 na fase E4-007: saúde e alerta das conexões, conexões pessoais e desligamento de pessoas que revoga as conexões pessoais,
+  remove atribuições e repassa agentes e conversas. Detalhes em `specs/129-catalogo-conexoes/progress.md`.
+
+**Verificado**
+- **E4-007** passa (core, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 137, Galeria)
+
+**Feito**
+- Spec 137 na fase E5-003: vitrine de agentes oficiais com filtro por área, experimentar pelas execuções gravadas, versões revisadas com
+  impressão e replicar com recibo de instalação. Detalhes em `specs/137-galeria/progress.md`.
+- `docs/99` #18: a chave de um provedor de modelo de IA e a lista das features que dependem dela (inclui o passo do Chefe na E5-001).
+
+**Verificado**
+- **E5-003** passa (core, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 134, visões de convivência)
+
+**Feito**
+- Spec 134 na fase E5-007: agente como membro do diretório, "Feito para mim", "Meus agentes" e a página do time com pessoas e agentes
+  lado a lado. Detalhes em `specs/134-visoes-convivencia/progress.md`.
+
+**Verificado**
+- **E5-007** passa (core, banco, API e e2e no navegador).
+
+
+## 2026-12-01 · Sessão de código 11 (spec 119, agentes animados)
+
+**Feito**
+- Spec 119 na fase E5-008: pacote `@wwa/agents-render` (18 formas por área, cores OKLCH, 12 expressões de LED), área do agente e a faixa
+  "Seu time agora" com a expressão ligada ao estado real. Detalhes em `specs/119-agentes-animados/progress.md`.
+
+**Verificado**
+- **E5-008** passa (pacote, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 125, time ao vivo)
+
+**Feito**
+- Spec 125 na fase E6-003: projeção do time ao vivo, Órbita, Lista, painel e modo TV com a permissão `live.tv`. Detalhes em
+  `specs/125-time-ao-vivo/progress.md`.
+
+**Verificado**
+- **E6-003** passa (projeção, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 151, tabelas da organização)
+
+**Feito**
+- Spec 151 na fase E6-006: tabelas com dono da estrutura, acesso por time, versões, exclusão lógica, exportação CSV e auditoria; agentes
+  inserem pela execução quando estão num time com escrita. Detalhes em `specs/151-tabelas-organizacao/progress.md`.
+
+**Verificado**
+- **E6-006** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 147, estrutura de Ajustes)
+
+**Feito**
+- Spec 147 na fase E6-007: Ajustes por hierarquia, padrões dos agentes (área e orçamento por tarefa, "no padrão" acompanha) e a tela de
+  memória com o "esquecer" em todas. Detalhes em `specs/147-estrutura-ajustes/progress.md`.
+
+**Verificado**
+- **E6-007** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 100, Mapa Vivo básico)
+
+**Feito**
+- Spec 100 na fase E6-008: entidades, fatos e ligações com recibo; agentes propõem e pessoas revisam; lentes Conhecimento e Trabalho no
+  mesmo canvas e a visão em lista. Detalhes em `specs/100-mapa-vivo/progress.md`.
+
+**Verificado**
+- **E6-008** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (specs 141–143, painéis, agenda e biblioteca)
+
+**Feito**
+- Fase E6-005: ROI por área com linha de base, consumo de modelos por agente e por dia, agenda com rotinas disparadas pelo trabalhador e
+  a nota de cada execução, e a biblioteca de arquivos dos agentes. Detalhes em `specs/141-paineis-agenda-biblioteca/progress.md`.
+
+**Verificado**
+- **E6-005** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (specs 148 e 149, skills e Batedor)
+
+**Feito**
+- Fase E5-004: skills por link ou arquivo com o cartão (licença, segurança, custo de contexto, ferramentas e o preço de desfazer), ativar
+  em agentes (entra nas instruções na pega da execução), busca única e o Batedor sob demanda. Detalhes em
+  `specs/148-skills-e-batedor/progress.md`. `docs/99` #19 com as fontes do Batedor em produção.
+
+**Verificado**
+- **E5-004** passa (núcleo, adaptador, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 11 (spec 121, artefatos de tipo)
+
+**Feito**
+- Fase E5-005: relatório, documento e apresentação escritos pelos agentes, com versões, comentários por trecho que voltam ao agente e a
+  exportação em PDF e PPTX. Detalhes em `specs/121-artefatos-de-tipo/progress.md`.
+
+**Verificado**
+- **E5-005** passa (adaptador, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 12 (spec 105, onboarding com site e CNPJ)
+
+**Feito**
+- Fase E5-006: criar a organização informando site e CNPJ; a WWA lê os dados públicos (formato BrasilAPI) e a página inicial do site e
+  sugere as áreas do time e as conexões com o motivo de cada uma; as áreas escolhidas viram agentes no workspace "Principal". Detalhes em
+  `specs/105-onboarding-site-cnpj/progress.md`.
+
+**Verificado**
+- **E5-006** passa (núcleo, adaptador, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 12 (specs 122 e 123, mini apps)
+
+**Feito**
+- Fase E6-002: mini apps escritos pelos agentes, com as verificações antes de entregar, runtime isolado (origem opaca, sem rede, ponte pela
+  API), capacidades aprovadas por uma pessoa, e a publicação fora da empresa por link com validade, aprovação e checagem de dados
+  sensíveis; o visitante vê só o app. Detalhes em `specs/122-mini-apps/progress.md`.
+
+**Verificado**
+- **E6-002** passa (núcleo, banco, API e e2e no navegador).
+
+## 2026-12-01 · Sessão de código 12 (fim do loop do v0)
+
+**Estado**
+- 29 de 51 features passam. As 22 restantes dependem de decisão ou credencial do dono do produto, todas em `docs/99`: #11 (OAuth Google e
+  Microsoft, E1-005), Stripe (E2-001), #18 (chave de modelo: E2-002, E2-003, E2-005, E2-006, E2-008, E3-005 a E3-007, E5-001, E5-002,
+  E6-001, E6-004), #15 (ADR 100: E3-009, E3-010, E6-009), #16 (celular, E4-004) e, registradas nesta sessão, #20 (Uniq, E4-001),
+  #21 (Composio e Pipedream, E4-006) e #22 (onde roda o motor de fala, E4-002 e E5-009). O loop parou aqui.
+
+## 2026-12-02 · Sessão de código 13 (deploy no Dokploy, docs/99 #17)
+
+**Feito**
+- `Dockerfile` (alvos `server` e `web`), `deploy/Caddyfile`, `compose.prod.yaml`, `.env.production.example` e o guia
+  `docs/deploy-dokploy.md`. Gerador de segredos `apps/api/src/secrets.ts` (só módulos do Node; o guia traz o mesmo num `docker run`).
+- E-mail de produção por SMTP genérico (`providers/email/smtp`, nodemailer 10.5.0, licença MIT-0); a API exige `WWA_SMTP_URL` e
+  `WWA_EMAIL_FROM` em produção. Provedor indicado: MailerSend (docs/99 #12).
+- `db:migrate` cria os logins da API e do auth também em produção, recusando senha com menos de 16 caracteres.
+
+**Verificado**
+- Imagens construídas aqui (com o certificado do proxy do ambiente só numa cópia local do Dockerfile) e o compose de produção no ar com um
+  SMTP de teste: migrações e logins, API saudável, `/health` pela SPA, identidades de desenvolvimento desligadas (404) e o cabeçalho de
+  desenvolvimento ignorado (401), semente recusada, cadastro com o e-mail chegando pelo SMTP, confirmação pelo link, onboarding e o time
+  criado. Segundo deploy reaplica só o que é novo.
+- Domínios: `app.wwa.plus` no `web` e `api.wwa.plus` na `api` (porta 4310); o front segue pela própria origem. Conferido: `/health` e
+  `/v1/openapi.json` respondem nas duas entradas.
+
+## 2026-12-02 · Sessão de código 13 (e-mail pela Maileroo e super admin pelo ambiente)
+
+**Feito**
+- E-mail pela API v2 da Maileroo (`providers/email/maileroo`), com SMTP como alternativa; a API escolhe pelo ambiente.
+- Super admin da plataforma pelo ambiente (`WWA_SUPER_ADMIN_EMAIL`, `_NAME`, `_PASSWORD`): o `migrate` cria ou atualiza a pessoa, com e-mail
+  confirmado, senha com o hash do Better Auth e o papel `super_admin`; senha nova no ambiente troca a senha e encerra as sessões.
+- Backoffice no mesmo domínio do app (`/admin/`, Caddy repassa `/admin/rpc`), com o botão de entrar e o aviso de 2FA obrigatório.
+
+**Verificado**
+- Banco: criar, repetir sem mudar, trocar a senha (a antiga deixa de valer, sessões encerradas) e promover staff de outro papel.
+- Compose de produção: "Super admin da plataforma criado"; `/admin/` sem sessão mostra o botão de entrar; logado sem 2FA, o aviso de
+  verificação em duas etapas; depois de ligar o 2FA e entrar de novo com o código, "Você entrou como super admin" com a organização do
+  cliente na lista. Senha trocada no ambiente: a antiga é recusada e a nova pede o código de 2FA.

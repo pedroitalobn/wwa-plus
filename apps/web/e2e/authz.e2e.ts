@@ -93,6 +93,8 @@ test("Supervisor no Atendimento vê a auditoria lá e não no E-commerce; membro
   await expect(caioRow.getByTestId("acessos-atribuicao")).toHaveCount(0);
   expect(await auditStatus(page, CAIO, ATENDIMENTO)).toBe(403);
   await page.getByTestId("acessos-funcao").filter({ hasText: functionName }).getByRole("button").click();
+  // O papel só sai depois que nenhuma função o usa (o servidor recusa papel em uso): espera a função sumir antes.
+  await expect(page.getByTestId("acessos-funcao").filter({ hasText: functionName })).toHaveCount(0);
   await page.getByTestId("acessos-papel").filter({ hasText: roleName }).getByRole("button").click();
   await expect(page.getByTestId("acessos-papel").filter({ hasText: roleName })).toHaveCount(0);
 });

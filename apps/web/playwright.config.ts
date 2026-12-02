@@ -11,7 +11,6 @@ const scraperEnv = withScraper
   ? {
       WWA_SCRAPER_URL: `http://127.0.0.1:${scraperPort}`,
       WWA_SCRAPER_TOKEN: scraperToken,
-      WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
     }
   : {};
 
@@ -19,6 +18,8 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts",
   fullyParallel: false,
+  // Um arquivo por vez: os testes dividem o mesmo banco, e os de agentes sobem trabalhadores que disputam a mesma fila de execuções.
+  workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: `http://localhost:${webPort}`,
@@ -46,8 +47,41 @@ export default defineConfig({
         WWA_API_PORT: String(apiPort),
         WWA_ENV: "test",
         WWA_PUBLIC_URL: `http://localhost:${webPort}`,
+        // Cofre de teste: perfis de proxy e segredos de webhook (só valores de teste).
+        WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
+        WWA_WEBHOOK_INTERVAL_MS: "500",
+        // Registro de skills de teste para o Batedor (spec 149).
+        WWA_SKILL_REGISTRIES: "http://127.0.0.1:4333/index.json",
+        // CNPJ e site de teste do onboarding (spec 105).
+        WWA_CNPJ_API: "http://127.0.0.1:4334/cnpj/{cnpj}",
         ...scraperEnv,
       },
+      reuseExistingServer: !process.env.CI,
+    },
+    // Registro de skills de teste (specs 148 e 149).
+    {
+      command: "node ../../packages/adapters/src/providers/skills/registry/test-server.ts 4333",
+      url: "http://127.0.0.1:4333/index.json",
+      reuseExistingServer: !process.env.CI,
+    },
+    // CNPJ e site de teste do onboarding (spec 105).
+    {
+      command: "node ../../packages/adapters/src/providers/companies/brasilapi/test-server.ts 4334",
+      url: "http://127.0.0.1:4334/site",
+      reuseExistingServer: !process.env.CI,
+    },
+    // Servidores MCP de teste (spec 127): um aberto e um com OAuth mínimo.
+    ...[4331, 4332].map((port) => ({
+      command: `node ../../packages/adapters/src/providers/mcp/remote/test-server.ts ${port}${port === 4332 ? " --auth" : ""}`,
+      url: `http://127.0.0.1:${port}/.well-known/oauth-authorization-server`,
+      reuseExistingServer: !process.env.CI,
+    })),
+    {
+      // Backoffice (spec 008): app separado, mesma API.
+      command: "vite --port 5321 --strictPort --bypass-lock",
+      cwd: "../admin",
+      url: "http://localhost:5321",
+      env: { WWA_API_PORT: String(apiPort), WWA_ADMIN_PORT: "5321" },
       reuseExistingServer: !process.env.CI,
     },
     {

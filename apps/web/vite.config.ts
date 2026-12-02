@@ -9,11 +9,19 @@ export default defineConfig({
   server: {
     port: Number(process.env.WWA_WEB_PORT ?? 5310),
     strictPort: true,
-    proxy: { "/rpc": { target: apiUrl, xfwd: true }, "/api": { target: apiUrl, xfwd: true } },
+    proxy: {
+      "/rpc": { target: apiUrl, xfwd: true },
+      "/api": { target: apiUrl, xfwd: true },
+      "/v1": { target: apiUrl, xfwd: true },
+    },
   },
   preview: {
     port: Number(process.env.WWA_WEB_PORT ?? 5310),
     strictPort: true,
-    proxy: { "/rpc": { target: apiUrl, xfwd: true }, "/api": { target: apiUrl, xfwd: true } },
+    proxy: {
+      "/rpc": { target: apiUrl, xfwd: true },
+      "/api": { target: apiUrl, xfwd: true },
+      "/v1": { target: apiUrl, xfwd: true },
+    },
   },
 });

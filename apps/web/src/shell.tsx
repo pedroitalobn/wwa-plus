@@ -1,9 +1,11 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { formatDate } from "@wwa/i18n";
 import { Rich, usePreferences } from "@wwa/ui";
 import { auth, useRefreshIdentity, useSession } from "./auth.ts";
-import { ContextBar } from "./context-bar.tsx";
+import { ContextBar, useReach, workspacesOf } from "./context-bar.tsx";
 import { usePermissions } from "./permissions.ts";
 import { Preferences } from "./routes/preferences.tsx";
+import { useSelection } from "./selection.ts";
 
 const link = "rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text2)] no-underline";
 const active = "bg-[var(--surface2)] text-[var(--text1)]";
@@ -29,7 +31,13 @@ export function Shell() {
               <Rich text={t("app.marca")} />
             </span>
             <nav className="flex gap-1">
-              <Link to="/" className={link} activeProps={{ className: active }} activeOptions={{ exact: true }}>
+              <Link
+                to="/"
+                data-testid="nav-workspace"
+                className={link}
+                activeProps={{ className: active }}
+                activeOptions={{ exact: true }}
+              >
                 {t("nav.workspace")}
               </Link>
               {can("web.scrape") && (
@@ -37,11 +45,99 @@ export function Shell() {
                   {t("nav.web")}
                 </Link>
               )}
+              {can("agents.run") && (
+                <Link to="/agentes" data-testid="nav-agentes" className={link} activeProps={{ className: active }}>
+                  {t("nav.agentes")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/inbox" data-testid="nav-inbox" className={link} activeProps={{ className: active }}>
+                  {t("nav.inbox")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/galeria" data-testid="nav-galeria" className={link} activeProps={{ className: active }}>
+                  {t("nav.galeria")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/para-mim" data-testid="nav-para-mim" className={link} activeProps={{ className: active }}>
+                  {t("nav.paraMim")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link
+                  to="/meus-agentes"
+                  data-testid="nav-meus-agentes"
+                  className={link}
+                  activeProps={{ className: active }}
+                >
+                  {t("nav.meusAgentes")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/time" data-testid="nav-time" className={link} activeProps={{ className: active }}>
+                  {t("nav.time")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/artefatos" data-testid="nav-artefatos" className={link} activeProps={{ className: active }}>
+                  {t("nav.artefatos")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/apps" data-testid="nav-apps" className={link} activeProps={{ className: active }}>
+                  {t("nav.apps")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/skills" data-testid="nav-skills" className={link} activeProps={{ className: active }}>
+                  {t("nav.skills")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/painel" data-testid="nav-painel" className={link} activeProps={{ className: active }}>
+                  {t("nav.painel")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/mapa" data-testid="nav-mapa" className={link} activeProps={{ className: active }}>
+                  {t("nav.mapa")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/tabelas" data-testid="nav-tabelas" className={link} activeProps={{ className: active }}>
+                  {t("nav.tabelas")}
+                </Link>
+              )}
+              {(can("agents.run") || can("live.tv")) && (
+                <Link to="/ao-vivo" data-testid="nav-ao-vivo" className={link} activeProps={{ className: active }}>
+                  {t("nav.aoVivo")}
+                </Link>
+              )}
+              {can("agents.run") && (
+                <Link to="/conexoes" data-testid="nav-conexoes" className={link} activeProps={{ className: active }}>
+                  {t("nav.conexoes")}
+                </Link>
+              )}
               {(canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read"))) && (
                 <Link to="/acessos" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
                   {t("nav.acessos")}
                 </Link>
               )}
+              {canInOrg("billing.manage") && (
+                <Link to="/cobranca" data-testid="nav-cobranca" className={link} activeProps={{ className: active }}>
+                  {t("nav.cobranca")}
+                </Link>
+              )}
+              {can("api_keys.manage") && (
+                <Link to="/desenvolvedores" data-testid="nav-api" className={link} activeProps={{ className: active }}>
+                  {t("nav.desenvolvedores")}
+                </Link>
+              )}
+              <Link to="/ajustes" data-testid="nav-ajustes" className={link} activeProps={{ className: active }}>
+                {t("nav.ajustes")}
+              </Link>
               <Link to="/status" className={link} activeProps={{ className: active }}>
                 {t("nav.status")}
               </Link>
@@ -71,8 +167,32 @@ export function Shell() {
           </div>
         </div>
         <ContextBar />
+        <SupportNotice />
       </header>
       <Outlet />
     </main>
+  );
+}
+
+/** Aviso enquanto o suporte WWA tem acesso de leitura à organização do workspace escolhido (spec 008). */
+function SupportNotice() {
+  const { t, locale } = usePreferences();
+  const reach = useReach();
+  const selection = useSelection();
+  const organization = workspacesOf(reach.data).find((w) => w.id === selection.workspaceId)?.organization;
+  const access = organization?.supportAccess;
+  if (organization === undefined || access === null || access === undefined) return null;
+  return (
+    <p
+      role="status"
+      data-testid="aviso-suporte"
+      className="m-0 rounded-[14px] bg-[var(--warning-bg)] px-4 py-3 text-[var(--warning)]"
+    >
+      {t("suporte.aviso", {
+        organizacao: organization.name,
+        hora: formatDate(access.until, locale),
+        motivo: access.reason,
+      })}
+    </p>
   );
 }

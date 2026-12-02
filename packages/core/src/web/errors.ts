@@ -1,4 +1,5 @@
 import { Data } from "effect";
+import type { CreditsExhausted } from "../billing/errors.ts";
 import type { ScrapeErrorCode } from "./types.ts";
 
 /** URL recusada antes de raspar: forma inválida ou destino interno. */
@@ -15,4 +16,4 @@ export class Conflict extends Data.TaggedError("Conflict")<{}> {}
 /** O motor de raspagem falhou de um jeito conhecido. */
 export class ScrapeFailed extends Data.TaggedError("ScrapeFailed")<{ readonly code: ScrapeErrorCode }> {}
 
-export type WebError = InvalidUrl | InvalidProxy | Conflict | ScrapeFailed;
+export type WebError = InvalidUrl | InvalidProxy | Conflict | ScrapeFailed | CreditsExhausted;

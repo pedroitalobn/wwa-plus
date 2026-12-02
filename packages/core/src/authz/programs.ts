@@ -28,6 +28,10 @@ export const authorize = (access: AccessStore, identity: Identity, permission: P
     });
     if (!grants.isMember) return yield* Effect.fail(new NotFound());
     if (!can(grants, permission, scope)) return yield* Effect.fail(new Forbidden());
+    // Chave de API: o escopo da chave limita o que a pessoa pode (interseção a cada pedido, spec 007).
+    if (identity.apiKey !== undefined && !identity.apiKey.scopes.includes(permission)) {
+      return yield* Effect.fail(new Forbidden());
+    }
     return grants;
   });
 
@@ -40,7 +44,8 @@ export const myPermissions = (access: AccessStore, identity: Identity, scope: Au
       catch: unavailable,
     });
     if (!grants.isMember) return yield* Effect.fail(new NotFound());
-    return [...effectivePermissions(grants, scope)].sort();
+    const scopes = identity.apiKey?.scopes;
+    return [...effectivePermissions(grants, scope)].filter((p) => scopes === undefined || scopes.includes(p)).sort();
   });
 
 const inOrg = <A>(
@@ -224,5 +229,17 @@ export const unassignFunction = (access: AccessStore, identity: Identity, organi
       });
       if (!removed) return yield* Effect.fail(new NotFound());
       return { id };
+    }),
+  );
+
+/** Desliga uma pessoa da organização (spec 129): exige `access.manage`; a dona e a própria pessoa não podem ser desligadas. */
+export const offboardMember = (access: AccessStore, identity: Identity, organizationId: string, userId: string) =>
+  managed(access, identity, organizationId, () =>
+    Effect.gen(function* () {
+      if (!isUuid(userId)) return yield* Effect.fail(new NotFound());
+      const result = yield* inOrg(access, identity, organizationId, (tx) => tx.offboard(userId));
+      if (result === "not_found") return yield* Effect.fail(new NotFound());
+      if (result === "conflict") return yield* Effect.fail(new Conflict());
+      return result;
     }),
   );

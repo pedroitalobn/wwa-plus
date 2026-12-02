@@ -4,7 +4,7 @@ export type UrlProblem = "invalid" | "internal";
 const MAX_URL = 2048;
 const INTERNAL_NAMES = /(^|\.)(localhost|local|internal|intranet|lan|home|corp)$/i;
 
-function internalIpv4(host: string): boolean {
+export function internalIpv4(host: string): boolean {
   const parts = host.split(".").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
   const [a = 0, b = 0] = parts;
@@ -20,7 +20,7 @@ function internalIpv4(host: string): boolean {
   );
 }
 
-function internalIpv6(host: string): boolean {
+export function internalIpv6(host: string): boolean {
   const h = host.replace(/^\[|\]$/g, "").toLowerCase();
   if (!h.includes(":")) return false;
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(h);

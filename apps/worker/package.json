@@ -2,13 +2,20 @@
   "name": "@wwa/app-worker",
   "private": true,
   "type": "module",
-  "description": "Workers de execuções duráveis e filas (esqueleto; spec 010)",
+  "description": "Trabalhador das execuções duráveis do WWA+ Harness (spec 010)",
   "wwa": {
     "owner": "frente-cloud",
     "kind": "app"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts"
+  },
+  "dependencies": {
+    "@wwa/adapters": "workspace:*",
+    "@wwa/core": "workspace:*",
+    "effect": "^4.1.7"
   }
 }

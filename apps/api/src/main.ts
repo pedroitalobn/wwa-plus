@@ -1,17 +1,27 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
+  addDevMember,
   createBetterAuth,
+  createCompanyLookup,
   createCrawl4aiScraper,
   createDevOutbox,
+  createHttpWebhookSender,
   createLocalSecretBox,
+  createMailerooSender,
   createNatsHealth,
+  createOfficeExporter,
   createPostgresHealth,
   createPostgresTenancy,
+  createRemoteMcpGateway,
+  createSimulatedPayments,
+  createSkillCatalog,
+  createSmtpSender,
+  createStripePayments,
   listDevIdentities,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
-import { firstIdentity } from "@wwa/core";
+import { createReceiptSigner, DEV_RECEIPTS_SEED, dispatchWebhooks, firstIdentity } from "@wwa/core";
 import { createApp } from "./app.ts";
 import { verificationEmail } from "./emails.ts";
 
@@ -50,8 +60,25 @@ const web =
 // até o provedor de produção ser escolhido (docs/99 #12).
 const authSecret = env.WWA_AUTH_SECRET ?? (production ? "" : "segredo-de-desenvolvimento-troque-no-.env-0000");
 if (authSecret.length < 32) throw new Error("WWA_AUTH_SECRET precisa ter 32 caracteres ou mais");
-if (production) throw new Error("provedor de e-mail de produção ainda não escolhido (docs/99 #12)");
-const outbox = createDevOutbox({ log });
+// E-mail (docs/99 #12): API da Maileroo quando há chave, SMTP quando há URL; um dos dois é obrigatório em produção. Fora dela, sem nenhum, a
+// caixa de saída de desenvolvimento.
+const mailerooKey = env.WWA_MAILEROO_API_KEY ?? "";
+const smtpUrl = env.WWA_SMTP_URL ?? "";
+const emailFrom = env.WWA_EMAIL_FROM ?? "";
+if (production && ((mailerooKey === "" && smtpUrl === "") || emailFrom === ""))
+  throw new Error("em produção defina WWA_EMAIL_FROM e WWA_MAILEROO_API_KEY (ou WWA_SMTP_URL)");
+const outbox = mailerooKey === "" && smtpUrl === "" ? createDevOutbox({ log }) : undefined;
+const sender = emailFrom || "WWA+ <nao-responda@localhost>";
+const emailSender =
+  outbox?.sender ??
+  (mailerooKey !== ""
+    ? createMailerooSender({
+        apiKey: mailerooKey,
+        from: sender,
+        ...(env.WWA_MAILEROO_BASE_URL ? { baseUrl: env.WWA_MAILEROO_BASE_URL } : {}),
+      })
+    : createSmtpSender({ url: smtpUrl, from: sender }));
+log({ level: "info", msg: "e-mail", provider: outbox ? "caixa de saída" : mailerooKey !== "" ? "maileroo" : "smtp" });
 const oauth = (prefix: "GOOGLE" | "MICROSOFT") =>
   env[`${prefix}_CLIENT_ID`] && env[`${prefix}_CLIENT_SECRET`]
     ? { clientId: env[`${prefix}_CLIENT_ID`] ?? "", clientSecret: env[`${prefix}_CLIENT_SECRET`] ?? "" }
@@ -61,21 +88,89 @@ const auth = createBetterAuth({
   publicUrl: env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`,
   secret: authSecret,
   production,
-  email: outbox.sender,
+  email: emailSender,
   verificationEmail,
   google: oauth("GOOGLE"),
   microsoft: oauth("MICROSOFT"),
   clientIpHeader: env.WWA_CLIENT_IP_HEADER ?? "x-forwarded-for",
 });
 
+// Cobrança (spec 005): Stripe quando configurada; o simulado só fora de produção (docs/99 #14).
+const publicUrl = env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`;
+const simulated = production ? undefined : createSimulatedPayments({ publicUrl });
+const billing =
+  env.WWA_PAYMENTS === "stripe"
+    ? {
+        provider: createStripePayments({
+          secretKey: env.WWA_STRIPE_SECRET_KEY ?? "",
+          webhookSecret: env.WWA_STRIPE_WEBHOOK_SECRET,
+        }),
+        publicUrl,
+      }
+    : simulated
+      ? { provider: simulated, publicUrl, simulated }
+      : undefined;
+if (env.WWA_PAYMENTS === "stripe" && !env.WWA_STRIPE_SECRET_KEY)
+  throw new Error("WWA_STRIPE_SECRET_KEY é obrigatória com WWA_PAYMENTS=stripe");
+
+// Webhooks de saída (spec 007): cofre para o segredo de assinatura e o despachante que envia as entregas vencidas.
+const webhookBox = secretsKey ? createLocalSecretBox(secretsKey) : undefined;
+const webhooks = webhookBox ? { box: webhookBox, allowInternal: !production } : undefined;
+if (webhookBox) {
+  const sender = createHttpWebhookSender({ allowInternal: !production });
+  let running = false;
+  setInterval(
+    () => {
+      if (running) return;
+      running = true;
+      dispatchWebhooks({ queue: tenancy.store.webhooks, box: webhookBox, sender })
+        .catch((error: unknown) => log({ level: "error", msg: "despachante de webhooks falhou", error: String(error) }))
+        .finally(() => {
+          running = false;
+        });
+    },
+    Number(env.WWA_WEBHOOK_INTERVAL_MS ?? 2000),
+  ).unref();
+}
+
+// Gateway MCP (spec 127): o retorno do OAuth volta para a página da web, que chama a API com a identidade da pessoa.
+const mcp = webhookBox
+  ? {
+      gateway: createRemoteMcpGateway({ allowInternal: !production }),
+      box: webhookBox,
+      redirectUri: `${publicUrl}/conexoes/oauth`,
+    }
+  : undefined;
+
+// Chave pública dos recibos assinados pelo trabalhador (spec 111). Fora de produção, a da semente de desenvolvimento.
+const receiptsPublicKey =
+  env.WWA_RECEIPTS_PUBLIC_KEY ?? (production ? undefined : (await createReceiptSigner(DEV_RECEIPTS_SEED)).publicKey);
+
+// Catálogo de skills (specs 148 e 149): link e os registros do mercado que o Batedor consulta (WWA_SKILL_REGISTRIES, separados por vírgula).
+const skills = createSkillCatalog({
+  allowInternal: !production,
+  registries: (env.WWA_SKILL_REGISTRIES ?? "")
+    .split(",")
+    .map((r) => r.trim())
+    .filter((r) => r !== ""),
+});
+
 const app = createApp({
+  skills,
+  exporter: createOfficeExporter(),
+  companies: createCompanyLookup({ allowInternal: !production, cnpjUrl: process.env.WWA_CNPJ_API }),
+  ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
+  ...(mcp ? { mcp } : {}),
+  ...(webhooks ? { webhooks } : {}),
+  ...(billing ? { billing } : {}),
   auth,
-  devOutbox: outbox,
+  ...(outbox === undefined ? {} : { devOutbox: outbox }),
   ...(web ? { web } : {}),
   tenancy: {
     store: tenancy.store,
     identities: production ? auth.sessions : firstIdentity(auth.sessions, tenancy.devIdentities),
     devIdentities: production ? null : () => listDevIdentities(ownerUrl),
+    devAddMember: production ? null : (input) => addDevMember(ownerUrl, input),
   },
   ports: [createPostgresHealth(appUrl), createNatsHealth(env.NATS_URL ?? "nats://localhost:4223")],
   config: { version, environment },

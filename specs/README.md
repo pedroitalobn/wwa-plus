@@ -258,6 +258,13 @@ marco M2 as frentes andam juntas.
 |---|---|---|---|
 | 156 | **Raspagem com Crawl4AI e proxies personalizados** (worker Python com Crawl4AI, `web.scrape` com Markdown, título e links, guarda SSRF, auditoria, perfis de proxy por workspace com credenciais cifradas e teste, `wwa raspar`; depois rastreamento, extração, monitoramento, navegação interativa e CloakBrowser opcional) | 002, 003 | MVP (E2) · v0.2 |
 
+### Hosts compartilhados, VPS e Auditoria e Uso · ver [docs/42](../docs/42-hosts-compartilhados-vps-e-auditoria.md)
+| # | Spec | Depende de | Fase |
+|---|---|---|---|
+| 157 | **Hosts da organização compartilhados** (host com dono pessoa ou organização, pareamento por código, acesso por pessoa, time e departamento com usar, operar e administrar, cofre local de credenciais, túnel só de saída com relay que não lê conteúdo, sessões com escopo, política de acesso remoto, auditoria de sessões) | 004, 133, 010 | MVP (E3) |
+| 158 | **VPS plug and play** (instalar com um comando, criar a VPS na conta do provedor do cliente com cloud-init, saúde e atualização do host, limites por agente, vários harnesses e modelos no mesmo host) | 157 | MVP (E3) · v0.2 |
+| 159 | **Auditoria e Uso** (atividade, uso por pessoa, consumo por modelo, agente, time e host, alertas, exportação e SIEM, retenção por plano) | 005, 142, 157 | MVP (E6) |
+
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|

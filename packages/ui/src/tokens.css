@@ -44,6 +44,8 @@
   --success: #3ccb91;
   --success-bg: #0c3b2a;
   --warning: #f0a93b;
+  /* A cor da decisão humana (opcional no design system): aprovar, "você". */
+  --human: #ff6b2c;
   --warning-bg: #3d2608;
   --error: #ff6f82;
   --error-bg: #3e0f19;
@@ -69,6 +71,7 @@
   --success: #127a52;
   --success-bg: #e6f7ef;
   --warning: #9a5a00;
+  --human: #e8561c;
   --warning-bg: #fff4e0;
   --error: #c02a41;
   --error-bg: #ffecee;

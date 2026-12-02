@@ -79,3 +79,18 @@ on conflict do nothing;
 insert into organization_members (organization_id, user_id, role) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-00000000dddd', 'member')
 on conflict do nothing;
+
+-- Spec 008: staff da WWA para o backoffice (não são membros de nenhuma organização).
+insert into users (id, email, name, email_verified) values
+  ('00000000-0000-4000-8000-0000000005f1', 'sofia@wwa.example', 'Sofia Suporte', true),
+  ('00000000-0000-4000-8000-0000000005f2', 'sergio@wwa.example', 'Sérgio Super Admin', true)
+on conflict do nothing;
+insert into staff_members (user_id, role) values
+  ('00000000-0000-4000-8000-0000000005f1', 'support'),
+  ('00000000-0000-4000-8000-0000000005f2', 'super_admin')
+on conflict do nothing;
+
+-- Spec 105: uma pessoa recém-cadastrada, sem organização, para o onboarding com site e CNPJ.
+insert into users (id, email, name, email_verified) values
+  ('00000000-0000-4000-8000-0000000000e1', 'olga@nova.example', 'Olga Onboarding', true)
+on conflict do nothing;

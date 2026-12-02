@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { devEmailsContract } from "./auth.ts";
+import { devPaymentsContract } from "./billing.ts";
 import { visibilityRule } from "./directory.ts";
 
 /** Cabeçalhos com que as superfícies dizem onde operam (spec 002, contracts/tenancy-api.md). */
@@ -23,6 +24,8 @@ export const reach = z.object({
       name: z.string(),
       role: z.enum(["owner", "member"]),
       requireTwoFactor: z.boolean(),
+      /** Acesso de leitura do suporte WWA em andamento (spec 008). */
+      supportAccess: z.object({ until: isoDate, reason: z.string() }).nullable(),
       enterprise: z.object({ id, name: z.string() }),
       workspaces: z.array(z.object({ id, name: z.string(), slug: z.string() })),
     }),
@@ -103,5 +106,16 @@ export const auditContract = {
 /** Só fora de produção, até a spec 003 (contracts/dev-identity.md). */
 export const devContract = {
   identities: oc.output(z.array(devIdentity)),
+  /** Pessoa descartável para testes ponta a ponta (spec 129); só fora de produção. */
+  addMember: oc
+    .input(
+      z.object({
+        organizationId: z.string(),
+        name: z.string().trim().min(1).max(120),
+        email: z.email().max(254),
+      }),
+    )
+    .output(z.object({ id: z.uuid() })),
   emails: devEmailsContract,
+  payCheckout: devPaymentsContract,
 };

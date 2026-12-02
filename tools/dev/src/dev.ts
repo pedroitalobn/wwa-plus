@@ -38,7 +38,7 @@ if (semServicos) {
   }
 }
 
-const filters = ["--filter=@wwa/app-api", "--filter=@wwa/app-web"];
+const filters = ["--filter=@wwa/app-api", "--filter=@wwa/app-web", "--filter=@wwa/app-worker"];
 // Worker de raspagem (Python + Crawl4AI, spec 156): sobe quando há uv; prepara o ambiente e o navegador na primeira vez.
 if (commandExists("uv")) {
   const scraper = { cwd: "apps/scraper", stdio: "inherit" as const, env: process.env };

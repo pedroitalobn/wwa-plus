@@ -74,6 +74,17 @@ export const assignmentsContract = {
   remove: oc.input(orgInput.extend({ id: z.string() })).output(z.object({ id: z.string() })),
 };
 
+/** O que mudou ao desligar uma pessoa (spec 129). */
+export const offboardResult = z.object({
+  revokedConnections: z.number().int(),
+  transferredAgents: z.number().int(),
+  releasedConversations: z.number().int(),
+  removedAssignments: z.number().int(),
+});
+export type OffboardResult = z.infer<typeof offboardResult>;
+
 export const membersContract = {
   list: oc.input(orgInput).output(z.array(member)),
+  /** Desliga a pessoa da organização (`access.manage`): conexões pessoais revogadas, atribuições removidas, agentes e conversas repassados. */
+  offboard: oc.input(orgInput.extend({ userId: z.string() })).output(offboardResult),
 };

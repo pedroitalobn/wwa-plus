@@ -28,6 +28,8 @@ export function errorKey(error: unknown): MessageKey {
       return "erro.doisFatores";
     case "FORBIDDEN":
       return "erro.semPermissao";
+    case "CREDITS_EXHAUSTED":
+      return "web.erro.creditos";
     default:
       return "erro.generico";
   }

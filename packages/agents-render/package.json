@@ -1,0 +1,17 @@
+{
+  "name": "@wwa/agents-render",
+  "private": true,
+  "type": "module",
+  "description": "Renderer dos agentes WWA (spec 119): 18 formas por área, cores OKLCH, 12 expressões de LED e o estado real de cada agente",
+  "wwa": {
+    "owner": "frente-web",
+    "kind": "package"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

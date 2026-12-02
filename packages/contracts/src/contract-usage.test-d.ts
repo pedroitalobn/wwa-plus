@@ -4,8 +4,10 @@
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
 import type {
+  ApiKey,
   AssignmentScope,
   AuditEntry,
+  BillingView,
   CustomRole,
   Directory,
   EchoInput,
@@ -68,6 +70,7 @@ type ExpectedReach = {
     name: string;
     role: "owner" | "member";
     requireTwoFactor: boolean;
+    supportAccess: { until: string; reason: string } | null;
     enterprise: { id: string; name: string };
     workspaces: { id: string; name: string; slug: string }[];
   }[];
@@ -120,6 +123,45 @@ type ExpectedDirectory = {
   memberships: { id: string; teamId: string; memberId: string; role: "member" | "lead" }[];
 };
 
+type ExpectedBilling = {
+  account: {
+    planKey: string;
+    holderUserId: string;
+    status: "active" | "past_due" | "canceled";
+    provider: "stripe" | "simulated" | null;
+    cycleStart: string;
+    cycleEnd: string;
+  };
+  plans: {
+    key: string;
+    name: string;
+    priceUsdCents: number;
+    creditsPerCycle: number;
+    limits: { organizations: number; people: number; agents: number };
+  }[];
+  balance: number;
+  ledger: {
+    id: string;
+    kind: "grant" | "consume" | "refund" | "expire" | "adjust";
+    amount: number;
+    reason: string;
+    actorId: string | null;
+    createdAt: string;
+  }[];
+};
+
+type ExpectedApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  environment: "live" | "test";
+  createdBy: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+};
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
@@ -137,4 +179,6 @@ export type ContractShapes = [
   Expect<Equal<Member, { userId: string; name: string; email: string; isOwner: boolean }>>,
   Expect<Equal<PermissionCatalog, ExpectedCatalog>>,
   Expect<Equal<Directory, ExpectedDirectory>>,
+  Expect<Equal<BillingView, ExpectedBilling>>,
+  Expect<Equal<ApiKey, ExpectedApiKey>>,
 ];

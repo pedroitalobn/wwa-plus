@@ -115,7 +115,7 @@
       "Chamar a API e ver erro de permissão numa escrita",
       "Repetir uma escrita com a mesma Idempotency-Key e ver um só efeito"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E2-005",
@@ -144,7 +144,7 @@
     "category": "E2",
     "description": "Backoffice básico com funções de staff, tenants, planos, catálogo de modelos e impersonação auditada (spec 008)",
     "steps": ["Entrar como staff e ver a lista de organizações", "Impersonar com motivo e ver o registro na auditoria"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E2-008",
@@ -173,7 +173,7 @@
       "Reiniciar o serviço no meio",
       "Ver a tarefa continuar do ponto em que parou"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-002",
@@ -184,7 +184,7 @@
       "Ver o fechamento ENTREGUE só com evidência anexada",
       "Forçar uma falha repetida e ver o BLOQUEADO escalar para a pessoa"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-003",
@@ -195,7 +195,7 @@
       "Aprovar e ver o recibo assinado na auditoria",
       "Recusar e ver que nada rodou"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-004",
@@ -206,7 +206,7 @@
       "Ver a escalada no segundo resultado igual",
       "Ver o teto de gasto parar uma tarefa"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E3-005",
@@ -249,6 +249,28 @@
       "Reordenar e enviar agora",
       "Delegar entre agentes e ver que a ferramenta final respeita o direito de quem começou"
     ],
+    "passes": true
+  },
+  {
+    "id": "E3-009",
+    "category": "E3",
+    "description": "Host da organização compartilhado com pessoas, times e departamentos por túnel só de saída, com credenciais no cofre local e auditoria das sessões (spec 157)",
+    "steps": [
+      "Parear um host com código de uso único e vê-lo na tela Hosts como da organização",
+      "Dar acesso de uso ao time e ver um membro do time conversar com um agente que roda no host, de outro computador, sem porta aberta",
+      "Ver uma pessoa fora do time ser recusada e a sessão aparecer na auditoria"
+    ],
+    "passes": false
+  },
+  {
+    "id": "E3-010",
+    "category": "E3",
+    "description": "VPS plug and play: host por comando de instalação ou VPS criada na conta do cliente, com vários harnesses e modelos no mesmo host (spec 158)",
+    "steps": [
+      "Adicionar um host com um comando de instalação e vê-lo pareado",
+      "Rodar dois agentes com modelos de provedores diferentes no mesmo host",
+      "Ver a saúde do host (CPU, memória, disco) na tela Hosts"
+    ],
     "passes": false
   },
   {
@@ -274,7 +296,7 @@
     "category": "E4",
     "description": "Inbox, aprovações e handoff para pessoa (spec 015)",
     "steps": ["Ver uma conversa no inbox", "Assumir a conversa e responder como pessoa", "Devolver ao agente"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E4-004",
@@ -292,7 +314,7 @@
       "Ver as tools com o preço de desfazer",
       "Mudar a descrição de uma tool no servidor e ver a quarentena"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E4-006",
@@ -310,7 +332,7 @@
     "category": "E4",
     "description": "Catálogo e tela de conexões com saúde, alertas e saída de pessoas (specs 129, 057)",
     "steps": ["Ver o estado de cada conexão", "Desligar uma pessoa e ver as conexões pessoais dela caírem"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-001",
@@ -339,7 +361,7 @@
     "category": "E5",
     "description": "Galeria como vitrine única com replicar, experimentar e versões revisadas (specs 094, 137)",
     "steps": ["Procurar um agente por área", "Experimentar sem instalar", "Replicar e ver o recibo de instalação"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-004",
@@ -350,21 +372,21 @@
       "Ativar num agente em menos de 30 segundos",
       "Pedir ao Batedor uma skill e ver candidatos marcados como não verificados"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-005",
     "category": "E5",
     "description": "Artefatos de tipo com versões, comentários por trecho e exportação para formatos de escritório (spec 121)",
     "steps": ["Pedir um relatório ao agente", "Comentar um trecho e ver a nova versão", "Exportar em PDF e PPTX"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-006",
     "category": "E5",
     "description": "Onboarding que sugere o time e as conexões a partir do site e do CNPJ (spec 105)",
     "steps": ["Criar uma organização informando site e CNPJ", "Ver as áreas e conexões sugeridas"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-007",
@@ -375,7 +397,7 @@
       "Abrir Feito para mim e ver tudo com evidência",
       "Abrir a página do time e ver pessoas e agentes lado a lado"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-008",
@@ -385,7 +407,7 @@
       "Abrir a tela de controle",
       "Ver a expressão mudar de Trabalhando para Aguardando você quando o agente pede aprovação"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E5-009",
@@ -413,7 +435,7 @@
       "Aprovar as capacidades",
       "Publicar um link externo e ver o pedido de aprovação e a checagem de dados sensíveis"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-003",
@@ -424,7 +446,7 @@
       "Ver as trocas entre agentes como linhas",
       "Ligar o modo TV e ver só números e estados"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-004",
@@ -446,14 +468,14 @@
       "Abrir a agenda e ver a nota de cada execução",
       "Achar um arquivo de agente na biblioteca"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-006",
     "category": "E6",
     "description": "Tabelas da organização compartilhadas por agentes, mini apps e pessoas (spec 151)",
     "steps": ["Criar uma tabela", "Fazer um agente inserir linhas", "Ver a auditoria e a permissão por time"],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-007",
@@ -463,13 +485,24 @@
       "Entrar como membro e como admin e ver seções diferentes",
       "Mudar o padrão dos agentes e ver um agente novo seguir"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "E6-008",
     "category": "E6",
     "description": "Mapa Vivo básico com as lentes conhecimento e trabalho e visão em lista (spec 100)",
     "steps": ["Abrir o Mapa Vivo", "Clicar num cliente e ver o que se sabe e quais agentes trabalham nele"],
+    "passes": true
+  },
+  {
+    "id": "E6-009",
+    "category": "E6",
+    "description": "Auditoria e Uso: atividade, uso por pessoa e consumo por modelo, agente, time e host, com exportação (spec 159)",
+    "steps": [
+      "Abrir Auditoria e Uso como admin e filtrar a atividade por pessoa e período",
+      "Ver o consumo de tokens por agente e por time",
+      "Exportar em CSV e ver a exportação registrada na auditoria"
+    ],
     "passes": false
   }
 ]

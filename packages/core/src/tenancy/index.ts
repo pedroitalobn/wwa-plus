@@ -22,8 +22,11 @@ export {
   updateNote,
 } from "./programs.ts";
 export type {
+  ApiKeyRecord,
+  ApiKeyResolver,
   AuditRecord,
   EnvironmentName,
+  IdempotencyBegin,
   Identity,
   IdentityResolver,
   NewAudit,

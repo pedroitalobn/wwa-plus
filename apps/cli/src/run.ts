@@ -134,6 +134,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         SCRAPE_TIMEOUT: ["web.erro.tempo", EXIT.recusado],
         PROXY_FAILED: ["web.erro.proxy", EXIT.recusado],
         FETCH_FAILED: ["web.erro.falhou", EXIT.recusado],
+        CREDITS_EXHAUSTED: ["web.erro.creditos", EXIT.recusado],
       };
       const hit = known[code];
       if (hit === undefined) {
