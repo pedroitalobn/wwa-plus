@@ -102,7 +102,7 @@ export function WorkspacePage() {
     body = (
       <>
         <Notice text={t("workspace.semWorkspace")} />
-        <Link to="/nova-organizacao" data-testid="criar-organizacao" className="self-start text-[var(--accent)]">
+        <Link to="/new-organization" data-testid="criar-organizacao" className="self-start text-[var(--accent)]">
           {t("workspace.criarOrganizacao")}
         </Link>
       </>

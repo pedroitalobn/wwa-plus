@@ -96,7 +96,7 @@ export const ROUTE_ACCESS = {
   "skills.importFile": "agents.manage",
   "skills.setAgent": "agents.manage",
   "skills.remove": "agents.manage",
-  "skills.batedor": "agents.manage",
+  "skills.scout": "agents.manage",
   "insights.panel": "agents.run",
   "insights.setBaseline": "agents.manage",
   "agenda.get": "agents.run",

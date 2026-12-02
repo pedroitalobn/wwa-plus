@@ -70,7 +70,7 @@ function Skills({ canManage }: { canManage: boolean }) {
   const agents = useQuery({ queryKey: ["agents", ...scope], queryFn: () => api.agents.list(), retry: false });
   const refresh = () => client.invalidateQueries({ queryKey: ["skills"] });
   const [url, setUrl] = useState("");
-  const [batedor, setBatedor] = useState("");
+  const [scoutQuery, setScoutQuery] = useState("");
   const [candidates, setCandidates] = useState<string[]>([]);
   const link = useMutation({
     mutationFn: () => api.skills.importLink({ url }),
@@ -84,7 +84,7 @@ function Skills({ canManage }: { canManage: boolean }) {
     onSuccess: refresh,
   });
   const ask = useMutation({
-    mutationFn: () => api.skills.batedor({ query: batedor }),
+    mutationFn: () => api.skills.scout({ query: scoutQuery }),
     onSuccess: async (found) => {
       setCandidates(found.map((s) => s.id));
       await refresh();
@@ -97,8 +97,8 @@ function Skills({ canManage }: { canManage: boolean }) {
     event.target.value = "";
   };
   const all = skills.data ?? [];
-  const market = all.filter((s) => s.status !== "ready" && s.sourceKind === "batedor");
-  const company = all.filter((s) => !(s.status !== "ready" && s.sourceKind === "batedor"));
+  const market = all.filter((s) => s.status !== "ready" && s.sourceKind === "scout");
+  const company = all.filter((s) => !(s.status !== "ready" && s.sourceKind === "scout"));
   return (
     <>
       <Search />
@@ -136,26 +136,26 @@ function Skills({ canManage }: { canManage: boolean }) {
             className={card}
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
-              if (batedor.trim().length >= 3) ask.mutate();
+              if (scoutQuery.trim().length >= 3) ask.mutate();
             }}
           >
             <h2 className="m-0 text-xl font-medium">{t("skills.batedor")}</h2>
             <p className="m-0 text-sm text-[var(--text2)]">{t("skills.batedorDica")}</p>
             <div className="flex gap-2">
               <input
-                data-testid="batedor-pedido"
+                data-testid="scout-pedido"
                 aria-label={t("skills.batedor")}
                 placeholder={t("skills.batedorExemplo")}
                 className={input}
-                value={batedor}
-                onChange={(e) => setBatedor(e.target.value)}
+                value={scoutQuery}
+                onChange={(e) => setScoutQuery(e.target.value)}
               />
-              <button type="submit" data-testid="batedor-buscar" className={primary} disabled={ask.isPending}>
+              <button type="submit" data-testid="scout-buscar" className={primary} disabled={ask.isPending}>
                 {t(ask.isPending ? "skills.batedorBuscando" : "skills.batedorBuscar")}
               </button>
             </div>
             {ask.data !== undefined && (
-              <p role="status" className="m-0 text-sm" data-testid="batedor-resultado">
+              <p role="status" className="m-0 text-sm" data-testid="scout-resultado">
                 {t("skills.batedorAchou", { n: ask.data.length })}
               </p>
             )}
@@ -285,7 +285,7 @@ function Card({
   });
   const remove = useMutation({ mutationFn: () => api.skills.remove({ id: skill.id }), onSuccess: onChange });
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? "";
-  const unverified = skill.badge === "batedor" || skill.badge === "community";
+  const unverified = skill.badge === "scout" || skill.badge === "community";
   return (
     <article
       className={`${card} ${fresh ? "border-[var(--accent)]" : ""}`}

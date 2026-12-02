@@ -32,7 +32,7 @@ describe("cliente MCP remoto (spec 127)", () => {
 
   it("servidor com autorização: 401, OAuth com registro dinâmico e PKCE, e o token abre as tools", async () => {
     expect(await gateway.listTools(secured.url, null)).toEqual({ kind: "unauthorized" });
-    const redirectUri = "http://app.test/conexoes/oauth";
+    const redirectUri = "http://app.test/connections/oauth";
     const started = await gateway.startAuthorization({ url: secured.url, redirectUri, state: "estado-1" });
     const authorize = new URL(started.authorizationUrl);
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");

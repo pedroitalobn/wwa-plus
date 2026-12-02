@@ -29,11 +29,11 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       api: { type: "string" },
       lang: { type: "string" },
       help: { type: "boolean", default: false },
-      como: { type: "string" },
+      as: { type: "string" },
       workspace: { type: "string" },
-      ambiente: { type: "string" },
+      env: { type: "string" },
       proxy: { type: "string" },
-      "sem-proxy": { type: "boolean", default: false },
+      "no-proxy": { type: "boolean", default: false },
     },
   });
   const locale = resolveLocale(values.lang ?? io.env.LC_ALL ?? io.env.LANG);
@@ -45,10 +45,10 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     io.out(t("cli.ajuda", { api: DEFAULT_API }));
     return EXIT.ok;
   }
-  if (command === "eu") {
+  if (command === "me") {
     try {
       const reach = await io
-        .createClient(api, { devUserId: values.como ?? io.env.WWA_DEV_USER, sessionCookie: io.env.WWA_SESSION_COOKIE })
+        .createClient(api, { devUserId: values.as ?? io.env.WWA_DEV_USER, sessionCookie: io.env.WWA_SESSION_COOKIE })
         .tenancy.context();
       if (values.json) io.out(JSON.stringify(reach.user, null, 2));
       else {
@@ -66,8 +66,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       return EXIT.semApi;
     }
   }
-  if (command === "contexto") {
-    const devUserId = values.como ?? io.env.WWA_DEV_USER;
+  if (command === "context") {
+    const devUserId = values.as ?? io.env.WWA_DEV_USER;
     let reach: Reach;
     try {
       reach = await io.createClient(api, { devUserId }).tenancy.context();
@@ -100,20 +100,20 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
     }
     return EXIT.ok;
   }
-  if (command === "raspar") {
+  if (command === "scrape") {
     const url = positionals[1];
     if (url === undefined) {
       io.err(t("cli.erro.rasparSemUrl"));
       return EXIT.uso;
     }
-    const environment = values.ambiente === "test" ? "test" : "live";
+    const environment = values.env === "test" ? "test" : "live";
     const client = io.createClient(api, {
-      devUserId: values.como ?? io.env.WWA_DEV_USER,
+      devUserId: values.as ?? io.env.WWA_DEV_USER,
       sessionCookie: io.env.WWA_SESSION_COOKIE,
       workspaceId: values.workspace ?? io.env.WWA_WORKSPACE,
       environment,
     });
-    const proxyProfileId = values["sem-proxy"] ? null : values.proxy;
+    const proxyProfileId = values["no-proxy"] ? null : values.proxy;
     try {
       const result = await client.web.scrape({ url, ...(proxyProfileId === undefined ? {} : { proxyProfileId }) });
       if (values.json) io.out(JSON.stringify(result, null, 2));
@@ -145,10 +145,10 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       return hit[1];
     }
   }
-  if (command === "permissoes") {
+  if (command === "permissions") {
     const workspaceId = values.workspace ?? io.env.WWA_WORKSPACE;
     const client = io.createClient(api, {
-      devUserId: values.como ?? io.env.WWA_DEV_USER,
+      devUserId: values.as ?? io.env.WWA_DEV_USER,
       sessionCookie: io.env.WWA_SESSION_COOKIE,
     });
     try {

@@ -28,6 +28,7 @@
 }
 :root,
 [data-theme="dark"] {
+  --orbita-core: #7c4dff;
   --background: #07060c;
   --surface1: #0e0b18;
   --surface2: #14101f;
@@ -55,6 +56,7 @@
   color-scheme: dark;
 }
 [data-theme="light"] {
+  --orbita-core: #5b2bd9;
   --background: #f4f1ea;
   --surface1: #ffffff;
   --surface2: #ebe7e1;

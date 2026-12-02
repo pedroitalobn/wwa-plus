@@ -20,7 +20,7 @@ test("criar uma organização pelo site e pelo CNPJ e ver as áreas e conexões 
   const name = `Café Aurora ${Date.now()}`;
   await page.goto("/");
   await page.getByTestId("dev-user").selectOption({ label: "Olga Onboarding" });
-  await page.goto("/nova-organizacao");
+  await page.goto("/new-organization");
 
   // CNPJ com dígito errado é recusado antes de sair para a rede.
   await page.getByTestId("onboarding-cnpj").fill("11.222.333/0001-82");

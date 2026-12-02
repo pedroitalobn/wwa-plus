@@ -175,7 +175,7 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "skills.importFile": { fileName: "a.md", content: "x" },
   "skills.setAgent": { agentId: SOME_ID, skillId: SOME_ID, enabled: true },
   "skills.remove": { id: SOME_ID },
-  "skills.batedor": { query: "boleto" },
+  "skills.scout": { query: "boleto" },
   "insights.panel": {},
   "insights.setBaseline": { area: "vendas", minutesPerDelivery: 10, hourlyCostUsd: 20 },
   "agenda.get": undefined,

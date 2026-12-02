@@ -221,7 +221,7 @@ function Item({ item, canInstall }: { item: GalleryItem; canInstall: boolean }) 
           <span className="text-xs text-[var(--text3)]">
             {t("galeria.recibo.quando", { data: formatDate(receipt.installedAt, locale) })}
           </span>
-          <Link to="/agentes" data-testid="galeria-ver-agente" className="text-[var(--accent)]">
+          <Link to="/agents" data-testid="galeria-ver-agente" className="text-[var(--accent)]">
             {t("galeria.verAgente")}
           </Link>
         </div>

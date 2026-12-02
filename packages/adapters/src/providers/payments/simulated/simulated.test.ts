@@ -17,11 +17,11 @@ describe("pagamento simulado", () => {
       holderUserId: "u",
       holderEmail: "e@x",
       plan,
-      successUrl: "http://app.test/cobranca",
-      cancelUrl: "http://app.test/cobranca",
+      successUrl: "http://app.test/billing",
+      cancelUrl: "http://app.test/billing",
     };
     const a = await sim.createCheckout(input);
-    expect(a.url).toMatch(/^http:\/\/app\.test\/cobranca\/simulado\?sessao=sim_/);
+    expect(a.url).toMatch(/^http:\/\/app\.test\/billing\/simulated\?session=sim_/);
     expect((await sim.getCheckout(a.sessionId))?.status).toBe("open");
     expect(sim.pay(a.sessionId)).toBe(true);
     expect(sim.pay(a.sessionId)).toBe(false);

@@ -66,7 +66,7 @@ function Connections({ canManage }: { canManage: boolean }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const refresh = () => client.invalidateQueries({ queryKey: ["mcp"] });
-  // Com autorização, o navegador vai ao provedor; a página /conexoes/oauth termina na volta.
+  // Com autorização, o navegador vai ao provedor; a página /connections/oauth termina na volta.
   const follow = (r: { authorizationUrl: string | null }) => {
     if (r.authorizationUrl !== null) globalThis.location.assign(r.authorizationUrl);
   };
@@ -264,7 +264,7 @@ export function ConnectionsOAuthPage() {
   const state = params.get("state") ?? "";
   const finish = useMutation({
     mutationFn: () => api.mcp.finishAuthorization({ code, state }),
-    onSuccess: () => navigate({ to: "/conexoes" }),
+    onSuccess: () => navigate({ to: "/connections" }),
   });
   const started = useRef(false);
   useEffect(() => {

@@ -9,7 +9,7 @@ import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
-import { DirectorySection } from "./diretorio.tsx";
+import { DirectorySection } from "./directory.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";

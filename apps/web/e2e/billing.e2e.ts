@@ -28,7 +28,7 @@ test("a dona assina um plano pago pelo checkout simulado e volta com plano e cr�
   const expected = target === "pro" ? { name: "Pro", credits: "2.000" } : { name: "Business", credits: "10.000" };
 
   await page.getByTestId(`assinar-${target}`).click();
-  await expect(page).toHaveURL(/\/cobranca\/simulado\?sessao=sim_/);
+  await expect(page).toHaveURL(/\/billing\/simulated\?session=sim_/);
   await page.getByTestId("simulado-desistir").click();
   await expect(page.getByTestId("cobranca-aviso")).toHaveText("Pagamento cancelado; nada mudou.");
 
@@ -41,12 +41,12 @@ test("a dona assina um plano pago pelo checkout simulado e volta com plano e cr�
   );
   await expect(page.getByTestId("cobranca-plano")).toContainText("Você é a pessoa titular do plano.");
   await expect(page.getByTestId("ledger-entry").first()).toContainText(`Créditos do plano · ${expected.name}`);
-  await expect(page).toHaveURL(/\/cobranca$/);
+  await expect(page).toHaveURL(/\/billing$/);
 });
 
 test("quem não tem billing.manage não vê a Cobrança", async ({ page }) => {
   await enterAs(page, "Caio Colaborador", "Atendimento");
   await expect(page.getByTestId("nav-cobranca")).toHaveCount(0);
-  await page.goto("/cobranca");
+  await page.goto("/billing");
   await expect(page.getByTestId("cobranca").getByRole("status")).toHaveText("Você não tem permissão para isso.");
 });

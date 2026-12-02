@@ -48,7 +48,7 @@ describe("saúde das conexões e saída de pessoas (spec 129)", () => {
       ok(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));
     const ana = await ctxOf(DEV_IDS.ana);
     const caio = await ctxOf(CAIO);
-    const deps: McpDeps = { store, gateway, box, redirectUri: "http://app.test/conexoes/oauth" };
+    const deps: McpDeps = { store, gateway, box, redirectUri: "http://app.test/connections/oauth" };
 
     const shared = await ok(connectMcp(deps, ana, { name: "ERP", url: "https://erp.example/mcp" }));
     const mine = await ok(connectPersonalMcp(deps, caio, { name: "Meu CRM", url: "https://crm.example/mcp" }));

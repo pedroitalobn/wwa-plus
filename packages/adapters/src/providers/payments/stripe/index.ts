@@ -93,7 +93,7 @@ export function createStripePayments(options: StripeOptions): PaymentProvider {
         "/v1/checkout/sessions",
         form({
           mode: "subscription",
-          success_url: `${input.successUrl}${separator}sessao={CHECKOUT_SESSION_ID}`,
+          success_url: `${input.successUrl}${separator}session={CHECKOUT_SESSION_ID}`,
           cancel_url: input.cancelUrl,
           customer_email: input.holderEmail,
           client_reference_id: input.organizationId,

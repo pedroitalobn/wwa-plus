@@ -428,3 +428,32 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - Compose de produção: "Super admin da plataforma criado"; `/admin/` sem sessão mostra o botão de entrar; logado sem 2FA, o aviso de
   verificação em duas etapas; depois de ligar o 2FA e entrar de novo com o código, "Você entrou como super admin" com a organização do
   cliente na lista. Senha trocada no ambiente: a antiga é recusada e a nova pede o código de 2FA.
+
+## 2026-12-02 · Sessão de código 13 (rotas e nomes públicos em inglês, ADR 101)
+
+**Feito**
+- WWA+ multi-país: 22 rotas do web em inglês (`/sign-in`, `/security`, `/agents`, `/settings/defaults`, `/billing`…), parâmetros de URL
+  (`session`, `plan`, `back`, `cancel`, `canceled`), arquivos de tela, `skills.batedor` → `skills.scout` na API e no banco (migração
+  0029), comandos da CLI (`me`, `context`, `scrape`, `permissions`; `--as`, `--env`, `--no-proxy`). Textos seguem nos catálogos.
+- ADR 101 em `docs/04-arquitetura.md`, regra no AGENTS.md e o `check:routes` no `validate` (vocabulário em inglês para rotas, telas e
+  CLI; palavras em português que já escaparam, nos contratos da API).
+
+**Verificado**
+- `pnpm validate` verde; banco (103 testes); CLI (17); e2e completo num banco novo: 40 passaram, 2 pulados; o de skills achou o selo
+  montado pelo valor (`skills.selo.scout`), corrigido e repassado.
+
+## 2026-12-02 · Sessão de código 13 (tela de entrada nova e redirecionamento)
+
+**Feito**
+- `/sign-in` em tela cheia: palco com fumaça violeta em WebGL (shader próprio com grão, Roxo e Papel, para com `prefers-reduced-motion`),
+  Órbita e "A IA executa. *Você decide.*"; formulário com entrada em foco (desfoque para nítido), mostrar senha, carregando em pontos,
+  passkey, Google e Microsoft quando configurados, criar conta, e-mail enviado e 2FA, com os mesmos `data-testid`. Nada copiado dos
+  componentes de referência (licença não informada); sem dependência nova.
+- Órbita como componente do `@wwa/ui` (`Orbita`), fontes do design system carregadas no web e no backoffice.
+- Em produção, quem abre o app sem sessão vai para `/sign-in`; com sessão, `/sign-in` volta para `/`. A decisão usa o ambiente do status
+  da API (as identidades de desenvolvimento dão erro em produção e provocavam um laço de novas tentativas, achado no teste).
+
+**Verificado**
+- Capturas no Roxo, no Papel e no celular; e2e de entrada, permissões, ajustes, onboarding, cobrança e tenancy (12) passaram.
+- Compose de produção: `/`, `/agents` e `/settings` sem sessão vão para `/sign-in`; entrar leva ao app; o limite de tentativas de
+  entrada responde "Muitas tentativas" depois de vários logins seguidos.

@@ -32,15 +32,15 @@ export const es: Catalog = {
   "idioma.en": "English",
   "idioma.es": "Español",
   "cli.ajuda":
-    "Uso: wwa <comando> [opciones]\n\nComandos:\n  status    Muestra el estado de la API, la base de datos y la mensajería\n  eu        Muestra quién lo está usando (sesión o identidad de desarrollo)\n  contexto  Muestra quién eres y las organizaciones y workspaces a tu alcance\n  permissoes Muestra lo que puedes hacer en cada organización (o en --workspace)\n  raspar    Lee una página como Markdown: wwa raspar <url> [--proxy <id> | --sem-proxy]\n\nOpciones:\n  --json          Salida estructurada para scripts\n  --api <url>     Dirección de la API (predeterminada: {api})\n  --lang <idioma> pt-BR, en o es\n  --como <id>     Persona de la identidad de desarrollo (o WWA_DEV_USER)\n  --workspace <id> Workspace (o WWA_WORKSPACE) · --ambiente live|test\n  --help          Muestra esta ayuda",
+    "Uso: wwa <comando> [opciones]\n\nComandos:\n  status      Muestra el estado de la API, la base de datos y la mensajería\n  me          Muestra quién lo está usando (sesión o identidad de desarrollo)\n  context     Muestra quién eres y las organizaciones y workspaces a tu alcance\n  permissions Muestra lo que puedes hacer en cada organización (o en --workspace)\n  scrape      Lee una página como Markdown: wwa scrape <url> [--proxy <id> | --no-proxy]\n\nOpciones:\n  --json          Salida estructurada para scripts\n  --api <url>     Dirección de la API (predeterminada: {api})\n  --lang <idioma> pt-BR, en o es\n  --as <id>        Persona de la identidad de desarrollo (o WWA_DEV_USER)\n  --workspace <id> Workspace (o WWA_WORKSPACE) · --env live|test\n  --help          Muestra esta ayuda",
   "cli.status.cabecalho": "{nome} {versao} · {ambiente}",
   "cli.status.linha": "{dependencia}: {estado}",
   "cli.erro.semApi":
     "No pude conectar con la API en {url}. Ejecuta pnpm dev (o pnpm dev --sem-servicos) e inténtalo de nuevo.",
   "cli.erro.comandoDesconhecido": "Comando desconocido: {comando}. Usa wwa --help.",
   "cli.raspar.cabecalho": "{titulo} · {url} ({status})",
-  "cli.erro.rasparSemUrl": "Indica la página: wwa raspar <url>.",
-  "cli.erro.semWorkspace": "Workspace no encontrado o fuera de tu alcance. Usa --workspace <id> (mira wwa contexto).",
+  "cli.erro.rasparSemUrl": "Indica la página: wwa scrape <url>.",
+  "cli.erro.semWorkspace": "Workspace no encontrado o fuera de tu alcance. Usa --workspace <id> (mira wwa context).",
   "cli.erro.raspagemIndisponivel":
     "La extracción no está disponible ahora (worker de extracción o base de datos caídos).",
   "web.erro.bloqueada": "Esta dirección es interna y no se puede extraer.",
@@ -58,7 +58,7 @@ export const es: Catalog = {
   "cli.eu.doisFatoresLigado": "Verificación en dos pasos: activada",
   "cli.eu.doisFatoresDesligado": "Verificación en dos pasos: desactivada",
   "cli.erro.semIdentidade":
-    "Indica quién usa la CLI con --como <id de la persona> o WWA_DEV_USER (identidad de desarrollo; el inicio de sesión llega en la spec 003).",
+    "Indica quién usa la CLI con --as <id de la persona> o WWA_DEV_USER (identidad de desarrollo; el inicio de sesión llega en la spec 003).",
   "cli.erro.indisponivel":
     "La API respondió, pero la base de datos no está disponible. Verifica que esté en marcha (pnpm dev).",
   "dev.erro.node":
@@ -691,7 +691,7 @@ export const es: Catalog = {
   "skills.tipo.agent": "Agente",
   "skills.tipo.gallery": "Galería",
   "skills.selo.verified": "Verificado",
-  "skills.selo.batedor": "Descubierto por el Batedor",
+  "skills.selo.scout": "Descubierto por el Batedor",
   "skills.selo.community": "Comunidad",
   "skills.selo.company": "De tu empresa",
   "skills.adicionar": "Agregar una skill",
@@ -714,7 +714,7 @@ export const es: Catalog = {
   "skills.origem": "Origen",
   "skills.fonte.link": "Enlace",
   "skills.fonte.file": "Archivo",
-  "skills.fonte.batedor": "Batedor",
+  "skills.fonte.scout": "Batedor",
   "skills.autor": "por {autor}",
   "skills.licenca": "Licencia",
   "skills.semLicenca": "Sin licencia",
@@ -1129,4 +1129,13 @@ export const es: Catalog = {
   "admin.entrar": "Entrar con la cuenta del staff",
   "admin.doisFatores": "El backoffice exige verificación en dos pasos. Actívela en Seguridad y vuelva.",
   "admin.ligarDoisFatores": "Activar en Seguridad",
+  "auth.palco.titulo": "La IA ejecuta. *Usted decide.*",
+  "auth.palco.apoio": "Su equipo de agentes trabaja. Usted aprueba lo que importa.",
+  "auth.entrar.subtitulo": "Entre para seguir y decidir lo que hace su equipo de agentes.",
+  "auth.criar.subtitulo": "Cree su cuenta y arme el equipo de agentes de su empresa.",
+  "auth.codigo.subtitulo": "Escriba el código de su aplicación autenticadora para continuar.",
+  "auth.mostrarSenha": "Mostrar la contraseña",
+  "auth.ocultarSenha": "Ocultar la contraseña",
+  "auth.provedor.google": "Google",
+  "auth.provedor.microsoft": "Microsoft",
 };

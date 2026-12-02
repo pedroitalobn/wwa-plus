@@ -333,13 +333,13 @@ interface SkillDb {
   context_tokens: number;
   findings: string[];
   status: SkillStatus;
-  batedor_query: string | null;
+  scout_query: string | null;
   created_at: Date;
   agent_ids: string[];
 }
 const SKILL_COLUMNS =
   "id, name, description, instructions, source_kind, source_url, author, license, license_ok, badge, tools, permissions, " +
-  "context_tokens, findings, status, batedor_query, created_at";
+  "context_tokens, findings, status, scout_query, created_at";
 const toSkill = (r: SkillDb): SkillRecord => ({
   id: r.id,
   name: r.name,
@@ -356,7 +356,7 @@ const toSkill = (r: SkillDb): SkillRecord => ({
   contextTokens: r.context_tokens,
   findings: r.findings,
   status: r.status,
-  batedorQuery: r.batedor_query,
+  scoutQuery: r.scout_query,
   createdAt: r.created_at,
   agentIds: r.agent_ids,
 });
@@ -2278,7 +2278,7 @@ export function createPostgresTenancy(
           async insertSkill(skill) {
             const r = await c.query<SkillDb>(
               `insert into skills (partner_id, enterprise_id, organization_id, workspace_id, environment, name, description, instructions, source_kind, source_url, author, license,
-                                   license_ok, badge, tools, permissions, context_tokens, findings, status, batedor_query, created_by)
+                                   license_ok, badge, tools, permissions, context_tokens, findings, status, scout_query, created_by)
                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
                returning ${SKILL_COLUMNS}, '[]'::jsonb as agent_ids`,
               [
@@ -2301,7 +2301,7 @@ export function createPostgresTenancy(
                 skill.contextTokens,
                 JSON.stringify(skill.findings),
                 skill.status,
-                skill.batedorQuery,
+                skill.scoutQuery,
                 ctx.userId,
               ],
             );

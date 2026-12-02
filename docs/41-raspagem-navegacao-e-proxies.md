@@ -77,7 +77,7 @@ agente / tela / CLI ──► API (web.scrape) ──► core: política + tenan
 ## Fases
 
 - **MVP**: worker com Crawl4AI, `web.scrape` (Markdown, título, links), guarda SSRF, auditoria, perfis de proxy com credenciais cifradas,
-  teste de perfil, `wwa raspar` na CLI (spec 156).
+  teste de perfil, `wwa scrape` na CLI (spec 156).
 - **v0.2**: rastreamento de site, extração estruturada, monitoramento por rotina, navegação interativa com os mesmos proxies,
   CloakBrowser (se aprovado), pool autoescalado.
 

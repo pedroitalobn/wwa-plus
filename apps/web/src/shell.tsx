@@ -20,7 +20,7 @@ export function Shell() {
   const signOut = async () => {
     await auth.signOut();
     await refresh();
-    await navigate({ to: "/entrar" });
+    await navigate({ to: "/sign-in" });
   };
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-8 px-4 py-10 sm:px-8">
@@ -46,7 +46,7 @@ export function Shell() {
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/agentes" data-testid="nav-agentes" className={link} activeProps={{ className: active }}>
+                <Link to="/agents" data-testid="nav-agentes" className={link} activeProps={{ className: active }}>
                   {t("nav.agentes")}
                 </Link>
               )}
@@ -56,18 +56,18 @@ export function Shell() {
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/galeria" data-testid="nav-galeria" className={link} activeProps={{ className: active }}>
+                <Link to="/gallery" data-testid="nav-galeria" className={link} activeProps={{ className: active }}>
                   {t("nav.galeria")}
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/para-mim" data-testid="nav-para-mim" className={link} activeProps={{ className: active }}>
+                <Link to="/done-for-me" data-testid="nav-para-mim" className={link} activeProps={{ className: active }}>
                   {t("nav.paraMim")}
                 </Link>
               )}
               {can("agents.run") && (
                 <Link
-                  to="/meus-agentes"
+                  to="/my-agents"
                   data-testid="nav-meus-agentes"
                   className={link}
                   activeProps={{ className: active }}
@@ -76,12 +76,12 @@ export function Shell() {
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/time" data-testid="nav-time" className={link} activeProps={{ className: active }}>
+                <Link to="/team" data-testid="nav-time" className={link} activeProps={{ className: active }}>
                   {t("nav.time")}
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/artefatos" data-testid="nav-artefatos" className={link} activeProps={{ className: active }}>
+                <Link to="/artifacts" data-testid="nav-artefatos" className={link} activeProps={{ className: active }}>
                   {t("nav.artefatos")}
                 </Link>
               )}
@@ -96,46 +96,46 @@ export function Shell() {
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/painel" data-testid="nav-painel" className={link} activeProps={{ className: active }}>
+                <Link to="/dashboard" data-testid="nav-painel" className={link} activeProps={{ className: active }}>
                   {t("nav.painel")}
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/mapa" data-testid="nav-mapa" className={link} activeProps={{ className: active }}>
+                <Link to="/map" data-testid="nav-mapa" className={link} activeProps={{ className: active }}>
                   {t("nav.mapa")}
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/tabelas" data-testid="nav-tabelas" className={link} activeProps={{ className: active }}>
+                <Link to="/tables" data-testid="nav-tabelas" className={link} activeProps={{ className: active }}>
                   {t("nav.tabelas")}
                 </Link>
               )}
               {(can("agents.run") || can("live.tv")) && (
-                <Link to="/ao-vivo" data-testid="nav-ao-vivo" className={link} activeProps={{ className: active }}>
+                <Link to="/live" data-testid="nav-ao-vivo" className={link} activeProps={{ className: active }}>
                   {t("nav.aoVivo")}
                 </Link>
               )}
               {can("agents.run") && (
-                <Link to="/conexoes" data-testid="nav-conexoes" className={link} activeProps={{ className: active }}>
+                <Link to="/connections" data-testid="nav-conexoes" className={link} activeProps={{ className: active }}>
                   {t("nav.conexoes")}
                 </Link>
               )}
               {(canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read"))) && (
-                <Link to="/acessos" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
+                <Link to="/access" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
                   {t("nav.acessos")}
                 </Link>
               )}
               {canInOrg("billing.manage") && (
-                <Link to="/cobranca" data-testid="nav-cobranca" className={link} activeProps={{ className: active }}>
+                <Link to="/billing" data-testid="nav-cobranca" className={link} activeProps={{ className: active }}>
                   {t("nav.cobranca")}
                 </Link>
               )}
               {can("api_keys.manage") && (
-                <Link to="/desenvolvedores" data-testid="nav-api" className={link} activeProps={{ className: active }}>
+                <Link to="/developers" data-testid="nav-api" className={link} activeProps={{ className: active }}>
                   {t("nav.desenvolvedores")}
                 </Link>
               )}
-              <Link to="/ajustes" data-testid="nav-ajustes" className={link} activeProps={{ className: active }}>
+              <Link to="/settings" data-testid="nav-ajustes" className={link} activeProps={{ className: active }}>
                 {t("nav.ajustes")}
               </Link>
               <Link to="/status" className={link} activeProps={{ className: active }}>
@@ -146,7 +146,7 @@ export function Shell() {
           <div className="flex flex-wrap items-center gap-3">
             {session.data ? (
               <>
-                <Link to="/seguranca" data-testid="nav-user" className={link} activeProps={{ className: active }}>
+                <Link to="/security" data-testid="nav-user" className={link} activeProps={{ className: active }}>
                   {session.data.user.name}
                 </Link>
                 <button
@@ -159,7 +159,7 @@ export function Shell() {
                 </button>
               </>
             ) : (
-              <Link to="/entrar" data-testid="nav-entrar" className={link} activeProps={{ className: active }}>
+              <Link to="/sign-in" data-testid="nav-entrar" className={link} activeProps={{ className: active }}>
                 {t("nav.entrar")}
               </Link>
             )}
