@@ -23,11 +23,23 @@ async function main(): Promise<number> {
         puladas: String(report.skipped.length),
       }),
     );
-    if (!production) {
-      console.log(t("db.loginApp", { usuario: await ensureAppLogin(ownerUrl, appUrl, "wwa_app") }));
-      const authUrl = env.AUTH_DATABASE_URL ?? "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa";
-      console.log(t("db.loginAuth", { usuario: await ensureAppLogin(ownerUrl, authUrl, "wwa_auth") }));
+    // Logins da API (papel wwa_app) e do serviço de auth (wwa_auth), com as senhas das URLs. Em produção as URLs são obrigatórias e as
+    // senhas precisam ser fortes: nada de senha padrão de desenvolvimento num banco de verdade.
+    const authUrl = env.AUTH_DATABASE_URL ?? "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa";
+    if (production) {
+      for (const [name, url] of [
+        ["APP_DATABASE_URL", env.APP_DATABASE_URL],
+        ["AUTH_DATABASE_URL", env.AUTH_DATABASE_URL],
+      ] as const) {
+        const password = url === undefined ? "" : decodeURIComponent(new URL(url).password);
+        if (password.length < 16) {
+          console.error(t("db.erro.senhaFraca", { variavel: name }));
+          return 1;
+        }
+      }
     }
+    console.log(t("db.loginApp", { usuario: await ensureAppLogin(ownerUrl, appUrl, "wwa_app") }));
+    console.log(t("db.loginAuth", { usuario: await ensureAppLogin(ownerUrl, authUrl, "wwa_auth") }));
     return 0;
   }
   if (command === "seed") {

@@ -1110,4 +1110,5 @@ export const en: Catalog = {
   "auditoria.mini_app.publication_active": "Approved a mini app publication",
   "auditoria.mini_app.publication_rejected": "Rejected a mini app publication",
   "auditoria.mini_app.publication_revoked": "Revoked a mini app link",
+  "db.erro.senhaFraca": "{variavel} needs a password with 16 characters or more in production.",
 };

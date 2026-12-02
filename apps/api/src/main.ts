@@ -15,6 +15,7 @@ import {
   createRemoteMcpGateway,
   createSimulatedPayments,
   createSkillCatalog,
+  createSmtpSender,
   createStripePayments,
   listDevIdentities,
 } from "@wwa/adapters";
@@ -58,8 +59,13 @@ const web =
 // até o provedor de produção ser escolhido (docs/99 #12).
 const authSecret = env.WWA_AUTH_SECRET ?? (production ? "" : "segredo-de-desenvolvimento-troque-no-.env-0000");
 if (authSecret.length < 32) throw new Error("WWA_AUTH_SECRET precisa ter 32 caracteres ou mais");
-if (production) throw new Error("provedor de e-mail de produção ainda não escolhido (docs/99 #12)");
-const outbox = createDevOutbox({ log });
+// E-mail: SMTP quando configurado (obrigatório em produção, docs/99 #12); fora dele, a caixa de saída de desenvolvimento.
+const smtpUrl = env.WWA_SMTP_URL ?? "";
+if (production && (smtpUrl === "" || !env.WWA_EMAIL_FROM))
+  throw new Error("WWA_SMTP_URL e WWA_EMAIL_FROM são obrigatórios em produção");
+const outbox = smtpUrl === "" ? createDevOutbox({ log }) : undefined;
+const emailSender =
+  outbox?.sender ?? createSmtpSender({ url: smtpUrl, from: env.WWA_EMAIL_FROM ?? "WWA+ <nao-responda@localhost>" });
 const oauth = (prefix: "GOOGLE" | "MICROSOFT") =>
   env[`${prefix}_CLIENT_ID`] && env[`${prefix}_CLIENT_SECRET`]
     ? { clientId: env[`${prefix}_CLIENT_ID`] ?? "", clientSecret: env[`${prefix}_CLIENT_SECRET`] ?? "" }
@@ -69,7 +75,7 @@ const auth = createBetterAuth({
   publicUrl: env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`,
   secret: authSecret,
   production,
-  email: outbox.sender,
+  email: emailSender,
   verificationEmail,
   google: oauth("GOOGLE"),
   microsoft: oauth("MICROSOFT"),
@@ -145,7 +151,7 @@ const app = createApp({
   ...(webhooks ? { webhooks } : {}),
   ...(billing ? { billing } : {}),
   auth,
-  devOutbox: outbox,
+  ...(outbox === undefined ? {} : { devOutbox: outbox }),
   ...(web ? { web } : {}),
   tenancy: {
     store: tenancy.store,

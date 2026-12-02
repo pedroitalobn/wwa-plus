@@ -1,0 +1,125 @@
+# Produção do WWA+ no Dokploy (docs/deploy-dokploy.md). Variáveis em .env.production.example. Domínios: o do front (WWA_APP_DOMAIN) no
+# serviço `web`, porta 80; o da API (WWA_API_DOMAIN) no serviço `api`, porta 4310. Banco e NATS sem porta publicada.
+name: wwa-plus
+
+x-server: &server
+  build:
+    context: .
+    target: server
+  image: wwa-plus-server
+  restart: unless-stopped
+
+x-server-env: &server-env
+  WWA_ENV: production
+  # Endereço público do app (links dos e-mails, login, OAuth), montado do domínio do front configurado no serviço `web`.
+  WWA_PUBLIC_URL: https://${WWA_APP_DOMAIN:?defina WWA_APP_DOMAIN}
+  APP_DATABASE_URL: postgres://wwa_api:${WWA_APP_DB_PASSWORD:?defina WWA_APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-wwa}
+  AUTH_DATABASE_URL: postgres://wwa_auth_api:${WWA_AUTH_DB_PASSWORD:?defina WWA_AUTH_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-wwa}
+  NATS_URL: nats://nats:4222
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wwa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-wwa}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  nats:
+    image: nats:2-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Migrações e logins do banco (papéis sem acesso que ignore o RLS). Roda a cada deploy e termina.
+  migrate:
+    <<: *server
+    restart: "no"
+    command: ["node", "apps/api/src/db.ts", "migrate"]
+    environment:
+      <<: *server-env
+      DATABASE_URL: postgres://${POSTGRES_USER:-wwa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-wwa}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *server
+    command: ["node", "apps/api/src/main.ts"]
+    environment:
+      <<: *server-env
+      WWA_API_PORT: "4310"
+      WWA_AUTH_SECRET: ${WWA_AUTH_SECRET:?defina WWA_AUTH_SECRET}
+      WWA_SECRETS_KEY: ${WWA_SECRETS_KEY:?defina WWA_SECRETS_KEY}
+      WWA_RECEIPTS_PUBLIC_KEY: ${WWA_RECEIPTS_PUBLIC_KEY:?defina WWA_RECEIPTS_PUBLIC_KEY}
+      WWA_SMTP_URL: ${WWA_SMTP_URL:?defina WWA_SMTP_URL}
+      WWA_EMAIL_FROM: ${WWA_EMAIL_FROM:?defina WWA_EMAIL_FROM}
+      WWA_CLIENT_IP_HEADER: x-forwarded-for
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      WWA_PAYMENTS: ${WWA_PAYMENTS:-}
+      WWA_STRIPE_SECRET_KEY: ${WWA_STRIPE_SECRET_KEY:-}
+      WWA_STRIPE_WEBHOOK_SECRET: ${WWA_STRIPE_WEBHOOK_SECRET:-}
+      WWA_CNPJ_API: ${WWA_CNPJ_API:-https://brasilapi.com.br/api/cnpj/v1/{cnpj}}
+      WWA_SKILL_REGISTRIES: ${WWA_SKILL_REGISTRIES:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    # Domínio da API (WWA_API_DOMAIN) para API pública /v1, CLI, SDK, MCP e webhooks. O front não precisa dele: fala com a API pelo
+    # próprio domínio, e o Caddy repassa.
+    expose:
+      - "4310"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4310/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *server
+    command: ["node", "apps/worker/src/main.ts"]
+    environment:
+      <<: *server-env
+      WWA_RECEIPTS_SEED: ${WWA_RECEIPTS_SEED:?defina WWA_RECEIPTS_SEED}
+      WWA_WORKER_CONCURRENCY: ${WWA_WORKER_CONCURRENCY:-4}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      target: web
+    image: wwa-plus-web
+    restart: unless-stopped
+    environment:
+      WWA_API_UPSTREAM: api:4310
+    expose:
+      - "80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  nats:

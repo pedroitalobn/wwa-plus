@@ -397,3 +397,20 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
   Microsoft, E1-005), Stripe (E2-001), #18 (chave de modelo: E2-002, E2-003, E2-005, E2-006, E2-008, E3-005 a E3-007, E5-001, E5-002,
   E6-001, E6-004), #15 (ADR 100: E3-009, E3-010, E6-009), #16 (celular, E4-004) e, registradas nesta sessão, #20 (Uniq, E4-001),
   #21 (Composio e Pipedream, E4-006) e #22 (onde roda o motor de fala, E4-002 e E5-009). O loop parou aqui.
+
+## 2026-12-02 · Sessão de código 13 (deploy no Dokploy, docs/99 #17)
+
+**Feito**
+- `Dockerfile` (alvos `server` e `web`), `deploy/Caddyfile`, `compose.prod.yaml`, `.env.production.example` e o guia
+  `docs/deploy-dokploy.md`. Gerador de segredos `apps/api/src/secrets.ts` (só módulos do Node; o guia traz o mesmo num `docker run`).
+- E-mail de produção por SMTP genérico (`providers/email/smtp`, nodemailer 10.5.0, licença MIT-0); a API exige `WWA_SMTP_URL` e
+  `WWA_EMAIL_FROM` em produção. Provedor indicado: MailerSend (docs/99 #12).
+- `db:migrate` cria os logins da API e do auth também em produção, recusando senha com menos de 16 caracteres.
+
+**Verificado**
+- Imagens construídas aqui (com o certificado do proxy do ambiente só numa cópia local do Dockerfile) e o compose de produção no ar com um
+  SMTP de teste: migrações e logins, API saudável, `/health` pela SPA, identidades de desenvolvimento desligadas (404) e o cabeçalho de
+  desenvolvimento ignorado (401), semente recusada, cadastro com o e-mail chegando pelo SMTP, confirmação pelo link, onboarding e o time
+  criado. Segundo deploy reaplica só o que é novo.
+- Domínios: `app.wwa.plus` no `web` e `api.wwa.plus` na `api` (porta 4310); o front segue pela própria origem. Conferido: `/health` e
+  `/v1/openapi.json` respondem nas duas entradas.

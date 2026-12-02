@@ -1112,6 +1112,7 @@ export const ptBR = {
   "auditoria.mini_app.publication_active": "Aprovou a publicação de um mini app",
   "auditoria.mini_app.publication_rejected": "Recusou a publicação de um mini app",
   "auditoria.mini_app.publication_revoked": "Revogou o link de um mini app",
+  "db.erro.senhaFraca": "{variavel} precisa de uma senha com 16 caracteres ou mais em produção.",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;
