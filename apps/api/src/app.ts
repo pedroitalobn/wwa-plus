@@ -217,7 +217,7 @@ export interface AppDeps {
   /** Auth (spec 003): trata `/api/auth/*` e informa os logins sociais configurados. */
   readonly auth?: {
     readonly handler: (request: Request) => Promise<Response>;
-    readonly providers: { readonly google: boolean; readonly microsoft: boolean };
+    readonly providers: { readonly google: boolean; readonly microsoft: boolean; readonly phone: boolean };
   };
   /** Caixa de saída de desenvolvimento (só fora de produção). */
   readonly devOutbox?: {
@@ -596,6 +596,7 @@ export function createApp(deps: AppDeps): Hono {
       providers: os.auth.providers.handler(() => ({
         google: deps.auth?.providers.google ?? false,
         microsoft: deps.auth?.providers.microsoft ?? false,
+        phone: deps.auth?.providers.phone ?? false,
       })),
     },
     tenancy: {

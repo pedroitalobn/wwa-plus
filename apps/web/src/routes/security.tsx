@@ -39,11 +39,155 @@ export function SecurityPage() {
           {t("seg.conta", { nome: user.name, email: user.email })}
         </p>
       </div>
+      <SignInMethods
+        username={user.username ?? ""}
+        phone={user.phoneNumberVerified ? (user.phoneNumber ?? null) : null}
+      />
       <TwoFactor enabled={user.twoFactorEnabled} />
       <Passkeys />
       <Sessions currentToken={session.data?.session.token ?? ""} />
       <OrgPolicy />
     </section>
+  );
+}
+
+/** Como a pessoa entra (spec 164): nome de usuário trocável e celular confirmado por código. */
+function SignInMethods({ username, phone }: { username: string; phone: string | null }) {
+  const { t } = usePreferences();
+  const client = useQueryClient();
+  const providers = useQuery({ queryKey: ["auth", "providers"], queryFn: () => api.auth.providers(), retry: false });
+  const [name, setName] = useState(username);
+  const [number, setNumber] = useState("");
+  const [code, setCode] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const act = async (work: () => Promise<void>) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await work();
+    } catch (e) {
+      setError(e);
+    }
+  };
+  const clean = number.replace(/[\s()-]/g, "");
+  return (
+    <div className={card}>
+      <h2 className="m-0 text-xl font-medium">{t("seg.acesso.titulo")}</h2>
+      <p className="m-0 text-sm text-[var(--text2)]">{t("seg.acesso.dica")}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+          {t("seg.usuario")}
+          <input
+            data-testid="seg-usuario"
+            className={input}
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={30}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          data-testid="seg-usuario-salvar"
+          className={primary}
+          disabled={name.trim() === "" || name.trim().toLowerCase() === username}
+          onClick={() =>
+            act(async () => {
+              await auth.username.change(name.trim());
+              await client.invalidateQueries({ queryKey: SESSION_KEY });
+              setNotice(t("seg.usuarioSalvo"));
+            })
+          }
+        >
+          {t("seg.usuarioSalvar")}
+        </button>
+      </div>
+      <span className="text-xs text-[var(--text3)]">{t("seg.usuarioDica")}</span>
+
+      <div className={row}>
+        <span className="text-sm text-[var(--text2)]">{t("seg.celular")}</span>
+        <span data-testid="seg-celular" className="font-mono text-sm">
+          {phone ?? t("seg.celularNenhum")}
+        </span>
+      </div>
+      {providers.data?.phone === false ? (
+        <p className="m-0 text-sm text-[var(--text3)]">{t("seg.celularIndisponivel")}</p>
+      ) : (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("auth.celular")}
+            <input
+              data-testid="seg-celular-numero"
+              className={input}
+              type="tel"
+              inputMode="tel"
+              placeholder="+5511999990000"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+            />
+          </label>
+          {code === null ? (
+            <button
+              type="button"
+              data-testid="seg-celular-enviar"
+              className={primary}
+              disabled={clean === ""}
+              onClick={() =>
+                act(async () => {
+                  await auth.phone.sendCode(clean);
+                  setCode("");
+                })
+              }
+            >
+              {t("seg.celularEnviar")}
+            </button>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+                {t("seg.celularCodigo")}
+                <input
+                  data-testid="seg-celular-codigo"
+                  className={`${input} font-mono`}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                data-testid="seg-celular-confirmar"
+                className={primary}
+                disabled={code.trim() === ""}
+                onClick={() =>
+                  act(async () => {
+                    await auth.phone.confirm({ phoneNumber: clean, code: code.trim() });
+                    setCode(null);
+                    setNumber("");
+                    await client.invalidateQueries({ queryKey: SESSION_KEY });
+                    setNotice(t("seg.celularOk"));
+                  })
+                }
+              >
+                {t("seg.celularConfirmar")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {notice && (
+        <p data-testid="seg-acesso-ok" className="m-0 text-sm text-[var(--success)]">
+          {notice}
+        </p>
+      )}
+      {error !== null && (
+        <p role="alert" className="m-0 text-sm text-[var(--error)]">
+          {t(authErrorKey(error))}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -43,13 +43,32 @@ const AUTH_CODES = new Set([
   "INVALID_CODE",
   "TOO_MANY_REQUESTS",
   "INVALID_PASSWORD",
+  "INVALID_TOKEN",
+  "TWO_FACTOR_USE_PASSWORD",
+  "USERNAME_IS_ALREADY_TAKEN",
+  "INVALID_PHONE_NUMBER",
+  "PHONE_NUMBER_EXIST",
 ]);
+
+/** Códigos do Better Auth que dizem a mesma coisa que um código já traduzido (spec 164). */
+const AUTH_ALIASES: Readonly<Record<string, MessageKey>> = {
+  INVALID_USERNAME_OR_PASSWORD: "auth.erro.INVALID_EMAIL_OR_PASSWORD",
+  INVALID_OTP: "auth.erro.INVALID_CODE",
+  OTP_EXPIRED: "auth.erro.INVALID_CODE",
+  OTP_NOT_FOUND: "auth.erro.INVALID_CODE",
+  TOO_MANY_ATTEMPTS: "auth.erro.TOO_MANY_REQUESTS",
+  USERNAME_TOO_SHORT: "auth.erro.usuarioInvalido",
+  USERNAME_TOO_LONG: "auth.erro.usuarioInvalido",
+  INVALID_USERNAME: "auth.erro.usuarioInvalido",
+};
 
 /** Código de erro do auth (Better Auth) → texto do catálogo. */
 export function authErrorKey(error: unknown): MessageKey {
   const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
   if (code.startsWith("USER_ALREADY_EXISTS")) return "auth.erro.USER_ALREADY_EXISTS";
   if (code === "INVALID_BACKUP_CODE") return "auth.erro.INVALID_CODE";
+  const alias = AUTH_ALIASES[code];
+  if (alias !== undefined) return alias;
   if (AUTH_CODES.has(code)) return `auth.erro.${code}` as MessageKey;
   if (error instanceof Error && /webauthn|passkey|NotAllowed|credential/i.test(error.name + error.message))
     return "auth.erro.passkey";

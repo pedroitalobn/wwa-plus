@@ -457,3 +457,18 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - Capturas no Roxo, no Papel e no celular; e2e de entrada, permissões, ajustes, onboarding, cobrança e tenancy (12) passaram.
 - Compose de produção: `/`, `/agents` e `/settings` sem sessão vão para `/sign-in`; entrar leva ao app; o limite de tentativas de
   entrada responde "Muitas tentativas" depois de vários logins seguidos.
+
+## 2026-12-03 · Sessão de código 14 (entrada por usuário, celular e link, spec 164)
+
+**Feito**
+- Doc 43 (admin, usuários e infra da Uniq mapeados para o WWA+) e a spec 164 com plano e tarefas.
+- Entrar com e-mail ou nome de usuário e senha, por link no e-mail, esqueci a senha e celular com código; super admin com nome de
+  usuário pelo env. Detalhes em `specs/164-entrada-usuario-celular-link/progress.md`.
+
+**Verificado**
+- `pnpm validate` verde; testes de banco novos (5) e do super admin; e2e completo: 44 passaram, 2 pulados. E1-008 `true`.
+
+**Próximo / surpresas**
+- O link mágico e a entrada pelo celular do Better Auth não passam pelo 2FA: guardas próprias (mensagem sem link e 403 na verificação).
+- O limite de cadastro do Better Auth é por IP; os e2e em paralelo agora mandam um IP próprio por teste.
+- E1-009 (celular em produção) espera a decisão do canal, docs/99 #23.

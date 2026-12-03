@@ -91,6 +91,7 @@ export {
   type AuthSessionInfo,
   type AuthUser,
   createAuthClient,
+  isEmail,
   type PasskeyInfo,
 } from "./auth.ts";
 export {

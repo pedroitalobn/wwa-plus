@@ -1,4 +1,5 @@
 export {
+  type AuthMessages,
   type BetterAuthOptions,
   type BetterAuthService,
   createBetterAuth,
