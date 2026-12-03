@@ -61,7 +61,23 @@ export interface BetterAuthOptions {
    * confiável todos os pedidos dividiriam o mesmo limite de login; a borda precisa sobrescrever o valor vindo do cliente.
    */
   readonly clientIpHeader?: string;
+  /**
+   * Proxies confiáveis entre a borda e a API (faixas CIDR). Cada proxy acrescenta o IP de quem o chamou ao `x-forwarded-for`; com mais
+   * de um endereço no cabeçalho e sem esta lista, o Better Auth não escolhe nenhum e todos os pedidos dividem o mesmo limite. Lendo da
+   * direita para a esquerda e pulando estes, sobra o IP que a borda viu. Padrão: redes privadas e loopback (Traefik, Caddy, Vite).
+   */
+  readonly trustedProxies?: readonly string[];
 }
+
+/** Redes privadas e loopback: a borda (Traefik), o Caddy do web e o proxy do Vite ficam aqui; o cliente nunca. */
+export const PRIVATE_PROXIES = [
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "127.0.0.0/8",
+  "::1/128",
+  "fc00::/7",
+] as const;
 
 export interface BetterAuthService {
   /** Trata `/api/auth/*` (cadastro, login, 2FA, passkey, OAuth, sessões). */
@@ -144,7 +160,10 @@ export function createBetterAuth(options: BetterAuthOptions): BetterAuthService 
     trustedOrigins: [origin],
     advanced: {
       database: { generateId: "uuid" },
-      ipAddress: { ipAddressHeaders: [options.clientIpHeader ?? "x-forwarded-for"] },
+      ipAddress: {
+        ipAddressHeaders: [options.clientIpHeader ?? "x-forwarded-for"],
+        trustedProxies: [...(options.trustedProxies ?? PRIVATE_PROXIES)],
+      },
       useSecureCookies: options.production,
       cookiePrefix: "wwa",
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: options.production },

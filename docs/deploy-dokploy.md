@@ -51,6 +51,11 @@ Aba **Domains → Add Domain**, duas vezes, com HTTPS (Let's Encrypt):
 
 No DNS de `wwa.plus`, registros A de `app` e `api` para o IP do servidor. Banco, NATS e trabalhador não têm porta publicada.
 
+Os limites de tentativas (entrada, link no e-mail, troca de senha, código) são por IP de cliente. O Traefik escreve o IP em
+`x-forwarded-for` e o Caddy do `web` acrescenta o do Traefik; a API pula os proxies de redes privadas e loopback e fica com o do cliente.
+Com uma borda de IP público na frente (ex.: Cloudflare), aponte `WWA_CLIENT_IP_HEADER` para o cabeçalho dela (`cf-connecting-ip`), senão
+todos dividem o mesmo limite.
+
 ## 5. Deploy e conferência
 
 **Deploy**. A ordem é automática: banco e NATS saudáveis → `migrate` (migrações e logins do banco sem acesso que ignore o RLS; termina)

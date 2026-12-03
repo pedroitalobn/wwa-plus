@@ -247,6 +247,18 @@ describe.skipIf(ADMIN_URL === undefined)("entrada por usuário, celular e link (
     expect(((await refused.json()) as { code: string }).code).toBe("TWO_FACTOR_USE_PASSWORD");
   });
 
+  it("atrás dos proxies (Traefik e Caddy), cada cliente tem o próprio limite e um IP forjado à esquerda não muda nada", async () => {
+    const reset = () =>
+      call("/api/auth/request-password-reset", { body: { email: "ninguem@exemplo.com", redirectTo: "/" } });
+    ip = "203.0.113.30, 172.18.0.4, 10.0.1.7";
+    for (let i = 0; i < 3; i++) expect((await reset()).status).toBe(200);
+    expect((await reset()).status).toBe(429);
+    ip = "198.51.100.99, 203.0.113.30, 172.18.0.4";
+    expect((await reset()).status).toBe(429);
+    ip = "203.0.113.31, 172.18.0.4, 10.0.1.7";
+    expect((await reset()).status).toBe(200);
+  });
+
   it("a API de negócio não lê o celular", async () => {
     const [can] = await db.query<{ phone: boolean; username: boolean }>(
       `select has_column_privilege('wwa_app', 'users', 'phone_number', 'select') as phone,

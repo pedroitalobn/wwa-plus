@@ -29,3 +29,11 @@
 
 **Pendente**
 - E1-009 fica `false`: falta o canal de produção do código (WhatsApp pela Uniq ou SMS), decisão do dono em docs/99 #23.
+
+## 2026-12-03 · Correção depois do CI
+
+- O e2e repetido achou "Muitas tentativas" no código do celular: com mais de um endereço em `x-forwarded-for` (o Vite e, em produção,
+  o Caddy acrescentam o proxy anterior) e sem proxies confiáveis, o Better Auth não escolhia IP e todos os clientes dividiam o mesmo
+  limite. Em produção isso valia para o site inteiro (3 links por minuto para todos). Agora `trustedProxies` = redes privadas e
+  loopback; teste de banco com dois clientes atrás dos mesmos proxies e um IP forjado à esquerda; e2e de entrada e ao vivo repetidos 3
+  vezes passaram.
