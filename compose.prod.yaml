@@ -57,6 +57,7 @@ services:
       WWA_SUPER_ADMIN_EMAIL: ${WWA_SUPER_ADMIN_EMAIL:-}
       WWA_SUPER_ADMIN_NAME: ${WWA_SUPER_ADMIN_NAME:-Super admin}
       WWA_SUPER_ADMIN_PASSWORD: ${WWA_SUPER_ADMIN_PASSWORD:-}
+      WWA_SUPER_ADMIN_USERNAME: ${WWA_SUPER_ADMIN_USERNAME:-}
     depends_on:
       postgres:
         condition: service_healthy

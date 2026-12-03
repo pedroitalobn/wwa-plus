@@ -4,13 +4,15 @@ import pg from "pg";
 /**
  * Super admin da plataforma definido pelo ambiente (spec 008): a cada deploy, as migrações garantem que a pessoa de `WWA_SUPER_ADMIN_EMAIL`
  * existe com o e-mail confirmado, a senha de `WWA_SUPER_ADMIN_PASSWORD` (com o hash do próprio Better Auth, para o login aceitar) e o papel
- * `super_admin` no staff. Trocar a senha no ambiente troca no próximo deploy e encerra as sessões abertas. Roda com o papel dono das
- * tabelas; nunca registra a senha.
+ * `super_admin` no staff. Trocar a senha no ambiente troca no próximo deploy e encerra as sessões abertas. Com `WWA_SUPER_ADMIN_USERNAME`,
+ * o nome de usuário também vem do ambiente (spec 164). Roda com o papel dono das tabelas; nunca registra a senha.
  */
 export interface SuperAdmin {
   readonly email: string;
   readonly name: string;
   readonly password: string;
+  /** Nome de usuário para entrar (spec 164); sem ele, fica o gerado no cadastro. */
+  readonly username?: string | undefined;
 }
 
 export type SuperAdminOutcome = "created" | "password_rotated" | "unchanged";
@@ -21,6 +23,9 @@ export async function ensureSuperAdmin(ownerConnectionString: string, input: Sup
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("WWA_SUPER_ADMIN_EMAIL inválido");
   if (input.password.length < 12 || input.password.length > 128)
     throw new Error("WWA_SUPER_ADMIN_PASSWORD precisa ter entre 12 e 128 caracteres");
+  const username = input.username?.trim().toLowerCase() ?? "";
+  if (username !== "" && !/^[a-z0-9_.]{3,30}$/.test(username))
+    throw new Error("WWA_SUPER_ADMIN_USERNAME precisa ter de 3 a 30 caracteres: letras, números, _ e ponto");
   const client = new pg.Client({ connectionString: ownerConnectionString });
   await client.connect();
   try {
@@ -34,6 +39,14 @@ export async function ensureSuperAdmin(ownerConnectionString: string, input: Sup
       )
     ).rows[0];
     if (user === undefined) throw new Error("super admin sem id");
+    if (username !== "") {
+      const taken = await client.query("select 1 from users where username = $1 and id <> $2", [username, user.id]);
+      if ((taken.rowCount ?? 0) > 0) throw new Error("WWA_SUPER_ADMIN_USERNAME já é o nome de usuário de outra pessoa");
+      await client.query(
+        "update users set username = $2, display_username = $2, updated_at = now() where id = $1 and username <> $2",
+        [user.id, username],
+      );
+    }
     const account = (
       await client.query<{ id: string; password: string | null }>(
         "select id, password from accounts where user_id = $1 and provider_id = 'credential'",

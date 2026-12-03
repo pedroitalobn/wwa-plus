@@ -1,4 +1,4 @@
-import type { EmailMessage } from "@wwa/core";
+import type { AuthMessages } from "@wwa/adapters";
 import { createTranslator, resolveLocale } from "@wwa/i18n";
 
 /** Idioma do e-mail pelo `Accept-Language` do pedido (primeira língua suportada; senão o padrão). */
@@ -13,16 +13,45 @@ export function localeFrom(acceptLanguage: string | null) {
   return resolveLocale(undefined);
 }
 
-export function verificationEmail(input: {
-  to: string;
-  name: string;
-  url: string;
-  acceptLanguage: string | null;
-}): EmailMessage {
-  const t = createTranslator(localeFrom(input.acceptLanguage));
-  return {
-    to: input.to.toLowerCase(),
-    subject: t("email.verificacao.assunto"),
-    text: t("email.verificacao.texto", { nome: input.name, url: input.url }),
-  };
-}
+const tr = (acceptLanguage: string | null) => createTranslator(localeFrom(acceptLanguage));
+
+/** Textos dos e-mails e das mensagens de celular do auth (specs 003 e 164), no idioma do pedido. */
+export const authMessages: AuthMessages = {
+  verification: ({ to, name, url, acceptLanguage }) => {
+    const t = tr(acceptLanguage);
+    return {
+      to: to.toLowerCase(),
+      subject: t("email.verificacao.assunto"),
+      text: t("email.verificacao.texto", { nome: name, url }),
+    };
+  },
+  magicLink: ({ to, name, url, acceptLanguage }) => {
+    const t = tr(acceptLanguage);
+    return { to: to.toLowerCase(), subject: t("email.link.assunto"), text: t("email.link.texto", { nome: name, url }) };
+  },
+  resetPassword: ({ to, name, url, acceptLanguage }) => {
+    const t = tr(acceptLanguage);
+    return {
+      to: to.toLowerCase(),
+      subject: t("email.senha.assunto"),
+      text: t("email.senha.texto", { nome: name, url }),
+    };
+  },
+  passwordlessBlocked: ({ to, name, acceptLanguage }) => {
+    const t = tr(acceptLanguage);
+    return {
+      to: to.toLowerCase(),
+      subject: t("email.semLink2fa.assunto"),
+      text: t("email.semLink2fa.texto", { nome: name }),
+    };
+  },
+  phoneCode: ({ to, code, acceptLanguage }) => ({
+    to,
+    code,
+    text: tr(acceptLanguage)("celular.codigo", { codigo: code }),
+  }),
+  phoneBlocked: ({ to, acceptLanguage }) => ({ to, text: tr(acceptLanguage)("celular.sem2fa") }),
+};
+
+/** E-mail de confirmação (spec 003). */
+export const verificationEmail = authMessages.verification;

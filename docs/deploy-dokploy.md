@@ -35,7 +35,8 @@ Aba **Environment**: copie [`.env.production.example`](../.env.production.exampl
 - `WWA_MAILEROO_API_KEY` e `WWA_EMAIL_FROM`: a chave de envio da Maileroo (do domínio `wwa.plus` verificado) e o remetente desse
   domínio. Sem e-mail a API não sobe em produção: o cadastro exige confirmar o e-mail. Alternativa: `WWA_SMTP_URL` com qualquer SMTP.
 - `WWA_SUPER_ADMIN_EMAIL`, `WWA_SUPER_ADMIN_NAME` e `WWA_SUPER_ADMIN_PASSWORD`: o super admin da plataforma. O `migrate` cria ou atualiza
-  essa pessoa a cada deploy, com o e-mail confirmado e o papel `super_admin`; trocar a senha aqui troca no próximo deploy.
+  essa pessoa a cada deploy, com o e-mail confirmado e o papel `super_admin`; trocar a senha aqui troca no próximo deploy. Opcional:
+  `WWA_SUPER_ADMIN_USERNAME` para entrar também pelo nome de usuário (3 a 30 caracteres: letras minúsculas, números, `_` e ponto).
 - `OPENAI_API_KEY`: a chave da OpenAI. Já chega à API e ao trabalhador; os agentes passam a usá-la quando o gateway de modelos (E2-002 e
   E2-003) entrar.
 
@@ -49,6 +50,11 @@ Aba **Domains → Add Domain**, duas vezes, com HTTPS (Let's Encrypt):
 | `api.wwa.plus` | `api` | 4310 |
 
 No DNS de `wwa.plus`, registros A de `app` e `api` para o IP do servidor. Banco, NATS e trabalhador não têm porta publicada.
+
+Os limites de tentativas (entrada, link no e-mail, troca de senha, código) são por IP de cliente. O Traefik escreve o IP em
+`x-forwarded-for` e o Caddy do `web` acrescenta o do Traefik; a API pula os proxies de redes privadas e loopback e fica com o do cliente.
+Com uma borda de IP público na frente (ex.: Cloudflare), aponte `WWA_CLIENT_IP_HEADER` para o cabeçalho dela (`cf-connecting-ip`), senão
+todos dividem o mesmo limite.
 
 ## 5. Deploy e conferência
 

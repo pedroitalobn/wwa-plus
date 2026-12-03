@@ -63,6 +63,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 40. [Voz e motor de fala](docs/40-voz-e-motor-de-fala.md): Whisper próprio para áudios de WhatsApp, ditado e respostas em áudio, com opção de usar a conta conectada ao agente ou o próprio computador
 41. [Raspagem, navegação e proxies](docs/41-raspagem-navegacao-e-proxies.md): Crawl4AI num worker próprio para ler páginas como Markdown, perfis de proxy por workspace com credenciais no cofre, regras de uso e CloakBrowser opcional
 42. [Hosts compartilhados, VPS e Auditoria e Uso](docs/42-hosts-compartilhados-vps-e-auditoria.md): agentes rodando no computador ou servidor da empresa, compartilhados com times e departamentos por túnel só de saída, VPS plug and play e o módulo de auditoria e consumo
+43. [Admin, usuários e infra da Uniq mapeados](docs/43-uniq-admin-usuarios-e-infra-mapeados.md): backoffice, gestão de usuários e infraestrutura da Uniq comparados com o WWA+, com o que replicar, adaptar ou deixar de fora e as specs 160 a 169
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

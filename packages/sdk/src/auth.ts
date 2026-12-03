@@ -10,7 +10,16 @@ export interface AuthUser {
   readonly email: string;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** Nome de usuário (spec 164), único e minúsculo. */
+  readonly username?: string | null;
+  readonly displayUsername?: string | null;
+  /** Celular confirmado, no formato internacional (spec 164). */
+  readonly phoneNumber?: string | null;
+  readonly phoneNumberVerified?: boolean | null;
 }
+
+/** E-mail se tem `@`; senão, nome de usuário. */
+export const isEmail = (identifier: string) => identifier.includes("@");
 
 export interface AuthSessionInfo {
   readonly id: string;
@@ -65,8 +74,44 @@ export function createAuthClient(options: { baseUrl: string; fetch?: typeof fetc
     session: () => call<{ user: AuthUser; session: AuthSessionInfo } | null>("get-session"),
     signUp: (input: { name: string; email: string; password: string; callbackURL?: string }) =>
       call<{ user: AuthUser }>("sign-up/email", { ...input, callbackURL: input.callbackURL ?? "/" }),
-    signIn: (input: { email: string; password: string }) =>
-      call<{ twoFactorRedirect?: boolean; user?: AuthUser }>("sign-in/email", input),
+    /** Entra com e-mail ou nome de usuário e senha (spec 164). */
+    signIn: (input: { identifier: string; password: string }) => {
+      const identifier = input.identifier.trim();
+      return isEmail(identifier)
+        ? call<{ twoFactorRedirect?: boolean; user?: AuthUser }>("sign-in/email", {
+            email: identifier,
+            password: input.password,
+          })
+        : call<{ twoFactorRedirect?: boolean; user?: AuthUser }>("sign-in/username", {
+            username: identifier,
+            password: input.password,
+          });
+    },
+    /** Link de acesso no e-mail (aceita o nome de usuário); a resposta é a mesma com ou sem conta. */
+    sendMagicLink: (identifier: string) =>
+      call<{ status: boolean }>("sign-in/magic-link", { email: identifier.trim(), callbackURL: "/" }),
+    /** Pede a troca da senha (aceita o nome de usuário); o link leva a `/reset-password`. */
+    requestPasswordReset: (identifier: string) =>
+      call<{ status: boolean }>("request-password-reset", {
+        email: identifier.trim(),
+        redirectTo: new URL("/reset-password", options.baseUrl).toString(),
+      }),
+    /** Define a senha nova com o token do link; encerra todas as sessões da pessoa. */
+    resetPassword: (input: { token: string; newPassword: string }) =>
+      call<{ status: boolean }>("reset-password", input),
+    username: {
+      available: (username: string) => call<{ available: boolean }>("is-username-available", { username }),
+      change: (username: string) => call<{ status: boolean }>("update-user", { username }),
+    },
+    phone: {
+      /** Manda o código: para entrar (só chega a celular confirmado) ou, com sessão, para cadastrar o celular. */
+      sendCode: (phoneNumber: string) => call<{ message?: string }>("phone-number/send-otp", { phoneNumber }),
+      /** Entra com o código do celular. */
+      signIn: (input: { phoneNumber: string; code: string }) => call<{ status: boolean }>("phone-number/verify", input),
+      /** Confirma o código e liga o celular à conta logada. */
+      confirm: (input: { phoneNumber: string; code: string }) =>
+        call<{ status: boolean }>("phone-number/verify", { ...input, updatePhoneNumber: true, disableSession: true }),
+    },
     signInSocial: (provider: "google" | "microsoft") =>
       call<{ url: string; redirect: boolean }>("sign-in/social", { provider, callbackURL: "/" }),
     signOut: () => call<{ success: boolean }>("sign-out", {}),

@@ -62,6 +62,24 @@ describe.skipIf(ADMIN_URL === undefined)("super admin pelo ambiente (spec 008)",
     expect(await db.query("select 1 from sessions where user_id = $1", [after.user?.id])).toEqual([]);
   });
 
+  it("nome de usuário pelo ambiente (spec 164): aplica, recusa inválido e recusa o de outra pessoa", async () => {
+    const input = { email: "admin@wwa.plus", name: "Admin WWA", password: "outra-senha-forte-2" };
+    const [generated] = await db.query<{ username: string }>("select username from users where email = $1", [
+      input.email,
+    ]);
+    expect(generated?.username).toBe("adminwwa");
+    expect(await ensureSuperAdmin(db.ownerUrl, { ...input, username: "Admin" })).toBe("unchanged");
+    const [renamed] = await db.query<{ username: string }>("select username from users where email = $1", [
+      input.email,
+    ]);
+    expect(renamed?.username).toBe("admin");
+    await expect(ensureSuperAdmin(db.ownerUrl, { ...input, username: "a b" })).rejects.toThrow(
+      "WWA_SUPER_ADMIN_USERNAME",
+    );
+    await db.query("insert into users (email, name, username) values ('outra@wwa.plus', 'Outra', 'chefe')");
+    await expect(ensureSuperAdmin(db.ownerUrl, { ...input, username: "chefe" })).rejects.toThrow("outra pessoa");
+  });
+
   it("recusa e-mail inválido e senha curta", async () => {
     await expect(
       ensureSuperAdmin(db.ownerUrl, { email: "admin", name: "x", password: "senha-forte-123" }),

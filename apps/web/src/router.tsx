@@ -17,6 +17,7 @@ import { InboxPage } from "./routes/inbox.tsx";
 import { LiveTeamPage } from "./routes/live.tsx";
 import { LivingMapPage } from "./routes/map.tsx";
 import { NewOrganizationPage } from "./routes/new-organization.tsx";
+import { ResetPasswordPage } from "./routes/reset-password.tsx";
 import { SecurityPage } from "./routes/security.tsx";
 import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/settings.tsx";
 import { SignInPage } from "./routes/sign-in.tsx";
@@ -28,12 +29,12 @@ import { WorkspacePage } from "./routes/workspace.tsx";
 import { Shell } from "./shell.tsx";
 
 /**
- * Moldura do app. O visitante de um mini app publicado (spec 123) vê só o app (`/p/...`), e a entrada (`/sign-in`) é tela cheia. Em
+ * Moldura do app. O visitante de um mini app publicado (spec 123) vê só o app (`/p/...`), e a entrada (`/sign-in`, `/reset-password`) é tela cheia. Em
  * produção, quem chega sem sessão vai para a entrada; fora dela, sem sessão, vale a identidade de desenvolvimento escolhida na barra.
  */
 function Root() {
   const path = useRouterState({ select: (state) => state.location.pathname });
-  if (path.startsWith("/p/") || path === "/sign-in") return <Outlet />;
+  if (path.startsWith("/p/") || path === "/sign-in" || path === "/reset-password") return <Outlet />;
   return <Gate />;
 }
 
@@ -56,6 +57,11 @@ const rootRoute = createRootRoute({ component: Root });
 const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: WorkspacePage });
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage });
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPasswordPage,
+});
 const securityRoute = createRoute({ getParentRoute: () => rootRoute, path: "/security", component: SecurityPage });
 const accessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/access", component: AccessPage });
 const apiKeysRoute = createRoute({ getParentRoute: () => rootRoute, path: "/developers", component: ApiKeysPage });
@@ -117,6 +123,7 @@ export const router = createRouter({
     workspaceRoute,
     webRoute,
     signInRoute,
+    resetPasswordRoute,
     securityRoute,
     accessRoute,
     apiKeysRoute,

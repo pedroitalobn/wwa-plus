@@ -47,6 +47,7 @@ async function main(): Promise<number> {
         email: superEmail,
         name: env.WWA_SUPER_ADMIN_NAME ?? "",
         password: env.WWA_SUPER_ADMIN_PASSWORD ?? "",
+        username: env.WWA_SUPER_ADMIN_USERNAME,
       });
       console.log(t(`db.superAdmin.${outcome}`, { email: superEmail.toLowerCase() }));
     } else if (production) console.log(t("db.superAdmin.ausente"));
