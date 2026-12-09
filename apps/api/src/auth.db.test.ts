@@ -12,7 +12,7 @@ import {
 import { DEV_IDS, firstIdentity, type HealthPort } from "@wwa/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
-import { verificationEmail } from "./emails.ts";
+import { authMessages } from "./emails.ts";
 
 /** Integração do auth (spec 003) contra Postgres real; roda com WWA_TEST_DATABASE_URL (CI: job banco). */
 const ADMIN_URL = process.env.WWA_TEST_DATABASE_URL;
@@ -80,7 +80,8 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
       secret: AUTH_SECRET,
       production: false,
       email: outbox.sender,
-      verificationEmail,
+      messages: authMessages,
+      phone: outbox.phone,
       // o fluxo completo faz mais de 5 logins por minuto; o limite padrão tem teste próprio abaixo
       signInAttemptsPerMinute: 50,
     });
@@ -192,7 +193,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
       secret: AUTH_SECRET,
       production: false,
       email: outbox.sender,
-      verificationEmail,
+      messages: authMessages,
     });
     try {
       const statuses: number[] = [];

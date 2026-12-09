@@ -23,7 +23,7 @@ import {
 import { type Environment, tenantHeaders } from "@wwa/contracts";
 import { createReceiptSigner, DEV_RECEIPTS_SEED, dispatchWebhooks, firstIdentity } from "@wwa/core";
 import { createApp } from "./app.ts";
-import { verificationEmail } from "./emails.ts";
+import { authMessages } from "./emails.ts";
 
 const env = process.env;
 const port = Number(env.WWA_API_PORT ?? 4310);
@@ -89,7 +89,9 @@ const auth = createBetterAuth({
   secret: authSecret,
   production,
   email: emailSender,
-  verificationEmail,
+  messages: authMessages,
+  // Código por celular (spec 164): em desenvolvimento, a caixa de saída local; em produção, o canal ainda não foi escolhido (docs/99 #23).
+  phone: production ? undefined : outbox?.phone,
   google: oauth("GOOGLE"),
   microsoft: oauth("MICROSOFT"),
   clientIpHeader: env.WWA_CLIENT_IP_HEADER ?? "x-forwarded-for",

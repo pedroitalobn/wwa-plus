@@ -24,7 +24,7 @@ Instruções para agentes de código neste repositório. O README é para pessoa
 - Sessões longas seguem o roteiro do `progress.md`: ler `progress.md`, `features.json` e `git log --oneline -20`, rodar `./init.sh`,
   pegar **uma** feature com `"passes": false`, implementar, verificar como uma pessoa verificaria, commitar citando o id, anotar no `progress.md`.
 - `features.json`: só se marca `"passes": true` com verificação real; **nunca** apagar uma feature (o `check:features` recusa).
-- Plano completo do produto: `docs/00-plano-resumido.md` e os docs 01–40; decisões em `docs/04-arquitetura.md` (ADRs).
+- Plano completo do produto: `docs/00-plano-resumido.md` e os docs 01–43; decisões em `docs/04-arquitetura.md` (ADRs).
 
 ## Layout
 - `apps/`: `api` (Hono + oRPC), `web` (React + Vite + TanStack), `desktop` (Electron com a mesma SPA), `cli` (`wwa`);

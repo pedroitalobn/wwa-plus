@@ -74,6 +74,27 @@
     "passes": true
   },
   {
+    "id": "E1-008",
+    "category": "E1",
+    "description": "Entrar com e-mail ou nome de usuário e senha, por link no e-mail, trocar a senha esquecida pelo link e super admin com nome de usuário pelo ambiente (spec 164)",
+    "steps": [
+      "Trocar o nome de usuário em Segurança e entrar com ele e a senha",
+      "Pedir o link de acesso no e-mail e entrar por ele",
+      "Pedir a troca da senha, definir a nova pelo link e entrar com ela"
+    ],
+    "passes": true
+  },
+  {
+    "id": "E1-009",
+    "category": "E1",
+    "description": "Entrar com o celular e um código de 6 dígitos em produção, pelo canal escolhido (spec 164; canal pendente em docs/99 #23)",
+    "steps": [
+      "Cadastrar o celular em Segurança com o código recebido",
+      "Sair e entrar só com o celular e o código recebido pelo canal de produção"
+    ],
+    "passes": false
+  },
+  {
     "id": "E2-001",
     "category": "E2",
     "description": "Planos Free e pagos em dólar com titular do plano e créditos de plataforma dentro da assinatura (spec 005)",
