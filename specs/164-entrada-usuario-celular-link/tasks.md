@@ -38,3 +38,10 @@
 
 - [x] T015 Limites por minuto nos caminhos novos; testes com Postgres real em `apps/api/src/auth.db.test.ts`
 - [x] T016 e2e com os quatro caminhos; `progress.md`; `features.json` (E1-008) só com verificação real; `docs/99` #23
+
+## Phase 8: Canal de produção (US4, decidido em 2026-12-09: WhatsApp pela Uniq)
+
+- [x] T017 [US4] Adaptador `packages/adapters/src/providers/phone/uniq-whatsapp/index.ts`: modelo de Autenticação pela API pública da Uniq (`POST /v1/channels/{canal}/waba/messages`, cabeçalho `apikey`), código no corpo e no botão, idioma aprovado da pessoa, novas tentativas em 429 e 5xx; testes com servidor local
+- [x] T018 [US4] `PhoneMessage.locale`; ligação por `WWA_UNIQ_*` em `apps/api/src/main.ts`, `compose.prod.yaml`, `.env.production.example` e `docs/deploy-dokploy.md`
+- [ ] T019 [US4] Envio real pelo canal de produção da Uniq (chave, canal e modelo aprovado nos segredos do Dokploy) e E1-009 em `features.json`
+

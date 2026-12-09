@@ -37,6 +37,10 @@ Aba **Environment**: copie [`.env.production.example`](../.env.production.exampl
 - `WWA_SUPER_ADMIN_EMAIL`, `WWA_SUPER_ADMIN_NAME` e `WWA_SUPER_ADMIN_PASSWORD`: o super admin da plataforma. O `migrate` cria ou atualiza
   essa pessoa a cada deploy, com o e-mail confirmado e o papel `super_admin`; trocar a senha aqui troca no próximo deploy. Opcional:
   `WWA_SUPER_ADMIN_USERNAME` para entrar também pelo nome de usuário (3 a 30 caracteres: letras minúsculas, números, `_` e ponto).
+- `WWA_UNIQ_API_KEY`, `WWA_UNIQ_WHATSAPP_CHANNEL_ID` e `WWA_UNIQ_OTP_TEMPLATE` (opcionais): entrar com celular e código pelo WhatsApp
+  oficial de um canal da Uniq. O modelo é da categoria Autenticação, aprovado pela Meta no canal, com botão "copiar código";
+  `WWA_UNIQ_OTP_LANGUAGES` lista os idiomas aprovados (padrão `pt_BR`) e `WWA_UNIQ_WORKSPACE_ID` só é preciso quando a chave alcança mais
+  de um workspace. Sem a chave, a opção de celular não aparece na tela de entrar.
 - `OPENAI_API_KEY`: a chave da OpenAI. Já chega à API e ao trabalhador; os agentes passam a usá-la quando o gateway de modelos (E2-002 e
   E2-003) entrar.
 

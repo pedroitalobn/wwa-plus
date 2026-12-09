@@ -37,3 +37,19 @@
   limite. Em produção isso valia para o site inteiro (3 links por minuto para todos). Agora `trustedProxies` = redes privadas e
   loopback; teste de banco com dois clientes atrás dos mesmos proxies e um IP forjado à esquerda; e2e de entrada e ao vivo repetidos 3
   vezes passaram.
+
+## 2026-12-09 · Canal do celular: WhatsApp pela Uniq
+
+**Feito**
+- Decisão do dono do produto: WhatsApp pela Uniq (`docs/99` #23). T017–T018: adaptador `phone/uniq-whatsapp` pela API pública da Uniq
+  (o formato veio da referência da API dela; nada de código copiado), escolha do idioma aprovado pela língua da pessoa, ligação por
+  `WWA_UNIQ_*` e documentação do deploy.
+- O modelo de Autenticação da Meta só leva o código: o aviso a quem tem 2FA não sai pelo WhatsApp; a verificação segue respondendo
+  `TWO_FACTOR_USE_PASSWORD`, e a tela mostra o motivo.
+
+**Verificado**
+- 8 testes do adaptador contra um servidor local no formato da API da Uniq (corpo e cabeçalhos, mensagem sem código, nova tentativa,
+  recusa com o código da Uniq e sem o código de entrada no erro, chave errada, configuração vazia, idiomas).
+
+**Pendente**
+- T019: envio real. Precisa da chave da Uniq, do canal oficial e do modelo aprovado nos segredos; até lá E1-009 fica `false`.
