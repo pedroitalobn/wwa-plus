@@ -76,6 +76,12 @@ services:
       WWA_SMTP_URL: ${WWA_SMTP_URL:-}
       WWA_EMAIL_FROM: ${WWA_EMAIL_FROM:?defina WWA_EMAIL_FROM}
       WWA_CLIENT_IP_HEADER: x-forwarded-for
+      # Entrar com celular e código: WhatsApp oficial de um canal da Uniq. Sem a chave, a opção não aparece na tela de entrar.
+      WWA_UNIQ_API_KEY: ${WWA_UNIQ_API_KEY:-}
+      WWA_UNIQ_WORKSPACE_ID: ${WWA_UNIQ_WORKSPACE_ID:-}
+      WWA_UNIQ_WHATSAPP_CHANNEL_ID: ${WWA_UNIQ_WHATSAPP_CHANNEL_ID:-}
+      WWA_UNIQ_OTP_TEMPLATE: ${WWA_UNIQ_OTP_TEMPLATE:-}
+      WWA_UNIQ_OTP_LANGUAGES: ${WWA_UNIQ_OTP_LANGUAGES:-pt_BR}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}

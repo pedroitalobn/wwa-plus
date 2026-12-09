@@ -32,6 +32,10 @@ export { startTestMcpServer, type TestMcpServer } from "./providers/mcp/remote/t
 export { createNatsHealth } from "./providers/messaging/nats/index.ts";
 export { createSimulatedPayments, type SimulatedPayments } from "./providers/payments/simulated/index.ts";
 export { createStripePayments, type StripeOptions } from "./providers/payments/stripe/index.ts";
+export {
+  createUniqWhatsAppSender,
+  UniqWhatsAppError,
+} from "./providers/phone/uniq-whatsapp/index.ts";
 export { type Crawl4aiOptions, createCrawl4aiScraper } from "./providers/scraping/crawl4ai/index.ts";
 export { createLocalSecretBox, generateMasterKey } from "./providers/secrets/local/index.ts";
 export { createSkillCatalog } from "./providers/skills/registry/index.ts";

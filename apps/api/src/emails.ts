@@ -48,9 +48,14 @@ export const authMessages: AuthMessages = {
   phoneCode: ({ to, code, acceptLanguage }) => ({
     to,
     code,
+    locale: localeFrom(acceptLanguage),
     text: tr(acceptLanguage)("celular.codigo", { codigo: code }),
   }),
-  phoneBlocked: ({ to, acceptLanguage }) => ({ to, text: tr(acceptLanguage)("celular.sem2fa") }),
+  phoneBlocked: ({ to, acceptLanguage }) => ({
+    to,
+    locale: localeFrom(acceptLanguage),
+    text: tr(acceptLanguage)("celular.sem2fa"),
+  }),
 };
 
 /** E-mail de confirmação (spec 003). */

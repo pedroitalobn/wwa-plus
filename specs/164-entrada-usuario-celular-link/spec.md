@@ -103,7 +103,7 @@ O super admin definido pelo ambiente (`WWA_SUPER_ADMIN_*`) ganha também `WWA_SU
 - **FR-004**: Link no e-mail e código por celular MUST NOT criar conta nem pular o 2FA; para quem tem 2FA, a mensagem explica o caminho certo.
 - **FR-005**: A troca de senha pelo link MUST encerrar todas as sessões da pessoa e gravar `password.reset` em `security_events`.
 - **FR-006**: O envio do código passa por uma porta `PhoneCodeSender` no core; em desenvolvimento, a caixa de saída local guarda a
-  mensagem; em produção, o canal (WhatsApp pela Uniq ou SMS) é decisão pendente (`docs/99`) e, sem ele, a opção de celular fica oculta
+  mensagem; em produção, o canal é o WhatsApp oficial de um canal da Uniq, pelo modelo de Autenticação aprovado pela Meta (decidido em 2026-12-09, `docs/99` #23) e, sem ele configurado, a opção de celular fica oculta
   (`auth.providers.phone = false`).
 - **FR-007**: Pedidos de link, código e troca de senha e as entradas por nome de usuário e por código MUST ter limite por minuto e por IP.
 - **FR-008**: A tela de entrar MUST ter um campo único para e-mail ou nome de usuário, os modos "link no e-mail", "celular" e "esqueci a
@@ -120,5 +120,5 @@ O super admin definido pelo ambiente (`WWA_SUPER_ADMIN_*`) ganha também `WWA_SU
 
 ## Assumptions
 
-- O canal do código por celular em produção é decisão do dono do produto (`docs/99` #23); o código fica pronto atrás da porta.
+- O canal do código por celular em produção é o WhatsApp pela Uniq (`docs/99` #23, decidido em 2026-12-09), pela API pública dela; o modelo de Autenticação só leva o código, então o aviso a quem tem 2FA não sai por WhatsApp (a verificação continua respondendo `TWO_FACTOR_USE_PASSWORD`).
 - Cadastro só por celular (sem e-mail) não entra agora: toda conta continua tendo e-mail confirmado.

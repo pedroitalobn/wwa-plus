@@ -18,6 +18,7 @@ import {
   createSkillCatalog,
   createSmtpSender,
   createStripePayments,
+  createUniqWhatsAppSender,
   listDevIdentities,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
@@ -83,6 +84,31 @@ const oauth = (prefix: "GOOGLE" | "MICROSOFT") =>
   env[`${prefix}_CLIENT_ID`] && env[`${prefix}_CLIENT_SECRET`]
     ? { clientId: env[`${prefix}_CLIENT_ID`] ?? "", clientSecret: env[`${prefix}_CLIENT_SECRET`] ?? "" }
     : undefined;
+// Código por celular (spec 164, docs/99 #23): WhatsApp oficial de um canal da Uniq quando há chave; senão, fora de produção, a caixa de
+// saída local; em produção sem a Uniq a opção some da tela de entrar.
+const uniqKey = env.WWA_UNIQ_API_KEY ?? "";
+const phoneSender =
+  uniqKey !== ""
+    ? createUniqWhatsAppSender({
+        apiKey: uniqKey,
+        channelId: env.WWA_UNIQ_WHATSAPP_CHANNEL_ID ?? "",
+        template: env.WWA_UNIQ_OTP_TEMPLATE ?? "",
+        languages: (env.WWA_UNIQ_OTP_LANGUAGES ?? "pt_BR")
+          .split(",")
+          .map((code) => code.trim())
+          .filter(Boolean),
+        ...(env.WWA_UNIQ_WORKSPACE_ID ? { workspaceId: env.WWA_UNIQ_WORKSPACE_ID } : {}),
+        ...(env.WWA_UNIQ_API_URL ? { baseUrl: env.WWA_UNIQ_API_URL } : {}),
+        log,
+      })
+    : production
+      ? undefined
+      : outbox?.phone;
+log({
+  level: "info",
+  msg: "celular",
+  provider: uniqKey !== "" ? "whatsapp da uniq" : phoneSender ? "caixa de saída" : "desligado",
+});
 const auth = createBetterAuth({
   connectionString: env.AUTH_DATABASE_URL ?? "postgres://wwa_auth_api:wwa_auth_api@localhost:5433/wwa",
   publicUrl: env.WWA_PUBLIC_URL ?? `http://localhost:${env.WWA_WEB_PORT ?? 5310}`,
@@ -90,8 +116,7 @@ const auth = createBetterAuth({
   production,
   email: emailSender,
   messages: authMessages,
-  // Código por celular (spec 164): em desenvolvimento, a caixa de saída local; em produção, o canal ainda não foi escolhido (docs/99 #23).
-  phone: production ? undefined : outbox?.phone,
+  phone: phoneSender,
   google: oauth("GOOGLE"),
   microsoft: oauth("MICROSOFT"),
   clientIpHeader: env.WWA_CLIENT_IP_HEADER ?? "x-forwarded-for",

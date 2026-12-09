@@ -18,6 +18,8 @@ export interface PhoneMessage {
   readonly text: string;
   /** O código sozinho, para canais que usam modelo com variável (ex.: modelo de autenticação do WhatsApp). */
   readonly code?: string;
+  /** Idioma da pessoa (`pt-BR`, `en`, `es`), para escolher a versão aprovada do modelo. */
+  readonly locale?: string;
 }
 
 /**
