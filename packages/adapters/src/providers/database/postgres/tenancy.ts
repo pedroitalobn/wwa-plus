@@ -1247,6 +1247,7 @@ export function createPostgresTenancy(
     runs: {
       claim(worker, leaseSeconds) {
         return transaction({}, async (c) => {
+          await c.query("select wwa_run_settle_canceled()");
           const r = (
             await c.query<{
               run_id: string;
@@ -2224,6 +2225,33 @@ export function createPostgresTenancy(
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toRun(row);
+          },
+          async insertTaskRequest({ runId, previousRunId, metadata }) {
+            const r = await c.query(
+              `insert into task_requests (partner_id, enterprise_id, organization_id, workspace_id, environment, run_id,
+                                          previous_run_id, metadata)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)
+               on conflict (previous_run_id) where previous_run_id is not null do nothing`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                runId,
+                previousRunId,
+                JSON.stringify(metadata),
+              ],
+            );
+            return r.rowCount === 1;
+          },
+          async getTaskRequest(runId) {
+            const r = await c.query<{ previous_run_id: string | null; metadata: Record<string, string> }>(
+              `select previous_run_id, metadata from task_requests where ${scope} and run_id = $4`,
+              [...scopeArgs, runId],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : { previousRunId: row.previous_run_id, metadata: row.metadata };
           },
           async listLiveRuns(since) {
             const r = await c.query<RunRow>(

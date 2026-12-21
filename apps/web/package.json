@@ -25,6 +25,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@wwa/conformance": "workspace:*",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",

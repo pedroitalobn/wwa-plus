@@ -30,6 +30,7 @@ import {
   createRoutine,
   createSimulatedModel,
   createTable,
+  createTask,
   createTeam,
   createWebhookEndpoint,
   DEFAULT_TOOLS,
@@ -91,6 +92,7 @@ import {
   ProxyNameTaken,
   type RunnerDeps,
   type RunQueue,
+  readTask,
   releaseConversation,
   removeFromTeam,
   removeNote,
@@ -313,6 +315,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "roles",
         "run_approvals",
         "skills",
+        "task_requests",
         "team_memberships",
         "teams",
         "webhook_deliveries",
@@ -1352,6 +1355,71 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
           environment: "test",
         }),
       ).toEqual([]);
+    }, 20_000);
+
+    it("cancelar com o agente trabalhando encerra a execução, mesmo se o trabalhador cair", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Interrompido ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      /** Pega a execução do teste; as de outros testes que estiverem na fila terminam no caminho. */
+      const claimMine = async (runId: string) => {
+        for (let i = 0; i < 50; i++) {
+          const claim = await store.runs.claim("X", 5);
+          if (claim === null || claim.runId === runId) return claim;
+          await store.runs.finish(claim.runId, claim.token, { status: "canceled", output: null, error: null });
+        }
+        return null;
+      };
+      // O cancelamento chega no meio de um passo, antes de o trabalhador renovar o aluguel.
+      const first = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 9 passos de 0 segundos" }));
+      const claim = await claimMine(first.id);
+      if (claim === null) throw new Error("sem execução");
+      const model = createSimulatedModel();
+      const outcome = await executeRun(
+        {
+          queue: store.runs,
+          models: [
+            {
+              ...model,
+              complete: async (input) => {
+                await okOf(cancelRun(store, ctx, first.id));
+                return model.complete(input);
+              },
+            },
+          ],
+          tools: DEFAULT_TOOLS,
+          worker: "X",
+          leaseSeconds: 5,
+        },
+        claim,
+      );
+      expect(outcome).toBe("canceled");
+      expect((await okOf(getRun(store, ctx, first.id))).status).toBe("canceled");
+
+      // O trabalhador cai depois do cancelamento: quando o aluguel vence, a próxima busca encerra a execução.
+      const second = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 9 passos de 0 segundos" }));
+      expect((await claimMine(second.id))?.runId).toBe(second.id);
+      await okOf(cancelRun(store, ctx, second.id));
+      await store.runs.claim("Y", 5);
+      expect((await okOf(getRun(store, ctx, second.id))).status).toBe("running");
+      await expect
+        .poll(
+          async () => {
+            await store.runs.claim("Y", 5);
+            return (await okOf(getRun(store, ctx, second.id))).status;
+          },
+          { timeout: 9_000, interval: 500 },
+        )
+        .toBe("canceled");
     }, 20_000);
 
     it("cancelar na fila encerra na hora e o trabalhador nunca pega", async () => {
@@ -2429,6 +2497,54 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(mine?.runs).toBe(1);
       expect(mine?.inputTokens).toBeGreaterThan(0);
       await okOf(changeRoutine(store, ana, { id: routine.id, action: "delete" }));
+    });
+  });
+
+  describe("tarefas da API (spec 107)", () => {
+    it("guarda o pedido no workspace da chave, continua uma vez só e desfaz tudo quando recusa", async () => {
+      const open = (workspace: string) =>
+        okOf(resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, workspace, "test", "agents.manage"));
+      const ana = await open(DEV_IDS.atendimento);
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Tarefas ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const create = (text: string, previousRunId: string | null) =>
+        createTask(store, ana, {
+          agentId: agent.id,
+          previousRunId,
+          parts: [{ kind: "text", text }],
+          metadata: { pedido: "42" },
+        });
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const finish = async (runId: string) => {
+        for (let i = 0; i < 20 && (await okOf(readTask(store, ana, runId))).run.status !== "completed"; i++)
+          await runOnce(deps);
+        return okOf(readTask(store, ana, runId));
+      };
+      const first = await okOf(create("Faça 1 passo de 0 segundos", null));
+      const view = await finish(first.runId);
+      expect(view).toMatchObject({ run: { status: "completed" }, request: { metadata: { pedido: "42" } } });
+
+      // Dois pedidos ao mesmo tempo sobre a mesma resposta: um continua, o outro é recusado sem deixar mensagem para trás.
+      const both = await Promise.all(
+        ["um", "dois"].map((text) => Effect.runPromise(Effect.result(create(text, first.runId)))),
+      );
+      expect(both.map((r) => r._tag).sort()).toEqual(["Failure", "Success"]);
+      const conversationId = view.run.conversationId ?? "";
+      const conversation = await okOf(getConversation(store, ana, conversationId));
+      expect(conversation.runs).toHaveLength(2);
+      expect(conversation.queue).toEqual([]);
+
+      const other = await open(DEV_IDS.ecommerce);
+      expect((await Effect.runPromise(Effect.result(readTask(store, other, first.runId))))._tag).toBe("Failure");
+      expect(await store.inTenant(other, (tx) => tx.getTaskRequest(first.runId))).toBeNull();
     });
   });
 

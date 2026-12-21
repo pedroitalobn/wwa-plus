@@ -45,6 +45,7 @@ export * from "./settings.ts";
 export * from "./skills.ts";
 export * from "./system.ts";
 export * from "./tables.ts";
+export * from "./tasks.ts";
 export * from "./tenancy.ts";
 export * from "./views.ts";
 export * from "./web.ts";

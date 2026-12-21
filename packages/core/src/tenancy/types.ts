@@ -43,6 +43,7 @@ import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { NewSkill, SkillRecord, SkillStatus } from "../skills/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow, TableColumn, TableHistoryEntry } from "../tables/types.ts";
+import type { TaskRequest } from "../tasks/types.ts";
 import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
@@ -212,6 +213,13 @@ export interface TenantTx {
     /** Rotina que gerou a execução (agenda, spec 141). */
     routineId?: string | null;
   }): Promise<RunRecord | null>;
+  /** Tarefa pedida pela API (spec 107); `false` se a resposta anterior já foi continuada. */
+  insertTaskRequest(input: {
+    runId: string;
+    previousRunId: string | null;
+    metadata: Readonly<Record<string, string>>;
+  }): Promise<boolean>;
+  getTaskRequest(runId: string): Promise<TaskRequest | null>;
   /** Conversas e fila de mensagens (spec 152). */
   listConversations(agentId: string | null): Promise<ConversationRecord[]>;
   /** `null` se o agente não existe neste workspace e ambiente. */

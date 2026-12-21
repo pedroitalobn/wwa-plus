@@ -494,3 +494,11 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - `pnpm validate`; banco; e2e com dois fornecedores de teste. E2-008 segue `false` até uma tarefa com chave de verdade (docs/99 #18).
+
+## 2026-12-21 · Sessão de código 17 (API de tarefas, spec 107)
+
+**Feito**
+- `/v1/responses` no formato da Responses API, com suíte de conformidade própria. Detalhes em `specs/107-api-de-tarefas/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e por curl, pela suíte e pelo SDK da OpenAI. E2-005 segue `false` até a suíte oficial do UHP (docs/99 #24).

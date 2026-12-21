@@ -198,6 +198,32 @@ describe("execuções com portão (spec 111)", () => {
     expect(detail.events.filter((e) => e.kind === "receipt")).toHaveLength(1);
   });
 
+  it("cancelar enquanto a ação aprovada roda: o resultado e o recibo ficam no diário e nada novo começa", async () => {
+    const { store, ctx, agent, sent, deps } = await setup();
+    const run = await ok(startRun(store, ctx, { agentId: agent.id, input: "Envie um e-mail para g@h.co" }));
+    await runOnce(deps);
+    const [pending] = await ok(listApprovals(store, ctx));
+    await ok(decideApproval(store, ctx, { id: pending?.id ?? "", decision: "approved" }));
+    const tools = deps.tools.map((t) =>
+      t.spec.name !== "send_email"
+        ? t
+        : {
+            ...t,
+            run: async (...args: Parameters<typeof t.run>) => {
+              const output = await t.run(...args);
+              await ok(cancelRun(store, ctx, run.id));
+              return output;
+            },
+          },
+    );
+    await runOnce({ ...deps, tools });
+    const detail = await ok(getRun(store, ctx, run.id));
+    expect(detail.status).toBe("canceled");
+    expect(sent).toEqual(["g@h.co"]);
+    expect(detail.events.slice(-2).map((e) => e.kind)).toEqual(["tool_result", "receipt"]);
+    expect(detail.events.filter((e) => e.kind === "model_turn")).toHaveLength(1);
+  });
+
   it("cancelar aguardando aprovação encerra na hora; sem chave de recibos a ação com efeito falha a execução", async () => {
     const { store, ctx, agent, sent, deps } = await setup();
     const run = await ok(startRun(store, ctx, { agentId: agent.id, input: "Envie um e-mail para c@d.co" }));

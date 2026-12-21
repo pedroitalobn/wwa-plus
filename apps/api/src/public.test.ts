@@ -106,6 +106,18 @@ describe("API pública /v1 (spec 007)", () => {
       paths: Record<string, unknown>;
     };
     expect(doc.openapi).toMatch(/^3\./);
-    expect(Object.keys(doc.paths).sort()).toEqual(["/audit", "/me", "/notes", "/notes/{id}"]);
+    expect(Object.keys(doc.paths).sort()).toEqual([
+      "/agents",
+      "/audit",
+      "/files/{id}",
+      "/files/{id}/content",
+      "/harnesses",
+      "/me",
+      "/notes",
+      "/notes/{id}",
+      "/responses",
+      "/responses/{id}",
+      "/responses/{id}/cancel",
+    ]);
   });
 });

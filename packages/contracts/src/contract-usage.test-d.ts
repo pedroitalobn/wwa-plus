@@ -33,6 +33,8 @@ import type {
   RuntimeInfo,
   ScrapeResult,
   SystemStatus,
+  TaskCreateInput,
+  TaskResponseBody,
   WorkKind,
 } from "./index.ts";
 
@@ -278,6 +280,20 @@ export type ContractShapes = [
     Equal<
       InsightsPanel["byModel"],
       Flat<{ vendor: string; model: string; answered: string | null } & ExpectedModelUsage>[]
+    >
+  >,
+  Expect<Equal<TaskCreateInput["metadata"], Record<string, string> | undefined>>,
+  Expect<
+    Equal<
+      Pick<TaskResponseBody, "id" | "object" | "status" | "previous_response_id" | "incomplete_details" | "error">,
+      {
+        id: string;
+        object: "response";
+        status: "queued" | "in_progress" | "completed" | "failed" | "cancelled" | "incomplete";
+        previous_response_id: string | null;
+        incomplete_details: { reason: string } | null;
+        error: { code: string; message: string } | null;
+      }
     >
   >,
   Expect<Equal<McpApp, { id: string; name: string; url: string | null; works: ExpectedWork[] }>>,

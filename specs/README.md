@@ -148,7 +148,7 @@ marco M2 as frentes andam juntas.
 ### Harness como backend (UHP) · ver [docs/09](../docs/09-orquestracao-e-controle-remoto.md#harnesses-como-backends-plugáveis-compatível-com-uhp)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 107 | **API pública de tarefas compatível com o UHP** (`/v1/responses` com `agent_id`/`harness_id`, SSE, continuação, arquivos, cancelamento, falhas, idempotência, trace W3C, segredos por referência com mascaramento) e suíte de conformidade no CI | 007, 031, 091 | MVP |
+| 107 | **API pública de tarefas compatível com o UHP** (`/v1/responses` com `agent_id`/`harness_id`, SSE, continuação, arquivos, cancelamento, falhas, idempotência, trace W3C, segredos por referência com mascaramento) e suíte de conformidade no CI · **[primeira fase feita: tarefas, stream, continuação, arquivos, cancelamento, idempotência e suíte própria](107-api-de-tarefas/spec.md)** | 007, 031, 091 | MVP |
 | 108 | **Matriz de verificação de harness** (5 cenários × 4 regras em código) que libera harness e modelo no catálogo, e **benchmark por tarefa de negócio** que alimenta o roteamento | 031, 091, 092 | MVP |
 | 109 | **Memória por tipo de agente** (fatos por pessoa, grafo temporal, lições, notas, nenhuma; motivo exibido; adaptadores para motores externos) e **execuções gravadas** na Galeria | 097, 094 | MVP · v0.2 |
 

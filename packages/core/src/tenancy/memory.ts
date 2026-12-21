@@ -35,6 +35,7 @@ import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { SkillRecord } from "../skills/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
+import type { TaskRequest } from "../tasks/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
 import type {
@@ -362,6 +363,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       .join("");
   // Painéis, agenda e biblioteca (specs 141, 142 e 143).
   const baselines = new Map<string, RoiBaseline>();
+  const taskRequests = new Map<string, TaskRequest>();
   const routines: (RoutineRecord & RunScope & { deleted: boolean })[] = [];
   const files: (FileRecord & RunScope & { deleted: boolean })[] = [];
   const toRoutine = ({
@@ -501,11 +503,15 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     return seq;
   };
   const runBy = (id: string) => runs.findIndex((r) => r.id === id);
+  const holds = (id: string, token: number) => {
+    const r = runs[runBy(id)];
+    return r?.status === "running" && r.token === token && r.leaseUntil >= now().getTime();
+  };
   const leaseState = (id: string, token: number): "ok" | "lost" | "canceled" => {
     const r = runs[runBy(id)];
     if (r === undefined) return "lost";
     if (r.cancelRequested) return "canceled";
-    return r.status === "running" && r.token === token && r.leaseUntil >= now().getTime() ? "ok" : "lost";
+    return holds(id, token) ? "ok" : "lost";
   };
 
   const roles: (CustomRole & { organizationId: string })[] = [];
@@ -532,6 +538,16 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     },
     runs: {
       async claim(_worker, leaseSeconds) {
+        // Como o banco: cancelamento que ficou sem trabalhador termina aqui.
+        for (const [i, x] of runs.entries()) {
+          const stranded =
+            x.status === "queued" ||
+            x.status === "awaiting_approval" ||
+            (x.status === "running" && x.leaseUntil < now().getTime());
+          if (!x.cancelRequested || !stranded) continue;
+          runs[i] = { ...x, status: "canceled", error: "cancelada", finishedAt: now(), leaseUntil: 0 };
+          nextTurn(x.id);
+        }
         // Como o banco: pula agentes no limite de concorrência e prioriza a organização com menos execuções rodando.
         const limitOf = (agentId: string) => agents.find((a) => a.id === agentId)?.maxConcurrency ?? 2;
         const r = runs
@@ -648,7 +664,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           .map((e) => ({ seq: e.seq, kind: e.kind, data: e.data }) as JournalEvent);
       },
       async append(runId, token, kind, data) {
-        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        // Como o banco: cancelada ainda grava o que já rodou; quem perdeu o aluguel, não.
+        if (!holds(runId, token)) throw new LeaseLost();
         const seq = runEvents.filter((e) => e.runId === runId).length + 1;
         const stored = JSON.parse(JSON.stringify(data ?? {}));
         runEvents.push({ runId, seq, kind, data: stored, at: now() });
@@ -1851,6 +1868,16 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             routineId: input.routineId ?? null,
           });
           return toRunRecord(run);
+        },
+        async insertTaskRequest({ runId, ...request }) {
+          const { previousRunId } = request;
+          if (previousRunId !== null && [...taskRequests.values()].some((r) => r.previousRunId === previousRunId))
+            return false;
+          taskRequests.set(runId, request);
+          return true;
+        },
+        async getTaskRequest(runId) {
+          return runs.some((r) => r.id === runId && scoped(r)) ? (taskRequests.get(runId) ?? null) : null;
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);

@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { tasksContract } from "./tasks.ts";
 import { auditEntry, note, noteBody, noteTitle, tenantEnvironment } from "./tenancy.ts";
 
 /**
@@ -9,7 +10,8 @@ import { auditEntry, note, noteBody, noteTitle, tenantEnvironment } from "./tena
  */
 export const API_VERSIONS = ["2026-12-01"] as const;
 
-export const publicContract = {
+/** Recursos servidos direto pelo oRPC; as tarefas (spec 107) têm atendimento próprio por causa do SSE. */
+export const resourcesContract = {
   me: oc
     .route({ method: "GET", path: "/me", summary: "Quem a chave representa e o que ela pode", tags: ["Conta"] })
     .output(
@@ -46,5 +48,7 @@ export const publicContract = {
       .output(z.object({ data: z.array(auditEntry) })),
   },
 };
+
+export const publicContract = { ...resourcesContract, ...tasksContract };
 
 export type PublicContract = typeof publicContract;

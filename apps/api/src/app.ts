@@ -215,6 +215,7 @@ import { Hono } from "hono";
 import type { PermissionRoute } from "./access.ts";
 import { createAdminApi } from "./admin.ts";
 import { createPublicApi } from "./public.ts";
+import type { TaskApiOptions } from "./tasks.ts";
 import {
   identityOf,
   type Log,
@@ -227,6 +228,8 @@ import {
 } from "./tenancy.ts";
 
 export interface AppDeps {
+  /** Tempos de espera da API de tarefas (spec 107); os testes encurtam. */
+  readonly tasks?: TaskApiOptions;
   readonly ports: readonly HealthPort[];
   readonly config: StatusConfig;
   readonly log?: Log;
@@ -1823,7 +1826,11 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/health", (c) => c.json({ ok: true }));
 
   // API pública REST (spec 007): chave de API, idempotência, versão por data e OpenAPI.
-  const publicApi = createPublicApi({ tenancy: deps.tenancy, ...(log ? { log } : {}) });
+  const publicApi = createPublicApi({
+    tenancy: deps.tenancy,
+    ...(log ? { log } : {}),
+    ...(deps.tasks ? { tasks: deps.tasks } : {}),
+  });
   app.all("/v1/*", (c) => publicApi.handle(c.req.raw));
 
   // Avisos do provedor de pagamento (spec 005): corpo cru para conferir a assinatura; 400 se não confere.

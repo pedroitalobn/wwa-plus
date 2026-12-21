@@ -31,6 +31,7 @@
   "devDependencies": {
     "@orpc/client": "^1.17.0",
     "@wwa/agents-render": "workspace:*",
+    "@wwa/conformance": "workspace:*",
     "@wwa/sdk": "workspace:*"
   },
   "version": "0.1.0"

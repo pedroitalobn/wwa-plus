@@ -47,20 +47,26 @@ export async function executeRun(
   const abort = new AbortController();
   // Estado do aluguel atualizado pela renovação em segundo plano.
   const lease: { state: "ok" | "lost" | "canceled" } = { state: "ok" };
+  const renew = async () => {
+    const state = await deps.queue.heartbeat(claim.runId, claim.token, deps.leaseSeconds);
+    if (state !== "ok") {
+      lease.state = state;
+      abort.abort();
+    }
+    return state === "ok";
+  };
   const beat = setInterval(
     () => {
-      deps.queue
-        .heartbeat(claim.runId, claim.token, deps.leaseSeconds)
-        .then((s) => {
-          if (s !== "ok") {
-            lease.state = s;
-            abort.abort();
-          }
-        })
-        .catch(() => undefined);
+      renew().catch(() => undefined);
     },
     Math.max(1000, (deps.leaseSeconds * 1000) / 3),
   );
+  const finishCanceled = async () => {
+    await deps.queue
+      .finish(claim.runId, claim.token, { status: "canceled", output: null, error: "cancelada" })
+      .catch(() => undefined);
+    return "canceled" as const;
+  };
   try {
     const access = await deps.access?.(claim);
     const providers = [...(access?.models ?? []), ...deps.models];
@@ -99,6 +105,9 @@ export async function executeRun(
           return claim.autonomy === "ask" && undo === "cleanup" ? "none" : undo;
         },
       });
+      // Cancelada: nada novo começa. O que já rodou continua indo para o diário, com o recibo.
+      const starts = step.action === "call_model" || step.action === "run_tools" || step.action === "request_approval";
+      if (starts && !(await renew())) break;
       if (step.action === "request_approval") {
         deps.log?.({ level: "info", msg: "aprovação pedida", run: claim.runId, tool: step.call.name });
         await deps.queue.requestApproval(claim.runId, claim.token, step.call);
@@ -225,21 +234,12 @@ export async function executeRun(
         journal.push({ seq, kind: "tool_result", data });
       }
     }
-    if (lease.state === "canceled") {
-      await deps.queue
-        .finish(claim.runId, claim.token, { status: "canceled", output: null, error: "cancelada" })
-        .catch(() => undefined);
-      return "canceled";
-    }
-    return "lost";
+    return lease.state === "canceled" ? await finishCanceled() : "lost";
   } catch (error) {
+    // Uma gravação recusada pode ser cancelamento, não perda do aluguel: quem ainda tem a execução precisa encerrá-la.
+    if (error instanceof LeaseLost && lease.state === "ok") await renew().catch(() => undefined);
+    if (lease.state === "canceled") return finishCanceled();
     if (error instanceof LeaseLost || lease.state === "lost") return "lost";
-    if (lease.state === "canceled") {
-      await deps.queue
-        .finish(claim.runId, claim.token, { status: "canceled", output: null, error: "cancelada" })
-        .catch(() => undefined);
-      return "canceled";
-    }
     deps.log?.({ level: "error", msg: "execução falhou", run: claim.runId, error: String(error) });
     await deps.queue
       .finish(claim.runId, claim.token, {

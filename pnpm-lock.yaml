@@ -109,6 +109,9 @@ importers:
       '@wwa/agents-render':
         specifier: workspace:*
         version: link:../../packages/agents-render
+      '@wwa/conformance':
+        specifier: workspace:*
+        version: link:../../tools/conformance
       '@wwa/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -183,6 +186,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.0
         version: 6.3.0(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0))
+      '@wwa/conformance':
+        specifier: workspace:*
+        version: link:../../tools/conformance
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -312,6 +318,8 @@ importers:
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+
+  tools/conformance: {}
 
   tools/dev:
     dependencies:
