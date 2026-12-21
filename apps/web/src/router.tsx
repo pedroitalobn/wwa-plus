@@ -12,6 +12,7 @@ import { ArtifactsPage } from "./routes/artifacts.tsx";
 import { AuthorizePage, PairPage } from "./routes/authorize.tsx";
 import { BillingPage } from "./routes/billing.tsx";
 import { SimulatedCheckoutPage } from "./routes/billing-simulated.tsx";
+import { BrainPageScreen, BrainScreen } from "./routes/brain.tsx";
 import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/connections.tsx";
 import { ConversationPage } from "./routes/conversation.tsx";
 import { AgendaPage, LibraryPage, PanelPage } from "./routes/dashboard.tsx";
@@ -185,6 +186,14 @@ const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skill
 const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: PanelPage });
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
 const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/library", component: LibraryPage });
+const brainRoute = createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen });
+const brainPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/brain/$id",
+  component: function OneBrainPage() {
+    return <BrainPageScreen id={brainPageRoute.useParams().id} />;
+  },
+});
 const mapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/map", component: LivingMapPage });
 const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/live", component: LiveTeamPage });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/billing", component: BillingPage });
@@ -217,6 +226,8 @@ export const router = createRouter({
     doneForMeRoute,
     liveRoute,
     mapRoute,
+    brainRoute,
+    brainPageRoute,
     panelRoute,
     skillsRoute,
     artifactsRoute,

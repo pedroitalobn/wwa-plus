@@ -1,3 +1,4 @@
+import { brainSearchTool } from "../brain/tools.ts";
 import { checkMiniApp } from "../miniapps/checks.ts";
 import { CAPABILITIES } from "../miniapps/types.ts";
 import type { HarnessTool } from "./types.ts";
@@ -149,7 +150,7 @@ export const mapProposeTool: HarnessTool = {
   spec: {
     name: "map_propose",
     description:
-      "Propõe no mapa da empresa uma entidade (cliente, produto, contrato, processo ou pessoa), um fato sobre ela ou uma ligação com outra.",
+      "Propõe no mapa da empresa uma entidade (cliente, produto, contrato, processo, pessoa, fornecedor ou politica), um fato sobre ela ou uma ligação com outra.",
     parameters: {
       type: "object",
       properties: {
@@ -298,4 +299,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   saveFileTool,
   artifactWriteTool,
   appWriteTool,
+  brainSearchTool,
 ];

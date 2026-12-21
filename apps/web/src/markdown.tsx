@@ -1,7 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 /**
- * Markdown pequeno para a resposta do agente: parágrafos, títulos, listas, código, negrito e links http(s). Vira elementos do React, nunca
+ * Markdown pequeno para a resposta do agente: parágrafos, títulos, listas, código, negrito, links http(s) e links de página do Cérebro. Vira elementos do React, nunca
  * HTML cru; o que não reconhece fica como texto.
  */
 export function Markdown({ text }: { text: string }) {
@@ -9,6 +10,8 @@ export function Markdown({ text }: { text: string }) {
 }
 
 const LINK = /^https?:\/\//i;
+/** O único endereço de dentro que um agente cita. */
+const BRAIN_PAGE = /^\/brain\/([0-9a-f-]{36})$/i;
 
 function inline(text: string): ReactNode[] {
   return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\))/g).map((part, i) => {
@@ -22,6 +25,13 @@ function inline(text: string): ReactNode[] {
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**"))
       return <strong key={key}>{part.slice(2, -2)}</strong>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    const page = BRAIN_PAGE.exec(link?.[2] ?? "")?.[1];
+    if (page !== undefined)
+      return (
+        <Link key={key} to="/brain/$id" params={{ id: page }} className="text-[var(--accent)]">
+          {link?.[1]}
+        </Link>
+      );
     if (link?.[2] !== undefined && LINK.test(link[2]))
       return (
         <a key={key} href={link[2]} target="_blank" rel="noreferrer" className="text-[var(--accent)]">

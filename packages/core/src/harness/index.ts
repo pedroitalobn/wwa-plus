@@ -77,6 +77,7 @@ export {
   type QueuedMessageRecord,
   type RunApp,
   type RunDetail,
+  type RunPurpose,
   type RunQueue,
   type RunRecord,
   type RunResources,

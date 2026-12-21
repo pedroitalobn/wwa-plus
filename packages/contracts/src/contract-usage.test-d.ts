@@ -13,6 +13,9 @@ import type {
   AuditEntry,
   Autonomy,
   BillingView,
+  BrainAnswer,
+  BrainOverview,
+  BrainPage,
   ClientConnection,
   ClientRequest,
   CustomRole,
@@ -328,6 +331,43 @@ export type ContractShapes = [
         status: "pending" | "approved" | "refused" | "done" | "failed" | "expired";
         createdAt: string;
         decidedAt: string | null;
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      BrainOverview["sources"][number],
+      {
+        id: string;
+        kind: "file" | "text" | "web";
+        name: string;
+        url: string | null;
+        characters: number;
+        parts: number;
+        createdBy: string;
+        createdAt: string;
+        readings: {
+          part: number;
+          runId: string;
+          status: "queued" | "running" | "awaiting_approval" | "completed" | "failed" | "canceled" | "escalated";
+        }[];
+      }
+    >
+  >,
+  Expect<
+    Equal<BrainPage["facts"][number]["receipts"], { sourceId: string; source: string; part: number; quote: string }[]>
+  >,
+  Expect<
+    Equal<BrainPage["kind"], "cliente" | "produto" | "contrato" | "processo" | "pessoa" | "fornecedor" | "politica">
+  >,
+  Expect<
+    Equal<
+      Omit<BrainAnswer, "pages">,
+      {
+        passages: { sourceId: string; source: string; part: number; heading: string | null; content: string }[];
+        missing: string[];
+        read: number;
+        total: number;
       }
     >
   >,

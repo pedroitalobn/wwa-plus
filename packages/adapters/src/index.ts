@@ -25,6 +25,7 @@ export {
 } from "./providers/database/postgres/tenancy.ts";
 export { createTestDatabase, type TestDatabase } from "./providers/database/postgres/testing.ts";
 export { createOfficeExporter } from "./providers/documents/office/index.ts";
+export { createDocumentReader } from "./providers/documents/reader/index.ts";
 export { createDevOutbox, type DevOutbox, type OutboxEntry } from "./providers/email/dev-outbox/index.ts";
 export { createMailerooSender } from "./providers/email/maileroo/index.ts";
 export { createSmtpSender } from "./providers/email/smtp/index.ts";

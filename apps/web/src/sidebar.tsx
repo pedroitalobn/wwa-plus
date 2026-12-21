@@ -55,6 +55,7 @@ export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
         { to: "/team", testId: "nav-time", text: "nav.time", show: run },
         { to: "/live", testId: "nav-ao-vivo", text: "nav.aoVivo", show: run || can("live.tv") },
         { to: "/dashboard", testId: "nav-painel", text: "nav.painel", show: run },
+        { to: "/brain", testId: "nav-cerebro", text: "nav.cerebro", show: run },
         { to: "/map", testId: "nav-mapa", text: "nav.mapa", show: run },
       ],
     },

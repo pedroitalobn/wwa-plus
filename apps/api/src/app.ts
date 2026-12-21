@@ -1,6 +1,6 @@
 import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { contract } from "@wwa/contracts";
+import { contract, FILE_LIMIT } from "@wwa/contracts";
 import {
   type AgentDefaults,
   type AgentRecord,
@@ -12,6 +12,9 @@ import {
   type Assignment,
   acceptMcpTool,
   activateAreas,
+  addBrainFile,
+  addBrainPage,
+  addBrainSource,
   addColumn,
   addEntity,
   addLink,
@@ -20,6 +23,7 @@ import {
   agenda,
   approveClient,
   approveMiniApp,
+  askBrain,
   askScout,
   assignFunction,
   authorize,
@@ -56,6 +60,7 @@ import {
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
   type DocumentExporter,
+  type DocumentReader,
   decideActionRequest,
   decideApproval,
   decideProposal,
@@ -87,6 +92,8 @@ import {
   getAgentDefaults,
   getArtifact,
   getBilling,
+  getBrain,
+  getBrainPage,
   getConversation,
   getDirectory,
   getFile,
@@ -168,6 +175,7 @@ import {
   redeliverWebhook,
   refreshMcp,
   releaseConversation,
+  removeBrainSource,
   removeFromTeam,
   removeNote,
   removeProxyProfile,
@@ -175,6 +183,7 @@ import {
   removeSkill,
   replyAsPerson,
   requestPublication,
+  rereadBrainSource,
   resumeAgents,
   revokeApiKey,
   revokeClient,
@@ -226,6 +235,7 @@ import {
 } from "@wwa/core";
 import { Effect } from "effect";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { PermissionRoute } from "./access.ts";
 import { createAdminApi } from "./admin.ts";
 import { createMcpServer, type McpServerOptions, requestStatus } from "./mcp-server.ts";
@@ -278,6 +288,8 @@ export interface AppDeps {
   readonly apps?: readonly AppEntry[];
   /** Exportação dos artefatos para formatos de escritório (spec 121). */
   readonly exporter?: DocumentExporter;
+  /** Leitura dos arquivos do Cérebro (spec 097). Sem ela, `brain.addFile` responde SERVICE_UNAVAILABLE. */
+  readonly reader?: DocumentReader;
   /** Catálogo de skills de fora: link e registros do mercado para o Batedor (specs 148 e 149). */
   readonly skills?: SkillCatalogPort;
   /** Leitura do CNPJ e do site no onboarding (spec 105). */
@@ -1529,12 +1541,80 @@ export function createApp(deps: AppDeps): Hono {
       }),
       addLink: os.map.addLink.handler(async ({ context, input }) => {
         const l = await inTenant("map.addLink", context.headers, (t) => (ctx) => addLink(t.store, ctx, input));
-        return { ...l, createdAt: l.createdAt.toISOString() };
+        return { ...l, status: "accepted" as const, createdAt: l.createdAt.toISOString() };
       }),
       decide: os.map.decide.handler(async ({ context, input }) => {
         await inTenant("map.decide", context.headers, (t) => (ctx) => decideProposal(t.store, ctx, input));
         return { id: input.id };
       }),
+    },
+    brain: {
+      get: os.brain.get.handler(async ({ context }) => {
+        const b = await inTenant("brain.get", context.headers, (t) => (ctx) => getBrain(t.store, ctx));
+        return {
+          sources: b.sources.map((s) => ({
+            ...s,
+            createdAt: s.createdAt.toISOString(),
+            readings: s.readings.map((r) => ({ ...r })),
+          })),
+          pages: b.pages.map((p) => ({ ...p, updatedAt: p.updatedAt.toISOString() })),
+          health: b.health.map((h) => (h.kind === "conflict" ? { ...h, values: [...h.values] } : h)),
+          curator: b.curator,
+        };
+      }),
+      page: os.brain.page.handler(async ({ context, input }) => {
+        const p = await inTenant("brain.page", context.headers, (t) => (ctx) => getBrainPage(t.store, ctx, input.id));
+        const iso = <T extends { createdAt: Date }>(x: T) => ({ ...x, createdAt: x.createdAt.toISOString() });
+        return { ...p, facts: p.facts.map(iso), links: p.links.map(iso) };
+      }),
+      ask: os.brain.ask.handler(async ({ context, input }) => {
+        const r = await inTenant("brain.ask", context.headers, (t) => (ctx) => askBrain(t.store, ctx, input.question));
+        return {
+          ...r,
+          pages: r.pages.map((p) => ({
+            ...p,
+            facts: p.facts.map((f) => ({ text: f.text, sources: f.sources.map((s) => ({ ...s })) })),
+            links: p.links.map((l) => ({ ...l })),
+          })),
+          passages: r.passages.map((p) => ({ ...p })),
+          missing: [...r.missing],
+        };
+      }),
+      addText: os.brain.addText.handler(({ context, input }) =>
+        inTenant(
+          "brain.addText",
+          context.headers,
+          (t) => (ctx) => addBrainSource(t.store, ctx, { kind: "text", ...input }),
+        ),
+      ),
+      addFile: os.brain.addFile.handler(async ({ context, input }) => {
+        const reader = deps.reader;
+        const file = { name: input.file.name, bytes: new Uint8Array(await input.file.arrayBuffer()) };
+        return inTenant(
+          "brain.addFile",
+          context.headers,
+          (t) => (ctx) =>
+            reader === undefined
+              ? Effect.fail(new Unavailable({ cause: "sem leitor de arquivos" }))
+              : addBrainFile({ store: t.store, reader }, ctx, file),
+        );
+      }),
+      addPage: os.brain.addPage.handler(async ({ context, input }) => {
+        const web = needWeb();
+        // Raspar tem permissão própria: quem envia precisa das duas, e nada é cobrado antes de conferir.
+        await inTenant("web.scrape", context.headers, () => () => Effect.void);
+        return inTenant(
+          "brain.addPage",
+          context.headers,
+          (t) => (ctx) => addBrainPage({ store: t.store, ...web }, ctx, input.url),
+        );
+      }),
+      reread: os.brain.reread.handler(({ context, input }) =>
+        inTenant("brain.reread", context.headers, (t) => (ctx) => rereadBrainSource(t.store, ctx, input.id)),
+      ),
+      remove: os.brain.remove.handler(({ context, input }) =>
+        inTenant("brain.remove", context.headers, (t) => (ctx) => removeBrainSource(t.store, ctx, input.id)),
+      ),
     },
     settings: {
       agentDefaults: os.settings.agentDefaults.handler(async ({ context }) => {
@@ -2037,6 +2117,19 @@ export function createApp(deps: AppDeps): Hono {
     await next();
   });
 
+  // O maior pedido é um arquivo de 10 MB para o Cérebro; acima disso nem se lê o corpo.
+  app.use(
+    "/rpc/*",
+    bodyLimit({
+      maxSize: FILE_LIMIT + 1_000_000,
+      onError: () =>
+        // No formato do oRPC, para o SDK entregar o código a quem chamou.
+        Response.json(
+          { json: { defined: false, code: "PAYLOAD_TOO_LARGE", status: 413, message: "Payload Too Large" } },
+          { status: 413 },
+        ),
+    }),
+  );
   app.use("/rpc/*", async (c, next) => {
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",

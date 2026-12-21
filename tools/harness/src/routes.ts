@@ -14,6 +14,7 @@ export const ROUTE_WORDS = new Set([
   "artifacts",
   "authorize",
   "billing",
+  "brain",
   "connections",
   "context",
   "conversation",

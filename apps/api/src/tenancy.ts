@@ -59,6 +59,8 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
       return new ORPCError(error.code === "TIMEOUT" ? "SCRAPE_TIMEOUT" : error.code, {
         status: SCRAPE_STATUS[error.code],
       });
+    case "UnreadableSource":
+      return new ORPCError("UNREADABLE_SOURCE", { status: 422, data: { problem: error.problem } });
     case "Unauthenticated":
       return new ORPCError("UNAUTHORIZED");
     case "TwoFactorRequired":

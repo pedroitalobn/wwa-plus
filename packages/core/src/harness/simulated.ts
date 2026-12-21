@@ -1,5 +1,9 @@
+import { demoAnswer, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
+import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
 import type { ModelProvider } from "./types.ts";
+
+const MAP_KINDS = ENTITY_KINDS.join("|");
 
 /**
  * Modelo simulado (doc 06 F5, sandbox): determinístico, sem rede e sem custo. Lê da tarefa quantos passos dar ("5 passos") e quanto
@@ -11,7 +15,7 @@ export function createSimulatedModel(): ModelProvider {
   return {
     id: "simulated",
     entries: SIMULATED_MODELS,
-    async complete({ messages }) {
+    async complete({ messages, tools }) {
       // A tarefa é a mensagem da pessoa sem origem; histórico, direcionamentos e feedback vêm marcados.
       const task = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
       const steer = [...messages].reverse().find((m) => m.role === "user" && m.origin === "steer");
@@ -26,6 +30,9 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // Leitura de uma fonte do Cérebro (spec 097): quem lê só tem as ferramentas da leitura.
+      if (tools.some((t) => t.name === "brain_read"))
+        return { turn: demoReadingTurn(messages.filter((m) => m.role === "tool")), usage };
       const lastTool = [...messages].reverse().find((m) => m.role === "tool");
       // Retomar depois do handoff (spec 015): mostra que o histórico traz a troca com a pessoa.
       if (/resuma a conversa/i.test(task)) {
@@ -85,14 +92,14 @@ export function createSimulatedModel(): ModelProvider {
         };
       }
       // "Registre no mapa: cliente Loja Azul: paga por boleto" ou "... contrato 123 -> é do -> cliente Loja Azul" (spec 100).
-      const mapa = /registre\s+no\s+mapa:\s*(cliente|produto|contrato|processo|pessoa)\s+(.+)$/iu.exec(task);
+      const mapa = new RegExp(`registre\\s+no\\s+mapa:\\s*(${MAP_KINDS})\\s+(.+)$`, "iu").exec(task);
       if (mapa !== null) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
         const rest = (mapa[2] ?? "").trim();
         const args: Record<string, unknown> = { kind: (mapa[1] ?? "").toLowerCase() };
         if (rest.includes("->")) {
           const [name, relation, target] = rest.split("->").map((p) => p.trim());
-          const t = /^(cliente|produto|contrato|processo|pessoa)\s+(.+)$/iu.exec(target ?? "");
+          const t = new RegExp(`^(${MAP_KINDS})\\s+(.+)$`, "iu").exec(target ?? "");
           Object.assign(args, { name, relation, targetKind: t?.[1]?.toLowerCase() ?? "", targetName: t?.[2] ?? "" });
         } else {
           const i = rest.indexOf(":");
@@ -227,6 +234,19 @@ export function createSimulatedModel(): ModelProvider {
             type: "tools",
             text: "Vou guardar na memória.",
             calls: [{ id: "memoria-1", name: "remember", arguments: { content: (memo[1] ?? "").trim() } }],
+          },
+          usage,
+        };
+      }
+      // "Qual o prazo da Loja Azul?" (spec 101): consulta o Cérebro e responde com a página citada.
+      const question = demoQuestion(task, messages.find((m) => m.role === "system")?.content ?? "");
+      if (question !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: demoAnswer(lastTool.content) }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou consultar o Cérebro.",
+            calls: [{ id: "cerebro-1", name: "brain_search", arguments: { question } }],
           },
           usage,
         };

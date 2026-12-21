@@ -5,6 +5,8 @@ import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
 import { DEFAULT_PLANS, FREE_CYCLE_MS } from "../billing/plans.ts";
 import { type BillingAccount, type BillingTx, type LedgerEntry, RATES } from "../billing/types.ts";
+import { createMemoryBrain } from "../brain/memory.ts";
+import { nameKey } from "../brain/text.ts";
 import { createMemoryClients } from "../clients/memory.ts";
 import type {
   Department,
@@ -23,11 +25,19 @@ import {
   LeaseLost,
   type QueuedMessageRecord,
   type RunDetail,
+  type RunPurpose,
   type RunRecord,
   type TurnUsage,
 } from "../harness/types.ts";
 import type { FileMeta, FileRecord, ModelUsageRow, RoiBaseline, RoutineRecord } from "../insights/types.ts";
-import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
+import {
+  ENTITY_KINDS,
+  type EntityKind,
+  type MapEntity,
+  type MapFact,
+  type MapLink,
+  type MapReceipt,
+} from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { MiniAppData, MiniAppRecord, MiniAppVersion, Publication } from "../miniapps/types.ts";
 import type { ModelConnectionRecord } from "../models/types.ts";
@@ -389,14 +399,14 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const mapEntities: (MapEntity & RunScope)[] = [];
   const mapFacts: (MapFact & RunScope)[] = [];
   const mapLinks: (MapLink & RunScope)[] = [];
-  const KINDS = ["cliente", "produto", "contrato", "processo", "pessoa"];
+  const KINDS: readonly string[] = ENTITY_KINDS;
   const upsertEntity = (scope: RunScope, kind: EntityKind, name: string) => {
     const found = mapEntities.find(
       (e) =>
         e.workspaceId === scope.workspaceId &&
         e.environment === scope.environment &&
         e.kind === kind &&
-        e.name.toLowerCase() === name.toLowerCase(),
+        nameKey(e.name) === nameKey(name),
     );
     if (found !== undefined) return found;
     const entity = { id: nextId(), kind, name, createdAt: now(), ...scope };
@@ -413,8 +423,14 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     type === "number" ? typeof v === "number" : type === "boolean" ? typeof v === "boolean" : typeof v === "string";
   const agentResponsible = new Map<string, string>();
   const runs: (RunRecord &
-    RunScope & { maxSteps: number; token: number; leaseUntil: number; cancelRequested: boolean; createdBy: string })[] =
-    [];
+    RunScope & {
+      purpose: RunPurpose;
+      maxSteps: number;
+      token: number;
+      leaseUntil: number;
+      cancelRequested: boolean;
+      createdBy: string;
+    })[] = [];
   const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
   const approvals: (ApprovalRecord & RunScope)[] = [];
   const conversations: (ConversationRecord & RunScope)[] = [];
@@ -440,6 +456,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     budgetMicros: number | null;
     doneWhen: { tool: string; contains: string } | null;
     routineId?: string | null;
+    purpose?: RunPurpose;
   }) => {
     const run = {
       id: nextId(),
@@ -462,6 +479,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       createdAt: now(),
       finishedAt: null,
       maxSteps: 50,
+      purpose: input.purpose ?? "task",
       token: 0,
       leaseUntil: 0,
       cancelRequested: false,
@@ -518,6 +536,38 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     return holds(id, token) ? "ok" : "lost";
   };
 
+  // Cérebro (spec 097): as páginas são as entidades do mapa.
+  const brain = createMemoryBrain({
+    now,
+    nextId,
+    entities: mapEntities,
+    facts: mapFacts,
+    links: mapLinks,
+    upsertEntity,
+    runStatus: (id) => runs[runBy(id)]?.status ?? "canceled",
+    agentExists: (id) => agents.some((a) => a.id === id),
+    holder(id, token) {
+      const r = runs[runBy(id)];
+      if (r === undefined || leaseState(id, token) !== "ok") throw new LeaseLost();
+      return r;
+    },
+    audit(scope, agentId, sourceId, data) {
+      audit.push({
+        id: nextId(),
+        actorId: agentId,
+        actorKind: "agent",
+        action: "brain.written",
+        targetType: "brain_source",
+        targetId: sourceId,
+        at: now(),
+        organizationId: scope.organizationId,
+        workspaceId: scope.workspaceId,
+        environment: scope.environment as EnvironmentName,
+        data,
+      });
+    },
+  });
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -541,6 +591,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       };
     },
     runs: {
+      ...brain.runs,
       async claim(_worker, leaseSeconds) {
         // Como o banco: cancelamento que ficou sem trabalhador termina aqui.
         for (const [i, x] of runs.entries()) {
@@ -625,6 +676,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           area: agent?.area ?? "atendimento",
           work: agent?.work ?? null,
           autonomy: agent?.autonomy ?? "undoable",
+          purpose: r.purpose,
         };
       },
       async resources(runId, token) {
@@ -1666,6 +1718,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         p === undefined ? null : { profile: publicProxy(p), credentialsSealed: p.credentialsSealed };
       const tx: TenantTx = {
         ...clients.tx(ctx),
+        ...brain.tx(ctx),
         async pauseAgents(agentId) {
           const mine = agents.filter((a) => scoped(a) && (agentId === null || a.id === agentId));
           const agentIds = mine.filter((a) => a.pausedAt === null).map((a) => a.id);
@@ -1911,6 +1964,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             budgetMicros: input.budgetMicros,
             doneWhen: input.doneWhen,
             routineId: input.routineId ?? null,
+            ...(input.purpose === undefined ? {} : { purpose: input.purpose }),
           });
           return toRunRecord(run);
         },
@@ -2227,8 +2281,22 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         async insertMapLink(fromId, toId, relation) {
           const here = (id: string) => mapEntities.some((e) => e.id === id && scoped(e));
           if (!here(fromId) || !here(toId)) return null;
-          if (mapLinks.some((l) => l.fromId === fromId && l.toId === toId && l.relation === relation))
-            return "duplicate";
+          const same = mapLinks.findIndex((l) => l.fromId === fromId && l.toId === toId && l.relation === relation);
+          const old = mapLinks[same];
+          if (old !== undefined && old.status !== "withdrawn") return "duplicate";
+          // A fonte que sustentava a ligação saiu; agora quem afirma é a pessoa.
+          if (old !== undefined) {
+            const back = {
+              ...old,
+              status: "accepted" as const,
+              sourceKind: "person" as const,
+              sourceId: ctx.userId,
+              runId: null,
+              createdAt: now(),
+            };
+            mapLinks[same] = back;
+            return stripScope(back);
+          }
           const link = {
             id: nextId(),
             fromId,

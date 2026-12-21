@@ -7,6 +7,7 @@ const GROUP = {
   "nav-time": "follow",
   "nav-ao-vivo": "follow",
   "nav-painel": "follow",
+  "nav-cerebro": "follow",
   "nav-mapa": "follow",
   "nav-modelos": "resources",
   "nav-conexoes": "resources",

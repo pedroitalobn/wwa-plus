@@ -1,5 +1,15 @@
 import type { MessageKey } from "@wwa/i18n";
 
+/** Por que um arquivo não entrou no Cérebro (spec 097). */
+const SOURCE_KEYS: Readonly<Record<string, MessageKey>> = {
+  unsupported: "cerebro.erro.unsupported",
+  empty: "cerebro.erro.empty",
+  protected: "cerebro.erro.protected",
+  broken: "cerebro.erro.broken",
+  too_large: "cerebro.erro.too_large",
+  timeout: "cerebro.erro.timeout",
+};
+
 /** Código de erro padronizado da API → texto do catálogo (nunca a mensagem técnica). */
 export function errorKey(error: unknown): MessageKey {
   const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
@@ -28,6 +38,10 @@ export function errorKey(error: unknown): MessageKey {
       return "erro.doisFatores";
     case "FORBIDDEN":
       return "erro.semPermissao";
+    case "PAYLOAD_TOO_LARGE":
+      return "cerebro.erro.too_large";
+    case "UNREADABLE_SOURCE":
+      return SOURCE_KEYS[(error as { data?: { problem?: string } }).data?.problem ?? ""] ?? "cerebro.erro.broken";
     case "CREDITS_EXHAUSTED":
       return "web.erro.creditos";
     default:

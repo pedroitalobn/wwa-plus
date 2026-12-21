@@ -33,6 +33,7 @@ import {
   type JournalEvent,
   LeaseLost,
   type MapProposeResult,
+  type MapReceipt,
   type McpConnectionRecord,
   type McpToolDefinition,
   type McpToolRecord,
@@ -57,6 +58,7 @@ import {
   type RoleRef,
   type RoutineKind,
   type RoutineRecord,
+  type RunPurpose,
   type RunRecord,
   type RunResources,
   type RunStatus,
@@ -76,6 +78,7 @@ import {
 } from "@wwa/core";
 import pg from "pg";
 import { billingOps } from "./billing.ts";
+import { brainOps, brainRuns } from "./brain.ts";
 import { clientOps, createClientStore } from "./clients.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -446,8 +449,8 @@ const toFileMeta = (r: FileDb): FileMeta => ({
 });
 
 interface ReceiptDb {
-  status: "accepted" | "proposed" | "rejected";
-  source_kind: "person" | "agent";
+  status: MapReceipt["status"];
+  source_kind: MapReceipt["sourceKind"];
   source_id: string;
   run_id: string | null;
   created_at: Date;
@@ -1248,6 +1251,7 @@ export function createPostgresTenancy(
     },
 
     runs: {
+      ...brainRuns(transaction, leased),
       claim(worker, leaseSeconds) {
         return transaction({}, async (c) => {
           await c.query("select wwa_run_settle_canceled()");
@@ -1269,6 +1273,7 @@ export function createPostgresTenancy(
               area: AgentArea;
               work: WorkKind | null;
               autonomy: Autonomy;
+              purpose: RunPurpose;
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -1290,6 +1295,7 @@ export function createPostgresTenancy(
                 area: r.area,
                 work: r.work,
                 autonomy: r.autonomy,
+                purpose: r.purpose,
               };
         });
       },
@@ -1980,6 +1986,7 @@ export function createPostgresTenancy(
       return transaction(settings, (c) =>
         work({
           ...clientOps(c, ctx, scope, scopeArgs),
+          ...brainOps(c, ctx, scope, scopeArgs),
           async getOrganizationProfile() {
             const r = await c.query<{
               name: string;
@@ -2211,8 +2218,8 @@ export function createPostgresTenancy(
             }
             const r = await c.query<RunRow>(
               `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
-                                       budget_micros, done_when, conversation_id, routine_id)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${RUN_COLUMNS}`,
+                                       budget_micros, done_when, conversation_id, routine_id, purpose)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning ${RUN_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2226,6 +2233,7 @@ export function createPostgresTenancy(
                 input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
                 conversationId,
                 input.routineId ?? null,
+                input.purpose ?? "task",
               ],
             );
             const row = r.rows[0];
@@ -2733,15 +2741,22 @@ export function createPostgresTenancy(
             }));
           },
           async upsertMapEntity(kind, name) {
-            await c.query(
-              `insert into map_entities (partner_id, enterprise_id, organization_id, workspace_id, environment, kind, name) values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
-              [ctx.partnerId, ctx.enterpriseId, ctx.organizationId, ctx.workspaceId, ctx.environment, kind, name],
-            );
-            const r = await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(
-              `select id, kind, name, created_at from map_entities where ${scope} and kind = $4 and lower(name) = lower($5)`,
-              [...scopeArgs, kind, name],
-            );
-            const row = r.rows[0];
+            const find = async () =>
+              (
+                await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(
+                  `select id, kind, name, created_at from map_entities
+                    where ${scope} and kind = $4 and wwa_name_key(name) = wwa_name_key($5) order by created_at, id limit 1`,
+                  [...scopeArgs, kind, name],
+                )
+              ).rows[0];
+            let row = await find();
+            if (row === undefined) {
+              await c.query(
+                `insert into map_entities (partner_id, enterprise_id, organization_id, workspace_id, environment, kind, name) values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
+                [ctx.partnerId, ctx.enterpriseId, ctx.organizationId, ctx.workspaceId, ctx.environment, kind, name],
+              );
+              row = await find();
+            }
             if (row === undefined) throw new Error("entidade sem retorno");
             return { id: row.id, kind: row.kind, name: row.name, createdAt: row.created_at };
           },
@@ -2778,7 +2793,9 @@ export function createPostgresTenancy(
             const r = await c.query<MapLinkDb>(
               `insert into map_links (partner_id, enterprise_id, organization_id, workspace_id, environment, from_id, to_id, relation, status, source_kind, source_id)
                values ($1, $2, $3, $4, $5, $6, $7, $8, 'accepted', 'person', $9)
-               on conflict (from_id, to_id, relation) do nothing
+               on conflict (from_id, to_id, relation) do update
+                 set status = 'accepted', source_kind = 'person', source_id = excluded.source_id, run_id = null, created_at = now()
+                 where map_links.status = 'withdrawn'
                returning id, from_id, to_id, relation, ${RECEIPT_COLUMNS}`,
               [
                 ctx.partnerId,

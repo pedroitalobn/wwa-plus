@@ -1,4 +1,7 @@
 import type { ArtifactWrite } from "../artifacts/types.ts";
+import { routerText } from "../brain/recall.ts";
+import { READING_RULES, READING_TOOLS } from "../brain/tools.ts";
+import type { BrainEntry } from "../brain/types.ts";
 import type { MapProposal } from "../map/types.ts";
 import type { MiniAppWrite } from "../miniapps/types.ts";
 import { pickModel, workOf } from "../models/curation.ts";
@@ -81,18 +84,25 @@ export async function executeRun(
     );
     // Autonomia (spec 138): quem só consulta nem recebe ferramenta com efeito. As de exemplo ficam com o modelo de demonstração.
     const real = pick !== null && pick.entry.simulated !== true;
-    const tools = [...deps.tools, ...(access?.tools ?? [])].filter(
+    // Quem lê uma fonte do Cérebro só alcança as ferramentas da leitura: o texto é de terceiros (spec 097).
+    const reading = claim.purpose === "brain_reading";
+    const offered = reading ? READING_TOOLS : [...deps.tools, ...(access?.tools ?? [])];
+    const tools = offered.filter(
       (t) =>
         !(real && t.spec.sample === true) &&
         !(claim.autonomy === "read_only" && (t.spec.undo ?? "none") !== "one_click"),
     );
-    const undoOf = (name: string) => tools.find((t) => t.spec.name === name)?.spec.undo ?? "none";
+    // Na leitura, ferramenta que não existe só volta como desconhecida: um documento não pode gerar pedido de aprovação.
+    const undoOf = (name: string) =>
+      tools.find((t) => t.spec.name === name)?.spec.undo ?? (reading ? "one_click" : "none");
     const journal = await deps.queue.journal(claim.runId, claim.token);
     await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
+    const extra = reading ? READING_RULES : routerText(await deps.queue.brainRouter(claim.runId, claim.token));
+    const instructions = [claim.instructions, extra].filter((x) => x.trim() !== "").join("\n\n");
     for (let guard = 0; guard < 10_000; guard += 1) {
       if (lease.state !== "ok") break;
       const step = nextStep({
-        instructions: claim.instructions,
+        instructions,
         task: claim.input,
         journal,
         maxSteps: claim.maxSteps,
@@ -205,7 +215,7 @@ export async function executeRun(
       for (const call of step.calls) {
         const tool = tools.find((t) => t.spec.name === call.name);
         // Ação com efeito só roda se der para emitir o recibo depois (spec 111).
-        if ((tool?.spec.undo ?? "none") !== "one_click" && deps.receipts === undefined)
+        if (undoOf(call.name) !== "one_click" && deps.receipts === undefined)
           throw new Error("trabalhador sem chave de recibos");
         const required = tool?.spec.requires;
         if (required !== undefined && !(await (deps.permits?.(claim, required) ?? Promise.resolve(false)))) {
@@ -224,6 +234,9 @@ export async function executeRun(
             deps.queue.saveFile(claim.runId, claim.token, name, mime, content),
           artifactWrite: (input: ArtifactWrite) => deps.queue.artifactWrite(claim.runId, claim.token, input),
           appWrite: (input: MiniAppWrite) => deps.queue.appWrite(claim.runId, claim.token, input),
+          brainPart: () => deps.queue.brainPart(claim.runId, claim.token),
+          brainWrite: (entries: readonly BrainEntry[]) => deps.queue.brainWrite(claim.runId, claim.token, entries),
+          brainSearch: (terms: readonly string[]) => deps.queue.brainSearch(claim.runId, claim.token, terms),
         };
         const output =
           tool === undefined

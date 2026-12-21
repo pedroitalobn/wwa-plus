@@ -21,7 +21,7 @@ const primary =
 const secondary =
   "h-8 shrink-0 cursor-pointer rounded-full border border-[var(--border-visible)] bg-transparent px-3 text-sm text-[var(--text2)] disabled:opacity-50";
 const segment = "h-8 cursor-pointer rounded-full border-0 px-4 text-sm font-medium";
-const KINDS = ["cliente", "produto", "contrato", "processo", "pessoa"] as const;
+const KINDS = ["cliente", "produto", "contrato", "processo", "pessoa", "fornecedor", "politica"] as const;
 type Kind = (typeof KINDS)[number];
 /** No canvas: até 30 entidades (as que têm agentes trabalhando primeiro); a Lista mostra todas. */
 const CANVAS_MAX = 30;
@@ -369,13 +369,15 @@ function Receipt({ item, data }: { item: MapFact | MapLink; data: LivingMap }) {
   const { t, locale } = usePreferences();
   const me = useReach().data?.user.id;
   const who =
-    item.sourceKind === "agent"
-      ? t("mapa.recibo.agente", {
-          nome: data.agents.find((a) => a.id === item.sourceId)?.name ?? t("tabelas.por.agent"),
-        })
-      : item.sourceId === me
-        ? t("mapa.recibo.voce")
-        : t("mapa.recibo.pessoa");
+    item.sourceKind === "document"
+      ? t("mapa.recibo.documento")
+      : item.sourceKind === "agent"
+        ? t("mapa.recibo.agente", {
+            nome: data.agents.find((a) => a.id === item.sourceId)?.name ?? t("tabelas.por.agent"),
+          })
+        : item.sourceId === me
+          ? t("mapa.recibo.voce")
+          : t("mapa.recibo.pessoa");
   return (
     <span className="font-mono text-[11px] text-[var(--text3)]" data-testid="mapa-recibo">
       {who} · {formatDate(item.createdAt, locale)}

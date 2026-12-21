@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { RunStatus } from "../harness/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
-import { ENTITY_KINDS, type EntityKind } from "./types.ts";
+import { ENTITY_KINDS, type EntityKind, type MapReceipt } from "./types.ts";
 
 /**
  * Mapa Vivo (spec 100): lente Conhecimento (entidades, fatos e ligações com recibo) e lente Trabalho (que agentes trabalham em cada
@@ -16,6 +16,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WORK_WINDOW_MS = 24 * 3_600_000;
 const ACTIVE: ReadonlySet<RunStatus> = new Set(["queued", "running", "awaiting_approval"]);
 export const isEntityKind = (v: string): v is EntityKind => (ENTITY_KINDS as readonly string[]).includes(v);
+
+/** O que aparece para a pessoa: aceito ou esperando revisão. */
+export const isVisible = <T extends MapReceipt>(x: T): x is T & { status: "accepted" | "proposed" } =>
+  x.status === "accepted" || x.status === "proposed";
 
 /** Um agente trabalhando numa entidade (lente Trabalho). */
 export interface MapWork {
@@ -37,8 +41,8 @@ export const getMap = (store: TenancyStore, ctx: TenantContext) =>
       tx.listAgents(),
       tx.listLiveRuns(new Date(now - WORK_WINDOW_MS)),
     ]);
-    const visibleFacts = facts.filter((f) => f.status !== "rejected");
-    const visibleLinks = links.filter((l) => l.status !== "rejected");
+    const visibleFacts = facts.filter(isVisible);
+    const visibleLinks = links.filter(isVisible);
     const recent = runs.filter((r) => ACTIVE.has(r.status) || now - r.createdAt.getTime() <= WORK_WINDOW_MS);
     const work: MapWork[] = [];
     for (const e of entities) {

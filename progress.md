@@ -512,3 +512,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - `pnpm validate`; banco; e2e completo, menos o de raspagem (roda no CI). E2-006 segue `false` até uma tarefa com chave de verdade
   (docs/99 #18).
+
+## 2026-12-21 · Sessão de código 19 (Cérebro, spec 097)
+
+**Feito**
+- A empresa envia documentos; um agente lê e escreve uma página por cliente, produto ou regra, com a frase de onde saiu cada fato. Pergunta sem
+  gastar modelo, agente que cita a página, retirada que leva o que só aquela fonte provava. Detalhes em `specs/097-cerebro/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem (roda no CI). E3-005 segue `false` até ler documentos comuns com chave de
+  verdade (docs/99 #18).

@@ -342,6 +342,8 @@ describe("ferramentas do servidor MCP (spec 116)", () => {
     const conversations = await ana.conversations.list({});
     await ana.memory.add({ agentId: agent.id, content: "Prefere e-mail" });
     const [memory] = await ana.memory.list({});
+    const source = await ana.brain.addText({ name: "Manual", text: "Cliente: Loja Azul\n- Paga por boleto" });
+    const entity = await ana.map.addEntity({ kind: "cliente", name: "Loja Azul" });
     const taskId = String(done.data.taskId);
     const args: Record<string, Json> = {
       wwa_guide: { topic: "agents" },
@@ -362,6 +364,10 @@ describe("ferramentas do servidor MCP (spec 116)", () => {
       memory_add: { agentId: agent.id, content: "Atende de manhã" },
       memory_remove: { id: memory?.id ?? "" },
       memory_forget: { term: "telefone" },
+      brain_ask: { question: "loja azul" },
+      brain_page: { id: entity.id },
+      brain_add_text: { name: "Outro", text: "Produto: Caneta" },
+      brain_remove: { id: source.id },
       usage_panel: { days: 7 },
     };
     // `request_status` só acompanha um pedido desta conexão: nasce do que não tem volta.

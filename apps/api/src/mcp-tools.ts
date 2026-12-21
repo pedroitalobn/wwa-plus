@@ -42,6 +42,11 @@ const ROUTES = {
   memory_add: ["knowledge", "one_click", "memory.add"],
   memory_remove: ["knowledge", "cleanup", "memory.remove"],
   memory_forget: ["knowledge", "none", "memory.forget"],
+  brain_overview: ["knowledge", "read", "brain.get", "untrusted"],
+  brain_ask: ["knowledge", "read", "brain.ask", "untrusted"],
+  brain_page: ["knowledge", "read", "brain.page", "untrusted"],
+  brain_add_text: ["knowledge", "one_click", "brain.addText"],
+  brain_remove: ["knowledge", "none", "brain.remove"],
   apps_list: ["connections", "read", "mcp.list", "untrusted"],
   usage_panel: ["usage", "read", "insights.panel"],
 } as const satisfies Record<string, RouteTool>;

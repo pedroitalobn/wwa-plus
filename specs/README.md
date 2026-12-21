@@ -129,7 +129,7 @@ marco M2 as frentes andam juntas.
 ### Cérebro e decisões · ver [docs/24](../docs/24-cerebro-wiki-viva.md) e [docs/22](../docs/22-configuracao-dos-modelos.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 097 | **Wiki viva da empresa** (raw/wiki/projects, página por entidade, recibos, ingestão, busca texto + links, /health) | 084, 012 | MVP |
+| 097 | **Wiki viva da empresa** ([spec](097-cerebro/spec.md)) (raw/wiki/projects, página por entidade, recibos, ingestão, busca texto + links, /health) | 084, 012 | MVP |
 | 098 | **Segundo cérebro pessoal** (privado, promoção para o time, exportação completa em arquivos simples, diagnóstico de memória) | 097 | v0.2 |
 | 099 | **Modelos de decisão** (Jev e similares no gateway; filtros, juiz, roteamento, gates; LLM juiz em amostras) | 006, 092 | MVP |
 | 100 | **Mapa Vivo** (lentes de conhecimento e trabalho, modelos por setor, propostas com recibo, revisão em cartas, pergunte ao mapa, visão em lista; depois jardim, missões, simulação e replay) ([docs/25](../docs/25-grafos-faceis-e-ludicos.md)) | 097, 066 | MVP · v0.2 |

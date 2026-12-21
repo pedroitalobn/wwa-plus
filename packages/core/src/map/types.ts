@@ -1,5 +1,5 @@
 /** Mapa Vivo básico (spec 100, fase E6-008). */
-export const ENTITY_KINDS = ["cliente", "produto", "contrato", "processo", "pessoa"] as const;
+export const ENTITY_KINDS = ["cliente", "produto", "contrato", "processo", "pessoa", "fornecedor", "politica"] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export interface MapEntity {
@@ -9,10 +9,13 @@ export interface MapEntity {
   readonly createdAt: Date;
 }
 
-/** Recibo de uma afirmação: quem afirmou e, quando foi um agente, a execução. Agente propõe; pessoa aceita. */
+/**
+ * Recibo de uma afirmação: quem afirmou e, quando foi um agente, a execução. Agente propõe; pessoa aceita. `document`: veio de uma fonte do
+ * Cérebro (spec 097), com a citação em `brain_receipts`; `withdrawn`: a fonte que a sustentava saiu.
+ */
 export interface MapReceipt {
-  readonly status: "accepted" | "proposed" | "rejected";
-  readonly sourceKind: "person" | "agent";
+  readonly status: "accepted" | "proposed" | "rejected" | "withdrawn";
+  readonly sourceKind: "person" | "agent" | "document";
   readonly sourceId: string;
   readonly runId: string | null;
   readonly createdAt: Date;

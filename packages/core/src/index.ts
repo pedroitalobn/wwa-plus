@@ -2,6 +2,7 @@ export * from "./apikeys/index.ts";
 export * from "./artifacts/index.ts";
 export * from "./authz/index.ts";
 export * from "./billing/index.ts";
+export * from "./brain/index.ts";
 export * from "./builder/index.ts";
 export * from "./clients/index.ts";
 export * from "./directory/index.ts";

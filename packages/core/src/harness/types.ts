@@ -1,5 +1,6 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
 import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
+import type { BrainCandidates, BrainEntry, BrainPart, BrainRuns, BrainWriteResult } from "../brain/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
 import type { McpToolDefinition } from "../mcp/types.ts";
@@ -70,7 +71,14 @@ export interface ToolContext {
   artifactWrite(input: ArtifactWrite): Promise<ArtifactWriteResult>;
   /** Cria um mini app ou grava a próxima versão (spec 122); as verificações rodam antes, na ferramenta. */
   appWrite(input: MiniAppWrite): Promise<MiniAppWriteResult>;
+  /** Cérebro (spec 097): a parte que esta execução lê, a gravação dela e a busca. */
+  brainPart(): Promise<BrainPart | null>;
+  brainWrite(entries: readonly BrainEntry[]): Promise<BrainWriteResult>;
+  brainSearch(terms: readonly string[]): Promise<BrainCandidates>;
 }
+
+/** `brain_reading`: lê uma fonte do Cérebro e só alcança as ferramentas de leitura (spec 097). */
+export type RunPurpose = "task" | "brain_reading";
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
 export interface ChainLink {
@@ -274,10 +282,11 @@ export interface ClaimedRun {
   /** Tipo de trabalho; `null` = o típico da área. */
   readonly work: WorkKind | null;
   readonly autonomy: Autonomy;
+  readonly purpose: RunPurpose;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
-export interface RunQueue {
+export interface RunQueue extends BrainRuns {
   claim(worker: string, leaseSeconds: number): Promise<ClaimedRun | null>;
   journal(runId: string, token: number): Promise<JournalEvent[]>;
   /** Grava um passo; lança `LeaseLost` se o aluguel foi perdido. */

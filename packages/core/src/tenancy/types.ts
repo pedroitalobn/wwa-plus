@@ -1,6 +1,7 @@
 import type { ArtifactComment, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
+import type { BrainTx } from "../brain/types.ts";
 import type { ClientStore, ClientTx } from "../clients/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
@@ -14,6 +15,7 @@ import type {
   InboxItem,
   QueuedMessageRecord,
   RunDetail,
+  RunPurpose,
   RunQueue,
   RunRecord,
   UndoPrice,
@@ -139,7 +141,7 @@ export interface NewAudit {
 }
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
-export interface TenantTx extends ClientTx {
+export interface TenantTx extends ClientTx, BrainTx {
   /** Mini apps (specs 122 e 123). */
   listMiniApps(): Promise<MiniAppRecord[]>;
   getMiniApp(
@@ -223,6 +225,8 @@ export interface TenantTx extends ClientTx {
     conversationId?: string | null;
     /** Rotina que gerou a execução (agenda, spec 141). */
     routineId?: string | null;
+    /** Leitura de uma fonte do Cérebro (spec 097); sem isso, uma tarefa comum. */
+    purpose?: RunPurpose;
   }): Promise<RunRecord | null>;
   /** Tarefa pedida pela API (spec 107); `false` se a resposta anterior já foi continuada. */
   insertTaskRequest(input: {

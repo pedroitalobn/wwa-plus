@@ -7,6 +7,7 @@ import {
   createCompanyLookup,
   createCrawl4aiScraper,
   createDevOutbox,
+  createDocumentReader,
   createHttpWebhookSender,
   createLocalSecretBox,
   createMailerooSender,
@@ -203,6 +204,7 @@ const skills = createSkillCatalog({
 const app = createApp({
   skills,
   exporter: createOfficeExporter(),
+  reader: createDocumentReader(),
   companies: createCompanyLookup({ allowInternal: !production, cnpjUrl: process.env.WWA_CNPJ_API }),
   ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
   ...(mcp ? { mcp } : {}),

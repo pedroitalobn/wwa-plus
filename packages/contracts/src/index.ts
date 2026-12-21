@@ -4,6 +4,7 @@ import { artifactsContract } from "./artifacts.ts";
 import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
+import { brainContract } from "./brain.ts";
 import { builderContract } from "./builder.ts";
 import { clientsContract, emergencyContract } from "./clients.ts";
 import { departmentsContract, directoryContract, membershipsContract, teamsContract } from "./directory.ts";
@@ -30,6 +31,7 @@ export * from "./artifacts.ts";
 export * from "./auth.ts";
 export * from "./authz.ts";
 export * from "./billing.ts";
+export * from "./brain.ts";
 export * from "./builder.ts";
 export * from "./clients.ts";
 export * from "./desktop.ts";
@@ -89,6 +91,7 @@ export const contract = {
   settings: settingsContract,
   memory: memoryContract,
   map: mapContract,
+  brain: brainContract,
   insights: insightsContract,
   agenda: agendaContract,
   files: filesContract,
