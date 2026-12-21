@@ -1,3 +1,4 @@
+import { flagKnowledgeTool } from "../brain/curation.ts";
 import { brainSearchTool } from "../brain/tools.ts";
 import { checkMiniApp } from "../miniapps/checks.ts";
 import { CAPABILITIES } from "../miniapps/types.ts";
@@ -300,4 +301,5 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   artifactWriteTool,
   appWriteTool,
   brainSearchTool,
+  flagKnowledgeTool,
 ];

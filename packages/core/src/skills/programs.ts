@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
-import { contextTokens, licenseOk, parseSkill, rawSkillUrl, scan } from "./parse.ts";
+import { contextTokens, licenseOk, parseSkill, rawSkillUrl } from "./parse.ts";
+import { scan } from "./scan.ts";
 import type { NewSkill, SkillBadge, SkillCatalogPort, SkillSourceKind } from "./types.ts";
 
 /**

@@ -83,6 +83,7 @@ describe("agentes e execuções pela API (spec 010)", () => {
         { name: "artifact_write", undo: "one_click" },
         { name: "app_write", undo: "one_click" },
         { name: "brain_search", undo: "one_click" },
+        { name: "flag_knowledge", undo: "one_click" },
       ],
     });
     const agent = await ana.agents.create({

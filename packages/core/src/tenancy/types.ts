@@ -1,6 +1,7 @@
 import type { ArtifactComment, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
+import type { SignalTx } from "../brain/signals.ts";
 import type { BrainTx } from "../brain/types.ts";
 import type { ClientStore, ClientTx } from "../clients/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
@@ -141,7 +142,7 @@ export interface NewAudit {
 }
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
-export interface TenantTx extends ClientTx, BrainTx {
+export interface TenantTx extends ClientTx, BrainTx, SignalTx {
   /** Mini apps (specs 122 e 123). */
   listMiniApps(): Promise<MiniAppRecord[]>;
   getMiniApp(
@@ -358,6 +359,7 @@ export interface TenantTx extends ClientTx, BrainTx {
     timezone: string;
     nextRunAt: Date;
     doneWhen: DoneWhen | null;
+    purpose?: RoutineRecord["purpose"];
   }): Promise<RoutineRecord | null>;
   updateRoutine(id: string, patch: { paused: boolean; nextRunAt: Date }): Promise<void>;
   deleteRoutine(id: string): Promise<void>;

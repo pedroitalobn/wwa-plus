@@ -16,6 +16,7 @@ import type {
   BrainAnswer,
   BrainOverview,
   BrainPage,
+  BrainSignals,
   ClientConnection,
   ClientRequest,
   CustomRole,
@@ -372,4 +373,40 @@ export type ContractShapes = [
     >
   >,
   Expect<Equal<Agent["pausedAt"], string | null>>,
+  Expect<Equal<BrainPage["signals"], BrainSignals["signals"]>>,
+  Expect<
+    Equal<
+      BrainSignals["signals"][number],
+      {
+        id: string;
+        problem: "wrong" | "missing";
+        subject: string;
+        entityId: string | null;
+        skillId: string | null;
+        detail: string;
+        evidence: string | null;
+        suggestion: string | null;
+        originKind: "person" | "agent";
+        originId: string;
+        times: number;
+        status: "open" | "proposed" | "applied" | "kept" | "dismissed" | "undone";
+        reason: string | null;
+        hold: "no_source" | "policy" | "person_fact" | "older_source" | "removal" | "rejected_before" | "skill" | null;
+        change: {
+          before: string | null;
+          after: string | null;
+          newFactId: string | null;
+          page: { kind: BrainPage["kind"]; name: string } | null;
+          quote: string | null;
+          source: string | null;
+          part: number | null;
+        } | null;
+        curation: { runId: string; status: BrainOverview["sources"][number]["readings"][number]["status"] } | null;
+        decidedBy: string | null;
+        createdAt: string;
+        updatedAt: string;
+      }
+    >
+  >,
+  Expect<Equal<BrainSignals["metrics"], { open: number; proposed: number; fixed: number; repeated: number }>>,
 ];

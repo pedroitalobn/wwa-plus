@@ -85,6 +85,8 @@ export const agentRoutine = z.object({
   nextRunAt: at,
   paused: z.boolean(),
   doneWhen: doneWhen.nullable(),
+  /** `brain_curation`: a passada noturna do Curador (spec 117). */
+  purpose: z.enum(["task", "brain_curation"]),
   createdBy: z.uuid(),
   createdAt: at,
 });

@@ -5,7 +5,9 @@ import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
 import { DEFAULT_PLANS, FREE_CYCLE_MS } from "../billing/plans.ts";
 import { type BillingAccount, type BillingTx, type LedgerEntry, RATES } from "../billing/types.ts";
+import { curationTask } from "../brain/curation.ts";
 import { createMemoryBrain } from "../brain/memory.ts";
+import { createMemorySignals } from "../brain/signals-memory.ts";
 import { nameKey } from "../brain/text.ts";
 import { createMemoryClients } from "../clients/memory.ts";
 import type {
@@ -536,6 +538,11 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     return holds(id, token) ? "ok" : "lost";
   };
 
+  const holder = (id: string, token: number) => {
+    const r = runs[runBy(id)];
+    if (r === undefined || leaseState(id, token) !== "ok") throw new LeaseLost();
+    return r;
+  };
   // Cérebro (spec 097): as páginas são as entidades do mapa.
   const brain = createMemoryBrain({
     now,
@@ -546,11 +553,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     upsertEntity,
     runStatus: (id) => runs[runBy(id)]?.status ?? "canceled",
     agentExists: (id) => agents.some((a) => a.id === id),
-    holder(id, token) {
-      const r = runs[runBy(id)];
-      if (r === undefined || leaseState(id, token) !== "ok") throw new LeaseLost();
-      return r;
-    },
+    holder,
     audit(scope, agentId, sourceId, data) {
       audit.push({
         id: nextId(),
@@ -559,6 +562,34 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         action: "brain.written",
         targetType: "brain_source",
         targetId: sourceId,
+        at: now(),
+        organizationId: scope.organizationId,
+        workspaceId: scope.workspaceId,
+        environment: scope.environment as EnvironmentName,
+        data,
+      });
+    },
+  });
+
+  // Sinais (spec 117): mexem nos fatos do mapa, nos recibos do Cérebro e nas skills.
+  const signals = createMemorySignals({
+    now,
+    nextId,
+    entities: mapEntities,
+    facts: mapFacts,
+    skills,
+    proofs: brain.proofs,
+    upsertEntity,
+    runStatus: (id) => runs[runBy(id)]?.status ?? "canceled",
+    holder,
+    audit(scope, actor, action, signalId, data) {
+      audit.push({
+        id: nextId(),
+        actorId: actor.id,
+        actorKind: actor.kind,
+        action,
+        targetType: "knowledge_signal",
+        targetId: signalId,
         at: now(),
         organizationId: scope.organizationId,
         workspaceId: scope.workspaceId,
@@ -592,6 +623,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     },
     runs: {
       ...brain.runs,
+      ...signals.runs,
       async claim(_worker, leaseSeconds) {
         // Como o banco: cancelamento que ficou sem trabalhador termina aqui.
         for (const [i, x] of runs.entries()) {
@@ -922,6 +954,28 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           return null;
         const agent = agents.find((a) => a.id === rt.agentId);
         const scope = { organizationId: rt.organizationId, workspaceId: rt.workspaceId, environment: rt.environment };
+        if (rt.purpose === "brain_curation") {
+          const due = signals.due(scope);
+          let last: string | null = null;
+          for (const s of due) {
+            last = newRun({
+              scope,
+              agentId: rt.agentId,
+              input: curationTask(s.subject),
+              createdBy: rt.createdBy,
+              conversationId: null,
+              parentRunId: null,
+              requesterChain: [{ kind: "person", id: rt.createdBy }],
+              budgetMicros: agent?.runBudgetMicros ?? agentDefaults.get(scopeKey(scope))?.runBudgetMicros ?? null,
+              doneWhen: null,
+              routineId: rt.id,
+              purpose: "brain_curation",
+            }).id;
+            signals.assign(s.id, last);
+          }
+          routines[i] = { ...rt, nextRunAt: next };
+          return last;
+        }
         const run = newRun({
           scope,
           agentId: rt.agentId,
@@ -1719,6 +1773,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       const tx: TenantTx = {
         ...clients.tx(ctx),
         ...brain.tx(ctx),
+        ...signals.tx(ctx),
         async pauseAgents(agentId) {
           const mine = agents.filter((a) => scoped(a) && (agentId === null || a.id === agentId));
           const agentIds = mine.filter((a) => a.pausedAt === null).map((a) => a.id);
@@ -2197,6 +2252,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           const routine = {
             id: nextId(),
             ...input,
+            purpose: input.purpose ?? ("task" as const),
             paused: false,
             createdBy: ctx.userId,
             createdAt: now(),

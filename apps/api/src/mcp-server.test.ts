@@ -366,6 +366,8 @@ describe("ferramentas do servidor MCP (spec 116)", () => {
       memory_forget: { term: "telefone" },
       brain_ask: { question: "loja azul" },
       brain_page: { id: entity.id },
+      brain_signals: {},
+      brain_flag: { problem: "wrong", subject: "Loja Azul", detail: "O prazo mudou." },
       brain_add_text: { name: "Outro", text: "Produto: Caneta" },
       brain_remove: { id: source.id },
       usage_panel: { days: 7 },

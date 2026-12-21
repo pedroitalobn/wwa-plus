@@ -57,6 +57,7 @@ import {
   createTable,
   createTeam,
   createWebhookEndpoint,
+  curateSignals,
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
   type DocumentExporter,
@@ -65,6 +66,7 @@ import {
   decideApproval,
   decideProposal,
   decidePublication,
+  decideSignal,
   deleteDepartment,
   deleteFile,
   deleteFunction,
@@ -84,6 +86,7 @@ import {
   Forbidden,
   finishActionRequest,
   finishMcpAuthorization,
+  flagSignal,
   forgetEverywhere,
   type GalleryInstallationRecord,
   type GalleryItemRecord,
@@ -103,6 +106,7 @@ import {
   getOnboarding,
   getReach,
   getRun,
+  getSignals,
   getTable,
   groupOf,
   type HealthPort,
@@ -112,6 +116,7 @@ import {
   importSkillLink,
   insights,
   installGalleryVersion,
+  type KnowledgeSignal,
   type LiveTeam,
   latestApproved,
   listActionRequests,
@@ -207,6 +212,7 @@ import {
   setAgentModel,
   setAgentSkill,
   setDefaultTeam,
+  setNightly,
   setRequireTwoFactor,
   setRoiBaseline,
   setTableAccess,
@@ -225,6 +231,7 @@ import {
   tryAgent,
   Unavailable,
   unassignFunction,
+  undoSignal,
   updateDepartment,
   updateNote,
   verifyReceipt,
@@ -444,6 +451,23 @@ const toSkill = (s: SkillRecord) => ({
   findings: [...s.findings],
   agentIds: [...s.agentIds],
   createdAt: s.createdAt.toISOString(),
+});
+const toSignal = ({ runId: _run, attempts: _attempts, change, ...s }: KnowledgeSignal) => ({
+  ...s,
+  change:
+    change === null
+      ? null
+      : {
+          before: change.before,
+          after: change.after,
+          newFactId: change.newFactId,
+          page: change.page,
+          quote: change.quote,
+          source: change.source,
+          part: change.part,
+        },
+  createdAt: s.createdAt.toISOString(),
+  updatedAt: s.updatedAt.toISOString(),
 });
 const toRoutine = (r: RoutineRecord) => ({
   ...r,
@@ -1565,7 +1589,7 @@ export function createApp(deps: AppDeps): Hono {
       page: os.brain.page.handler(async ({ context, input }) => {
         const p = await inTenant("brain.page", context.headers, (t) => (ctx) => getBrainPage(t.store, ctx, input.id));
         const iso = <T extends { createdAt: Date }>(x: T) => ({ ...x, createdAt: x.createdAt.toISOString() });
-        return { ...p, facts: p.facts.map(iso), links: p.links.map(iso) };
+        return { ...p, facts: p.facts.map(iso), links: p.links.map(iso), signals: p.signals.map(toSignal) };
       }),
       ask: os.brain.ask.handler(async ({ context, input }) => {
         const r = await inTenant("brain.ask", context.headers, (t) => (ctx) => askBrain(t.store, ctx, input.question));
@@ -1615,6 +1639,30 @@ export function createApp(deps: AppDeps): Hono {
       remove: os.brain.remove.handler(({ context, input }) =>
         inTenant("brain.remove", context.headers, (t) => (ctx) => removeBrainSource(t.store, ctx, input.id)),
       ),
+      signals: os.brain.signals.handler(async ({ context }) => {
+        const r = await inTenant("brain.signals", context.headers, (t) => (ctx) => getSignals(t.store, ctx));
+        return {
+          ...r,
+          signals: r.signals.map(toSignal),
+          nightly: r.nightly === null ? null : { ...r.nightly, nextRunAt: r.nightly.nextRunAt.toISOString() },
+        };
+      }),
+      flag: os.brain.flag.handler(({ context, input }) =>
+        inTenant("brain.flag", context.headers, (t) => (ctx) => flagSignal(t.store, ctx, input)),
+      ),
+      curate: os.brain.curate.handler(({ context, input }) =>
+        inTenant("brain.curate", context.headers, (t) => (ctx) => curateSignals(t.store, ctx, input.id ?? null)),
+      ),
+      decide: os.brain.decide.handler(({ context, input }) =>
+        inTenant("brain.decide", context.headers, (t) => (ctx) => decideSignal(t.store, ctx, input)),
+      ),
+      undo: os.brain.undo.handler(({ context, input }) =>
+        inTenant("brain.undo", context.headers, (t) => (ctx) => undoSignal(t.store, ctx, input.id)),
+      ),
+      nightly: os.brain.nightly.handler(async ({ context, input }) => {
+        const r = await inTenant("brain.nightly", context.headers, (t) => (ctx) => setNightly(t.store, ctx, input));
+        return { nextRunAt: r.nextRunAt?.toISOString() ?? null };
+      }),
     },
     settings: {
       agentDefaults: os.settings.agentDefaults.handler(async ({ context }) => {

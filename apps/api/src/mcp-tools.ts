@@ -47,6 +47,8 @@ const ROUTES = {
   brain_page: ["knowledge", "read", "brain.page", "untrusted"],
   brain_add_text: ["knowledge", "one_click", "brain.addText"],
   brain_remove: ["knowledge", "none", "brain.remove"],
+  brain_signals: ["knowledge", "read", "brain.signals", "untrusted"],
+  brain_flag: ["knowledge", "one_click", "brain.flag"],
   apps_list: ["connections", "read", "mcp.list", "untrusted"],
   usage_panel: ["usage", "read", "insights.panel"],
 } as const satisfies Record<string, RouteTool>;

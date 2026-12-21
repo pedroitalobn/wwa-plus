@@ -173,4 +173,46 @@ describe("Cérebro pela API (spec 097)", () => {
     expect(await failureOf(ana.brain.remove({ id }))).toBe("NOT_FOUND");
     expect((await ana.brain.ask({ question: "prazo de entrega" })).pages).toEqual([]);
   });
+
+  it("sinal pela API (spec 117): sinalizar, chamar o Curador, decidir e desfazer", async () => {
+    const { as, work } = setup();
+    const ana = as(DEV_IDS.ana);
+    const caio = as(CAIO);
+    await ana.brain.addText({ name: "Contrato", text: DOC });
+    await work();
+    await ana.brain.addText({ name: "Aditivo", text: "Prazo de entrega: 9 dias" });
+    await work();
+    const flag = { problem: "wrong", subject: "Loja Azul", detail: "O prazo mudou." } as const;
+    expect(await failureOf(ana.brain.flag({ ...flag, detail: " " }))).toBe("BAD_REQUEST");
+    expect(await failureOf(ana.brain.decide({ id: "x", decision: "talvez" as never }))).toBe("BAD_REQUEST");
+    expect(await failureOf(ana.brain.nightly({ enabled: "sim" as never, timezone: "UTC" }))).toBe("BAD_REQUEST");
+    // Quem é da equipe sinaliza; chamar o Curador e decidir são de quem gerencia agentes.
+    const { id } = await caio.brain.flag({ ...flag, suggestion: "Prazo de entrega: 9 dias" });
+    expect(await caio.brain.flag(flag)).toMatchObject({ id, known: true, times: 2 });
+    expect(await failureOf(caio.brain.curate({}))).toBe("FORBIDDEN");
+    expect(await failureOf(caio.brain.undo({ id }))).toBe("FORBIDDEN");
+    expect(await failureOf(ana.brain.undo({ id }))).toBe("CONFLICT");
+    expect(await failureOf(ana.brain.decide({ id: ORG, decision: "accept" }))).toBe("NOT_FOUND");
+    expect(await ana.brain.curate({ id })).toEqual({ runs: 1 });
+    await work();
+    const { signals, metrics, nightly } = await caio.brain.signals();
+    expect(signals).toMatchObject([
+      {
+        id,
+        status: "applied",
+        originKind: "person",
+        originId: CAIO,
+        change: { before: "Prazo de entrega: 5 dias", after: "Prazo de entrega: 9 dias", source: "Aditivo", part: 1 },
+      },
+    ]);
+    expect(metrics).toEqual({ open: 0, proposed: 0, fixed: 1, repeated: 0 });
+    expect(nightly).toBeNull();
+    const page = await caio.brain.page({ id: signals[0]?.entityId ?? "" });
+    expect(page.signals.map((x) => x.id)).toEqual([id]);
+    expect(await ana.brain.undo({ id })).toEqual({ id, status: "undone" });
+    expect((await ana.brain.page({ id: page.id })).facts.map((f) => f.text)).toEqual(["Prazo de entrega: 5 dias"]);
+    expect((await ana.brain.nightly({ enabled: true, timezone: "America/Sao_Paulo" })).nextRunAt).not.toBeNull();
+    expect((await ana.agenda.get()).routines).toMatchObject([{ purpose: "brain_curation" }]);
+    expect(await ana.brain.nightly({ enabled: false, timezone: "" })).toEqual({ nextRunAt: null });
+  });
 });

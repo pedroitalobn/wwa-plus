@@ -1,5 +1,13 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
 import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
+import type {
+  FlagResult,
+  NewSignal,
+  SignalCloseResult,
+  SignalOutcome,
+  SignalPart,
+  SignalRuns,
+} from "../brain/signals.ts";
 import type { BrainCandidates, BrainEntry, BrainPart, BrainRuns, BrainWriteResult } from "../brain/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
@@ -75,10 +83,17 @@ export interface ToolContext {
   brainPart(): Promise<BrainPart | null>;
   brainWrite(entries: readonly BrainEntry[]): Promise<BrainWriteResult>;
   brainSearch(terms: readonly string[]): Promise<BrainCandidates>;
+  /** Fábrica de conhecimento (spec 117): sinalizar, e o sinal que esta execução do Curador resolve. */
+  flagKnowledge(signal: NewSignal): Promise<FlagResult>;
+  signalPart(): Promise<SignalPart | null>;
+  signalClose(outcome: SignalOutcome): Promise<SignalCloseResult>;
 }
 
-/** `brain_reading`: lê uma fonte do Cérebro e só alcança as ferramentas de leitura (spec 097). */
-export type RunPurpose = "task" | "brain_reading";
+/**
+ * `brain_reading` lê uma fonte do Cérebro (spec 097) e `brain_curation` resolve um sinal (spec 117): cada uma só alcança as próprias
+ * ferramentas.
+ */
+export type RunPurpose = "task" | "brain_reading" | "brain_curation";
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
 export interface ChainLink {
@@ -286,7 +301,7 @@ export interface ClaimedRun {
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
-export interface RunQueue extends BrainRuns {
+export interface RunQueue extends BrainRuns, SignalRuns {
   claim(worker: string, leaseSeconds: number): Promise<ClaimedRun | null>;
   journal(runId: string, token: number): Promise<JournalEvent[]>;
   /** Grava um passo; lança `LeaseLost` se o aluguel foi perdido. */

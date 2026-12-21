@@ -80,6 +80,7 @@ import pg from "pg";
 import { billingOps } from "./billing.ts";
 import { brainOps, brainRuns } from "./brain.ts";
 import { clientOps, createClientStore } from "./clients.ts";
+import { signalOps, signalRuns } from "./signals.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -408,11 +409,12 @@ interface RoutineDb {
   next_run_at: Date;
   paused: boolean;
   done_when: DoneWhen | null;
+  purpose: RoutineRecord["purpose"];
   created_by: string;
   created_at: Date;
 }
 const ROUTINE_COLUMNS =
-  "id, agent_id, task, kind, at_time, weekday, every_hours, timezone, next_run_at, paused, done_when, created_by, created_at";
+  "id, agent_id, task, kind, at_time, weekday, every_hours, timezone, next_run_at, paused, done_when, purpose, created_by, created_at";
 const toRoutine = (r: RoutineDb): RoutineRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -425,6 +427,7 @@ const toRoutine = (r: RoutineDb): RoutineRecord => ({
   nextRunAt: r.next_run_at,
   paused: r.paused,
   doneWhen: r.done_when,
+  purpose: r.purpose,
   createdBy: r.created_by,
   createdAt: r.created_at,
 });
@@ -1252,6 +1255,7 @@ export function createPostgresTenancy(
 
     runs: {
       ...brainRuns(transaction, leased),
+      ...signalRuns(transaction, leased),
       claim(worker, leaseSeconds) {
         return transaction({}, async (c) => {
           await c.query("select wwa_run_settle_canceled()");
@@ -1987,6 +1991,7 @@ export function createPostgresTenancy(
         work({
           ...clientOps(c, ctx, scope, scopeArgs),
           ...brainOps(c, ctx, scope, scopeArgs),
+          ...signalOps(c, ctx, scope, scopeArgs),
           async getOrganizationProfile() {
             const r = await c.query<{
               name: string;
@@ -2653,8 +2658,8 @@ export function createPostgresTenancy(
             if (agent.rowCount !== 1) return null;
             const r = await c.query<RoutineDb>(
               `insert into agent_routines (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, task, kind, at_time, weekday, every_hours, timezone,
-                                           next_run_at, done_when, created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning ${ROUTINE_COLUMNS}`,
+                                           next_run_at, done_when, created_by, purpose)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning ${ROUTINE_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2671,6 +2676,7 @@ export function createPostgresTenancy(
                 input.nextRunAt,
                 input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
                 ctx.userId,
+                input.purpose ?? "task",
               ],
             );
             const row = r.rows[0];

@@ -51,6 +51,8 @@ export interface RoutineRecord extends RoutineSchedule {
   readonly nextRunAt: Date;
   readonly paused: boolean;
   readonly doneWhen: DoneWhen | null;
+  /** `brain_curation`: a passada noturna do Curador, uma execução por sinal (spec 117). */
+  readonly purpose: "task" | "brain_curation";
   readonly createdBy: string;
   readonly createdAt: Date;
 }

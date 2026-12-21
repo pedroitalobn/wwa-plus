@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { CURATE_LIMIT, startCurations, waitingSignals } from "../brain/signal-programs.ts";
 import { DEFAULT_TOOLS } from "../harness/tools.ts";
 import type { AgentArea, DoneWhen, RunQueue } from "../harness/types.ts";
 import { isAgentArea } from "../harness/types.ts";
@@ -291,6 +292,19 @@ export const runRoutineNow = (store: TenancyStore, ctx: TenantContext, id: strin
     const run = yield* inTenant(store, ctx, async (tx) => {
       const routine = (await tx.listRoutines()).find((r) => r.id === id);
       if (routine === undefined) return null;
+      if (routine.purpose === "brain_curation") {
+        // A passada do Curador: uma execução por sinal que espera; sem nenhum, não há o que rodar.
+        const signals = (await waitingSignals(tx)).slice(0, CURATE_LIMIT);
+        const [first] = await startCurations(tx, { curatorId: routine.agentId, signals, routineId: id });
+        if (first === undefined) return "idle" as const;
+        await tx.appendAudit({
+          action: "routine.run_now",
+          targetType: "agent_routine",
+          targetId: id,
+          data: { runId: first.id, signals: signals.length },
+        });
+        return first;
+      }
       const budget =
         (await tx.listAgents()).find((a) => a.id === routine.agentId)?.runBudgetMicros ??
         (await tx.getAgentDefaults()).runBudgetMicros;
@@ -312,6 +326,7 @@ export const runRoutineNow = (store: TenancyStore, ctx: TenantContext, id: strin
       return created;
     });
     if (run === null) return yield* Effect.fail(new NotFound());
+    if (run === "idle") return yield* Effect.fail(new InvalidInput({ field: "signals" }));
     return run;
   });
 

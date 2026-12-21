@@ -1,4 +1,4 @@
-import { demoAnswer, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
+import { demoAnswer, demoCurationTurn, demoFlag, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
 import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
 import type { ModelProvider } from "./types.ts";
@@ -33,6 +33,9 @@ export function createSimulatedModel(): ModelProvider {
       // Leitura de uma fonte do Cérebro (spec 097): quem lê só tem as ferramentas da leitura.
       if (tools.some((t) => t.name === "brain_read"))
         return { turn: demoReadingTurn(messages.filter((m) => m.role === "tool")), usage };
+      // Um sinal do Cérebro (spec 117): quem resolve só tem as ferramentas disso.
+      if (tools.some((t) => t.name === "signal_read"))
+        return { turn: demoCurationTurn(messages.filter((m) => m.role === "tool")), usage };
       const lastTool = [...messages].reverse().find((m) => m.role === "tool");
       // Retomar depois do handoff (spec 015): mostra que o histórico traz a troca com a pessoa.
       if (/resuma a conversa/i.test(task)) {
@@ -234,6 +237,19 @@ export function createSimulatedModel(): ModelProvider {
             type: "tools",
             text: "Vou guardar na memória.",
             calls: [{ id: "memoria-1", name: "remember", arguments: { content: (memo[1] ?? "").trim() } }],
+          },
+          usage,
+        };
+      }
+      // "Sinalize a página Loja Azul: o prazo mudou. Deveria ser: Prazo de entrega: 10 dias" (spec 117).
+      const flag = demoFlag(task);
+      if (flag !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou avisar o Curador.",
+            calls: [{ id: "sinal-1", name: "flag_knowledge", arguments: flag }],
           },
           usage,
         };

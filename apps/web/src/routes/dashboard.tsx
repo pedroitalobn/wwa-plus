@@ -520,14 +520,17 @@ function Agenda() {
               </span>
               {manage && (
                 <span className="flex gap-2">
-                  <button
-                    type="button"
-                    data-testid="agenda-rodar"
-                    className={secondary}
-                    onClick={() => runNow.mutate(r.id)}
-                  >
-                    {t("agenda.rodarAgora")}
-                  </button>
+                  {/* A passada do Curador se chama na tela do Cérebro, onde estão os sinais. */}
+                  {r.purpose === "task" && (
+                    <button
+                      type="button"
+                      data-testid="agenda-rodar"
+                      className={secondary}
+                      onClick={() => runNow.mutate(r.id)}
+                    >
+                      {t("agenda.rodarAgora")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="agenda-pausar"

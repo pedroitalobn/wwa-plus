@@ -239,7 +239,7 @@ export const ROUTER_TITLE = "## Cérebro da empresa";
 /** O mapa curto das instruções (menos de 500 tokens): o que existe e quando consultar. Vazio se não há nada para achar. */
 export function routerText(router: BrainRouter): string {
   if (router.kinds.length === 0 && router.sources === 0) return "";
-  const head = `${ROUTER_TITLE}\nAntes de responder sobre clientes, produtos, contratos, processos, pessoas, fornecedores ou políticas da empresa, use brain_search e cite a página com o link que ela devolve. O que não estiver lá, diga que não encontrou.`;
+  const head = `${ROUTER_TITLE}\nAntes de responder sobre clientes, produtos, contratos, processos, pessoas, fornecedores ou políticas da empresa, use brain_search e cite a página com o link que ela devolve. O que não estiver lá, diga que não encontrou. Se algo de lá não conferir com o que você viu, ou fizer falta, avise com flag_knowledge.`;
   const lines = [head];
   let size = head.length;
   for (const k of router.kinds) {

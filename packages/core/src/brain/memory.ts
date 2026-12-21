@@ -287,5 +287,15 @@ export function createMemoryBrain(deps: {
       },
     };
   };
-  return { runs, tx };
+  /** O que os sinais (spec 117) precisam das fontes. */
+  const proofs = {
+    source: (id: string) => source(id) ?? null,
+    sources: (scope: Scope) => sources.filter((s) => at(scope)(s) && !s.deleted),
+    of: (factId: string) => receipts.filter((r) => r.factId === factId),
+    add: (factId: string, sourceId: string, part: number, quote: string) => {
+      if (!receipts.some((r) => r.factId === factId && r.sourceId === sourceId && r.part === part))
+        receipts.push({ factId, linkId: null, sourceId, part, quote });
+    },
+  };
+  return { runs, tx, proofs };
 }

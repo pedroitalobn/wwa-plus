@@ -1,5 +1,7 @@
 import type { ArtifactWrite } from "../artifacts/types.ts";
+import { CURATION_RULES, CURATION_TOOLS } from "../brain/curation.ts";
 import { routerText } from "../brain/recall.ts";
+import type { NewSignal, SignalOutcome } from "../brain/signals.ts";
 import { READING_RULES, READING_TOOLS } from "../brain/tools.ts";
 import type { BrainEntry } from "../brain/types.ts";
 import type { MapProposal } from "../map/types.ts";
@@ -35,6 +37,12 @@ export interface RunAccess {
 /** Ferramenta negada pela cadeia de quem pediu: nunca passa do direito de quem começou. */
 export const deniedOutput = (permission: string) =>
   `NEGADO: quem começou a cadeia não tem a permissão ${permission}; nada foi executado.`;
+
+/** Execuções que leem texto de terceiros só alcançam as próprias ferramentas, com as próprias regras no fim das instruções. */
+const CLOSED_SETS = {
+  brain_reading: { tools: READING_TOOLS, rules: READING_RULES },
+  brain_curation: { tools: CURATION_TOOLS, rules: CURATION_RULES },
+} as const;
 
 /** Mensagem que volta ao modelo quando a pessoa recusa (a ferramenta não roda). */
 export const REFUSED_OUTPUT = "RECUSADO pela pessoa: nada foi executado.";
@@ -84,20 +92,20 @@ export async function executeRun(
     );
     // Autonomia (spec 138): quem só consulta nem recebe ferramenta com efeito. As de exemplo ficam com o modelo de demonstração.
     const real = pick !== null && pick.entry.simulated !== true;
-    // Quem lê uma fonte do Cérebro só alcança as ferramentas da leitura: o texto é de terceiros (spec 097).
-    const reading = claim.purpose === "brain_reading";
-    const offered = reading ? READING_TOOLS : [...deps.tools, ...(access?.tools ?? [])];
+    // Quem lê uma fonte ou resolve um sinal do Cérebro só alcança as ferramentas disso: o texto é de terceiros (specs 097 e 117).
+    const closed = claim.purpose === "task" ? null : CLOSED_SETS[claim.purpose];
+    const offered = closed !== null ? closed.tools : [...deps.tools, ...(access?.tools ?? [])];
     const tools = offered.filter(
       (t) =>
         !(real && t.spec.sample === true) &&
         !(claim.autonomy === "read_only" && (t.spec.undo ?? "none") !== "one_click"),
     );
-    // Na leitura, ferramenta que não existe só volta como desconhecida: um documento não pode gerar pedido de aprovação.
+    // Aí, ferramenta que não existe só volta como desconhecida: um documento não pode gerar pedido de aprovação.
     const undoOf = (name: string) =>
-      tools.find((t) => t.spec.name === name)?.spec.undo ?? (reading ? "one_click" : "none");
+      tools.find((t) => t.spec.name === name)?.spec.undo ?? (closed !== null ? "one_click" : "none");
     const journal = await deps.queue.journal(claim.runId, claim.token);
     await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
-    const extra = reading ? READING_RULES : routerText(await deps.queue.brainRouter(claim.runId, claim.token));
+    const extra = closed !== null ? closed.rules : routerText(await deps.queue.brainRouter(claim.runId, claim.token));
     const instructions = [claim.instructions, extra].filter((x) => x.trim() !== "").join("\n\n");
     for (let guard = 0; guard < 10_000; guard += 1) {
       if (lease.state !== "ok") break;
@@ -237,6 +245,9 @@ export async function executeRun(
           brainPart: () => deps.queue.brainPart(claim.runId, claim.token),
           brainWrite: (entries: readonly BrainEntry[]) => deps.queue.brainWrite(claim.runId, claim.token, entries),
           brainSearch: (terms: readonly string[]) => deps.queue.brainSearch(claim.runId, claim.token, terms),
+          flagKnowledge: (signal: NewSignal) => deps.queue.flagKnowledge(claim.runId, claim.token, signal),
+          signalPart: () => deps.queue.signalPart(claim.runId, claim.token),
+          signalClose: (outcome: SignalOutcome) => deps.queue.signalClose(claim.runId, claim.token, outcome),
         };
         const output =
           tool === undefined

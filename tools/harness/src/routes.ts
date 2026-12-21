@@ -51,6 +51,7 @@ export const ROUTE_WORDS = new Set([
   "settings",
   "sign",
   "simulated",
+  "signals",
   "skills",
   "status",
   "tables",

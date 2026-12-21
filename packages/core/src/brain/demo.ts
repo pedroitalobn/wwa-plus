@@ -1,5 +1,6 @@
 import type { ModelTurn } from "../harness/types.ts";
 import type { EntityKind } from "../map/types.ts";
+import { SOURCES_MARK } from "./curation.ts";
 import { ROUTER_TITLE } from "./recall.ts";
 import { fold } from "./text.ts";
 import { CONTENT_MARK } from "./tools.ts";
@@ -116,4 +117,68 @@ export function demoAnswer(found: string): string {
     facts.push(l);
   }
   return [`Segundo a página ${link}:`, ...facts, ...(missing === undefined ? [] : ["", missing])].join("\n");
+}
+
+const FLAG = /^\s*sinalize\s+(?:a\s+p[áa]gina\s+|a\s+skill\s+)?(.+?):\s*(.+?)(?:\s+deveria\s+ser:\s*(.+?))?\s*$/iu;
+/** "Sinalize a página Loja Azul: o prazo mudou. Deveria ser: Prazo de entrega: 10 dias úteis" (spec 117). */
+export function demoFlag(task: string): Record<string, unknown> | null {
+  const m = FLAG.exec(task);
+  if (m === null) return null;
+  return {
+    problem: /\b(falta|faltou|faltando|n[ãa]o\s+tem)\b/iu.test(m[2] ?? "") ? "missing" : "wrong",
+    subject: m[1],
+    detail: m[2],
+    evidence: "Dito na tarefa.",
+    ...(m[3] === undefined ? {} : { suggestion: m[3] }),
+  };
+}
+
+const labelOf = (line: string) => fold(line.split(":")[0] ?? "").trim();
+/** Turno da curadoria: ler, achar nas fontes a linha igual à sugestão e fechar. Não entende o que a linha quer dizer. */
+export function demoCurationTurn(tools: readonly { name: string; content: string }[]): ModelTurn {
+  const last = tools.at(-1);
+  if (last === undefined)
+    return {
+      type: "tools",
+      text: "Vou ler o sinal.",
+      calls: [{ id: "sinal-ler", name: "signal_read", arguments: {} }],
+    };
+  const at = last.content.indexOf(SOURCES_MARK);
+  if (last.name !== "signal_read" || at < 0) return { type: "final", text: last.content };
+  const head = last.content.slice(0, at).split("\n");
+  const field = (name: string) => head.find((l) => l.startsWith(`${name}: `))?.slice(name.length + 2) ?? null;
+  const suggestion = field("Sugestão");
+  const close = (args: Record<string, unknown>): ModelTurn => ({
+    type: "tools",
+    text: "Vou fechar o sinal.",
+    calls: [{ id: "sinal-fechar", name: "signal_close", arguments: args }],
+  });
+  if (suggestion === null)
+    return close({ action: "keep", reason: "O modelo de demonstração só confere sinais que trazem uma sugestão." });
+  if (head.some((l) => l.startsWith("Skill ")))
+    return close({ action: "add", text: suggestion, reason: "Alguém sinalizou que isto falta na skill." });
+  const facts = head.flatMap((l) => {
+    const m = /^(\d+)\. (.+) \((?:fonte|escrito)[^()]*\)$/.exec(l);
+    return m === null ? [] : [{ number: Number(m[1]), text: m[2] ?? "" }];
+  });
+  if (facts.some((f) => fold(f.text) === fold(suggestion)))
+    return close({ action: "keep", reason: "A página já diz isso." });
+  const quote = last.content
+    .slice(at)
+    .split("\n")
+    .map((l) => l.replace(/^\s*[-*•]\s+/, "").trim())
+    .find((l) => fold(l) === fold(suggestion));
+  // Quem sinaliza na tela aponta o fato entre aspas; sem isso, vale o mesmo rótulo antes dos dois pontos.
+  const old =
+    facts.find((f) => head.some((l) => l.includes(`"${f.text}"`))) ??
+    (suggestion.includes(":") ? facts.find((f) => labelOf(f.text) === labelOf(suggestion)) : undefined);
+  return close({
+    ...(old === undefined ? { action: "add" } : { action: "correct", fact: old.number }),
+    text: quote ?? suggestion,
+    ...(quote === undefined ? {} : { quote }),
+    ...(head.includes("Ainda não existe página com esse nome.")
+      ? { page: { kind: "cliente", name: field("Assunto") } }
+      : {}),
+    reason: quote === undefined ? "Nenhuma fonte diz isso com estas palavras." : "Uma fonte diz exatamente isso.",
+  });
 }

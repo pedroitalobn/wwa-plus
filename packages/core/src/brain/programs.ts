@@ -10,6 +10,7 @@ import type { SecretBox, WebScraper } from "../web/types.ts";
 import { UnreadableSource } from "./errors.ts";
 import { brainHealth } from "./health.ts";
 import { recall, searchTerms } from "./recall.ts";
+import type { KnowledgeSignal } from "./signals.ts";
 import { cleanText, SOURCE_CHARACTERS, splitSource } from "./text.ts";
 import { CURATOR_INSTRUCTIONS, CURATOR_NAME } from "./tools.ts";
 import { type BrainSource, type DocumentReader, type SourceKind, UnreadableDocument } from "./types.ts";
@@ -58,17 +59,21 @@ export const getBrain = (store: TenancyStore, ctx: TenantContext) =>
     };
   });
 
+/** Os sinais que a página mostra: o que espera e o que mudou. */
+const ON_PAGE: ReadonlySet<KnowledgeSignal["status"]> = new Set(["open", "proposed", "applied"]);
+
 /** Uma página: o que se sabe, com quem se liga e o recibo de cada afirmação. */
 export const getBrainPage = (store: TenancyStore, ctx: TenantContext, id: string) =>
   Effect.gen(function* () {
     if (!UUID.test(id)) return yield* Effect.fail(new NotFound());
     const page = yield* inTenant(store, ctx, async (tx) => {
-      const [entities, facts, links, receipts, agents] = await Promise.all([
+      const [entities, facts, links, receipts, agents, signals] = await Promise.all([
         tx.listMapEntities(),
         tx.listMapFacts(),
         tx.listMapLinks(),
         tx.listBrainReceipts(id),
         tx.listAgents(),
+        tx.listSignals(),
       ]);
       const entity = entities.find((e) => e.id === id);
       if (entity === undefined) return null;
@@ -101,6 +106,7 @@ export const getBrainPage = (store: TenancyStore, ctx: TenantContext, id: string
                 ];
           }),
         agents: agents.map((a) => ({ id: a.id, name: a.name })),
+        signals: signals.filter((s) => s.entityId === id && ON_PAGE.has(s.status)),
       };
     });
     if (page === null) return yield* Effect.fail(new NotFound());
@@ -138,11 +144,12 @@ async function startReadings(tx: TenantTx, curatorId: string, source: BrainSourc
   }
 }
 
-const curatorOf = (store: TenancyStore, ctx: TenantContext) =>
+/** O Curador do workspace; nasce na primeira vez que faz falta. */
+export const curatorOf = (store: TenancyStore, ctx: TenantContext) =>
   Effect.gen(function* () {
     const current = yield* inTenant(store, ctx, (tx) => tx.getBrainCurator());
     if (current !== null) return current;
-    // O primeiro documento cria o Curador: um agente comum, que a pessoa pode ajustar como os outros.
+    // O primeiro documento ou sinal cria o Curador: um agente comum, que a pessoa pode ajustar como os outros.
     const agent = yield* createAgent(store, ctx, {
       name: CURATOR_NAME,
       instructions: CURATOR_INSTRUCTIONS,

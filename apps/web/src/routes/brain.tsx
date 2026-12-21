@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { formatDate, formatNumber, type MessageKey } from "@wwa/i18n";
-import type { BrainAnswer, BrainIssue, BrainOverview, BrainReceipt, BrainSource } from "@wwa/sdk";
+import type { BrainAnswer, BrainIssue, BrainOverview, BrainReceipt, BrainSource, KnowledgeSignal } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type DragEvent, type FormEvent, type ReactNode, useState } from "react";
 import { api } from "../api.ts";
@@ -11,6 +11,7 @@ import { Failure, Gate } from "../gate.tsx";
 import { usePermissions } from "../permissions.ts";
 import { useModels, useScope } from "../queries.ts";
 import { card, field, human, input, label, primary, secondary } from "../styles.ts";
+import { Corrected, Flag, SignalRow, Signals } from "./brain-signals.tsx";
 
 const FILES = ".pdf,.docx,.xlsx,.pptx,.csv,.tsv,.md,.markdown,.txt,.html,.htm";
 const tag =
@@ -56,6 +57,7 @@ function Overview() {
     <>
       {(sources.length > 0 || pages.length > 0) && <Ask />}
       <AddSource first={sources.length === 0} />
+      {(sources.length > 0 || pages.length > 0) && <Signals />}
       {sources.length > 0 && <Sources brain={brain.data} />}
       {pages.length > 0 && <Pages pages={pages} />}
       {health.length > 0 && <Health issues={health} />}
@@ -558,6 +560,9 @@ function OnePage({ id }: { id: string }) {
     queryKey: ["brain", "page", id, ...useScope()],
     queryFn: () => api.brain.page({ id }),
     retry: false,
+    // Enquanto o Curador resolve um sinal desta página, acompanha de perto.
+    refetchInterval: (q) =>
+      q.state.data?.signals.some((s) => s.status === "open" && IN_FLIGHT.has(s.curation?.status ?? "")) ? 1500 : false,
   });
   const decide = useMutation({
     mutationFn: (v: { kind: "fact" | "link"; id: string; decision: "accepted" | "rejected" }) => api.map.decide(v),
@@ -576,7 +581,11 @@ function OnePage({ id }: { id: string }) {
       </>
     );
   if (page.data === undefined) return null;
-  const { name, kind, facts, links, agents } = page.data;
+  const { name, kind, facts, links, agents, signals } = page.data;
+  const waiting = (["proposed", "open"] as const).flatMap((status) => signals.filter((s) => s.status === status));
+  const changed = new Map(
+    signals.filter((s) => s.status === "applied").map((s) => [s.change?.newFactId ?? null, s] as const),
+  );
   type Item = (typeof facts)[number] | (typeof links)[number];
   const proof = (item: Item) => {
     if (item.receipts.length > 0) return <Receipts receipts={item.receipts} />;
@@ -626,6 +635,16 @@ function OnePage({ id }: { id: string }) {
         <h1 className="m-0 break-words text-4xl font-medium leading-tight tracking-tight">{name}</h1>
       </div>
       {decide.error && <Failure error={decide.error} />}
+      {waiting.length > 0 && (
+        <div className={card} data-testid="cerebro-sinais">
+          <h2 className="m-0 text-[22px] font-medium">{t("sinal.titulo")}</h2>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {waiting.map((s) => (
+              <SignalRow key={s.id} signal={s} agents={agents} onPage />
+            ))}
+          </ul>
+        </div>
+      )}
       <div className={card}>
         <h2 className="m-0 text-[22px] font-medium">{t("mapa.sabe")}</h2>
         {facts.length === 0 && <p className="m-0 text-[var(--text2)]">{t("mapa.nadaAinda")}</p>}
@@ -638,10 +657,13 @@ function OnePage({ id }: { id: string }) {
             >
               <span className="break-words">{f.text}</span>
               {proof(f)}
+              {changed.has(f.id) && <Corrected signal={changed.get(f.id) as KnowledgeSignal} />}
               {review("fact", f)}
+              {f.status === "accepted" && <Flag page={{ id }} fact={f.text} />}
             </li>
           ))}
         </ul>
+        <Flag page={{ id }} />
       </div>
       {links.length > 0 && (
         <div className={card}>
