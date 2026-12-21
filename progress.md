@@ -502,3 +502,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - `pnpm validate`; banco; e2e por curl, pela suíte e pelo SDK da OpenAI. E2-005 segue `false` até a suíte oficial do UHP (docs/99 #24).
+
+## 2026-12-21 · Sessão de código 18 (servidor MCP, spec 116)
+
+**Feito**
+- Claude, ChatGPT, Cursor ou o terminal operam os agentes do WWA+ por MCP, com a aprovação de uma pessoa, e a parada de emergência.
+  Detalhes em `specs/116-servidor-mcp/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem (roda no CI). E2-006 segue `false` até uma tarefa com chave de verdade
+  (docs/99 #18).

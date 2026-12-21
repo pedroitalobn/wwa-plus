@@ -9,6 +9,7 @@ import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { useReach } from "../context-bar.tsx";
+import { StopEveryone } from "../emergency.tsx";
 import { errorKey } from "../errors.ts";
 import { ModelSelect } from "../model-choice.tsx";
 import { usePermissions } from "../permissions.ts";
@@ -133,6 +134,7 @@ function Agents({ canManage }: { canManage: boolean }) {
 
   return (
     <>
+      <StopEveryone agents={agents.data?.agents ?? []} canManage={canManage} />
       <TeamNow agents={agents.data?.agents ?? []} runs={runs.data ?? []} />
 
       {canManage ? (
@@ -333,7 +335,7 @@ function TeamNow({ agents, runs }: { agents: Agent[]; runs: AgentRun[] }) {
             runs.filter((r) => r.agentId === a.id),
             previous,
           );
-          const label = t(`estado.${state}` as MessageKey);
+          const label = a.pausedAt === null ? t(`estado.${state}` as MessageKey) : t("parada.parado");
           return (
             <li
               key={a.id}

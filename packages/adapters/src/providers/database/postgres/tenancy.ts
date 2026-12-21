@@ -76,6 +76,7 @@ import {
 } from "@wwa/core";
 import pg from "pg";
 import { billingOps } from "./billing.ts";
+import { clientOps, createClientStore } from "./clients.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -211,10 +212,11 @@ interface AgentRow {
   run_budget_micros: string | null;
   work: WorkKind | null;
   autonomy: Autonomy;
+  paused_at: Date | null;
   created_at: Date;
 }
 const AGENT_COLUMNS =
-  "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, work, autonomy, created_at";
+  "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, work, autonomy, paused_at, created_at";
 interface ModelConnectionDb {
   id: string;
   vendor: string;
@@ -568,6 +570,7 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   runBudgetMicros: r.run_budget_micros === null ? null : Number(r.run_budget_micros),
   work: r.work,
   autonomy: r.autonomy,
+  pausedAt: r.paused_at,
   createdAt: r.created_at,
 });
 
@@ -1636,6 +1639,8 @@ export function createPostgresTenancy(
       });
     },
 
+    clients: createClientStore(transaction),
+
     async resolveApiKey(secret) {
       if (!/^wwa_(live|test)_[0-9A-Za-z]{20,80}$/.test(secret)) return null;
       const hash = await sha256Hex(secret);
@@ -1974,6 +1979,7 @@ export function createPostgresTenancy(
       const scopeArgs = [ctx.organizationId, ctx.workspaceId, ctx.environment];
       return transaction(settings, (c) =>
         work({
+          ...clientOps(c, ctx, scope, scopeArgs),
           async getOrganizationProfile() {
             const r = await c.query<{
               name: string;
@@ -3894,7 +3900,7 @@ export function createPostgresTenancy(
                 entry.action,
                 entry.targetType,
                 entry.targetId,
-                JSON.stringify(entry.data ?? {}),
+                JSON.stringify(ctx.origin === undefined ? (entry.data ?? {}) : { ...entry.data, origin: ctx.origin }),
               ],
             );
           },

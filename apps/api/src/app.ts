@@ -1,4 +1,4 @@
-import { implement, ORPCError } from "@orpc/server";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@wwa/contracts";
 import {
@@ -18,12 +18,14 @@ import {
   addMemory,
   addToTeam,
   agenda,
+  approveClient,
   approveMiniApp,
   askScout,
   assignFunction,
   authorize,
   type BillingView,
   type BuilderDeps,
+  type ClientConnection,
   type CompanyLookup,
   type ConversationRecord,
   callMiniApp,
@@ -54,6 +56,7 @@ import {
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
   type DocumentExporter,
+  decideActionRequest,
   decideApproval,
   decideProposal,
   decidePublication,
@@ -64,18 +67,23 @@ import {
   deleteRole,
   deleteTeam,
   deleteWebhookEndpoint,
+  denyClient,
   disconnectModelVendor,
   doneForMe,
   draftAgent,
   EXPORTS,
   editQueuedMessage,
+  emergencyStatus,
   exportArtifact,
   type FileMeta,
+  Forbidden,
+  finishActionRequest,
   finishMcpAuthorization,
   forgetEverywhere,
   type GalleryInstallationRecord,
   type GalleryItemRecord,
   type GalleryVersionRecord,
+  getActionRequest,
   getAgentDefaults,
   getArtifact,
   getBilling,
@@ -99,6 +107,7 @@ import {
   installGalleryVersion,
   type LiveTeam,
   latestApproved,
+  listActionRequests,
   listAgentConnections,
   listAgents,
   listApiKeys,
@@ -106,6 +115,7 @@ import {
   listArtifacts,
   listAssignments,
   listAudit,
+  listClients,
   listConversations,
   listFiles,
   listFunctions,
@@ -148,6 +158,7 @@ import {
   PERMISSIONS,
   type ProxyProfileRecord,
   type Publication,
+  pendingGrant,
   type QueuedMessageRecord,
   type RoutineRecord,
   type RunDetail,
@@ -164,7 +175,9 @@ import {
   removeSkill,
   replyAsPerson,
   requestPublication,
+  resumeAgents,
   revokeApiKey,
+  revokeClient,
   runRoutineNow,
   runSystemStatus,
   type SecretBox,
@@ -191,6 +204,7 @@ import {
   setVisibilityRule,
   startCheckout,
   startRun,
+  stopAgents,
   systemRoleRef,
   type TableAccess,
   type TeamOption,
@@ -214,6 +228,7 @@ import { Effect } from "effect";
 import { Hono } from "hono";
 import type { PermissionRoute } from "./access.ts";
 import { createAdminApi } from "./admin.ts";
+import { createMcpServer, type McpServerOptions, requestStatus } from "./mcp-server.ts";
 import { createPublicApi } from "./public.ts";
 import type { TaskApiOptions } from "./tasks.ts";
 import {
@@ -253,6 +268,8 @@ export interface AppDeps {
     readonly publicUrl: string;
     readonly simulated?: { pay(sessionId: string): boolean; abandon(sessionId: string): boolean };
   };
+  /** Servidor MCP do WWA+ (spec 116): o protocolo e o endereço público. Sem ele, `/mcp` não existe. */
+  readonly mcpServer?: McpServerOptions;
   /** Gateway MCP (spec 127): cliente remoto, cofre dos tokens e a página da web que recebe o retorno do OAuth. */
   readonly mcp?: { readonly gateway: McpGateway; readonly box: SecretBox; readonly redirectUri: string };
   /** Fornecedores de modelo e o cofre das chaves (spec 131). Sem eles, só o modelo de demonstração. */
@@ -304,6 +321,7 @@ const toAgent = (a: AgentRecord) => ({
   work: a.work,
   autonomy: a.autonomy,
   runBudgetUsd: a.runBudgetMicros === null ? null : a.runBudgetMicros / 1_000_000,
+  pausedAt: a.pausedAt?.toISOString() ?? null,
   createdAt: a.createdAt.toISOString(),
 });
 const toMemory = (m: MemoryRecord) => ({
@@ -583,6 +601,26 @@ const toApiKey = (k: ApiKeyRecord) => ({
   revokedAt: k.revokedAt?.toISOString() ?? null,
 });
 
+const toClient = (c: ClientConnection) => ({
+  id: c.id,
+  name: c.name,
+  kind: c.kind,
+  access: c.access,
+  toolsets: [...c.toolsets],
+  allowCleanup: c.allowCleanup,
+  createdBy: c.createdBy,
+  createdAt: c.createdAt.toISOString(),
+  lastUsedAt: c.lastUsedAt?.toISOString() ?? null,
+  revokedAt: c.revokedAt?.toISOString() ?? null,
+});
+/** Só o que a pessoa precisa conferir: a origem do site ou o esquema do aplicativo (`cursor://`). */
+const returnAddress = (uri: string) => {
+  const url = new URL(uri);
+  return url.origin === "null" ? `${url.protocol}//${url.host}` : url.origin;
+};
+const personPermissions = (t: TenancyDeps, ctx: TenantContext) =>
+  myPermissions(t.store, { userId: ctx.userId, via: "session" }, ctx);
+
 const toEndpoint = (e: WebhookEndpointRecord) => ({
   id: e.id,
   url: e.url,
@@ -662,6 +700,10 @@ export function createApp(deps: AppDeps): Hono {
     deps.models === undefined
       ? Effect.fail(new Unavailable({ cause: "sem cofre para as chaves de modelo" }))
       : program({ store: t.store, ...deps.models });
+  const needMcpServer = () => {
+    if (mcpServer === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
+    return mcpServer;
+  };
   const catalogIds = (deps.models?.gateway.catalog ?? []).map((e) => e.id);
   const builder = (t: TenancyDeps): BuilderDeps => ({
     ...(deps.models === undefined ? {} : { models: { store: t.store, ...deps.models } }),
@@ -1780,6 +1822,107 @@ export function createApp(deps: AppDeps): Hono {
         asIdentity(context.headers, (t) => (i) => offboardMember(t.store, i, input.organizationId, input.userId)),
       ),
     },
+    clients: {
+      pending: os.clients.pending.handler(async ({ context, input }) => {
+        const grant = await asIdentity(context.headers, (t) => () => pendingGrant(t.store, input));
+        return {
+          name: grant.clientName,
+          kind: grant.kind,
+          returnsTo: grant.redirectUri === null ? null : returnAddress(grant.redirectUri),
+          expiresAt: grant.expiresAt.toISOString(),
+        };
+      }),
+      approve: os.clients.approve.handler(async ({ context, input }) => {
+        const { issuer } = needMcpServer();
+        const { access, allowCleanup, locale } = input;
+        // Dar o nível de administrar exige ter esse nível: a mesma permissão de decidir pedidos.
+        const route = access === "manage" ? "clients.decide" : "clients.approve";
+        const settings = { access, allowCleanup, locale, toolsets: [...new Set(input.toolsets)] };
+        const { redirectTo } = await inTenant(
+          route,
+          context.headers,
+          (t) => (ctx) => approveClient(t.store, ctx, input, settings, issuer),
+        );
+        return { redirectTo };
+      }),
+      deny: os.clients.deny.handler(({ context, input }) => {
+        const { issuer } = needMcpServer();
+        return asIdentity(context.headers, (t) => () => denyClient(t.store, input, issuer));
+      }),
+      list: os.clients.list.handler(async ({ context }) => ({
+        url: needMcpServer().url,
+        connections: (await inTenant("clients.list", context.headers, (t) => (ctx) => listClients(t.store, ctx))).map(
+          toClient,
+        ),
+      })),
+      revoke: os.clients.revoke.handler(({ context, input }) =>
+        inTenant(
+          "clients.revoke",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.flatMap(personPermissions(t, ctx), (mine) =>
+              revokeClient(t.store, ctx, input.id, mine.includes("agents.manage")),
+            ),
+        ),
+      ),
+      requests: os.clients.requests.handler(async ({ context }) => {
+        const { requests, connections, keys } = await inTenant(
+          "clients.requests",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.all({
+              requests: listActionRequests(t.store, ctx),
+              connections: listClients(t.store, ctx),
+              keys: listApiKeys(t.store, ctx),
+            }),
+        );
+        const names = new Map([...connections, ...keys].map((c) => [c.id, c.name]));
+        return requests.map((r) => ({
+          id: r.id,
+          client: names.get(r.connectionId ?? r.apiKeyId ?? "") ?? "",
+          tool: r.tool,
+          details: { ...r.details },
+          status: requestStatus(r),
+          createdAt: r.createdAt.toISOString(),
+          decidedAt: r.decidedAt?.toISOString() ?? null,
+        }));
+      }),
+      decide: os.clients.decide.handler(async ({ context, input }) => {
+        const server = needMcpServer();
+        const { ctx, request } = await inTenant(
+          "clients.decide",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.gen(function* () {
+              const request = yield* getActionRequest(t.store, ctx, input.id);
+              const needs = server.permissionOf(request.tool);
+              // Ninguém aprova por um cliente o que não poderia fazer na tela.
+              if (needs !== null && !(yield* personPermissions(t, ctx)).includes(needs))
+                return yield* Effect.fail(new Forbidden());
+              return { ctx, request: yield* decideActionRequest(t.store, ctx, input.id, input.decision) };
+            }),
+        );
+        if (input.decision === "refused") return { id: input.id, status: "refused" as const };
+        const result = await server.runApproved(ctx, request);
+        await runOrThrow(finishActionRequest(needTenancy().store, ctx, input.id, result), log);
+        return { id: input.id, status: result.ok ? ("done" as const) : ("failed" as const) };
+      }),
+    },
+    emergency: {
+      status: os.emergency.status.handler(({ context }) =>
+        inTenant("emergency.status", context.headers, (t) => (ctx) => emergencyStatus(t.store, ctx)),
+      ),
+      stop: os.emergency.stop.handler(({ context, input }) =>
+        inTenant("emergency.stop", context.headers, (t) => (ctx) => stopAgents(t.store, ctx, input.agentId ?? null)),
+      ),
+      resume: os.emergency.resume.handler(({ context, input }) =>
+        inTenant(
+          "emergency.resume",
+          context.headers,
+          (t) => (ctx) => resumeAgents(t.store, ctx, input.agentId ?? null),
+        ),
+      ),
+    },
     dev: {
       payCheckout: os.dev.payCheckout.handler(({ input }) => {
         const simulated = deps.config.environment === "production" ? undefined : deps.billing?.simulated;
@@ -1807,6 +1950,24 @@ export function createApp(deps: AppDeps): Hono {
       }),
     },
   });
+  const inProcess = createRouterClient(router, {
+    context: (options: { headers: Headers }) => options,
+  }) as unknown as Record<
+    string,
+    Record<string, (input: unknown, options: { context: { headers: Headers } }) => Promise<unknown>>
+  >;
+  const mcpServer =
+    deps.mcpServer === undefined || deps.tenancy === undefined
+      ? undefined
+      : createMcpServer(
+          { ...deps.mcpServer, tenancy: deps.tenancy, version: deps.config.version, ...(log ? { log } : {}) },
+          (path, headers, input) => {
+            const [area, name] = path.split(".") as [string, string];
+            const procedure = inProcess[area]?.[name];
+            if (procedure === undefined) throw new ORPCError("NOT_FOUND");
+            return procedure(input, { context: { headers } });
+          },
+        );
   const rpc = new RPCHandler(router);
   const app = new Hono();
 
@@ -1832,6 +1993,10 @@ export function createApp(deps: AppDeps): Hono {
     ...(deps.tasks ? { tasks: deps.tasks } : {}),
   });
   app.all("/v1/*", (c) => publicApi.handle(c.req.raw));
+
+  // Servidor MCP (spec 116): o protocolo em `/mcp` e a autorização que ele descobre pelos metadados.
+  for (const path of ["/mcp", "/mcp/info", "/oauth/*", "/.well-known/*"])
+    app.all(path, async (c) => (await mcpServer?.handle(c.req.raw)) ?? c.json({ error: "not_found" }, 404));
 
   // Avisos do provedor de pagamento (spec 005): corpo cru para conferir a assinatura; 400 se não confere.
   app.post("/api/billing/webhook/:provider", async (c) => {

@@ -4,6 +4,7 @@ import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
+import { ClientConnections } from "../client-connections.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
@@ -31,13 +32,18 @@ export function ApiKeysPage() {
   let body: React.ReactNode = null;
   if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
   else if (workspace === undefined || !ready) body = null;
-  else if (!can("api_keys.manage")) body = <Plain text={t("erro.semPermissao")} />;
+  else if (!can("api_keys.manage") && !can("agents.run")) body = <Plain text={t("erro.semPermissao")} />;
   else
     body = (
       <>
-        <Keys />
-        {can("agents.run") && <Tasks />}
-        <Webhooks />
+        {can("agents.run") && <ClientConnections canManage={can("agents.manage")} />}
+        {can("api_keys.manage") && (
+          <>
+            <Keys />
+            {can("agents.run") && <Tasks />}
+            <Webhooks />
+          </>
+        )}
       </>
     );
 

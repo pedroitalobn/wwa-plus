@@ -13,6 +13,9 @@ export default defineConfig({
       "/rpc": { target: apiUrl, xfwd: true },
       "/api": { target: apiUrl, xfwd: true },
       "/v1": { target: apiUrl, xfwd: true },
+      "/mcp": { target: apiUrl, xfwd: true },
+      "/oauth": { target: apiUrl, xfwd: true },
+      "/.well-known": { target: apiUrl, xfwd: true },
     },
   },
   preview: {
@@ -22,6 +25,9 @@ export default defineConfig({
       "/rpc": { target: apiUrl, xfwd: true },
       "/api": { target: apiUrl, xfwd: true },
       "/v1": { target: apiUrl, xfwd: true },
+      "/mcp": { target: apiUrl, xfwd: true },
+      "/oauth": { target: apiUrl, xfwd: true },
+      "/.well-known": { target: apiUrl, xfwd: true },
     },
   },
 });

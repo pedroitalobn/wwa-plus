@@ -44,6 +44,8 @@ export const agent = z.object({
   autonomy,
   /** Orçamento próprio por tarefa em dólar (spec 147); `null` segue o padrão do workspace. */
   runBudgetUsd: z.number().nullable(),
+  /** Parado por uma pessoa (spec 116): não começa nada até alguém retomar. */
+  pausedAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 

@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { api } from "./api.ts";
 import { useSession } from "./auth.ts";
+import { clearReturn, needsReturn, pendingReturn, rememberReturn } from "./return-path.ts";
 import { AccessPage } from "./routes/access.tsx";
 import { AgentPage } from "./routes/agent.tsx";
 import { AgentsPage } from "./routes/agents.tsx";
 import { MiniAppsPage, PublicMiniAppPage } from "./routes/apps.tsx";
 import { ArtifactsPage } from "./routes/artifacts.tsx";
+import { AuthorizePage, PairPage } from "./routes/authorize.tsx";
 import { BillingPage } from "./routes/billing.tsx";
 import { SimulatedCheckoutPage } from "./routes/billing-simulated.tsx";
 import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/connections.tsx";
@@ -45,6 +48,7 @@ function Root() {
 
 function Gate() {
   const session = useSession();
+  const href = useRouterState({ select: (state) => state.location.href });
   // O ambiente vem do status da API (sempre responde); decidir pelas identidades de desenvolvimento, que dão erro em produção, fazia a
   // moldura sumir e voltar a cada nova tentativa.
   const system = useQuery({
@@ -53,8 +57,19 @@ function Gate() {
     staleTime: Number.POSITIVE_INFINITY,
     retry: 2,
   });
+  const arrived = session.data != null && needsReturn(href);
+  useEffect(() => {
+    if (arrived) clearReturn();
+  }, [arrived]);
   if (session.isPending || system.isPending) return null;
-  if (session.data == null && system.data?.environment === "production") return <Navigate to="/sign-in" replace />;
+  if (session.data == null && system.data?.environment === "production") {
+    rememberReturn(href);
+    return <Navigate to="/sign-in" replace />;
+  }
+  // Consentimento de um assistente (spec 116): tela cheia, e quem precisou entrar antes volta para ela.
+  if (needsReturn(href)) return <Outlet />;
+  const back = session.data != null && href === "/" ? pendingReturn() : null;
+  if (back !== null) return <Navigate to={back} replace />;
   return <Shell />;
 }
 
@@ -100,6 +115,25 @@ const workspaceRoute = createRoute({
 });
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage });
+const authorizeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/authorize",
+  validateSearch: (search): { request: string } => ({ request: text(search.request) ?? "" }),
+  component: function Authorize() {
+    return <AuthorizePage request={authorizeRoute.useSearch().request} />;
+  },
+});
+const pairRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/pair",
+  validateSearch: (search): { code?: string } => {
+    const code = text(search.code);
+    return code === undefined ? {} : { code };
+  },
+  component: function Pair() {
+    return <PairPage code={pairRoute.useSearch().code} />;
+  },
+});
 const resetPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reset-password",
@@ -172,6 +206,8 @@ export const router = createRouter({
     webRoute,
     signInRoute,
     resetPasswordRoute,
+    authorizeRoute,
+    pairRoute,
     securityRoute,
     accessRoute,
     apiKeysRoute,

@@ -1,16 +1,20 @@
 import { parseArgs } from "node:util";
 import { createTranslator, type MessageKey, resolveLocale } from "@wwa/i18n";
 import type { Reach, SystemStatus, WwaClient, WwaSelection } from "@wwa/sdk";
+import { EXIT } from "./exit.ts";
+import { type McpIo, mcp } from "./mcp.ts";
 
 export const DEFAULT_API = "http://localhost:4310";
 
-export const EXIT = { ok: 0, degraded: 1, semApi: 2, semIdentidade: 3, indisponivel: 4, recusado: 5, uso: 64 } as const;
+export { EXIT };
 
 export interface CliIo {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly createClient: (baseUrl: string, selection?: WwaSelection) => WwaClient;
+  /** O que `wwa mcp` usa a mais: rede, entrada padrão e a credencial guardada (spec 116). */
+  readonly mcp?: Pick<McpIo, "fetch" | "lines" | "credentials" | "sleep">;
 }
 
 const overallKey: Record<SystemStatus["overall"], MessageKey> = {
@@ -205,6 +209,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       return EXIT.semApi;
     }
   }
+  if (command === "mcp" && io.mcp !== undefined)
+    return mcp(positionals[1], api, { ...io.mcp, out: io.out, err: io.err, env: io.env }, t);
   if (command !== "status") {
     io.err(t("cli.erro.comandoDesconhecido", { comando: command }));
     return EXIT.uso;

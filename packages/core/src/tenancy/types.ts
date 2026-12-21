@@ -1,6 +1,7 @@
 import type { ArtifactComment, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
+import type { ClientStore, ClientTx } from "../clients/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
 import type {
@@ -53,7 +54,7 @@ export type EnvironmentName = "live" | "test";
 /** Quem faz o pedido. Nesta spec vem da identidade de desenvolvimento; na 003, da sessão. */
 export interface Identity {
   readonly userId: string;
-  readonly via: "dev" | "session" | "api_key";
+  readonly via: "dev" | "session" | "api_key" | "client";
   /**
    * Chave de API (spec 007): permissões que a chave permite (a pessoa nunca passa disso; `authorize` intersecta) e o workspace e o
    * ambiente a que ela está presa.
@@ -64,7 +65,16 @@ export interface Identity {
     readonly workspaceId: string;
     readonly environment: EnvironmentName;
   };
+  /** Pedido que chegou por um cliente MCP (spec 116). */
+  readonly origin?: RequestOrigin;
 }
+
+/** De onde veio o pedido, quando não foi a tela: entra em `data` de tudo que a auditoria gravar. */
+export type RequestOrigin = {
+  readonly via: "mcp";
+  readonly connectionId: string | null;
+  readonly apiKeyId: string | null;
+};
 
 /** Onde o pedido opera, resolvido no servidor depois de conferir a membresia (spec 002, data-model.md). */
 export interface TenantContext {
@@ -76,6 +86,7 @@ export interface TenantContext {
   readonly environment: EnvironmentName;
   /** A pessoa vê o trabalho de todos no workspace (permissão visibility.all); sem isso vale a régua de times (spec 133). */
   readonly seesAll?: boolean;
+  readonly origin?: RequestOrigin;
 }
 
 export type WorkspacePlacement = Pick<TenantContext, "partnerId" | "enterpriseId" | "organizationId" | "workspaceId">;
@@ -128,7 +139,7 @@ export interface NewAudit {
 }
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
-export interface TenantTx {
+export interface TenantTx extends ClientTx {
   /** Mini apps (specs 122 e 123). */
   listMiniApps(): Promise<MiniAppRecord[]>;
   getMiniApp(
@@ -428,6 +439,8 @@ export interface TenantTx {
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
 export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver, StaffStore {
+  /** Clientes MCP (spec 116): registro, pedidos de acesso e tokens. */
+  readonly clients: ClientStore;
   /** Fila de entregas de webhooks para o despachante (todos os tenants). */
   readonly webhooks: WebhookQueue;
   /** Fila de execuções do harness para o trabalhador (todos os tenants). */

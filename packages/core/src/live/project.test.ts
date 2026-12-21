@@ -14,6 +14,7 @@ const agent = (id: string, name: string, area: AgentRecord["area"] = "atendiment
   memberId: null,
   area,
   runBudgetMicros: null,
+  pausedAt: null,
   work: null,
   autonomy: "undoable",
   createdAt: ago(600),

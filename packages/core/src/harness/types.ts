@@ -349,6 +349,8 @@ export interface AgentRecord {
   /** Tipo de trabalho para a curadoria de modelos (spec 131); `null` = o típico da área. */
   readonly work: WorkKind | null;
   readonly autonomy: Autonomy;
+  /** Parado por uma pessoa (spec 116): não começa nada até alguém retomar. */
+  readonly pausedAt: Date | null;
   readonly createdAt: Date;
 }
 

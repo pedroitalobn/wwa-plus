@@ -5,6 +5,7 @@ import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
+import { ClientRequests } from "../client-connections.tsx";
 import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
@@ -43,6 +44,7 @@ export function InboxPage() {
     body = (
       <>
         <Approvals canManage={can("agents.manage")} />
+        <ClientRequests canManage={can("agents.manage")} />
         <Inbox />
       </>
     );

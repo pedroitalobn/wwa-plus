@@ -31,6 +31,7 @@ export { createSmtpSender } from "./providers/email/smtp/index.ts";
 export { APP_CATALOG } from "./providers/mcp/catalog/index.ts";
 export { createRemoteMcpGateway } from "./providers/mcp/remote/index.ts";
 export { startTestMcpServer, type TestMcpServer } from "./providers/mcp/remote/test-server.ts";
+export { createMcpServerProtocol } from "./providers/mcp/server/index.ts";
 export { createNatsHealth } from "./providers/messaging/nats/index.ts";
 export { createSimulatedPayments, type SimulatedPayments } from "./providers/payments/simulated/index.ts";
 export { createStripePayments, type StripeOptions } from "./providers/payments/stripe/index.ts";

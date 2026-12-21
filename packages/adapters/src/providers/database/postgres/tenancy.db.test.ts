@@ -5,6 +5,7 @@ import {
   addMemory,
   addToTeam,
   agenda,
+  approveClient,
   approveMiniApp,
   assignFunction,
   authorize,
@@ -36,6 +37,7 @@ import {
   DEFAULT_TOOLS,
   DEV_IDS,
   DEV_RECEIPTS_SEED,
+  decideActionRequest,
   decideApproval,
   decideProposal,
   decidePublication,
@@ -44,11 +46,14 @@ import {
   deleteRole,
   deleteTeam,
   deniedOutput,
+  denyClient,
   dispatchWebhooks,
   doneForMe,
   executeRun,
+  finishActionRequest,
   fireDueRoutines,
   forgetEverywhere,
+  getActionRequest,
   getArtifact,
   getBilling,
   getConversation,
@@ -72,6 +77,7 @@ import {
   listAgents,
   listApprovals,
   listArtifacts,
+  listClients,
   listFiles,
   listGallery,
   listInbox,
@@ -90,16 +96,24 @@ import {
   openPublicMiniApp,
   type PaymentProvider,
   ProxyNameTaken,
+  pkceChallenge,
   type RunnerDeps,
   type RunQueue,
   readTask,
+  redeemCode,
+  redeemDevice,
+  refreshTokens,
+  registerClient,
   releaseConversation,
   removeFromTeam,
   removeNote,
   replyAsPerson,
+  requestAction,
   requestPublication,
   resolveAuthorizedTenant,
+  resumeAgents,
   revokeApiKey,
+  revokeClient,
   runOnce,
   type SignedReceipt,
   scrapePage,
@@ -112,12 +126,16 @@ import {
   setAgentSkill,
   setRequireTwoFactor,
   setTableAccess,
+  sha256Hex,
   staffAudit,
   staffImpersonate,
   staffOrganizations,
   staffOrganizationView,
+  startAuthorization,
   startCheckout,
+  startPairing,
   startRun,
+  stopAgents,
   type TenancyStore,
   type TenantContext,
   type TenantTx,
@@ -283,6 +301,8 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "artifacts",
         "audit_log",
         "billing_accounts",
+        "client_connections",
+        "client_requests",
         "conversation_messages",
         "credit_ledger",
         "departments",
@@ -2545,6 +2565,165 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       const other = await open(DEV_IDS.ecommerce);
       expect((await Effect.runPromise(Effect.result(readTask(store, other, first.runId))))._tag).toBe("Failure");
       expect(await store.inTenant(other, (tx) => tx.getTaskRequest(first.runId))).toBeNull();
+    });
+  });
+
+  describe("clientes MCP e parada de emergência (spec 116)", () => {
+    const RETURN = "http://127.0.0.1:7777/callback";
+    const VERIFIER = "v".repeat(64);
+    const settings = {
+      access: "manage",
+      toolsets: ["guide", "agents"],
+      allowCleanup: false,
+      locale: "pt-BR",
+    } as const;
+    const connect = async (ctx: TenantContext) => {
+      const client = await okOf(registerClient(store, { name: "Claude", redirectUris: [RETURN] }));
+      const requestId = await okOf(
+        startAuthorization(store, client, {
+          redirectUri: RETURN,
+          codeChallenge: await pkceChallenge(VERIFIER),
+          state: "s",
+        }),
+      );
+      const approved = await okOf(approveClient(store, ctx, { requestId }, settings, "https://app.test"));
+      const code = new URL(approved.redirectTo ?? "").searchParams.get("code") ?? "";
+      const redeem = (verifier = VERIFIER) =>
+        okOf(redeemCode(store, { code, clientId: client.id, redirectUri: RETURN, verifier }));
+      return { client, requestId, code, redeem, connection: approved.connection };
+    };
+    const resolve = async (token: string) => store.clients.resolve(await sha256Hex(token));
+
+    it("código vale uma vez com o PKCE certo, e usá-lo de novo derruba a conexão; só o hash fica no banco", async () => {
+      const c = await connect(anaAtendimento);
+      expect(await tagOf(approveClient(store, anaAtendimento, { requestId: c.requestId }, settings, "x"))).toBe(
+        "NotFound",
+      );
+      expect(await c.redeem("w".repeat(64))).toBeNull();
+      const tokens = await c.redeem();
+      expect(await resolve(tokens?.accessToken ?? "")).toMatchObject({
+        id: c.connection.id,
+        userId: DEV_IDS.ana,
+        workspaceId: DEV_IDS.atendimento,
+        environment: "live",
+        access: "manage",
+        toolsets: ["guide", "agents"],
+      });
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const dump = await admin.query(
+        "select (select json_agg(t) from client_tokens t)::text || (select json_agg(g) from client_grants g)::text as all",
+      );
+      await admin.end();
+      for (const secret of [tokens?.accessToken, tokens?.refreshToken, c.code])
+        expect(dump.rows[0].all).not.toContain(secret);
+      expect(await c.redeem()).toBeNull();
+      expect(await resolve(tokens?.accessToken ?? "")).toBeNull();
+    });
+
+    it("dois resgates ao mesmo tempo: nunca saem duas credenciais", async () => {
+      const c = await connect(anaAtendimento);
+      const both = await Promise.all([c.redeem(), c.redeem()]);
+      expect(both.filter((t) => t !== null).length).toBeLessThanOrEqual(1);
+    });
+
+    it("renovar troca os tokens; reusar o antigo depois da folga revoga tudo", async () => {
+      const c = await connect(anaAtendimento);
+      const first = await c.redeem();
+      const renew = (refreshToken: string) => okOf(refreshTokens(store, { refreshToken, clientId: c.client.id }));
+      const second = await renew(first?.refreshToken ?? "");
+      expect(await resolve(second?.accessToken ?? "")).not.toBeNull();
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      await admin.query("update client_tokens set used_at = used_at - interval '5 minutes' where used_at is not null");
+      await admin.end();
+      expect(await renew(first?.refreshToken ?? "")).toBeNull();
+      expect(await resolve(second?.accessToken ?? "")).toBeNull();
+      expect(await renew(second?.refreshToken ?? "")).toBeNull();
+    });
+
+    it("pareamento entrega uma vez só; recusado e vencido não entregam nada", async () => {
+      const pair = await okOf(startPairing(store, "terminal"));
+      expect(await okOf(redeemDevice(store, pair.deviceCode))).toBe("pending");
+      await okOf(approveClient(store, anaAtendimento, { code: pair.userCode.toLowerCase() }, settings, "x"));
+      expect(await okOf(redeemDevice(store, pair.deviceCode))).toMatchObject({ expiresIn: 3600 });
+      expect(await okOf(redeemDevice(store, pair.deviceCode))).toBe("invalid");
+      const refused = await okOf(startPairing(store, "terminal"));
+      await okOf(denyClient(store, { code: refused.userCode }, "x"));
+      expect(await okOf(redeemDevice(store, refused.deviceCode))).toBe("denied");
+      const late = await okOf(startPairing(store, "terminal", new Date(Date.now() - 11 * 60_000)));
+      expect(await tagOf(approveClient(store, anaAtendimento, { code: late.userCode }, settings, "x"))).toBe(
+        "NotFound",
+      );
+      expect(await okOf(redeemDevice(store, late.deviceCode))).toBe("expired");
+    });
+
+    it("o papel da aplicação não lê token; conexões e pedidos são isolados por workspace", async () => {
+      const c = await connect(anaAtendimento);
+      await c.redeem();
+      await expect(asApp("select * from client_tokens")).rejects.toThrow(/permission denied/);
+      expect((await okOf(listClients(store, brunoSuporte))).map((x) => x.id)).not.toContain(c.connection.id);
+      expect(await tagOf(revokeClient(store, brunoSuporte, c.connection.id, true))).toBe("NotFound");
+      await okOf(revokeClient(store, anaAtendimento, c.connection.id, false));
+    });
+
+    it("um pedido é decidido uma vez só, mesmo ao mesmo tempo", async () => {
+      const c = await connect(anaAtendimento);
+      const input = {
+        connectionId: c.connection.id,
+        apiKeyId: null,
+        tool: "agents_create",
+        arguments: { name: "X", instructions: "", model: "team/default" },
+        details: { name: "X" },
+      };
+      const request = await okOf(requestAction(store, anaAtendimento, input));
+      expect((await okOf(requestAction(store, anaAtendimento, input))).id).toBe(request.id);
+      expect(await tagOf(decideActionRequest(store, brunoSuporte, request.id, "approved"))).toBe("NotFound");
+      const tags = await Promise.all(
+        [1, 2, 3].map(() => tagOf(decideActionRequest(store, anaAtendimento, request.id, "approved"))),
+      );
+      expect(tags.sort()).toEqual(["Conflict", "Conflict", "Success"]);
+      await okOf(finishActionRequest(store, anaAtendimento, request.id, { ok: true, outcome: "feito" }));
+      expect(await okOf(getActionRequest(store, anaAtendimento, request.id))).toMatchObject({
+        status: "done",
+        outcome: "feito",
+      });
+    });
+
+    it("agente parado: cancela o que roda e nada na fila começa até retomar; audita a origem", async () => {
+      const ctx = {
+        ...anaAtendimento,
+        environment: "test" as const,
+        origin: { via: "mcp" as const, connectionId: null, apiKeyId: null },
+      };
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Parado ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const before = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 1 passo de 0 segundos" }));
+      expect(await okOf(stopAgents(store, ctx, agent.id))).toEqual({ agents: 1, runs: 1 });
+      const after = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 1 passo de 0 segundos" }));
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "P",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const status = async (id: string) => (await okOf(getRun(store, ctx, id))).status;
+      for (let i = 0; i < 10; i++) await runOnce(deps);
+      expect(await status(before.id)).toBe("canceled");
+      expect(await status(after.id)).toBe("queued");
+      expect(await okOf(resumeAgents(store, ctx, agent.id))).toEqual({ agents: 1 });
+      for (let i = 0; i < 20 && (await status(after.id)) !== "completed"; i++) await runOnce(deps);
+      expect(await status(after.id)).toBe("completed");
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const log = await admin.query("select data from audit_log where action = 'agent.paused' and target_id = $1", [
+        agent.id,
+      ]);
+      await admin.end();
+      expect(log.rows[0]?.data).toMatchObject({ origin: { via: "mcp" } });
     });
   });
 

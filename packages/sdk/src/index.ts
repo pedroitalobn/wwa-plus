@@ -20,6 +20,8 @@ export type {
   AuthProviders,
   Autonomy,
   BillingView,
+  ClientConnection,
+  ClientRequest,
   CompanyProfile,
   Conversation,
   CustomRole,

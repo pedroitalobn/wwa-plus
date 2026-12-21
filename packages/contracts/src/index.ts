@@ -5,6 +5,7 @@ import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
 import { builderContract } from "./builder.ts";
+import { clientsContract, emergencyContract } from "./clients.ts";
 import { departmentsContract, directoryContract, membershipsContract, teamsContract } from "./directory.ts";
 import { galleryContract } from "./gallery.ts";
 import { agendaContract, filesContract, insightsContract } from "./insights.ts";
@@ -30,6 +31,7 @@ export * from "./auth.ts";
 export * from "./authz.ts";
 export * from "./billing.ts";
 export * from "./builder.ts";
+export * from "./clients.ts";
 export * from "./desktop.ts";
 export * from "./directory.ts";
 export * from "./gallery.ts";
@@ -94,6 +96,8 @@ export const contract = {
   artifacts: artifactsContract,
   onboarding: onboardingContract,
   miniApps: miniAppsContract,
+  clients: clientsContract,
+  emergency: emergencyContract,
 };
 
 export type Contract = typeof contract;

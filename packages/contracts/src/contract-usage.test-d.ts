@@ -4,6 +4,7 @@
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
 import type {
+  Agent,
   AgentDraft,
   AgentTrial,
   ApiKey,
@@ -12,6 +13,8 @@ import type {
   AuditEntry,
   Autonomy,
   BillingView,
+  ClientConnection,
+  ClientRequest,
   CustomRole,
   Directory,
   EchoInput,
@@ -297,4 +300,36 @@ export type ContractShapes = [
     >
   >,
   Expect<Equal<McpApp, { id: string; name: string; url: string | null; works: ExpectedWork[] }>>,
+  Expect<
+    Equal<
+      ClientConnection,
+      {
+        id: string;
+        name: string;
+        kind: "oauth" | "pairing";
+        access: "read" | "operate" | "manage";
+        toolsets: ("guide" | "agents" | "tasks" | "inbox" | "emergency" | "knowledge" | "connections" | "usage")[];
+        allowCleanup: boolean;
+        createdBy: string;
+        createdAt: string;
+        lastUsedAt: string | null;
+        revokedAt: string | null;
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      ClientRequest,
+      {
+        id: string;
+        client: string;
+        tool: string;
+        details: Record<string, string>;
+        status: "pending" | "approved" | "refused" | "done" | "failed" | "expired";
+        createdAt: string;
+        decidedAt: string | null;
+      }
+    >
+  >,
+  Expect<Equal<Agent["pausedAt"], string | null>>,
 ];

@@ -13,6 +13,9 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	# Nenhum outro site abre o app dentro do dele: evita clique roubado em "Permitir acesso" (spec 116). Mini app publicado pode.
+	@app not path /p/*
+	header @app Content-Security-Policy "frame-ancestors 'self'"
 	handle /rpc/* {
 		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
 	}
@@ -20,6 +23,11 @@
 		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
 	}
 	handle /v1/* {
+		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
+	}
+	# Servidor MCP (spec 116): o endereço e a autorização que o cliente descobre sozinho.
+	@mcp path /mcp /mcp/* /oauth/* /.well-known/oauth-* /.well-known/mcp.json
+	handle @mcp {
 		reverse_proxy {$WWA_API_UPSTREAM:api:4310}
 	}
 	handle /admin/rpc/* {

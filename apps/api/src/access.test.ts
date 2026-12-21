@@ -64,6 +64,7 @@ async function setup() {
       },
       box: { seal: async (v) => v, open: async (v) => v },
     },
+    mcpServer: { protocol: async () => new Response(null), publicUrl: "http://app.test" },
   });
   const as = (selection: WwaSelection) =>
     createWwaClient({
@@ -228,6 +229,14 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "mcp.finishAuthorization": { state: `${SOME_ID}.x`, code: "c" },
   "mcp.refresh": { id: SOME_ID },
   "mcp.acceptTool": { id: SOME_ID },
+  "clients.approve": { requestId: SOME_ID, access: "read", toolsets: ["guide"], allowCleanup: false, locale: "pt-BR" },
+  "clients.list": undefined,
+  "clients.revoke": { id: SOME_ID },
+  "clients.requests": undefined,
+  "clients.decide": { id: SOME_ID, decision: "refused" },
+  "emergency.status": undefined,
+  "emergency.stop": {},
+  "emergency.resume": {},
 };
 
 const permissionRoutes = (Object.entries(ROUTE_ACCESS) as [RoutePath, string][]).filter(

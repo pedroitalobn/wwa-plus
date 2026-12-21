@@ -6,6 +6,7 @@ import { usePreferences } from "@wwa/ui";
 import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
 import { AppList } from "../app-list.tsx";
+import { StopAgent } from "../emergency.tsx";
 import { Failure, Gate, Notice } from "../gate.tsx";
 import { dollars, ModelSelect, usePickText } from "../model-choice.tsx";
 import { usePermissions } from "../permissions.ts";
@@ -49,7 +50,7 @@ function Details({ id }: { id: string }) {
   const agent = agents.data.agents.find((a) => a.id === id);
   if (agent === undefined) return <Notice text={t("erro.naoEncontrado")} tone="error" />;
   const { state, expression } = agentState(runs.filter((r) => r.agentId === id));
-  const status = t(`estado.${state}` as MessageKey);
+  const status = agent.pausedAt === null ? t(`estado.${state}` as MessageKey) : t("parada.parado");
   const area = areaOrDefault(agent.area);
   const model = models.data?.agents.find((a) => a.id === id);
   const connected = agents.data.connections.filter((c) => c.agentId === id).map((c) => c.connectionId);
@@ -72,6 +73,7 @@ function Details({ id }: { id: string }) {
         <Link to="/" search={{ agent: id }} data-testid="agente-conversar" className={primary}>
           {t("agente.conversar")}
         </Link>
+        <StopAgent agent={agent} canManage={canManage} />
       </div>
 
       <div className={card}>

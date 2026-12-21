@@ -5,6 +5,7 @@ import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
 import { DEFAULT_PLANS, FREE_CYCLE_MS } from "../billing/plans.ts";
 import { type BillingAccount, type BillingTx, type LedgerEntry, RATES } from "../billing/types.ts";
+import { createMemoryClients } from "../clients/memory.ts";
 import type {
   Department,
   DirectoryMember,
@@ -292,6 +293,9 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     return account;
   };
 
+  // Clientes MCP (spec 116).
+  const clients = createMemoryClients({ now, nextId, isMember: (u, o) => isMemberOf(u, o) });
+
   // Chaves de API e idempotência (spec 007).
   const apiKeys: (ApiKeyRecord & { secretHash: string; organizationId: string; workspaceId: string })[] = [];
   const idempotency = new Map<string, { requestHash: string; status: number | null; body: unknown }>();
@@ -554,6 +558,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           .filter(
             (x) =>
               !x.cancelRequested &&
+              agents.find((a) => a.id === x.agentId)?.pausedAt === null &&
               (x.status === "queued" || (x.status === "running" && x.leaseUntil < now().getTime())) &&
               runningCount((y) => y.agentId === x.agentId) < limitOf(x.agentId),
           )
@@ -833,7 +838,13 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       async dueRoutines(limit) {
         const t = now().getTime();
         return routines
-          .filter((r) => !r.deleted && !r.paused && r.nextRunAt.getTime() <= t)
+          .filter(
+            (r) =>
+              !r.deleted &&
+              !r.paused &&
+              r.nextRunAt.getTime() <= t &&
+              agents.find((a) => a.id === r.agentId)?.pausedAt === null,
+          )
           .sort((a, b) => a.nextRunAt.getTime() - b.nextRunAt.getTime())
           .slice(0, limit)
           .map((r) => ({
@@ -1197,6 +1208,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       if (staffRoleOf(userId) !== "super_admin") return "forbidden";
       return staffLog.slice(-limit).reverse();
     },
+    clients: clients.store,
     async resolveApiKey(secret) {
       const hash = await sha256Hex(secret);
       const key = apiKeys.find((k) => k.secretHash === hash && k.revokedAt === null);
@@ -1653,6 +1665,38 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       const withSecret = (p: StoredProxy | undefined) =>
         p === undefined ? null : { profile: publicProxy(p), credentialsSealed: p.credentialsSealed };
       const tx: TenantTx = {
+        ...clients.tx(ctx),
+        async pauseAgents(agentId) {
+          const mine = agents.filter((a) => scoped(a) && (agentId === null || a.id === agentId));
+          const agentIds = mine.filter((a) => a.pausedAt === null).map((a) => a.id);
+          for (const id of agentIds) {
+            const i = agents.findIndex((a) => a.id === id);
+            const a = agents[i];
+            if (a !== undefined) agents[i] = { ...a, pausedAt: now() };
+          }
+          const runIds = runs
+            .filter(
+              (r) =>
+                scoped(r) &&
+                (agentId === null || r.agentId === agentId) &&
+                !r.cancelRequested &&
+                (r.status === "queued" || r.status === "running" || r.status === "awaiting_approval"),
+            )
+            .map((r) => r.id);
+          for (const id of runIds) await tx.requestCancel(id);
+          return { agentIds, runIds };
+        },
+        async resumeAgents(agentId) {
+          const ids = agents
+            .filter((a) => scoped(a) && a.pausedAt !== null && (agentId === null || a.id === agentId))
+            .map((a) => a.id);
+          for (const id of ids) {
+            const i = agents.findIndex((a) => a.id === id);
+            const a = agents[i];
+            if (a !== undefined) agents[i] = { ...a, pausedAt: null };
+          }
+          return ids;
+        },
         async getOrganizationProfile() {
           const org = seed.organizations.find((o) => o.id === ctx.organizationId);
           const stored = orgProfiles.get(ctx.organizationId);
@@ -1727,6 +1771,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             maxConcurrency: 2,
             runBudgetMicros: null,
             memberId: member.id,
+            pausedAt: null,
             createdAt: now(),
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
@@ -2870,7 +2915,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             environment: ctx.environment,
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
-            data: entry.data,
+            data: ctx.origin === undefined ? entry.data : { ...entry.data, origin: ctx.origin },
           });
         },
         async listAudit(limit) {

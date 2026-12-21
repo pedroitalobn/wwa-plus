@@ -84,7 +84,7 @@ export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
           show: canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read")),
         },
         { to: "/billing", testId: "nav-cobranca", text: "nav.cobranca", show: canInOrg("billing.manage") },
-        { to: "/developers", testId: "nav-api", text: "nav.desenvolvedores", show: can("api_keys.manage") },
+        { to: "/developers", testId: "nav-api", text: "nav.desenvolvedores", show: run || can("api_keys.manage") },
         { to: "/settings", testId: "nav-ajustes", text: "nav.ajustes", show: true },
         { to: "/status", testId: "nav-status", text: "nav.status", show: true },
       ],

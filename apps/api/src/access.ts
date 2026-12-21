@@ -163,6 +163,17 @@ export const ROUTE_ACCESS = {
   "miniApps.decide": "agents.manage",
   "miniApps.openPublic": "public",
   "miniApps.callPublic": "public",
+  // Clientes MCP e parada de emergência (spec 116). Quem pode usar pode parar; retomar e decidir é de quem administra.
+  "clients.pending": "identity",
+  "clients.deny": "identity",
+  "clients.approve": "agents.run",
+  "clients.list": "agents.run",
+  "clients.revoke": "agents.run",
+  "clients.requests": "agents.run",
+  "clients.decide": "agents.manage",
+  "emergency.status": "agents.run",
+  "emergency.stop": "agents.run",
+  "emergency.resume": "agents.manage",
 } as const satisfies Record<RoutePath, Permission | "public" | "identity" | "dev">;
 
 /** Rotas que exigem uma permissão do catálogo. */
