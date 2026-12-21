@@ -226,6 +226,13 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
     }
   });
 
+  it("um escritório inteiro atrás do mesmo IP lê a própria sessão sem esbarrar no limite", async () => {
+    const statuses = new Set<number>();
+    for (let i = 0; i < 130; i += 1)
+      statuses.add((await call("/api/auth/get-session", { headers: { "x-forwarded-for": "203.0.113.9" } })).status);
+    expect([...statuses]).toEqual([200]);
+  });
+
   it("a identidade de desenvolvimento continua valendo sem cookie (fora de produção)", async () => {
     const r = await rpc("tenancy/context", "", {}, { "x-wwa-dev-user": DEV_IDS.bruno });
     expect(r.body).toMatchObject({ user: { name: "Bruno Beta" } });

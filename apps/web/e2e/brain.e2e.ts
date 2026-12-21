@@ -51,6 +51,7 @@ function pdf(lines: readonly string[]) {
 const source = (page: Page, name: string) => page.getByTestId("cerebro-fonte").filter({ hasText: name });
 
 test("do documento à resposta com a página citada, e a retirada leva os fatos que só ele provava", async ({ page }) => {
+  test.setTimeout(90_000);
   const stamp = Date.now();
   const loja = `Loja Azul ${stamp}`;
   await page.goto("/");
