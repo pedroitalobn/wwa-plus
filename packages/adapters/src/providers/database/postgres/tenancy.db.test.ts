@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import {
   activateAreas,
   addEntity,
@@ -149,8 +148,9 @@ import { Effect } from "effect";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { billingOps } from "./billing.ts";
-import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "./migrate.ts";
+import { MigrationChangedError, migrate, runSql } from "./migrate.ts";
 import { addDevMember, createPostgresTenancy, listDevIdentities, type PostgresTenancy } from "./tenancy.ts";
+import { createTestDatabase, type TestDatabase } from "./testing.ts";
 
 /**
  * Testes contra um Postgres real (spec 002, SC-001, SC-002, SC-004). Rodam quando WWA_TEST_DATABASE_URL aponta para um servidor
@@ -159,19 +159,11 @@ import { addDevMember, createPostgresTenancy, listDevIdentities, type PostgresTe
 const ADMIN_URL = process.env.WWA_TEST_DATABASE_URL;
 
 describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
-  const dbName = `wwa_test_${randomBytes(4).toString("hex")}`;
+  let db: TestDatabase;
   let ownerUrl = "";
   let appUrl = "";
   let tenancy: PostgresTenancy;
   let store: TenancyStore;
-
-  const withUrl = (base: string, db: string, user?: string, password?: string) => {
-    const url = new URL(base);
-    url.pathname = `/${db}`;
-    if (user !== undefined) url.username = user;
-    if (password !== undefined) url.password = password;
-    return url.toString();
-  };
 
   const asApp = async <A>(sql: string, settings: Record<string, string> = {}, args: unknown[] = []) => {
     const client = new pg.Client({ connectionString: appUrl });
@@ -217,25 +209,15 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
   const brunoSuporte = ctxOf(DEV_IDS.bruno, DEV_IDS.betaServicos, DEV_IDS.suporte);
 
   beforeAll(async () => {
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`create database ${dbName}`);
-    await admin.end();
-    ownerUrl = withUrl(ADMIN_URL ?? "", dbName);
-    appUrl = withUrl(ADMIN_URL ?? "", dbName, "wwa_test_app", "wwa_test_app");
-    await migrate(ownerUrl, loadMigrations());
-    await runSql(ownerUrl, loadDevSeed());
-    await ensureAppLogin(ownerUrl, appUrl);
+    db = await createTestDatabase(ADMIN_URL ?? "");
+    ({ ownerUrl, appUrl } = db);
     tenancy = createPostgresTenancy(appUrl, { max: 3 });
     store = tenancy.store;
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await tenancy?.close();
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await db?.drop();
   });
 
   describe("migrações e semente", () => {

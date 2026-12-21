@@ -97,7 +97,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
       auth,
       devOutbox: outbox,
     });
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await auth?.close();

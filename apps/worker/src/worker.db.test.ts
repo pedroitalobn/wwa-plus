@@ -15,7 +15,7 @@ describe.skipIf(ADMIN_URL === undefined)("trabalhador das execuções duráveis"
   const children: ChildProcess[] = [];
   beforeAll(async () => {
     db = await createTestDatabase(ADMIN_URL ?? "");
-  });
+  }, 120_000);
   afterAll(async () => {
     for (const c of children) c.kill("SIGKILL");
     await db?.drop();

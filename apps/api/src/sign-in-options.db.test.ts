@@ -94,7 +94,7 @@ describe.skipIf(ADMIN_URL === undefined)("entrada por usuário, celular e link (
       auth,
       devOutbox: outbox,
     });
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await auth?.close();
