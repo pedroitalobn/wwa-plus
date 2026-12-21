@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
  */
 export const TEST_MODEL_KEY = "sk-teste-de-modelo-0001";
 
+/** Modelos de dois fornecedores do catálogo: a curadoria só mostra em cada um os que são dele. */
+const SERVED = ["deepseek-v4-flash", "deepseek-v4-pro", "mistral-medium-latest"];
+
 const DRAFT = {
   name: "Cobrança Gentil",
   area: "financas",
@@ -36,8 +39,7 @@ export function startModelServer(port = 0): Promise<{ server: Server; url: strin
       if (req.url === "/health") return send(200, { ok: true });
       if (req.headers.authorization !== `Bearer ${TEST_MODEL_KEY}`)
         return send(401, { error: { message: "chave inválida", type: "authentication_error" } });
-      if (req.url === "/v1/models")
-        return send(200, { object: "list", data: ["deepseek-v4-flash", "deepseek-v4-pro"].map((id) => ({ id })) });
+      if (req.url === "/v1/models") return send(200, { object: "list", data: [...SERVED].map((id) => ({ id })) });
       if (req.url !== "/v1/chat/completions" || req.method !== "POST") return send(404, {});
 
       const { model = "", messages = [], tools = [] } = await bodyOf(req);

@@ -17,7 +17,15 @@ import type {
   RunRecord,
   UndoPrice,
 } from "../harness/types.ts";
-import type { FileMeta, FileRecord, RoiBaseline, RoutineKind, RoutineRecord, UsageRow } from "../insights/types.ts";
+import type {
+  FileMeta,
+  FileRecord,
+  ModelUsageRow,
+  RoiBaseline,
+  RoutineKind,
+  RoutineRecord,
+  UsageRow,
+} from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type {
@@ -312,6 +320,7 @@ export interface TenantTx {
   deleteSkill(id: string): Promise<boolean>;
   /** Painéis, agenda e biblioteca (specs 141, 142 e 143). */
   listUsage(since: Date): Promise<UsageRow[]>;
+  listModelUsage(since: Date): Promise<ModelUsageRow[]>;
   listRoiBaselines(): Promise<RoiBaseline[]>;
   setRoiBaseline(input: RoiBaseline): Promise<void>;
   listRoutines(): Promise<RoutineRecord[]>;

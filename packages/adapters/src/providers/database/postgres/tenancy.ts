@@ -2533,6 +2533,38 @@ export function createPostgresTenancy(
               createdAt: x.created_at,
             }));
           },
+          async listModelUsage(since) {
+            const r = await c.query<{
+              run_id: string;
+              agent_id: string;
+              model: string | null;
+              answered: string | null;
+              turns: string;
+              input_tokens: string;
+              output_tokens: string;
+              spent_micros: string;
+            }>(
+              `select r.id as run_id, r.agent_id, e.data ->> 'requested' as model, e.data ->> 'model' as answered, count(*) as turns,
+                      coalesce(sum((e.data -> 'usage' ->> 'inputTokens')::bigint), 0) as input_tokens,
+                      coalesce(sum((e.data -> 'usage' ->> 'outputTokens')::bigint), 0) as output_tokens,
+                      coalesce(sum((e.data -> 'usage' ->> 'costMicros')::bigint), 0) as spent_micros
+                 from agent_runs r
+                 join agent_run_events e on e.run_id = r.id and e.kind = 'model_turn'
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3 and r.created_at >= $4
+                group by r.id, 3, 4`,
+              [...scopeArgs, since],
+            );
+            return r.rows.map((x) => ({
+              runId: x.run_id,
+              agentId: x.agent_id,
+              model: x.model,
+              answered: x.answered,
+              turns: Number(x.turns),
+              inputTokens: Number(x.input_tokens),
+              outputTokens: Number(x.output_tokens),
+              spentMicros: Number(x.spent_micros),
+            }));
+          },
           async listRoiBaselines() {
             const r = await c.query<{ area: AgentArea; minutes_per_delivery: number; hourly_cost_micros: string }>(
               `select area, minutes_per_delivery, hourly_cost_micros from roi_baselines where ${scope} order by area`,

@@ -16,6 +16,13 @@ const bucket = {
   outputTokens: z.number().int(),
   spentMicros: z.number().int(),
 };
+const modelBucket = {
+  runs: z.number().int(),
+  turns: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  spentMicros: z.number().int(),
+};
 export const roiBaseline = z.object({
   area: agentArea,
   minutesPerDelivery: z.number().int(),
@@ -25,6 +32,18 @@ export const insightsPanel = z.object({
   days: z.number().int(),
   total: z.object(bucket),
   byAgent: z.array(z.object({ agentId: z.uuid(), area: agentArea, ...bucket })),
+  /** Por fornecedor de modelo, com a parte de cada agente (spec 142); `unknown` quando o turno não registrou o modelo. */
+  byVendor: z.array(
+    z.object({
+      vendor: z.string(),
+      ...modelBucket,
+      agents: z.array(z.object({ agentId: z.uuid(), ...modelBucket })),
+    }),
+  ),
+  /** Por modelo pedido e o que o fornecedor disse que respondeu. */
+  byModel: z.array(
+    z.object({ vendor: z.string(), model: z.string(), answered: z.string().nullable(), ...modelBucket }),
+  ),
   byArea: z.array(
     z.object({
       area: agentArea,

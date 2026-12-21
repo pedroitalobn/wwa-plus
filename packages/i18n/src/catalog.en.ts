@@ -770,6 +770,13 @@ export const en: Catalog = {
   "painel.vezes": "{n}×",
   "painel.vazio": "No runs in this period.",
   "painel.porDia": "Estimated cost per day",
+  "painel.col.fornecedor": "Provider",
+  "painel.col.modelo": "Model",
+  "painel.porFornecedor": "Usage by provider",
+  "painel.porModelo": "Usage by model",
+  "painel.porAgente": "Usage by agent",
+  "painel.naoRegistrado": "Not recorded",
+  "painel.respondeu": "Answered by: {modelo}",
   "painel.base.titulo": "ROI baseline",
   "painel.base.dica":
     "How many minutes a delivery in the area saves and what an hour of the person doing that work costs.",

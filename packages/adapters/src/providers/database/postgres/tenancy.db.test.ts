@@ -81,6 +81,7 @@ import {
   listSkills,
   listWebhooks,
   liveTeam,
+  type ModelProvider,
   memberActivity,
   myAgents,
   myPermissions,
@@ -105,6 +106,7 @@ import {
   setAgentBudget,
   setAgentConnections,
   setAgentDefaults,
+  setAgentModel,
   setAgentSkill,
   setRequireTwoFactor,
   setTableAccess,
@@ -2427,6 +2429,87 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(mine?.runs).toBe(1);
       expect(mine?.inputTokens).toBeGreaterThan(0);
       await okOf(changeRoutine(store, ana, { id: routine.id, action: "delete" }));
+    });
+  });
+
+  describe("uso de modelos (spec 142)", () => {
+    it("soma por fornecedor e agente pelo modelo de cada tarefa e não mistura workspace nem ambiente", async () => {
+      const open = (workspace: string, environment: "test" | "live") =>
+        okOf(
+          resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, workspace, environment, "agents.manage"),
+        );
+      const ana = await open(DEV_IDS.atendimento, "test");
+      const stamp = Date.now();
+      const alfa = `alfa${stamp}`;
+      const beta = `beta${stamp}`;
+      const known = [`${alfa}/um`, `${beta}/dois`];
+      const provider = (vendor: string, name: string, inputTokens: number): ModelProvider => ({
+        id: vendor,
+        entries: [
+          {
+            id: `${vendor}/${name}`,
+            vendor,
+            name,
+            class: "light",
+            price: { input: 1, output: 2 },
+            contextTokens: 1000,
+            fits: ["service"],
+            efforts: [],
+            source: null,
+          },
+        ],
+        complete: async () => ({
+          turn: { type: "final", text: "pronto" },
+          usage: { inputTokens, outputTokens: 10 },
+          model: `${name}-respondeu`,
+        }),
+      });
+      const deps = {
+        queue: store.runs,
+        models: [provider(alfa, "um", 100), provider(beta, "dois", 300), createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "U",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const work = async (agentId: string) => {
+        const run = await okOf(startRun(store, ana, { agentId, input: "Resuma o dia" }));
+        for (let i = 0; i < 20 && (await okOf(getRun(store, ana, run.id))).status !== "completed"; i++)
+          await runOnce(deps);
+        expect((await okOf(getRun(store, ana, run.id))).status).toBe("completed");
+      };
+      const one = await okOf(
+        createAgent(store, ana, { name: `Um ${stamp}`, instructions: "", model: `${alfa}/um` }, known),
+      );
+      const two = await okOf(
+        createAgent(store, ana, { name: `Dois ${stamp}`, instructions: "", model: `${beta}/dois` }, known),
+      );
+      await work(one.id);
+      await work(two.id);
+      // Trocar o modelo do agente não muda o que já foi gasto no anterior.
+      await okOf(setAgentModel(store, ana, { agentId: two.id, model: `${alfa}/um` }, known));
+      await work(two.id);
+
+      const panel = await okOf(insights(store, ana, 1));
+      const of = (vendor: string) => panel.byVendor.find((v) => v.vendor === vendor);
+      // 1 dólar por milhão na entrada e 2 na saída: 100 + 20 e 300 + 20 micro-dólares.
+      expect(of(alfa)).toMatchObject({ runs: 2, inputTokens: 200, outputTokens: 20, spentMicros: 240 });
+      expect(
+        of(alfa)
+          ?.agents.map((a) => a.agentId)
+          .toSorted(),
+      ).toEqual([one.id, two.id].toSorted());
+      expect(of(beta)).toMatchObject({
+        runs: 1,
+        spentMicros: 320,
+        agents: [{ agentId: two.id, inputTokens: 300, spentMicros: 320 }],
+      });
+      expect(panel.byModel.find((m) => m.model === `${beta}/dois`)).toMatchObject({ answered: "dois-respondeu" });
+
+      for (const other of [await open(DEV_IDS.atendimento, "live"), await open(DEV_IDS.ecommerce, "test")]) {
+        const elsewhere = await okOf(insights(store, other, 1));
+        expect(elsewhere.byVendor.some((v) => v.vendor === alfa || v.vendor === beta)).toBe(false);
+      }
     });
   });
 

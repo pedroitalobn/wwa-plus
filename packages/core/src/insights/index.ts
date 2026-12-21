@@ -7,6 +7,7 @@ export {
   getFile,
   insights,
   listFiles,
+  modelUsage,
   runRoutineNow,
   setRoiBaseline,
 } from "./programs.ts";
@@ -15,6 +16,7 @@ export type {
   DueRoutine,
   FileMeta,
   FileRecord,
+  ModelUsageRow,
   RoiBaseline,
   RoutineKind,
   RoutineRecord,

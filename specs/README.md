@@ -226,7 +226,7 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 141 | **Agenda dos agentes** (rotinas e escutas por agente, time e departamento; histórico com nota de cada execução; fuso) | 024, 086 | MVP (E6) |
-| 142 | **Uso de modelos** (por provedor, modelo, agente, time e pessoa; estimativa; alertas e tetos) | 092 | MVP (E2 base · E6 painel) |
+| 142 | **Uso de modelos** (por provedor, modelo, agente, time e pessoa; estimativa; alertas e tetos) · **[primeira fase feita: por fornecedor, modelo e agente](142-uso-de-modelos/spec.md)** | 092 | MVP (E2 base · E6 painel) |
 | 143 | **Biblioteca de arquivos e armazenamento** | 121 | MVP (E6) |
 | 144 | **Importar de outras plataformas** (OpenBot, OpenClaw, Claude Code, Codex; depois n8n e CrewAI) | 138 | v0.2 |
 | 145 | **Exportar e importar a organização** (nuvem ↔ self-host, backup, sem credenciais) | 002 | v1 |

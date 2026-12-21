@@ -23,8 +23,9 @@ import {
   type QueuedMessageRecord,
   type RunDetail,
   type RunRecord,
+  type TurnUsage,
 } from "../harness/types.ts";
-import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insights/types.ts";
+import type { FileMeta, FileRecord, ModelUsageRow, RoiBaseline, RoutineRecord } from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { MiniAppData, MiniAppRecord, MiniAppVersion, Publication } from "../miniapps/types.ts";
@@ -2029,6 +2030,31 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
                 createdAt: r.createdAt,
               };
             });
+        },
+        async listModelUsage(since) {
+          const rows = new Map<string, ModelUsageRow>();
+          for (const r of runs) {
+            if (!scoped(r) || r.createdAt < since) continue;
+            for (const e of runEvents) {
+              if (e.runId !== r.id || e.kind !== "model_turn") continue;
+              const data = e.data as { usage?: Partial<TurnUsage>; requested?: string; model?: string };
+              const model = data.requested ?? null;
+              const answered = data.model ?? null;
+              const key = JSON.stringify([r.id, model, answered]);
+              const old = rows.get(key);
+              rows.set(key, {
+                runId: r.id,
+                agentId: r.agentId,
+                model,
+                answered,
+                turns: (old?.turns ?? 0) + 1,
+                inputTokens: (old?.inputTokens ?? 0) + (data.usage?.inputTokens ?? 0),
+                outputTokens: (old?.outputTokens ?? 0) + (data.usage?.outputTokens ?? 0),
+                spentMicros: (old?.spentMicros ?? 0) + (data.usage?.costMicros ?? 0),
+              });
+            }
+          }
+          return [...rows.values()];
         },
         async listRoiBaselines() {
           const prefix = `${scopeKey(ctx)}|`;

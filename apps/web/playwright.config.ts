@@ -55,7 +55,7 @@ export default defineConfig({
         // CNPJ e site de teste do onboarding (spec 105).
         WWA_CNPJ_API: "http://127.0.0.1:4334/cnpj/{cnpj}",
         // Fornecedor de modelos de teste (spec 131).
-        WWA_MODEL_ENDPOINTS: "deepseek=http://127.0.0.1:4335/v1",
+        WWA_MODEL_ENDPOINTS: "deepseek=http://127.0.0.1:4335/v1,mistral=http://127.0.0.1:4335/v1",
         ...scraperEnv,
       },
       reuseExistingServer: !process.env.CI,

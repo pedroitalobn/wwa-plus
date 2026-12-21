@@ -5,7 +5,7 @@ import { isAgentArea } from "../harness/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
 import { isTimezone, nextRun } from "./schedule.ts";
-import type { RoutineKind, UsageRow } from "./types.ts";
+import type { ModelUsageRow, RoutineKind, UsageRow } from "./types.ts";
 
 /**
  * Painéis de ROI e consumo (specs 141 e 142), agenda (spec 141) e biblioteca (spec 143). Ler exige `agents.run`; mudar linha de base e
@@ -44,12 +44,81 @@ const add = (b: Bucket, r: UsageRow) => {
   b.spentMicros += r.spentMicros;
 };
 
+/** Consumo dos modelos numa fatia (fornecedor, modelo ou agente): a execução que passa duas vezes pela fatia conta uma. */
+interface ModelBucket {
+  readonly runIds: Set<string>;
+  turns: number;
+  inputTokens: number;
+  outputTokens: number;
+  spentMicros: number;
+}
+const slice = (map: Map<string, ModelBucket>, key: string, r: ModelUsageRow) => {
+  const b = map.get(key) ?? { runIds: new Set(), turns: 0, inputTokens: 0, outputTokens: 0, spentMicros: 0 };
+  b.runIds.add(r.runId);
+  b.turns += r.turns;
+  b.inputTokens += r.inputTokens;
+  b.outputTokens += r.outputTokens;
+  b.spentMicros += r.spentMicros;
+  map.set(key, b);
+};
+const totals = ({ runIds, ...b }: ModelBucket) => ({ runs: runIds.size, ...b });
+/** O que mais custa primeiro; no empate (modelos sem preço), o que mais usou tokens. */
+const heaviest = (
+  a: { spentMicros: number; inputTokens: number; outputTokens: number },
+  b: { spentMicros: number; inputTokens: number; outputTokens: number },
+) => b.spentMicros - a.spentMicros || b.inputTokens + b.outputTokens - a.inputTokens - a.outputTokens;
+
+/** O modelo é sempre `fornecedor/modelo`; turno antigo, sem modelo registrado, não é atribuído a ninguém. */
+const UNKNOWN = "unknown";
+const vendorOf = (model: string | null) => model?.split("/")[0] ?? UNKNOWN;
+
+/** Consumo por fornecedor, com a parte de cada agente, e por modelo pedido e que respondeu (spec 142). */
+export function modelUsage(rows: readonly ModelUsageRow[]) {
+  const vendors = new Map<string, ModelBucket>();
+  const agents = new Map<string, Map<string, ModelBucket>>();
+  const models = new Map<string, ModelBucket>();
+  const keys = new Map<string, { model: string; answered: string | null }>();
+  for (const r of rows) {
+    const vendor = vendorOf(r.model);
+    slice(vendors, vendor, r);
+    const inVendor = agents.get(vendor) ?? new Map<string, ModelBucket>();
+    agents.set(vendor, inVendor);
+    slice(inVendor, r.agentId, r);
+    const model = r.model ?? UNKNOWN;
+    const key = JSON.stringify([model, r.answered]);
+    keys.set(key, { model, answered: r.answered });
+    slice(models, key, r);
+  }
+  return {
+    byVendor: [...vendors.entries()]
+      .map(([vendor, b]) => ({
+        vendor,
+        ...totals(b),
+        agents: [...(agents.get(vendor) ?? new Map<string, ModelBucket>()).entries()]
+          .map(([agentId, a]) => ({ agentId, ...totals(a) }))
+          .sort(heaviest),
+      }))
+      .sort(heaviest),
+    byModel: [...models.entries()]
+      .map(([key, b]) => {
+        const { model, answered } = keys.get(key) ?? { model: UNKNOWN, answered: null };
+        return { vendor: vendorOf(model), model, answered, ...totals(b) };
+      })
+      .sort(heaviest),
+  };
+}
+
 /** Consumo e ROI dos últimos `days` dias, por agente, por área e por dia. */
 export const insights = (store: TenancyStore, ctx: TenantContext, days: number) =>
   inTenant(store, ctx, async (tx) => {
     const span = Math.min(Math.max(Math.trunc(days), 1), 90);
     const since = new Date(Date.now() - span * DAY_MS);
-    const [rows, agents, baselines] = await Promise.all([tx.listUsage(since), tx.listAgents(), tx.listRoiBaselines()]);
+    const [rows, turns, agents, baselines] = await Promise.all([
+      tx.listUsage(since),
+      tx.listModelUsage(since),
+      tx.listAgents(),
+      tx.listRoiBaselines(),
+    ]);
     const areaOf = new Map(agents.map((a) => [a.id, a.area]));
     const byAgent = new Map<string, Bucket>();
     const byArea = new Map<AgentArea, Bucket>();
@@ -91,6 +160,7 @@ export const insights = (store: TenancyStore, ctx: TenantContext, days: number) 
         area: areaOf.get(agentId) ?? "atendimento",
         ...b,
       })),
+      ...modelUsage(turns.filter((r) => areaOf.has(r.agentId))),
       byArea: roi,
       byDay: [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, b]) => ({ day, ...b })),
       baselines,

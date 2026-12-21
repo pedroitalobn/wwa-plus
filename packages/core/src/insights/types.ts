@@ -13,6 +13,20 @@ export interface UsageRow {
   readonly createdAt: Date;
 }
 
+/** Turnos de uma execução somados por modelo pedido e modelo que respondeu (spec 142). */
+export interface ModelUsageRow {
+  readonly runId: string;
+  readonly agentId: string;
+  /** `fornecedor/modelo` pedido; `null` em turnos anteriores à spec 131. */
+  readonly model: string | null;
+  /** O que o fornecedor disse que respondeu. */
+  readonly answered: string | null;
+  readonly turns: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly spentMicros: number;
+}
+
 /** Linha de base do ROI de uma área: quantos minutos uma entrega poupa e quanto custa a hora de quem faria. */
 export interface RoiBaseline {
   readonly area: AgentArea;

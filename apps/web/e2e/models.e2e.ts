@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { nav } from "./nav.ts";
+import { createAgent, nav, startConversation } from "./nav.ts";
 
 /**
  * Specs 131, 138 e 118 ponta a ponta: o objetivo vira agente com modelo e apps, a conversa começa na página inicial, a chave de um
@@ -24,7 +24,7 @@ test.beforeEach(async ({ request }) => {
       WWA_WORKER_POLL_MS: "200",
       // O mesmo cofre e o mesmo fornecedor de teste da API (playwright.config.ts).
       WWA_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
-      WWA_MODEL_ENDPOINTS: "deepseek=http://127.0.0.1:4335/v1",
+      WWA_MODEL_ENDPOINTS: "deepseek=http://127.0.0.1:4335/v1,mistral=http://127.0.0.1:4335/v1",
     },
     stdio: "ignore",
   });
@@ -203,6 +203,62 @@ test("com a chave de um fornecedor, um modelo propõe, testa, conversa e usa o a
     "Removeu um fornecedor de modelos",
   ])
     await expect(audit.filter({ hasText: text }).first()).toBeVisible();
+});
+
+test("dois agentes em fornecedores diferentes: tokens e custo estimado por fornecedor, modelo e agente", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  await enter(page, "Alfa Logística · Operações");
+  const vendors = [
+    { id: "deepseek", name: "DeepSeek", model: "DeepSeek V4 Flash", agent: `Conferente ${stamp}` },
+    { id: "mistral", name: "Mistral", model: "Mistral Medium", agent: `Redator ${stamp}` },
+  ];
+  const card = (id: string) => page.locator(`[data-testid="fornecedor"][data-vendor="${id}"]`);
+  await nav(page, "nav-modelos");
+  await expect(vendor(page)).toBeVisible();
+  for (const v of vendors) {
+    if ((await card(v.id).getByTestId("fornecedor-remover").count()) === 0) {
+      await card(v.id).getByTestId("fornecedor-abrir").click();
+      await card(v.id).getByTestId("modelo-chave").fill(KEY);
+      await card(v.id).getByTestId("modelo-conectar").click();
+    }
+    await expect(card(v.id).getByTestId("fornecedor-estado")).toContainText("Conectado");
+  }
+
+  // Um agente em cada fornecedor, cada um com a sua tarefa.
+  for (const v of vendors) {
+    await page.getByTestId("nav-agentes").click();
+    await page.getByTestId("agente-avancado-abrir").click();
+    await page.getByTestId("agente-modelo").selectOption({ label: v.model });
+    await createAgent(page, v.agent);
+    await startConversation(page, v.agent, `Uso ${v.agent}`, "Resuma o dia");
+    await expect(page.getByTestId("turno-resposta")).toContainText("recebeu: Resuma o dia", { timeout: 30_000 });
+  }
+
+  await nav(page, "nav-painel");
+  await page.getByTestId("painel-aba-consumo").click();
+  for (const v of vendors) {
+    const line = page
+      .locator(`[data-testid="painel-fornecedor"][data-vendor="${v.id}"]`)
+      .getByTestId("painel-fornecedor-agente")
+      .filter({ hasText: v.agent });
+    const cost = line.locator("td").nth(1);
+    await expect(cost).toContainText("US$");
+    await expect(cost).not.toHaveText(/^US\$\s*0,00$/);
+    await expect(line.locator("td").nth(2)).toHaveText("1");
+    await expect(line.locator("td").nth(3)).toHaveText("1.000");
+    await expect(line.locator("td").nth(4)).toHaveText("200");
+    await expect(page.getByTestId("painel-modelo").filter({ hasText: v.model })).toBeVisible();
+  }
+  await expect(page.getByTestId("painel")).toContainText("separados dos créditos de plataforma");
+
+  await nav(page, "nav-modelos");
+  for (const v of vendors) {
+    await card(v.id).getByTestId("fornecedor-remover").click();
+    await expect(card(v.id).getByTestId("fornecedor-abrir")).toBeVisible();
+  }
 });
 
 test("no celular, a conversa e o menu cabem na tela", async ({ page }) => {

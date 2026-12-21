@@ -17,6 +17,7 @@ import type {
   EchoInput,
   EchoOutput,
   FunctionAssignment,
+  InsightsPanel,
   JobFunction,
   McpApp,
   Member,
@@ -37,6 +38,16 @@ import type {
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Expect<T extends true> = T;
+
+/** Junta uma interseção num objeto só, para comparar com o formato público. */
+type Flat<T> = { [K in keyof T]: T[K] };
+type ExpectedModelUsage = {
+  runs: number;
+  turns: number;
+  inputTokens: number;
+  outputTokens: number;
+  spentMicros: number;
+};
 
 type ExpectedSystemStatus = {
   name: "wwa-plus";
@@ -255,6 +266,18 @@ export type ContractShapes = [
         appIds: string[];
         by: "model" | "guide";
       }
+    >
+  >,
+  Expect<
+    Equal<
+      InsightsPanel["byVendor"],
+      Flat<{ vendor: string; agents: Flat<{ agentId: string } & ExpectedModelUsage>[] } & ExpectedModelUsage>[]
+    >
+  >,
+  Expect<
+    Equal<
+      InsightsPanel["byModel"],
+      Flat<{ vendor: string; model: string; answered: string | null } & ExpectedModelUsage>[]
     >
   >,
   Expect<Equal<McpApp, { id: string; name: string; url: string | null; works: ExpectedWork[] }>>,

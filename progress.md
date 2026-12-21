@@ -486,3 +486,11 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Próximo / surpresas**
 - E2-002, E2-003 e E5-002 seguem `false`: tudo foi provado com um fornecedor de teste; falta uma chave de verdade (docs/99 #18).
+
+## 2026-12-21 · Sessão de código 16 (uso de modelos, spec 142)
+
+**Feito**
+- Aba Consumo do Painel por fornecedor, com cada agente, e por modelo, com o que respondeu. Detalhes em `specs/142-uso-de-modelos/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e com dois fornecedores de teste. E2-008 segue `false` até uma tarefa com chave de verdade (docs/99 #18).
