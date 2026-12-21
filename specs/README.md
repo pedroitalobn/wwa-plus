@@ -171,7 +171,7 @@ marco M2 as frentes andam juntas.
 ### Interface · ver [docs/30](../docs/30-interface-e-design.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 118 | **Design system WWA no código** (`packages/ui`, tokens Roxo/Papel + camada white-label, shadcn redesenhado, AI Elements, ícones de vidro, fontes auto-hospedadas, Storybook, regressão visual e acessibilidade) | 001 | MVP (E1 base · E6 completo) |
+| 118 | **Design system WWA no código** (`packages/ui`, tokens Roxo/Papel + camada white-label, shadcn redesenhado, AI Elements, ícones de vidro, fontes auto-hospedadas, Storybook, regressão visual e acessibilidade) · **[interface da conversa feita: barra lateral, início, conversa e celular](118-interface-conversa/spec.md)** | 001 | MVP (E1 base · E6 completo) |
 | 119 | **Agentes animados** (`@wwa/agents-render` web e mobile, 18 formas, 12 expressões ligadas aos estados reais, versão estática e de movimento reduzido) | 118, 091 | MVP (E5) |
 | 120 | **Componentes próprios e UI gerada** (aprovação, contrato de conclusão, presença, roster, mapa do Run, ledger, consumo; catálogo tipado para UI gerada pelos agentes) | 118 | MVP (E4–E6) |
 
@@ -200,7 +200,7 @@ marco M2 as frentes andam juntas.
 ### Times de modelos · ver [docs/22](../docs/22-configuracao-dos-modelos.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) | 092, 108 | MVP (E3) |
+| 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) · **[primeira fase feita: catálogo, chave por workspace, times e custo estimado](131-curadoria-modelos/spec.md)** | 092, 108 | MVP (E3) |
 | 132 | **Revisão cruzada entre fornecedores** (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
 
 ### Agentes como membros · ver [docs/34](../docs/34-agentes-como-membros.md)
@@ -218,7 +218,7 @@ marco M2 as frentes andam juntas.
 ### Criação fluida · ver [docs/36](../docs/36-criacao-fluida.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 138 | **Criação de agente em conversa** (frase → cartão de prévia → até 3 perguntas → conexões → teste → publicar; a partir de documento; editar em linguagem natural com antes e depois) | 106, 133 | MVP (E5) |
+| 138 | **Criação de agente em conversa** (frase → cartão de prévia → até 3 perguntas → conexões → teste → publicar; a partir de documento; editar em linguagem natural com antes e depois) · **[primeira fase feita: do objetivo à publicação, com apps no fluxo](138-criacao-guiada/spec.md)** | 106, 133 | MVP (E5) |
 | 139 | **Workflow descrito em linguagem natural** (código como fonte, cartões verticais editáveis, ramos legíveis, simulação sem efeitos, avisos em palavras) | 087, 112 | MVP (E6) |
 | 140 | **Me observe fazendo** (aprender skill ou workflow por demonstração) | 138 | v0.2 |
 

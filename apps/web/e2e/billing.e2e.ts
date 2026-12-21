@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectNoNav, nav } from "./nav.ts";
 
 /**
  * Spec 005 ponta a ponta com o provedor de pagamento simulado (só fora de produção): a dona assina um plano pago, volta do pagamento
@@ -13,7 +14,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 async function enterAs(page: Page, name: string, workspace: string) {
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByTestId("dev-user").selectOption({ label: name });
   await page.getByTestId("workspace").selectOption({ label: workspace });
   await expect(page.getByTestId("workspace-name")).toBeVisible();
@@ -21,7 +22,7 @@ async function enterAs(page: Page, name: string, workspace: string) {
 
 test("a dona assina um plano pago pelo checkout simulado e volta com plano e créditos", async ({ page }) => {
   await enterAs(page, "Ana Alfa", "Alfa Logística · Operações");
-  await page.getByTestId("nav-cobranca").click();
+  await nav(page, "nav-cobranca");
   await expect(page.getByTestId("cobranca-plano")).toBeVisible();
   // Rodável de novo: assina o plano pago que ainda não é o atual.
   const target = (await page.getByTestId("plano-pro").getByText("Seu plano").count()) > 0 ? "business" : "pro";
@@ -46,7 +47,7 @@ test("a dona assina um plano pago pelo checkout simulado e volta com plano e cr�
 
 test("quem não tem billing.manage não vê a Cobrança", async ({ page }) => {
   await enterAs(page, "Caio Colaborador", "Atendimento");
-  await expect(page.getByTestId("nav-cobranca")).toHaveCount(0);
+  await expectNoNav(page, "nav-cobranca");
   await page.goto("/billing");
   await expect(page.getByTestId("cobranca").getByRole("status")).toHaveText("Você não tem permissão para isso.");
 });

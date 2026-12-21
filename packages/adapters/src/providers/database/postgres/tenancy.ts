@@ -11,6 +11,7 @@ import {
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
+  type Autonomy,
   type ChainLink,
   type Closing,
   type ConversationRecord,
@@ -39,6 +40,8 @@ import {
   type MiniAppData,
   type MiniAppRecord,
   type MiniAppWriteResult,
+  type ModelConnectionRecord,
+  type ModelTeam,
   type NoteRecord,
   type OffboardResult,
   type OrganizationProfile,
@@ -55,7 +58,9 @@ import {
   type RoutineKind,
   type RoutineRecord,
   type RunRecord,
+  type RunResources,
   type RunStatus,
+  type ServedModel,
   type SkillBadge,
   type SkillRecord,
   type SkillSourceKind,
@@ -67,6 +72,7 @@ import {
   type TenancyStore,
   type TenantContext,
   type TenantTx,
+  type WorkKind,
 } from "@wwa/core";
 import pg from "pg";
 import { billingOps } from "./billing.ts";
@@ -203,9 +209,33 @@ interface AgentRow {
   member_id: string | null;
   area: AgentArea;
   run_budget_micros: string | null;
+  work: WorkKind | null;
+  autonomy: Autonomy;
   created_at: Date;
 }
-const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+const AGENT_COLUMNS =
+  "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, work, autonomy, created_at";
+interface ModelConnectionDb {
+  id: string;
+  vendor: string;
+  key_sealed: string;
+  key_hint: string;
+  models: ServedModel[];
+  checked_at: Date;
+  created_by: string;
+  created_at: Date;
+}
+const MODEL_CONNECTION_COLUMNS = "id, vendor, key_sealed, key_hint, models, checked_at, created_by, created_at";
+const toModelConnection = (r: ModelConnectionDb): ModelConnectionRecord => ({
+  id: r.id,
+  vendor: r.vendor,
+  keySealed: r.key_sealed,
+  keyHint: r.key_hint,
+  models: r.models,
+  checkedAt: r.checked_at,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+});
 interface ArtifactDb {
   id: string;
   agent_id: string;
@@ -536,6 +566,8 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   memberId: r.member_id,
   area: r.area,
   runBudgetMicros: r.run_budget_micros === null ? null : Number(r.run_budget_micros),
+  work: r.work,
+  autonomy: r.autonomy,
   createdAt: r.created_at,
 });
 
@@ -1229,6 +1261,10 @@ export function createPostgresTenancy(
               requester_chain: ChainLink[];
               organization_id: string;
               workspace_id: string;
+              agent_id: string;
+              area: AgentArea;
+              work: WorkKind | null;
+              autonomy: Autonomy;
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -1246,8 +1282,39 @@ export function createPostgresTenancy(
                 requesterChain: r.requester_chain,
                 organizationId: r.organization_id,
                 workspaceId: r.workspace_id,
+                agentId: r.agent_id,
+                area: r.area,
+                work: r.work,
+                autonomy: r.autonomy,
               };
         });
+      },
+      resources(runId, token) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<
+              | { kind: "model"; data: RunResources["models"][number] }
+              | { kind: "app"; data: RunResources["apps"][number] }
+            >("select * from wwa_run_resources($1, $2)", [runId, token]);
+            return {
+              models: r.rows.flatMap((x) => (x.kind === "model" ? [x.data] : [])),
+              apps: r.rows.flatMap((x) => (x.kind === "app" ? [x.data] : [])),
+            };
+          }),
+        );
+      },
+      saveConnectionAuth(runId, token, connectionId, authSealed) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ saved: boolean }>("select wwa_run_connection_auth($1, $2, $3, $4) as saved", [
+              runId,
+              token,
+              connectionId,
+              authSealed,
+            ]);
+            return r.rows[0]?.saved ?? false;
+          }),
+        );
       },
       journal(runId, token) {
         return leased(() =>
@@ -2004,8 +2071,8 @@ export function createPostgresTenancy(
           async insertAgent(input) {
             const r = await c.query<AgentRow>(
               `insert into agents (partner_id, enterprise_id, organization_id, workspace_id, environment, name, instructions, model,
-                                   created_by, area)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${AGENT_COLUMNS}`,
+                                   created_by, area, work, autonomy)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${AGENT_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2017,11 +2084,109 @@ export function createPostgresTenancy(
                 input.model,
                 ctx.userId,
                 input.area,
+                input.work ?? null,
+                input.autonomy ?? "undoable",
               ],
             );
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toAgent(row);
+          },
+          async updateAgent(id, patch) {
+            const r = await c.query<AgentRow>(
+              `update agents set model = coalesce($5, model), work = case when $6 then $7 else work end,
+                                 autonomy = coalesce($8, autonomy)
+                where ${scope} and id = $4 and archived_at is null returning ${AGENT_COLUMNS}`,
+              [
+                ...scopeArgs,
+                id,
+                patch.model ?? null,
+                patch.work !== undefined,
+                patch.work ?? null,
+                patch.autonomy ?? null,
+              ],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toAgent(row);
+          },
+          async listModelConnections() {
+            const r = await c.query<ModelConnectionDb>(
+              `select ${MODEL_CONNECTION_COLUMNS} from model_connections where ${scope} and deleted_at is null
+                order by created_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toModelConnection);
+          },
+          async saveModelConnection(input) {
+            const r = await c.query<ModelConnectionDb>(
+              `insert into model_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, vendor,
+                                              key_sealed, key_hint, models, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+               on conflict (workspace_id, environment, vendor) where deleted_at is null
+               do update set key_sealed = excluded.key_sealed, key_hint = excluded.key_hint, models = excluded.models,
+                             checked_at = now(), created_by = excluded.created_by
+               returning ${MODEL_CONNECTION_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.vendor,
+                input.keySealed,
+                input.keyHint,
+                JSON.stringify(input.models),
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toModelConnection(row);
+          },
+          async removeModelConnection(vendor) {
+            const r = await c.query(
+              `update model_connections set key_sealed = null, deleted_at = now()
+                where ${scope} and vendor = $4 and deleted_at is null`,
+              [...scopeArgs, vendor],
+            );
+            return (r.rowCount ?? 0) > 0;
+          },
+          async listAgentConnections() {
+            const r = await c.query<{ agent_id: string; connection_id: string }>(
+              `select agent_id, connection_id from agent_connections where ${scope} and enabled order by updated_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map((k) => ({ agentId: k.agent_id, connectionId: k.connection_id }));
+          },
+          async setAgentConnections(agentId, connectionIds) {
+            const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
+              ...scopeArgs,
+              agentId,
+            ]);
+            if (agent.rowCount !== 1) return false;
+            await c.query(
+              `update agent_connections set enabled = false, updated_at = now()
+                where ${scope} and agent_id = $4 and enabled and not (connection_id = any($5::uuid[]))`,
+              [...scopeArgs, agentId, connectionIds],
+            );
+            await c.query(
+              `insert into agent_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id,
+                                              connection_id, created_by)
+               select $1, $2, $3, $4, $5, $6, x, $8 from unnest($7::uuid[]) x
+               on conflict (agent_id, connection_id) do update set enabled = true, updated_at = now()
+                 where not agent_connections.enabled`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                agentId,
+                connectionIds,
+                ctx.userId,
+              ],
+            );
+            return true;
           },
           async insertRun(input) {
             const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
@@ -2575,26 +2740,30 @@ export function createPostgresTenancy(
             return (r.rowCount ?? 0) > 0;
           },
           async getAgentDefaults() {
-            const r = await c.query<{ area: AgentArea; run_budget_micros: string | null; updated_at: Date }>(
-              `select area, run_budget_micros, updated_at from agent_defaults where ${scope}`,
-              scopeArgs,
-            );
+            const r = await c.query<{
+              area: AgentArea;
+              run_budget_micros: string | null;
+              model_team: ModelTeam;
+              updated_at: Date;
+            }>(`select area, run_budget_micros, model_team, updated_at from agent_defaults where ${scope}`, scopeArgs);
             const row = r.rows[0];
             return row === undefined
-              ? { area: "atendimento", runBudgetMicros: null, updatedAt: null }
+              ? { area: "atendimento", runBudgetMicros: null, modelTeam: "balanced", updatedAt: null }
               : {
                   area: row.area,
                   runBudgetMicros: row.run_budget_micros === null ? null : Number(row.run_budget_micros),
+                  modelTeam: row.model_team,
                   updatedAt: row.updated_at,
                 };
           },
           async setAgentDefaults(input) {
             const r = await c.query<{ updated_at: Date }>(
-              `insert into agent_defaults (partner_id, enterprise_id, organization_id, workspace_id, environment, area, run_budget_micros, updated_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8)
+              `insert into agent_defaults (partner_id, enterprise_id, organization_id, workspace_id, environment, area, run_budget_micros, model_team,
+                                           updated_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                on conflict (workspace_id, environment)
                do update set area = excluded.area, run_budget_micros = excluded.run_budget_micros,
-                             updated_by = excluded.updated_by, updated_at = now()
+                             model_team = excluded.model_team, updated_by = excluded.updated_by, updated_at = now()
                returning updated_at`,
               [
                 ctx.partnerId,
@@ -2604,6 +2773,7 @@ export function createPostgresTenancy(
                 ctx.environment,
                 input.area,
                 input.runBudgetMicros,
+                input.modelTeam,
                 ctx.userId,
               ],
             );

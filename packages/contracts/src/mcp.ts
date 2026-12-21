@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { workKind } from "./agents.ts";
 
 /**
  * Gateway MCP (spec 127). Listar e conectar a sua conexão pessoal exigem `agents.run`; o resto, `agents.manage`. Tokens e estado do OAuth
@@ -35,8 +36,18 @@ export const mcpTool = z.object({
 export type McpConnection = z.infer<typeof mcpConnection>;
 export type McpTool = z.infer<typeof mcpTool>;
 
+/** App que se conecta por MCP (spec 138). `url: null`: em breve, ainda depende de uma conta. */
+export const mcpApp = z.object({
+  id: z.string(),
+  name: z.string(),
+  url: z.string().nullable(),
+  works: z.array(workKind),
+});
+export type McpApp = z.infer<typeof mcpApp>;
+
 const connected = z.object({ connection: mcpConnection, authorizationUrl: z.string().nullable() });
 export const mcpContract = {
+  catalog: oc.output(z.array(mcpApp)),
   list: oc.output(z.object({ connections: z.array(mcpConnection), tools: z.array(mcpTool) })),
   connect: oc
     .input(z.object({ name: z.string().trim().min(1).max(80), url: z.string().trim().min(8).max(2048) }))

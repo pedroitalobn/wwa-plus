@@ -5,6 +5,7 @@ import {
   type AgentDefaults,
   type AgentRecord,
   type ApiKeyRecord,
+  type AppEntry,
   type ApprovalRecord,
   type ArtifactComment,
   type ArtifactRecord,
@@ -22,6 +23,7 @@ import {
   assignFunction,
   authorize,
   type BillingView,
+  type BuilderDeps,
   type CompanyLookup,
   type ConversationRecord,
   callMiniApp,
@@ -33,6 +35,7 @@ import {
   commentArtifact,
   confirmCheckout,
   connectMcp,
+  connectModelVendor,
   connectPersonalMcp,
   correctMemory,
   createAgent,
@@ -61,7 +64,9 @@ import {
   deleteRole,
   deleteTeam,
   deleteWebhookEndpoint,
+  disconnectModelVendor,
   doneForMe,
+  draftAgent,
   EXPORTS,
   editQueuedMessage,
   exportArtifact,
@@ -94,6 +99,7 @@ import {
   installGalleryVersion,
   type LiveTeam,
   latestApproved,
+  listAgentConnections,
   listAgents,
   listApiKeys,
   listApprovals,
@@ -124,8 +130,13 @@ import {
   type McpToolRecord,
   type MemoryRecord,
   type MiniAppRecord,
-  MODEL_CATALOG,
+  MODEL_TEAMS,
+  type ModelDeps,
+  type ModelEntry,
+  type ModelGateway,
+  type ModelPick,
   memberActivity,
+  modelOverview,
   moveQueuedMessage,
   myAgents,
   myPermissions,
@@ -142,6 +153,7 @@ import {
   type RunDetail,
   type RunRecord,
   readCompany,
+  recommendModels,
   redeliverWebhook,
   refreshMcp,
   releaseConversation,
@@ -156,6 +168,7 @@ import {
   runRoutineNow,
   runSystemStatus,
   type SecretBox,
+  SIMULATED_MODELS,
   type SignedReceipt,
   type SkillCatalogPort,
   type SkillRecord,
@@ -167,8 +180,11 @@ import {
   sendMessage,
   sendQueuedNow,
   setAgentBudget,
+  setAgentConnections,
   setAgentDefaults,
+  setAgentModel,
   setAgentSkill,
+  setDefaultTeam,
   setRequireTwoFactor,
   setRoiBaseline,
   setTableAccess,
@@ -177,11 +193,13 @@ import {
   startRun,
   systemRoleRef,
   type TableAccess,
+  type TeamOption,
   type TenancyError,
   type TenantContext,
   takeConversation,
   testProxyProfile,
   toolPrices,
+  tryAgent,
   Unavailable,
   unassignFunction,
   updateDepartment,
@@ -234,6 +252,10 @@ export interface AppDeps {
   };
   /** Gateway MCP (spec 127): cliente remoto, cofre dos tokens e a página da web que recebe o retorno do OAuth. */
   readonly mcp?: { readonly gateway: McpGateway; readonly box: SecretBox; readonly redirectUri: string };
+  /** Fornecedores de modelo e o cofre das chaves (spec 131). Sem eles, só o modelo de demonstração. */
+  readonly models?: { readonly gateway: ModelGateway; readonly box: SecretBox };
+  /** Apps da criação guiada (spec 138). */
+  readonly apps?: readonly AppEntry[];
   /** Exportação dos artefatos para formatos de escritório (spec 121). */
   readonly exporter?: DocumentExporter;
   /** Catálogo de skills de fora: link e registros do mercado para o Batedor (specs 148 e 149). */
@@ -276,6 +298,8 @@ const toAgent = (a: AgentRecord) => ({
   instructions: a.instructions,
   model: a.model,
   area: a.area,
+  work: a.work,
+  autonomy: a.autonomy,
   runBudgetUsd: a.runBudgetMicros === null ? null : a.runBudgetMicros / 1_000_000,
   createdAt: a.createdAt.toISOString(),
 });
@@ -288,6 +312,42 @@ const toDefaults = (d: AgentDefaults) => ({
   area: d.area,
   runBudgetUsd: d.runBudgetMicros === null ? null : d.runBudgetMicros / 1_000_000,
   updatedAt: d.updatedAt?.toISOString() ?? null,
+});
+const toModelEntry = (e: ModelEntry) => ({
+  id: e.id,
+  vendor: e.vendor,
+  name: e.name,
+  class: e.class,
+  price: {
+    input: e.price.input,
+    output: e.price.output,
+    long: e.price.long === undefined ? null : { ...e.price.long },
+  },
+  contextTokens: e.contextTokens,
+  fits: [...e.fits],
+  source: e.source,
+  retention30d: e.note === "retention_30d",
+});
+const toPick = (p: ModelPick) => ({
+  id: p.entry.id,
+  name: p.entry.name,
+  vendor: p.entry.vendor,
+  class: p.entry.class,
+  effort: p.effort,
+  reasons: [...p.reasons],
+  taskCostUsd: p.taskCostMicros / 1_000_000,
+  retention30d: p.entry.note === "retention_30d",
+});
+const toTeams = (teams: readonly TeamOption[]) =>
+  teams.map((t) => ({ team: t.team, pick: t.pick === null ? null : toPick(t.pick) }));
+const toRecommendation = (r: Effect.Success<ReturnType<typeof recommendModels>>) => ({
+  demo: r.demo,
+  teams: toTeams(r.teams),
+  best: r.best.map((b) => ({
+    entry: toModelEntry(b.entry),
+    available: b.available,
+    taskCostUsd: b.taskCostMicros / 1_000_000,
+  })),
 });
 const toTable = (t: OrgTableRecord, access: TableAccess) => ({
   id: t.id,
@@ -387,13 +447,19 @@ const toRun = (r: RunRecord) => ({
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });
+/** O conteúdo original do turno (raciocínio cifrado do fornecedor) serve só para a próxima chamada e não sai da API. */
+const withoutReplay = (data: unknown) => {
+  if (data === null || typeof data !== "object" || !("replay" in data)) return data;
+  const { replay: _replay, ...rest } = data;
+  return rest;
+};
 const toRunDetail = async (r: RunDetail, receiptsPublicKey: string | undefined) => ({
   ...toRun(r),
   events: await Promise.all(
     r.events.map(async (e) => ({
       seq: e.seq,
       kind: e.kind,
-      data: e.data,
+      data: withoutReplay(e.data),
       at: e.at.toISOString(),
       verified:
         e.kind === "receipt" && receiptsPublicKey !== undefined
@@ -541,6 +607,14 @@ const toBillingView = (v: BillingView) => ({
   ledger: v.ledger.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
 });
 
+const NO_MODELS: ModelGateway = {
+  vendors: [],
+  catalog: [],
+  shared: [],
+  checkKey: async () => ({ status: "unreachable" }),
+  providers: () => [],
+};
+
 /** Monta a API: oRPC em `/rpc` (contratos de `@wwa/contracts`) e `GET /health` para orquestradores. */
 export function createApp(deps: AppDeps): Hono {
   const os = implement(contract).$context<RequestContext>();
@@ -578,6 +652,19 @@ export function createApp(deps: AppDeps): Hono {
     deps.mcp === undefined
       ? Effect.fail(new Unavailable({ cause: "sem gateway MCP" }))
       : program({ store: t.store, ...deps.mcp });
+
+  /** Fornecedores de modelo (spec 131). Sem cofre, a leitura mostra só a demonstração e a escrita responde SERVICE_UNAVAILABLE. */
+  const modelReader = (t: TenancyDeps) => ({ store: t.store, gateway: deps.models?.gateway ?? NO_MODELS });
+  const withModels = <A>(t: TenancyDeps, program: (m: ModelDeps) => Effect.Effect<A, TenancyError | WebError>) =>
+    deps.models === undefined
+      ? Effect.fail(new Unavailable({ cause: "sem cofre para as chaves de modelo" }))
+      : program({ store: t.store, ...deps.models });
+  const catalogIds = (deps.models?.gateway.catalog ?? []).map((e) => e.id);
+  const builder = (t: TenancyDeps): BuilderDeps => ({
+    ...(deps.models === undefined ? {} : { models: { store: t.store, ...deps.models } }),
+    apps: deps.apps ?? [],
+    fallbackArea: "administrativo",
+  });
 
   const withCatalog = <A>(program: (c: SkillCatalogPort) => Effect.Effect<A, TenancyError | WebError>) =>
     deps.skills === undefined
@@ -942,15 +1029,137 @@ export function createApp(deps: AppDeps): Hono {
     },
     agents: {
       list: os.agents.list.handler(async ({ context }) => {
-        const agents = await inTenant("agents.list", context.headers, (t) => (ctx) => listAgents(t.store, ctx));
+        const { agents, connections } = await inTenant(
+          "agents.list",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.all({ agents: listAgents(t.store, ctx), connections: listAgentConnections(t.store, ctx) }),
+        );
         return {
           agents: agents.map(toAgent),
-          models: [...MODEL_CATALOG],
+          models: [
+            ...["default", ...MODEL_TEAMS].map((team) => `team/${team}`),
+            ...catalogIds,
+            ...SIMULATED_MODELS.map((m) => m.id),
+          ],
+          connections: connections.map((k) => ({ ...k })),
           tools: DEFAULT_TOOLS.map((tool) => ({ name: tool.spec.name, undo: tool.spec.undo ?? "none" })),
         };
       }),
       create: os.agents.create.handler(async ({ context, input }) =>
-        toAgent(await inTenant("agents.create", context.headers, (t) => (ctx) => createAgent(t.store, ctx, input))),
+        toAgent(
+          await inTenant(
+            "agents.create",
+            context.headers,
+            (t) => (ctx) => createAgent(t.store, ctx, input, catalogIds),
+          ),
+        ),
+      ),
+      setModel: os.agents.setModel.handler(async ({ context, input }) =>
+        toAgent(
+          await inTenant(
+            "agents.setModel",
+            context.headers,
+            (t) => (ctx) => setAgentModel(t.store, ctx, input, catalogIds),
+          ),
+        ),
+      ),
+      setConnections: os.agents.setConnections.handler(({ context, input }) =>
+        inTenant("agents.setConnections", context.headers, (t) => (ctx) => setAgentConnections(t.store, ctx, input)),
+      ),
+      draft: os.agents.draft.handler(async ({ context, input }) => {
+        const { draft, recommendation } = await inTenant(
+          "agents.draft",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.gen(function* () {
+              const draft = yield* draftAgent(builder(t), ctx, input);
+              const recommendation = yield* recommendModels(modelReader(t), ctx, {
+                area: draft.area,
+                work: draft.work,
+                team: draft.answers.style,
+              });
+              return { draft, recommendation };
+            }),
+        );
+        return {
+          ...draft,
+          does: [...draft.does],
+          firstTasks: [...draft.firstTasks],
+          questions: draft.questions.map((q) => ({ ...q, options: [...q.options] })),
+          appIds: [...draft.appIds],
+          recommendation: toRecommendation(recommendation),
+        };
+      }),
+      try: os.agents.try.handler(async ({ context, input }) => {
+        const r = await inTenant("agents.try", context.headers, (t) => (ctx) => tryAgent(builder(t), ctx, input));
+        return {
+          reply: r.reply,
+          pick: r.pick === null ? null : toPick(r.pick),
+          model: r.model,
+          costUsd: r.costMicros / 1_000_000,
+        };
+      }),
+    },
+    models: {
+      overview: os.models.overview.handler(async ({ context }) => {
+        const v = await inTenant(
+          "models.overview",
+          context.headers,
+          (t) => (ctx) => modelOverview(modelReader(t), ctx),
+        );
+        return {
+          demo: v.demo,
+          defaultTeam: v.defaultTeam,
+          vendors: v.vendors.map((x) => ({
+            id: x.id,
+            name: x.name,
+            country: x.country,
+            keyUrl: x.keyUrl,
+            gateway: x.gateway === true,
+            connection:
+              x.connection === null
+                ? null
+                : { keyHint: x.connection.keyHint, checkedAt: x.connection.checkedAt.toISOString() },
+            shared: x.shared,
+            served: x.served,
+          })),
+          catalog: v.catalog.map((e) => ({ ...toModelEntry(e), available: e.available })),
+          agents: v.agents.map(({ agent, pick, teams }) => ({
+            id: agent.id,
+            name: agent.name,
+            area: agent.area,
+            model: agent.model,
+            pick: pick === null ? null : toPick(pick),
+            teams: toTeams(teams),
+          })),
+        };
+      }),
+      recommend: os.models.recommend.handler(async ({ context, input }) =>
+        toRecommendation(
+          await inTenant(
+            "models.recommend",
+            context.headers,
+            (t) => (ctx) => recommendModels(modelReader(t), ctx, { ...input, work: input.work ?? null }),
+          ),
+        ),
+      ),
+      connect: os.models.connect.handler(({ context, input }) =>
+        inTenant(
+          "models.connect",
+          context.headers,
+          (t) => (ctx) => withModels(t, (m) => connectModelVendor(m, ctx, input)),
+        ),
+      ),
+      disconnect: os.models.disconnect.handler(({ context, input }) =>
+        inTenant(
+          "models.disconnect",
+          context.headers,
+          (t) => (ctx) => disconnectModelVendor(t.store, ctx, input.vendor),
+        ),
+      ),
+      setDefaultTeam: os.models.setDefaultTeam.handler(({ context, input }) =>
+        inTenant("models.setDefaultTeam", context.headers, (t) => (ctx) => setDefaultTeam(t.store, ctx, input.team)),
       ),
     },
     runs: {
@@ -1477,6 +1686,14 @@ export function createApp(deps: AppDeps): Hono {
       ),
     },
     mcp: {
+      catalog: os.mcp.catalog.handler(({ context }) =>
+        inTenant(
+          "mcp.catalog",
+          context.headers,
+          () => () =>
+            Effect.succeed((deps.apps ?? []).map((a) => ({ id: a.id, name: a.name, url: a.url, works: [...a.works] }))),
+        ),
+      ),
       list: os.mcp.list.handler(async ({ context }) => {
         const view = await inTenant("mcp.list", context.headers, (t) => (ctx) => listMcp(t.store, ctx));
         return { connections: view.connections.map(toMcpConnection), tools: view.tools.map(toMcpTool) };

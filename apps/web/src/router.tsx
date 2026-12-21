@@ -3,19 +3,24 @@ import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useRouter
 import { api } from "./api.ts";
 import { useSession } from "./auth.ts";
 import { AccessPage } from "./routes/access.tsx";
+import { AgentPage } from "./routes/agent.tsx";
 import { AgentsPage } from "./routes/agents.tsx";
 import { MiniAppsPage, PublicMiniAppPage } from "./routes/apps.tsx";
 import { ArtifactsPage } from "./routes/artifacts.tsx";
 import { BillingPage } from "./routes/billing.tsx";
 import { SimulatedCheckoutPage } from "./routes/billing-simulated.tsx";
 import { ConnectionsOAuthPage, ConnectionsPage } from "./routes/connections.tsx";
+import { ConversationPage } from "./routes/conversation.tsx";
 import { AgendaPage, LibraryPage, PanelPage } from "./routes/dashboard.tsx";
 import { ApiKeysPage } from "./routes/developers.tsx";
 import { DoneForMePage, MyAgentsPage, TeamPage } from "./routes/done-for-me.tsx";
 import { GalleryPage } from "./routes/gallery.tsx";
+import { HomePage } from "./routes/home.tsx";
 import { InboxPage } from "./routes/inbox.tsx";
 import { LiveTeamPage } from "./routes/live.tsx";
 import { LivingMapPage } from "./routes/map.tsx";
+import { ModelsPage } from "./routes/models.tsx";
+import { NewAgentPage } from "./routes/new-agent.tsx";
 import { NewOrganizationPage } from "./routes/new-organization.tsx";
 import { ResetPasswordPage } from "./routes/reset-password.tsx";
 import { SecurityPage } from "./routes/security.tsx";
@@ -54,7 +59,45 @@ function Gate() {
 }
 
 const rootRoute = createRootRoute({ component: Root });
-const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: WorkspacePage });
+const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  validateSearch: (search): { agent?: string } => {
+    const agent = text(search.agent);
+    return agent === undefined ? {} : { agent };
+  },
+  component: HomePage,
+});
+const newAgentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/new-agent",
+  validateSearch: (search): { objective?: string } => {
+    const objective = text(search.objective);
+    return objective === undefined ? {} : { objective };
+  },
+  component: NewAgentPage,
+});
+const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/models", component: ModelsPage });
+const agentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/agents/$id",
+  component: function OneAgent() {
+    return <AgentPage id={agentRoute.useParams().id} />;
+  },
+});
+const conversationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/conversations/$id",
+  component: function OneConversation() {
+    return <ConversationPage id={conversationRoute.useParams().id} />;
+  },
+});
+const workspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/workspace",
+  component: WorkspacePage,
+});
 const webRoute = createRoute({ getParentRoute: () => rootRoute, path: "/web", component: WebPage });
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage });
 const resetPasswordRoute = createRoute({
@@ -120,6 +163,11 @@ const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/statu
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
+    homeRoute,
+    newAgentRoute,
+    modelsRoute,
+    agentRoute,
+    conversationRoute,
     workspaceRoute,
     webRoute,
     signInRoute,

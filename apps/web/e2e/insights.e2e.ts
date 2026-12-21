@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Specs 141, 142 e 143 ponta a ponta (E6-005): ROI por área com a linha de base, consumo por agente, agenda com a nota de cada execução
@@ -35,9 +36,7 @@ test("ROI por área, consumo, agenda com a nota de cada execução e o arquivo n
 
   // Uma entrega com evidência na área de Qualidade.
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-area").selectOption("qualidade");
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, agent, "qualidade");
   await page.getByTestId("agente-escolha").selectOption({ label: agent });
   await page.getByTestId("agente-tarefa").fill("Confira o lote conciliado em 1 tentativa");
   await page.getByTestId("criterio-ferramenta").selectOption("check");
@@ -47,7 +46,7 @@ test("ROI por área, consumo, agenda com a nota de cada execução e o arquivo n
   await expect(run.getByTestId("execucao-status")).toHaveText("Concluída", { timeout: 20_000 });
 
   // ROI por área: com a linha de base, horas economizadas e retorno.
-  await page.getByTestId("nav-painel").click();
+  await nav(page, "nav-painel");
   const quality = page.locator('[data-testid="painel-roi-area"][data-area="qualidade"]');
   await expect(quality).toContainText("Qualidade");
   await page.getByTestId("base-area").selectOption("qualidade");
@@ -65,7 +64,7 @@ test("ROI por área, consumo, agenda com a nota de cada execução e o arquivo n
   await expect(usage.locator("td").nth(3)).not.toHaveText("0");
 
   // Agenda: uma rotina, rodar agora e a nota da execução.
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await page.getByTestId("ajustes-item-agenda").click();
   await page.getByTestId("rotina-agente").selectOption({ label: agent });
   await page.getByTestId("rotina-tipo").selectOption("daily");
@@ -89,7 +88,7 @@ test("ROI por área, consumo, agenda com a nota de cada execução e o arquivo n
   await expect(routine).toHaveCount(0);
 
   // Biblioteca: achar o arquivo do agente e abrir.
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await page.getByTestId("ajustes-item-biblioteca").click();
   await page.getByTestId("biblioteca-busca").fill(String(stamp));
   const file = page.getByTestId("biblioteca-arquivo").filter({ hasText: `relatorio-${stamp}.md` });

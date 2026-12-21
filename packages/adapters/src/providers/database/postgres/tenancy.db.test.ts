@@ -65,6 +65,7 @@ import {
   importSkillFile,
   insights,
   installGalleryVersion,
+  LeaseLost,
   latestApproved,
   listAccess,
   listAgents,
@@ -102,6 +103,7 @@ import {
   sendMessage,
   sendQueuedNow,
   setAgentBudget,
+  setAgentConnections,
   setAgentDefaults,
   setAgentSkill,
   setRequireTwoFactor,
@@ -114,6 +116,7 @@ import {
   startRun,
   type TenancyStore,
   type TenantContext,
+  type TenantTx,
   takeConversation,
   unassignFunction,
   updateDepartment,
@@ -260,6 +263,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       ).rows[0];
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
+        "agent_connections",
         "agent_conversations",
         "agent_defaults",
         "agent_files",
@@ -294,6 +298,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "mini_app_records",
         "mini_app_versions",
         "mini_apps",
+        "model_connections",
         "notes",
         "org_table_grants",
         "org_table_row_versions",
@@ -2027,6 +2032,94 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       } finally {
         await admin.end();
       }
+    });
+  });
+
+  describe("chaves de modelo e apps por agente (specs 131 e 138)", () => {
+    it("a execução recebe o time resolvido, a chave lacrada e só os apps liberados; remover apaga a chave; RLS separa", async () => {
+      const ctxOf = (environment: "test" | "live") =>
+        okOf(
+          resolveAuthorizedTenant(
+            store,
+            { userId: DEV_IDS.ana, via: "dev" },
+            DEV_IDS.atendimento,
+            environment,
+            "agents.manage",
+          ),
+        );
+      const ctx = await ctxOf("test");
+      const models = [{ id: "alfa/leve", slug: "leve" }];
+      const connect = (keySealed: string) => (tx: TenantTx) =>
+        tx.saveModelConnection({ vendor: "alfa", keySealed, keyHint: "2345", models });
+      const first = await store.inTenant(ctx, connect("v1.abc.def"));
+      const again = await store.inTenant(ctx, connect("v1.ghi.jkl"));
+      expect(again.id).toBe(first.id);
+      expect(await store.inTenant(ctx, (tx) => tx.listModelConnections())).toMatchObject([
+        { vendor: "alfa", keySealed: "v1.ghi.jkl", keyHint: "2345", models },
+      ]);
+      expect(await store.inTenant(await ctxOf("live"), (tx) => tx.listModelConnections())).toEqual([]);
+
+      const app = await store.inTenant(ctx, async (tx) => {
+        const c = await tx.insertMcpConnection({ name: "ERP", url: "https://erp.example/mcp", scope: "workspace" });
+        await tx.updateMcpConnection(c.id, { status: "active", authSealed: "v1.tok.en" });
+        await tx.setAgentDefaults({ area: "atendimento", runBudgetMicros: null, modelTeam: "quality" });
+        return c;
+      });
+      const agent = await okOf(
+        createAgent(store, ctx, {
+          name: `Curado ${Date.now()}`,
+          instructions: "",
+          area: "vendas",
+          work: "content",
+          autonomy: "ask",
+          connectionIds: [app.id],
+        }),
+      );
+      expect(await store.inTenant(ctx, (tx) => tx.updateAgent(agent.id, { autonomy: "read_only" }))).toMatchObject({
+        model: "team/default",
+        work: "content",
+        autonomy: "read_only",
+      });
+      const run = await okOf(startRun(store, ctx, { agentId: agent.id, input: "oi" }));
+      let claim = await store.runs.claim("R", 30);
+      while (claim !== null && claim.runId !== run.id) claim = await store.runs.claim("R", 30);
+      if (claim === null) throw new Error("sem execução");
+      expect(claim).toMatchObject({
+        model: "team/quality",
+        agentId: agent.id,
+        area: "vendas",
+        work: "content",
+        autonomy: "read_only",
+      });
+      expect(await store.runs.resources(run.id, claim.token)).toEqual({
+        models: [{ vendor: "alfa", keySealed: "v1.ghi.jkl", models }],
+        apps: [
+          { connectionId: app.id, name: "ERP", url: "https://erp.example/mcp", authSealed: "v1.tok.en", tools: [] },
+        ],
+      });
+      expect(await store.runs.saveConnectionAuth(run.id, claim.token, app.id, "v1.no.vo")).toBe(true);
+      await expect(store.runs.resources(run.id, claim.token + 1)).rejects.toThrow(LeaseLost);
+
+      // Tirar o app e a chave vale na hora; a chave some do banco e a linha fica.
+      await okOf(setAgentConnections(store, ctx, { agentId: agent.id, connectionIds: [] }));
+      expect(await store.runs.saveConnectionAuth(run.id, claim.token, app.id, "v1.ou.tro")).toBe(false);
+      expect(await store.inTenant(ctx, (tx) => tx.removeModelConnection("alfa"))).toBe(true);
+      expect(await store.runs.resources(run.id, claim.token)).toEqual({ models: [], apps: [] });
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        const rows = await admin.query(
+          "select key_sealed, deleted_at is not null as gone from model_connections where id = $1",
+          [first.id],
+        );
+        expect(rows.rows).toEqual([{ key_sealed: null, gone: true }]);
+      } finally {
+        await admin.end();
+      }
+      await store.runs.finish(run.id, claim.token, { status: "canceled", output: null, error: null });
+      await store.inTenant(ctx, (tx) =>
+        tx.setAgentDefaults({ area: "atendimento", runBudgetMicros: null, modelTeam: "balanced" }),
+      );
     });
   });
 

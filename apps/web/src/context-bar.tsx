@@ -8,7 +8,7 @@ import { updateSelection, useSelection } from "./selection.ts";
 
 const environments: readonly TenantEnvironment[] = ["live", "test"];
 const field =
-  "h-9 rounded-[14px] border border-[var(--border-visible)] bg-[var(--surface1)] px-3 text-[var(--text1)] max-w-[16rem]";
+  "h-9 w-full min-w-0 rounded-[14px] border border-[var(--border-visible)] bg-[var(--surface1)] px-3 text-[var(--text1)]";
 
 /** Workspaces alcançáveis, na ordem em que a API devolve. */
 export const workspacesOf = (reach: Reach | undefined) =>
@@ -27,6 +27,22 @@ export function useReach() {
   });
 }
 
+/** Mantém um workspace alcançável escolhido, mesmo com a barra lateral fechada no celular. */
+export function useWorkspaceFallback() {
+  const selection = useSelection();
+  const reach = useReach();
+  const workspaces = workspacesOf(reach.data);
+
+  // Workspace guardado que a pessoa não alcança (ou nenhum escolhido): cai no primeiro disponível.
+  useEffect(() => {
+    if (reach.data === undefined) return;
+    if (workspaces.some((w) => w.id === selection.workspaceId)) return;
+    const fallback = workspaces[0]?.id;
+    // só grava quando muda: sem workspaces, `undefined` → `undefined` não pode disparar outra renderização
+    if (fallback !== selection.workspaceId) updateSelection({ workspaceId: fallback });
+  }, [reach.data, workspaces, selection.workspaceId]);
+}
+
 /**
  * Barra de contexto (spec 002, FR-011): quem está usando (só em desenvolvimento), organização e workspace (só com mais de uma
  * opção) e o ambiente, sempre visível.
@@ -40,19 +56,10 @@ export function ContextBar() {
   const workspaces = workspacesOf(reach.data);
   const multiOrg = (reach.data?.organizations.length ?? 0) > 1;
 
-  // Workspace guardado que a pessoa não alcança (ou nenhum escolhido): cai no primeiro disponível.
-  useEffect(() => {
-    if (reach.data === undefined) return;
-    if (workspaces.some((w) => w.id === selection.workspaceId)) return;
-    const fallback = workspaces[0]?.id;
-    // só grava quando muda: sem workspaces, `undefined` → `undefined` não pode disparar outra renderização
-    if (fallback !== selection.workspaceId) updateSelection({ workspaceId: fallback });
-  }, [reach.data, workspaces, selection.workspaceId]);
-
   return (
-    <div className="flex flex-wrap items-center gap-3" data-testid="context-bar">
+    <div className="flex flex-col gap-2" data-testid="context-bar">
       {identities.data && session.data === null && (
-        <label className="flex items-center gap-2 text-sm text-[var(--text2)]" title={t("contexto.identidadeDev")}>
+        <label className="flex flex-col gap-1 text-xs text-[var(--text3)]" title={t("contexto.identidadeDev")}>
           {t("contexto.entrarComo")}
           <select
             data-testid="dev-user"
@@ -73,7 +80,7 @@ export function ContextBar() {
       )}
 
       {workspaces.length > 1 && (
-        <label className="flex items-center gap-2 text-sm text-[var(--text2)]">
+        <label className="flex flex-col gap-1 text-xs text-[var(--text3)]">
           {t("contexto.workspace")}
           <select
             data-testid="workspace"
@@ -110,7 +117,7 @@ export function ContextBar() {
                 data-testid={`env-${environment}`}
                 aria-pressed={active}
                 onClick={() => updateSelection({ environment })}
-                className={`h-8 cursor-pointer rounded-full border-0 px-4 text-sm font-medium ${
+                className={`h-8 flex-1 cursor-pointer rounded-full border-0 px-4 text-sm font-medium ${
                   active ? tone : "bg-transparent text-[var(--text2)]"
                 }`}
               >

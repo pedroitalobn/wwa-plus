@@ -15,7 +15,7 @@ test.beforeEach(async ({ request }) => {
 const titles = (page: Page) => page.getByTestId("note").locator("span.font-medium");
 
 async function enterAs(page: Page, name: string) {
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByTestId("dev-user").selectOption({ label: name });
 }
 

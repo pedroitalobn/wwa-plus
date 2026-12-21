@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, startConversation } from "./nav.ts";
 
 /**
  * Spec 152 ponta a ponta (E3-008): com o agente ocupado as mensagens vão para a fila; reordenar, editar e enviar agora (o agente
@@ -35,29 +36,20 @@ async function enter(page: Page, user: string, workspace = "Alfa Varejo · Atend
   await page.getByTestId("nav-agentes").click();
 }
 
-async function createAgent(page: Page, name: string) {
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: name })).toHaveCount(1);
-}
-
 test("fila com o agente ocupado: reordenar, editar, enviar agora e o próximo turno", async ({ page }) => {
   test.setTimeout(90_000);
   const agent = `Analista ${Date.now()}`;
   await enter(page, "Ana Alfa");
   await createAgent(page, agent);
-  const panel = page.getByTestId("conversas");
-  await panel.getByTestId("conversa-agente").selectOption({ label: agent });
-  await panel.getByTestId("conversa-titulo").fill("Relatório do mês");
-  await panel.getByTestId("conversa-criar").click();
-  const conversation = panel.getByTestId("conversa");
+  // A primeira mensagem sai da página inicial e abre a conversa em tela cheia.
+  await startConversation(page, agent, "Relatório do mês", "Faça 20 passos de 0.5 segundos");
+  await expect(page.locator("h1")).toHaveText("Relatório do mês");
+  const conversation = page.getByTestId("conversa");
   const say = async (text: string) => {
     await conversation.getByTestId("conversa-mensagem").fill(text);
     await conversation.getByTestId("conversa-enviar").click();
   };
 
-  await say("Faça 20 passos de 0.5 segundos");
-  await expect(conversation.getByTestId("conversa-aviso")).toHaveText("O agente começou um turno com a sua mensagem.");
   await say("Faça 1 passo de 0 segundos");
   await expect(conversation.getByTestId("conversa-aviso")).toHaveText(
     "O agente está ocupado: a mensagem foi para a fila.",
@@ -90,6 +82,11 @@ test("fila com o agente ocupado: reordenar, editar, enviar agora e o próximo tu
   await expect(turns.nth(1)).toContainText("Faça 2 passos de 0 segundos");
   await expect(turns.nth(1).getByTestId("turno-resposta")).toHaveText("Concluí os 2 passos.", { timeout: 20_000 });
   await expect(conversation.getByTestId("fila-item")).toHaveCount(0);
+
+  // Com o agente livre, a mensagem começa um turno na hora.
+  await say("Faça 1 passo de 0 segundos");
+  await expect(conversation.getByTestId("conversa-aviso")).toHaveText("O agente começou um turno com a sua mensagem.");
+  await expect(turns.nth(2).getByTestId("turno-resposta")).toContainText("Concluí", { timeout: 20_000 });
 });
 
 test("delegação: a ferramenta final roda para a Ana e é negada pelo direito do Caio, com a cadeia visível", async ({

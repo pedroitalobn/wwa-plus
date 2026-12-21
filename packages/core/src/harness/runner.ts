@@ -1,6 +1,7 @@
 import type { ArtifactWrite } from "../artifacts/types.ts";
 import type { MapProposal } from "../map/types.ts";
 import type { MiniAppWrite } from "../miniapps/types.ts";
+import { pickModel, workOf } from "../models/curation.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
@@ -20,6 +21,12 @@ export interface RunnerDeps {
    * exige permissão é negada.
    */
   readonly permits?: (claim: ClaimedRun, permission: string) => Promise<boolean>;
+  /** Modelos e apps da execução (specs 131 e 138), somados aos de cima. Sem ele, valem só `models` e `tools`. */
+  readonly access?: (claim: ClaimedRun) => Promise<RunAccess>;
+}
+export interface RunAccess {
+  readonly models: readonly ModelProvider[];
+  readonly tools: readonly HarnessTool[];
 }
 
 /** Ferramenta negada pela cadeia de quem pediu: nunca passa do direito de quem começou. */
@@ -55,7 +62,25 @@ export async function executeRun(
     Math.max(1000, (deps.leaseSeconds * 1000) / 3),
   );
   try {
-    const provider = deps.models.find((m) => claim.model.startsWith(`${m.id}/`));
+    const access = await deps.access?.(claim);
+    const providers = [...(access?.models ?? []), ...deps.models];
+    const pick = pickModel(
+      claim.model,
+      { area: claim.area, work: claim.work ?? workOf(claim.area) },
+      providers.flatMap((p) => p.entries ?? []),
+    );
+    const modelId = pick?.entry.id ?? claim.model;
+    const provider = providers.find((p) =>
+      p.entries === undefined ? modelId.startsWith(`${p.id}/`) : p.entries.some((e) => e.id === modelId),
+    );
+    // Autonomia (spec 138): quem só consulta nem recebe ferramenta com efeito. As de exemplo ficam com o modelo de demonstração.
+    const real = pick !== null && pick.entry.simulated !== true;
+    const tools = [...deps.tools, ...(access?.tools ?? [])].filter(
+      (t) =>
+        !(real && t.spec.sample === true) &&
+        !(claim.autonomy === "read_only" && (t.spec.undo ?? "none") !== "one_click"),
+    );
+    const undoOf = (name: string) => tools.find((t) => t.spec.name === name)?.spec.undo ?? "none";
     const journal = await deps.queue.journal(claim.runId, claim.token);
     await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
     for (let guard = 0; guard < 10_000; guard += 1) {
@@ -68,7 +93,11 @@ export async function executeRun(
         budgetMicros: claim.budgetMicros,
         doneWhen: claim.doneWhen,
         history: claim.history,
-        undoOf: (name) => deps.tools.find((t) => t.spec.name === name)?.spec.undo ?? "none",
+        // "Sempre pergunta": o que mexe em algo espera aprovação, mesmo o que daria para limpar depois.
+        undoOf: (name) => {
+          const undo = undoOf(name);
+          return claim.autonomy === "ask" && undo === "cleanup" ? "none" : undo;
+        },
       });
       if (step.action === "request_approval") {
         deps.log?.({ level: "info", msg: "aprovação pedida", run: claim.runId, tool: step.call.name });
@@ -88,7 +117,7 @@ export async function executeRun(
           runId: claim.runId,
           callId: step.call.id,
           tool: step.call.name,
-          undo: step.undo,
+          undo: undoOf(step.call.name),
           argumentsSha256: await sha256Base64Url(canonicalJson(step.call.arguments)),
           resultSha256: await sha256Base64Url(step.output),
           approvalId: step.approval?.id ?? null,
@@ -144,18 +173,28 @@ export async function executeRun(
           });
           return "failed";
         }
-        const { turn, usage } = await provider.complete({
-          model: claim.model.slice(provider.id.length + 1),
+        const answer = await provider.complete({
+          model: modelId,
           messages: step.messages,
-          tools: deps.tools.map((t) => t.spec),
+          tools: tools.map((t) => t.spec),
+          effort: pick?.effort ?? null,
+          signal: abort.signal,
         });
-        const data = { turn, usage: turnUsage(claim.model, usage) };
+        const data = {
+          turn: answer.turn,
+          usage: turnUsage(modelId, answer.usage, pick?.entry.price),
+          role: pick?.role ?? "executor",
+          requested: modelId,
+          model: answer.model ?? modelId,
+          effort: pick?.effort ?? null,
+          ...(answer.replay === undefined ? {} : { replay: { model: modelId, content: answer.replay } }),
+        } as const;
         const seq = await deps.queue.append(claim.runId, claim.token, "model_turn", data);
         journal.push({ seq, kind: "model_turn", data });
         continue;
       }
       for (const call of step.calls) {
-        const tool = deps.tools.find((t) => t.spec.name === call.name);
+        const tool = tools.find((t) => t.spec.name === call.name);
         // Ação com efeito só roda se der para emitir o recibo depois (spec 111).
         if ((tool?.spec.undo ?? "none") !== "one_click" && deps.receipts === undefined)
           throw new Error("trabalhador sem chave de recibos");

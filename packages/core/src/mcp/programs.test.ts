@@ -40,6 +40,8 @@ function fakeServer(requireAuth: boolean) {
       if (code !== "codigo" || pending.codeVerifier !== "v") throw new Error("código inválido");
       return { accessToken: "tok", refreshToken: null };
     },
+    callTool: async () => ({ kind: "error", message: "sem tools" }),
+    refreshTokens: async () => null,
   };
   return { tools, gateway };
 }

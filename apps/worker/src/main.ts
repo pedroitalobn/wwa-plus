@@ -1,9 +1,16 @@
 import { hostname } from "node:os";
-import { createPostgresTenancy } from "@wwa/adapters";
+import {
+  createLocalSecretBox,
+  createModelGateway,
+  createPostgresTenancy,
+  createRemoteMcpGateway,
+  parseEndpoints,
+} from "@wwa/adapters";
 import {
   authorize,
   type ClaimedRun,
   createReceiptSigner,
+  createRunAccess,
   createSimulatedModel,
   DEFAULT_TOOLS,
   DEV_RECEIPTS_SEED,
@@ -38,7 +45,30 @@ if (seedText === undefined)
   log({ level: "warn", msg: "recibos com a chave de desenvolvimento", publicKey: receipts.publicKey });
 
 const tenancy = createPostgresTenancy(appUrl, { max: concurrency + 2 });
+// Chaves de modelo e apps de cada workspace (specs 131 e 138): o mesmo cofre da API. Sem ele, só o modelo de demonstração.
+const secretsKey = env.WWA_SECRETS_KEY ?? "";
+if (secretsKey === "" && env.WWA_ENV === "production") {
+  log({ level: "error", msg: "WWA_SECRETS_KEY é obrigatória em produção (a mesma da API)" });
+  process.exit(1);
+}
+const access =
+  secretsKey === ""
+    ? {}
+    : {
+        access: createRunAccess({
+          queue: tenancy.store.runs,
+          gateway: createModelGateway({
+            env,
+            shareKeys: env.WWA_SHARED_MODEL_KEYS === "true",
+            ...(env.WWA_ENV === "production" ? {} : { endpoints: parseEndpoints(env.WWA_MODEL_ENDPOINTS) }),
+          }),
+          mcp: createRemoteMcpGateway({ allowInternal: env.WWA_ENV !== "production" }),
+          box: createLocalSecretBox(secretsKey),
+        }),
+      };
+if (secretsKey === "") log({ level: "warn", msg: "sem WWA_SECRETS_KEY: só o modelo de demonstração responde" });
 const deps = {
+  ...access,
   queue: tenancy.store.runs,
   models: [createSimulatedModel()],
   tools: DEFAULT_TOOLS,

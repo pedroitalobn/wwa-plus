@@ -367,6 +367,15 @@ OpenCode, Antigravity CLI, GitHub Copilot e Pi). Python nas ferramentas.
 Exportação de agentes e skills para outros harnesses (doc 17), invariantes do nosso repositório (doc 27), selo **Verificado** da Galeria
 (doc 23), portões e recibos assinados (doc 28). O WWA+ é TypeScript: aproveitamos o desenho, não o código Python.
 
+## agentes.chat ([agentes-chat](https://github.com/agentes-chat)) · AGPL-3.0 · só ideias
+
+A AGPL-3.0 obriga a abrir o código de quem oferece o programa pela rede. O WWA+ é SaaS comercial: **nenhum código entra**, só ideias, pela
+sala limpa abaixo.
+
+- **Aproveitado nas specs 131 e 138**: modelo, teto de gasto e responsável por agente; servidor MCP conectado uma vez e liberado agente por
+  agente.
+- **Guardado para depois**: um modelo de decisão (Jev) roteando os pedidos, que no WWA+ segue o doc 22.
+
 ## Como replicamos funcionalidades de terceiros (sala limpa)
 
 Ver uma funcionalidade boa num produto e querer no WWA+ é normal; o cuidado é **como** trazer:
@@ -374,7 +383,7 @@ Ver uma funcionalidade boa num produto e querer no WWA+ é normal; o cuidado é 
 | Origem | O que pode | Como |
 |---|---|---|
 | **Código MIT, Apache-2.0 ou BSD** (t3code, Hermes, Orca, HarnessRouter, núcleo do OpenMausBot e outros) | Reaproveitar código | Com atribuição, licença e `NOTICE` preservados e registro em `THIRD_PARTY.md`; nunca as marcas |
-| **Código com licença não comercial ou source-available** (OpenBot, `enterprise/` do OpenMausBot) | Só ideias e comportamento | Ler para entender o que a funcionalidade faz; escrever uma **especificação funcional** com as próprias palavras; implementar a partir da especificação, sem copiar código, nomes internos ou textos |
+| **Código com licença não comercial, source-available ou copyleft de rede** (OpenBot, `enterprise/` do OpenMausBot, agentes.chat) | Só ideias e comportamento | Ler para entender o que a funcionalidade faz; escrever uma **especificação funcional** com as próprias palavras; implementar a partir da especificação, sem copiar código, nomes internos ou textos |
 | **Produtos fechados** | Só comportamento observável, se os termos de uso permitirem | Usar o produto normalmente, documentar o comportamento e, quando os termos permitirem, analisar com ferramentas como o **REA** |
 
 ### REA ([morluto/rea](https://github.com/morluto/rea)) · MIT

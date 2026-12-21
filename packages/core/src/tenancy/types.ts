@@ -7,6 +7,7 @@ import type {
   AgentArea,
   AgentRecord,
   ApprovalRecord,
+  Autonomy,
   ConversationRecord,
   DoneWhen,
   InboxItem,
@@ -28,6 +29,7 @@ import type {
   PublicationStatus,
   PublicMiniApp,
 } from "../miniapps/types.ts";
+import type { ModelConnectionRecord, ModelTeam, ServedModel, WorkKind } from "../models/types.ts";
 import type { NewOrganization, OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { NewSkill, SkillRecord, SkillStatus } from "../skills/types.ts";
@@ -166,7 +168,32 @@ export interface TenantTx {
   idempotencyFinish(input: { apiKeyId: string; key: string; status: number; body: unknown }): Promise<void>;
   /** Agentes e execuções (spec 010). */
   listAgents(): Promise<AgentRecord[]>;
-  insertAgent(input: { name: string; instructions: string; model: string; area: AgentArea }): Promise<AgentRecord>;
+  insertAgent(input: {
+    name: string;
+    instructions: string;
+    model: string;
+    area: AgentArea;
+    work?: WorkKind | null;
+    autonomy?: Autonomy;
+  }): Promise<AgentRecord>;
+  /** Muda só o que veio; `null` se o agente não existe neste workspace e ambiente. */
+  updateAgent(
+    id: string,
+    patch: { model?: string; work?: WorkKind | null; autonomy?: Autonomy },
+  ): Promise<AgentRecord | null>;
+  /** Chaves de fornecedor de modelo (spec 131), lacradas; uma por fornecedor. */
+  listModelConnections(): Promise<ModelConnectionRecord[]>;
+  saveModelConnection(input: {
+    vendor: string;
+    keySealed: string;
+    keyHint: string;
+    models: readonly ServedModel[];
+  }): Promise<ModelConnectionRecord>;
+  /** Apaga a chave e mantém a linha; `false` se não havia. */
+  removeModelConnection(vendor: string): Promise<boolean>;
+  /** Apps liberados por agente (spec 138). `false` se o agente não existe. */
+  listAgentConnections(): Promise<{ agentId: string; connectionId: string }[]>;
+  setAgentConnections(agentId: string, connectionIds: readonly string[]): Promise<boolean>;
   /** `null` se o agente não existe neste workspace e ambiente. */
   insertRun(input: {
     agentId: string;
@@ -317,7 +344,11 @@ export interface TenantTx {
   decideMapItem(kind: "fact" | "link", id: string, decision: "accepted" | "rejected"): Promise<boolean>;
   /** Padrões dos agentes e memória (spec 147). */
   getAgentDefaults(): Promise<AgentDefaults>;
-  setAgentDefaults(input: { area: AgentArea; runBudgetMicros: number | null }): Promise<AgentDefaults>;
+  setAgentDefaults(input: {
+    area: AgentArea;
+    runBudgetMicros: number | null;
+    modelTeam: ModelTeam;
+  }): Promise<AgentDefaults>;
   /** `false` se o agente não existe neste workspace e ambiente. */
   setAgentRunBudget(agentId: string, runBudgetMicros: number | null): Promise<boolean>;
   listMemories(filter: { agentId: string | null; query: string | null }): Promise<MemoryRecord[]>;

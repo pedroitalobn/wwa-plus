@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Specs 148 e 149 ponta a ponta (E5-004): colar o link de uma skill e ver o cartão com licença e custo de contexto; ativar num agente em
@@ -35,12 +36,10 @@ test("colar o link, ver o cartão, ativar em menos de 30 s, experimentar e pedir
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: agent })).toHaveCount(1);
+  await createAgent(page, agent);
 
   // Do link até a skill ativa no agente: menos de 30 segundos.
-  await page.getByTestId("nav-skills").click();
+  await nav(page, "nav-skills");
   const started = Date.now();
   await page.getByTestId("skill-link").fill(`${REGISTRY}/skills/boleto-asaas/SKILL.md`);
   await page.getByTestId("skill-importar").click();
@@ -67,7 +66,7 @@ test("colar o link, ver o cartão, ativar em menos de 30 s, experimentar e pedir
   await expect(run.getByTestId("execucao-saida")).toHaveText("Tenho estas skills: Emitir boleto.", { timeout: 20_000 });
 
   // Batedor: candidatos convertidos e não verificados; o que tem injeção vem bloqueado.
-  await page.getByTestId("nav-skills").click();
+  await nav(page, "nav-skills");
   await page.getByTestId("scout-pedido").fill("emitir NF-e de serviço em Curitiba");
   await page.getByTestId("scout-buscar").click();
   await expect(page.getByTestId("scout-resultado")).toBeVisible({ timeout: 20_000 });

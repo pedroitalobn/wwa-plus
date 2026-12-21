@@ -59,7 +59,17 @@ describe("agentes e execuções pela API (spec 010)", () => {
     const listed = await ana.agents.list();
     expect(listed).toEqual({
       agents: [],
-      models: ["simulated/scripted"],
+      models: [
+        "team/default",
+        "team/economy",
+        "team/balanced",
+        "team/quality",
+        "simulated/light",
+        "simulated/medium",
+        "simulated/strong",
+        "simulated/scripted",
+      ],
+      connections: [],
       tools: [
         { name: "wait", undo: "one_click" },
         { name: "check", undo: "one_click" },

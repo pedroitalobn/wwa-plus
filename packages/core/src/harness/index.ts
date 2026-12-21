@@ -12,15 +12,18 @@ export {
 } from "./conversations.ts";
 export { listInbox, releaseConversation, replyAsPerson, takeConversation } from "./inbox.ts";
 export { canonicalJson, type NextStep, nextStep } from "./kernel.ts";
-export { MODEL_PRICES, turnUsage, usdToMicros } from "./pricing.ts";
+export { turnUsage, usdToMicros } from "./pricing.ts";
 export {
   cancelRun,
   createAgent,
   decideApproval,
   getRun,
+  listAgentConnections,
   listAgents,
   listApprovals,
   listRuns,
+  setAgentConnections,
+  setAgentModel,
   startRun,
 } from "./programs.ts";
 export {
@@ -30,7 +33,7 @@ export {
   sha256Base64Url,
   verifyReceipt,
 } from "./receipts.ts";
-export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunnerDeps, runOnce } from "./runner.ts";
+export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunAccess, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
 export {
   appWriteTool,
@@ -52,6 +55,8 @@ export {
   type AgentArea,
   type AgentRecord,
   type ApprovalRecord,
+  AUTONOMIES,
+  type Autonomy,
   type ChainLink,
   type ClaimedRun,
   type Closing,
@@ -64,14 +69,17 @@ export {
   isAgentArea,
   type JournalEvent,
   LeaseLost,
-  MODEL_CATALOG,
+  type ModelAnswer,
   type ModelMessage,
   type ModelProvider,
+  type ModelReplay,
   type ModelTurn,
   type QueuedMessageRecord,
+  type RunApp,
   type RunDetail,
   type RunQueue,
   type RunRecord,
+  type RunResources,
   type RunStatus,
   type SignedReceipt,
   type ToolCall,

@@ -41,8 +41,11 @@ Aba **Environment**: copie [`.env.production.example`](../.env.production.exampl
   oficial de um canal da Uniq. O modelo é da categoria Autenticação, aprovado pela Meta no canal, com botão "copiar código";
   `WWA_UNIQ_OTP_LANGUAGES` lista os idiomas aprovados (padrão `pt_BR`) e `WWA_UNIQ_WORKSPACE_ID` só é preciso quando a chave alcança mais
   de um workspace. Sem a chave, a opção de celular não aparece na tela de entrar.
-- `OPENAI_API_KEY`: a chave da OpenAI. Já chega à API e ao trabalhador; os agentes passam a usá-la quando o gateway de modelos (E2-002 e
-  E2-003) entrar.
+- Modelos de IA: cada workspace conecta as próprias chaves na tela **Modelos**, e elas ficam cifradas com a `WWA_SECRETS_KEY` (a mesma na
+  API e no trabalhador). Sem chave, os agentes respondem em demonstração. Para oferecer as chaves da instalação a todos os workspaces, com o
+  gasto nas suas contas, use `WWA_SHARED_MODEL_KEYS=true` e preencha as que quiser: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+  `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `MOONSHOT_API_KEY`, `ZAI_API_KEY`, `DASHSCOPE_API_KEY` e
+  `MINIMAX_API_KEY`. Só `OPENAI_API_KEY` preenchida, sem ligar o compartilhamento, não é usada.
 
 ## 4. Domínios
 

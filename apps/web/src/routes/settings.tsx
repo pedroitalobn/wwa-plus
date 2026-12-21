@@ -112,7 +112,7 @@ function Sections() {
           to: "/access",
           show: canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read")),
         },
-        { key: "auditoria", to: "/", show: can("audit.read") },
+        { key: "auditoria", to: "/workspace", show: can("audit.read") },
       ],
     },
     { key: "cobranca", items: [{ key: "cobranca", to: "/billing", show: canInOrg("billing.manage") }] },

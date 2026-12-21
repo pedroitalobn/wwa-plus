@@ -134,7 +134,7 @@ export const activateAreas = (store: TenancyStore, ctx: TenantContext, areas: re
         yield* createAgent(store, ctx, {
           name: AREA_NAMES[area],
           instructions: `Você é o agente de ${AREA_NAMES[area]} da empresa.`,
-          model: "simulated/scripted",
+          model: "team/default",
           area,
         }),
       );

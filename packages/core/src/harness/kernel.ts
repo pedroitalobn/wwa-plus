@@ -94,7 +94,12 @@ export function nextStep(input: {
       if (lastTurn.type === "tools") for (const c of lastTurn.calls) calls.set(c.id, c);
       messages.push(
         lastTurn.type === "tools"
-          ? { role: "assistant", content: lastTurn.text, calls: lastTurn.calls }
+          ? {
+              role: "assistant",
+              content: lastTurn.text,
+              calls: lastTurn.calls,
+              ...(event.data.replay === undefined ? {} : { replay: event.data.replay }),
+            }
           : { role: "assistant", content: lastTurn.text },
       );
     } else if (event.kind === "verification") {

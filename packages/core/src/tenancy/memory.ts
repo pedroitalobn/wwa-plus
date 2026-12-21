@@ -28,6 +28,7 @@ import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insigh
 import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { MiniAppData, MiniAppRecord, MiniAppVersion, Publication } from "../miniapps/types.ts";
+import type { ModelConnectionRecord } from "../models/types.ts";
 import type { OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { SkillRecord } from "../skills/types.ts";
@@ -411,6 +412,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const approvals: (ApprovalRecord & RunScope)[] = [];
   const conversations: (ConversationRecord & RunScope)[] = [];
   const mcpConnections: (McpConnectionRecord & RunScope)[] = [];
+  const modelConnections: (ModelConnectionRecord & RunScope)[] = [];
+  const agentConnections: { agentId: string; connectionId: string }[] = [];
   const installations: (GalleryInstallationRecord & RunScope)[] = [];
   const mcpTools: (McpToolRecord & RunScope)[] = [];
   const unscope = <T extends RunScope>({ organizationId: _o, workspaceId: _w, environment: _e, ...rest }: T) => rest;
@@ -556,7 +559,10 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         return {
           runId: r.id,
           token: claimed.token,
-          model: agent?.model ?? "",
+          model:
+            agent?.model === "team/default"
+              ? `team/${agentDefaults.get(scopeKey(r))?.modelTeam ?? "balanced"}`
+              : (agent?.model ?? ""),
           instructions: (agent?.instructions ?? "") + skillsText(r.agentId),
           input: r.input,
           maxSteps: r.maxSteps,
@@ -593,7 +599,46 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           requesterChain: r.requesterChain,
           organizationId: r.organizationId,
           workspaceId: r.workspaceId,
+          agentId: r.agentId,
+          area: agent?.area ?? "atendimento",
+          work: agent?.work ?? null,
+          autonomy: agent?.autonomy ?? "undoable",
         };
+      },
+      async resources(runId, token) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const same = (x: RunScope) =>
+          x.organizationId === r.organizationId && x.workspaceId === r.workspaceId && x.environment === r.environment;
+        const granted = agentConnections.filter((k) => k.agentId === r.agentId).map((k) => k.connectionId);
+        return {
+          models: modelConnections.filter(same).map(({ vendor, keySealed, models }) => ({ vendor, keySealed, models })),
+          apps: mcpConnections
+            .filter((c) => same(c) && granted.includes(c.id) && c.status === "active" && c.scope === "workspace")
+            .map((c) => ({
+              connectionId: c.id,
+              name: c.name,
+              url: c.url,
+              authSealed: c.authSealed,
+              tools: mcpTools
+                .filter((t) => t.connectionId === c.id && t.status === "active")
+                .map(({ name, definition, undo }) => ({ name, definition, undo })),
+            })),
+        };
+      },
+      async saveConnectionAuth(runId, token, connectionId, authSealed) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        const i = mcpConnections.findIndex((c) => c.id === connectionId);
+        const c = mcpConnections[i];
+        if (
+          c === undefined ||
+          !agentConnections.some((k) => k.agentId === r?.agentId && k.connectionId === connectionId)
+        )
+          return false;
+        mcpConnections[i] = { ...c, authSealed };
+        return true;
       },
       async journal(runId, token) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -1659,6 +1704,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           const agent = {
             id: nextId(),
             ...input,
+            work: input.work ?? null,
+            autonomy: input.autonomy ?? ("undoable" as const),
             maxConcurrency: 2,
             runBudgetMicros: null,
             memberId: member.id,
@@ -1671,6 +1718,50 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           agentResponsible.set(agent.id, ctx.userId);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = agent;
           return visible;
+        },
+        async updateAgent(id, patch) {
+          const i = agents.findIndex((a) => a.id === id && scoped(a));
+          const a = agents[i];
+          if (a === undefined) return null;
+          const next = { ...a, ...patch };
+          agents[i] = next;
+          return unscope(next);
+        },
+        async listModelConnections() {
+          return modelConnections.filter(scoped).map(unscope);
+        },
+        async saveModelConnection(input) {
+          const i = modelConnections.findIndex((c) => c.vendor === input.vendor && scoped(c));
+          const saved = {
+            id: modelConnections[i]?.id ?? nextId(),
+            ...input,
+            checkedAt: now(),
+            createdBy: ctx.userId,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          if (i >= 0) modelConnections[i] = saved;
+          else modelConnections.push(saved);
+          return unscope(saved);
+        },
+        async removeModelConnection(vendor) {
+          const i = modelConnections.findIndex((c) => c.vendor === vendor && scoped(c));
+          if (i < 0) return false;
+          modelConnections.splice(i, 1);
+          return true;
+        },
+        async listAgentConnections() {
+          const own = new Set(agents.filter(scoped).map((a) => a.id));
+          return agentConnections.filter((k) => own.has(k.agentId));
+        },
+        async setAgentConnections(agentId, connectionIds) {
+          if (!agents.some((a) => a.id === agentId && scoped(a))) return false;
+          for (let i = agentConnections.length - 1; i >= 0; i -= 1)
+            if (agentConnections[i]?.agentId === agentId) agentConnections.splice(i, 1);
+          for (const connectionId of new Set(connectionIds)) agentConnections.push({ agentId, connectionId });
+          return true;
         },
         async listRunsRequestedBy(userId, limit) {
           return runs
@@ -2066,7 +2157,14 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           return true;
         },
         async getAgentDefaults() {
-          return agentDefaults.get(scopeKey(ctx)) ?? { area: "atendimento", runBudgetMicros: null, updatedAt: null };
+          return (
+            agentDefaults.get(scopeKey(ctx)) ?? {
+              area: "atendimento",
+              runBudgetMicros: null,
+              modelTeam: "balanced",
+              updatedAt: null,
+            }
+          );
         },
         async setAgentDefaults(input) {
           const saved = { ...input, updatedAt: now() };

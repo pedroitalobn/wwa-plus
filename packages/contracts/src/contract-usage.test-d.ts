@@ -4,9 +4,13 @@
  * (API, web, desktop, CLI, SDK) no mesmo PR e só então ajuste o formato esperado aqui.
  */
 import type {
+  AgentDraft,
+  AgentTrial,
   ApiKey,
   AssignmentScope,
+  Audience,
   AuditEntry,
+  Autonomy,
   BillingView,
   CustomRole,
   Directory,
@@ -14,7 +18,13 @@ import type {
   EchoOutput,
   FunctionAssignment,
   JobFunction,
+  McpApp,
   Member,
+  ModelEntry,
+  ModelOverview,
+  ModelPick,
+  ModelRecommendation,
+  ModelVendor,
   Note,
   PermissionCatalog,
   ProxyProfile,
@@ -22,6 +32,7 @@ import type {
   RuntimeInfo,
   ScrapeResult,
   SystemStatus,
+  WorkKind,
 } from "./index.ts";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -162,6 +173,51 @@ type ExpectedApiKey = {
   revokedAt: string | null;
 };
 
+// Specs 131 e 138: curadoria de modelos e criação guiada.
+type ExpectedWork = "service" | "sales" | "content" | "analysis" | "documents" | "code" | "operations";
+type ExpectedClass = "light" | "medium" | "strong" | "strongest";
+type ExpectedTeam = "economy" | "balanced" | "quality";
+type ExpectedModelEntry = {
+  id: string;
+  vendor: string;
+  name: string;
+  class: ExpectedClass;
+  price: { input: number; output: number; long: { input: number; output: number; tokens: number } | null };
+  contextTokens: number;
+  fits: ExpectedWork[];
+  source: string | null;
+  retention30d: boolean;
+};
+type ExpectedPick = {
+  id: string;
+  name: string;
+  vendor: string;
+  class: ExpectedClass;
+  effort: "low" | "medium" | "high" | "xhigh" | "max" | null;
+  reasons: ("fits_work" | "cheapest_in_class" | "nearest_class" | "chosen" | "demo")[];
+  taskCostUsd: number;
+  retention30d: boolean;
+};
+type ExpectedTeams = { team: ExpectedTeam; pick: ExpectedPick | null }[];
+type ExpectedVendor = {
+  id: string;
+  name: string;
+  country: string;
+  keyUrl: string;
+  gateway: boolean;
+  /** Só os últimos caracteres: a chave nunca volta. */
+  connection: { keyHint: string; checkedAt: string } | null;
+  shared: boolean;
+  served: number;
+};
+type ExpectedRecommendation = {
+  demo: boolean;
+  teams: ExpectedTeams;
+  best: { entry: ExpectedModelEntry; available: boolean; taskCostUsd: number }[];
+};
+type ExpectedAudience = "customers" | "team" | "me";
+type ExpectedAutonomy = "read_only" | "ask" | "undoable";
+
 export type ContractShapes = [
   Expect<Equal<SystemStatus, ExpectedSystemStatus>>,
   Expect<Equal<EchoInput, { message: string }>>,
@@ -181,4 +237,25 @@ export type ContractShapes = [
   Expect<Equal<Directory, ExpectedDirectory>>,
   Expect<Equal<BillingView, ExpectedBilling>>,
   Expect<Equal<ApiKey, ExpectedApiKey>>,
+  Expect<Equal<WorkKind, ExpectedWork>>,
+  Expect<Equal<Autonomy, ExpectedAutonomy>>,
+  Expect<Equal<Audience, ExpectedAudience>>,
+  Expect<Equal<ModelEntry, ExpectedModelEntry>>,
+  Expect<Equal<ModelPick, ExpectedPick>>,
+  Expect<Equal<ModelVendor, ExpectedVendor>>,
+  Expect<Equal<ModelOverview["agents"][number]["teams"], ExpectedTeams>>,
+  Expect<Equal<Pick<ModelOverview, "demo" | "defaultTeam">, { demo: boolean; defaultTeam: ExpectedTeam }>>,
+  Expect<Equal<ModelRecommendation, ExpectedRecommendation>>,
+  Expect<Equal<AgentTrial, { reply: string | null; pick: ExpectedPick | null; model: string | null; costUsd: number }>>,
+  Expect<
+    Equal<
+      Pick<AgentDraft, "answers" | "appIds" | "by">,
+      {
+        answers: { audience: ExpectedAudience; autonomy: ExpectedAutonomy; style: ExpectedTeam };
+        appIds: string[];
+        by: "model" | "guide";
+      }
+    >
+  >,
+  Expect<Equal<McpApp, { id: string; name: string; url: string | null; works: ExpectedWork[] }>>,
 ];

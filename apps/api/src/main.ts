@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
+  APP_CATALOG,
   addDevMember,
   createBetterAuth,
   createCompanyLookup,
@@ -9,6 +10,7 @@ import {
   createHttpWebhookSender,
   createLocalSecretBox,
   createMailerooSender,
+  createModelGateway,
   createNatsHealth,
   createOfficeExporter,
   createPostgresHealth,
@@ -20,6 +22,7 @@ import {
   createStripePayments,
   createUniqWhatsAppSender,
   listDevIdentities,
+  parseEndpoints,
 } from "@wwa/adapters";
 import { type Environment, tenantHeaders } from "@wwa/contracts";
 import { createReceiptSigner, DEV_RECEIPTS_SEED, dispatchWebhooks, firstIdentity } from "@wwa/core";
@@ -169,6 +172,20 @@ const mcp = webhookBox
     }
   : undefined;
 
+// Modelos (spec 131): cada workspace conecta as próprias chaves. As da instalação só valem para todos com WWA_SHARED_MODEL_KEYS=true.
+const models = webhookBox
+  ? {
+      gateway: createModelGateway({
+        env,
+        shareKeys: env.WWA_SHARED_MODEL_KEYS === "true",
+        // Fornecedor de teste no lugar do oficial: nunca em produção, onde a chave da pessoa só vai para o dono dela.
+        ...(production ? {} : { endpoints: parseEndpoints(env.WWA_MODEL_ENDPOINTS) }),
+      }),
+      box: webhookBox,
+    }
+  : undefined;
+if (models) log({ level: "info", msg: "modelos", shared: models.gateway.shared.map((c) => c.vendor) });
+
 // Chave pública dos recibos assinados pelo trabalhador (spec 111). Fora de produção, a da semente de desenvolvimento.
 const receiptsPublicKey =
   env.WWA_RECEIPTS_PUBLIC_KEY ?? (production ? undefined : (await createReceiptSigner(DEV_RECEIPTS_SEED)).publicKey);
@@ -188,6 +205,8 @@ const app = createApp({
   companies: createCompanyLookup({ allowInternal: !production, cnpjUrl: process.env.WWA_CNPJ_API }),
   ...(receiptsPublicKey ? { receiptsPublicKey } : {}),
   ...(mcp ? { mcp } : {}),
+  ...(models ? { models } : {}),
+  apps: APP_CATALOG,
   ...(webhooks ? { webhooks } : {}),
   ...(billing ? { billing } : {}),
   auth,

@@ -1,3 +1,4 @@
+import { SIMULATED_MODELS } from "../models/simulated.ts";
 import type { ModelProvider } from "./types.ts";
 
 /**
@@ -9,6 +10,7 @@ import type { ModelProvider } from "./types.ts";
 export function createSimulatedModel(): ModelProvider {
   return {
     id: "simulated",
+    entries: SIMULATED_MODELS,
     async complete({ messages }) {
       // A tarefa é a mensagem da pessoa sem origem; histórico, direcionamentos e feedback vêm marcados.
       const task = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";

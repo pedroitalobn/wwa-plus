@@ -472,3 +472,17 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - O link mágico e a entrada pelo celular do Better Auth não passam pelo 2FA: guardas próprias (mensagem sem link e 403 na verificação).
 - O limite de cadastro do Better Auth é por IP; os e2e em paralelo agora mandam um IP próprio por teste.
 - E1-009 (celular em produção) espera a decisão do canal, docs/99 #23.
+
+## 2026-12-21 · Sessão de código 15 (curadoria de modelos, criação guiada e interface, specs 131, 138 e 118)
+
+**Feito**
+- Criar um agente começa pelo objetivo: o WWA+ propõe nome, área, limites, modelo com motivo e custo, e apps para conectar na hora; a
+  pessoa muda o que quiser, testa e publica. Catálogo de 29 modelos com a chave de cada workspace.
+- Interface nova: barra lateral com agentes e conversas, início com campo de mensagem, conversa em tela cheia, gaveta no celular.
+- Detalhes em `specs/{131,138,118}*/progress.md`; agentes.chat (AGPL-3.0) registrado no doc 05 como só ideia.
+
+**Verificado**
+- `pnpm validate`; banco (adapters, API e trabalhador); e2e completo, menos o de raspagem (roda no CI).
+
+**Próximo / surpresas**
+- E2-002, E2-003 e E5-002 seguem `false`: tudo foi provado com um fornecedor de teste; falta uma chave de verdade (docs/99 #18).

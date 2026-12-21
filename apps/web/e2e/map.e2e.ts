@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 100 ponta a ponta (E6-008): abrir o Mapa Vivo, clicar num cliente e ver o que se sabe dele (com recibo, inclusive a proposta de um
@@ -35,7 +36,7 @@ test("clicar num cliente mostra o que se sabe dele e quais agentes trabalham nel
   await page.getByTestId("env-test").click();
 
   // Ana anota o cliente com um fato.
-  await page.getByTestId("nav-mapa").click();
+  await nav(page, "nav-mapa");
   await page.getByTestId("mapa-novo-tipo").selectOption("cliente");
   await page.getByTestId("mapa-novo-nome").fill(cliente);
   await page.getByTestId("mapa-novo-fato").fill("paga por boleto");
@@ -43,9 +44,7 @@ test("clicar num cliente mostra o que se sabe dele e quais agentes trabalham nel
 
   // Um agente propõe um fato e outro pedido sobre o mesmo cliente segue trabalhando.
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-area").selectOption("financas");
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, agent, "financas");
   await page.getByTestId("agente-escolha").selectOption({ label: agent });
   await page.getByTestId("agente-tarefa").fill(`Registre no mapa: cliente ${cliente}: prefere contato de manhã`);
   await page.getByTestId("agente-executar").click();
@@ -58,7 +57,7 @@ test("clicar num cliente mostra o que se sabe dele e quais agentes trabalham nel
   await page.getByTestId("agente-executar").click();
 
   // Abrir o Mapa Vivo e clicar no cliente.
-  await page.getByTestId("nav-mapa").click();
+  await nav(page, "nav-mapa");
   await page.getByTestId("mapa-filtro").fill(String(stamp));
   const node = page.getByTestId("mapa-entidade").filter({ hasText: cliente });
   await expect(node).toContainText("Cliente");

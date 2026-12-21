@@ -2,7 +2,9 @@
 import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
+import type { McpToolDefinition } from "../mcp/types.ts";
 import type { MiniAppWrite, MiniAppWriteResult } from "../miniapps/types.ts";
+import type { Effort, ModelEntry, ModelRole, ServedModel, WorkKind } from "../models/types.ts";
 import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
 
@@ -21,8 +23,20 @@ export type ModelMessage =
   | { readonly role: "system"; readonly content: string }
   /** `origin`: de onde veio a mensagem da pessoa além da tarefa (histórico da conversa, direcionamento, feedback da verificação). */
   | { readonly role: "user"; readonly content: string; readonly origin?: "history" | "steer" | "feedback" }
-  | { readonly role: "assistant"; readonly content: string; readonly calls?: readonly ToolCall[] }
+  /** `replay`: o turno como o fornecedor o devolveu; volta igual, e só para o mesmo modelo (spec 131, R7). */
+  | {
+      readonly role: "assistant";
+      readonly content: string;
+      readonly calls?: readonly ToolCall[];
+      readonly replay?: ModelReplay;
+    }
   | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string };
+
+/** Conteúdo original de um turno (raciocínio cifrado, assinaturas), que o fornecedor exige de volta na chamada seguinte. */
+export interface ModelReplay {
+  readonly model: string;
+  readonly content: unknown;
+}
 
 /**
  * Preço de desfazer (doc 28 §4, spec 111): um clique, com limpeza ou sem desfazer. Ferramenta sem preço declarado conta como sem desfazer.
@@ -36,6 +50,8 @@ export interface ToolSpec {
   readonly undo?: UndoPrice;
   /** Permissão que a pessoa que começou a cadeia precisa ter para a ferramenta rodar (spec 152). */
   readonly requires?: string;
+  /** Ferramenta de exemplo, sem efeito real: só o modelo de demonstração a recebe. */
+  readonly sample?: true;
 }
 
 /** O que o harness oferece às ferramentas durante a execução. */
@@ -62,15 +78,53 @@ export interface ChainLink {
   readonly id: string;
 }
 
-/** Porta do modelo (spec 006 traz os provedores reais; aqui o contrato e o simulado). */
+/** Porta do modelo (spec 131): um provedor atende as entradas do catálogo que a credencial dele alcança. */
 export interface ModelProvider {
-  /** Prefixo do id do modelo que este provedor atende (`simulated`, `openai`, `anthropic`…). */
+  /** Fornecedor (`simulated`, `openai`…); no gateway, o id do gateway. */
   readonly id: string;
+  /** Modelos que ele atende. Sem a lista, atende o prefixo `<id>/`. */
+  readonly entries?: readonly ModelEntry[];
   complete(input: {
+    /** Id do catálogo, `fornecedor/modelo`. */
     model: string;
     messages: readonly ModelMessage[];
     tools: readonly ToolSpec[];
-  }): Promise<{ turn: ModelTurn; usage?: { inputTokens: number; outputTokens: number } }>;
+    effort?: Effort | null;
+    signal?: AbortSignal;
+  }): Promise<ModelAnswer>;
+}
+export interface ModelAnswer {
+  readonly turn: ModelTurn;
+  readonly usage?: { readonly inputTokens: number; readonly outputTokens: number };
+  /** Modelo que de fato respondeu, como o fornecedor informou. */
+  readonly model?: string;
+  readonly replay?: unknown;
+}
+
+/** Autonomia do agente (spec 138), aplicada pelo harness: só consulta; pergunta antes de tudo; faz sozinho o que dá para desfazer. */
+export const AUTONOMIES = ["read_only", "ask", "undoable"] as const;
+export type Autonomy = (typeof AUTONOMIES)[number];
+
+/** App liberado para o agente da execução, com o token lacrado (spec 138). */
+export interface RunApp {
+  readonly connectionId: string;
+  readonly name: string;
+  readonly url: string;
+  readonly authSealed: string | null;
+  readonly tools: readonly {
+    readonly name: string;
+    readonly definition: McpToolDefinition;
+    readonly undo: UndoPrice;
+  }[];
+}
+/** O que a execução pode usar; os segredos chegam lacrados. */
+export interface RunResources {
+  readonly models: readonly {
+    readonly vendor: string;
+    readonly keySealed: string;
+    readonly models: readonly ServedModel[];
+  }[];
+  readonly apps: readonly RunApp[];
 }
 
 /** Ferramenta do harness. `run` pode demorar; o resultado volta como texto para o modelo. */
@@ -142,7 +196,16 @@ export type JournalEvent =
   | {
       readonly seq: number;
       readonly kind: "model_turn";
-      readonly data: { readonly turn: ModelTurn; readonly usage?: TurnUsage };
+      readonly data: {
+        readonly turn: ModelTurn;
+        readonly usage?: TurnUsage;
+        /** Papel, modelo pedido, modelo que respondeu e esforço (spec 131). */
+        readonly role?: ModelRole;
+        readonly requested?: string;
+        readonly model?: string;
+        readonly effort?: Effort | null;
+        readonly replay?: ModelReplay;
+      };
     }
   | {
       readonly seq: number;
@@ -206,6 +269,11 @@ export interface ClaimedRun {
   readonly requesterChain: readonly ChainLink[];
   readonly organizationId: string;
   readonly workspaceId: string;
+  readonly agentId: string;
+  readonly area: AgentArea;
+  /** Tipo de trabalho; `null` = o típico da área. */
+  readonly work: WorkKind | null;
+  readonly autonomy: Autonomy;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
@@ -214,6 +282,10 @@ export interface RunQueue {
   journal(runId: string, token: number): Promise<JournalEvent[]>;
   /** Grava um passo; lança `LeaseLost` se o aluguel foi perdido. */
   append(runId: string, token: number, kind: JournalEvent["kind"], data: unknown): Promise<number>;
+  /** Chaves de modelo e apps que a execução pode usar (specs 131 e 138); lança `LeaseLost` se o aluguel foi perdido. */
+  resources(runId: string, token: number): Promise<RunResources>;
+  /** Guarda o token renovado de um app liberado para o agente. */
+  saveConnectionAuth(runId: string, token: number, connectionId: string, authSealed: string): Promise<boolean>;
   heartbeat(runId: string, token: number, leaseSeconds: number): Promise<"ok" | "lost" | "canceled">;
   /** Consome as mensagens direcionadas ao turno (spec 152): viram eventos `steer` no diário, na ordem da fila. */
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
@@ -274,6 +346,9 @@ export interface AgentRecord {
   readonly area: AgentArea;
   /** Orçamento próprio por tarefa (spec 147); `null` segue o padrão do workspace. */
   readonly runBudgetMicros: number | null;
+  /** Tipo de trabalho para a curadoria de modelos (spec 131); `null` = o típico da área. */
+  readonly work: WorkKind | null;
+  readonly autonomy: Autonomy;
   readonly createdAt: Date;
 }
 
@@ -347,9 +422,6 @@ export const AGENT_AREAS = [
 ] as const;
 export type AgentArea = (typeof AGENT_AREAS)[number];
 export const isAgentArea = (value: string): value is AgentArea => (AGENT_AREAS as readonly string[]).includes(value);
-
-/** Modelos oferecidos nesta fase (os provedores reais entram com a spec 006). */
-export const MODEL_CATALOG = ["simulated/scripted"] as const;
 
 export type { EnvironmentName };
 

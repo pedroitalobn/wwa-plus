@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectNoNav, nav } from "./nav.ts";
 
 /**
  * Spec 133 ponta a ponta: a dona monta departamento e time pela tela e coloca pessoas; a régua de visibilidade muda o que cada um vê na
@@ -12,7 +13,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 async function enterAs(page: Page, name: string, workspace: string) {
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByTestId("dev-user").selectOption({ label: name });
   await page.getByTestId("workspace").selectOption({ label: workspace });
   await expect(page.getByTestId("workspace-name")).toBeVisible();
@@ -34,12 +35,12 @@ test("Duda só vê a anotação do Caio enquanto os dois estão no mesmo time", 
   await enterAs(page, "Duda Atendente", "Atendimento");
   await expect(page.getByTestId("tab-notes")).toBeVisible();
   await expect(titles(page).filter({ hasText: noteTitle })).toHaveCount(0);
-  await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
+  await expectNoNav(page, "nav-acessos");
 
   // A dona monta departamento e time e coloca os dois.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
   await expect(titles(page).filter({ hasText: noteTitle })).toHaveCount(1); // dona vê tudo
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await page.getByTestId("dept-nome").fill(deptName);
   await page.getByTestId("dept-criar").click();
   await expect(page.getByTestId("diretorio-dept").filter({ hasText: deptName })).toHaveCount(1);
@@ -65,7 +66,7 @@ test("Duda só vê a anotação do Caio enquanto os dois estão no mesmo time", 
 
   // Fora do time, some na requisição seguinte.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await teamBox.getByTestId("diretorio-participacao").filter({ hasText: "Duda Atendente" }).getByRole("button").click();
   await expect(teamBox.getByTestId("diretorio-participacao")).toHaveCount(1);
   await enterAs(page, "Duda Atendente", "Atendimento");
@@ -74,7 +75,7 @@ test("Duda só vê a anotação do Caio enquanto os dois estão no mesmo time", 
 
   // Limpeza: time e departamento pela dona; a anotação pelo Caio.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await teamBox.getByRole("button", { name: "Remover" }).last().click();
   await expect(teamBox).toHaveCount(0);
   await page.getByTestId("diretorio-dept").filter({ hasText: deptName }).getByRole("button").click();

@@ -25,12 +25,23 @@ export const agentArea = z.enum([
 ]);
 export type AgentArea = z.infer<typeof agentArea>;
 
+/** Tipo de trabalho: o que a curadoria usa para achar o modelo certo (spec 131). */
+export const workKind = z.enum(["service", "sales", "content", "analysis", "documents", "code", "operations"]);
+export type WorkKind = z.infer<typeof workKind>;
+/** Autonomia (spec 138): só consulta; pergunta antes de qualquer mudança; faz sozinho o que dá para desfazer. */
+export const autonomy = z.enum(["read_only", "ask", "undoable"]);
+export type Autonomy = z.infer<typeof autonomy>;
+
 export const agent = z.object({
   id: z.uuid(),
   name: z.string(),
   instructions: z.string(),
+  /** `fornecedor/modelo` ou `team/default`, `team/economy`, `team/balanced`, `team/quality`. */
   model: z.string(),
   area: agentArea,
+  /** `null` segue o trabalho típico da área. */
+  work: workKind.nullable(),
+  autonomy,
   /** Orçamento próprio por tarefa em dólar (spec 147); `null` segue o padrão do workspace. */
   runBudgetUsd: z.number().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
@@ -133,7 +144,10 @@ export const agentsContract = {
   list: oc.output(
     z.object({
       agents: z.array(agent),
+      /** Escolhas de modelo aceitas ao criar: os times e os modelos exatos do catálogo. */
       models: z.array(z.string()),
+      /** Apps do workspace que cada agente pode usar (spec 138). */
+      connections: z.array(z.object({ agentId: z.uuid(), connectionId: z.uuid() })),
       /** Ferramentas do harness e o preço de desfazer de cada uma (spec 111), para o critério de conclusão (spec 110). */
       tools: z.array(z.object({ name: z.string(), undo: z.enum(["one_click", "cleanup", "none"]) })),
     }),
@@ -143,11 +157,21 @@ export const agentsContract = {
       z.object({
         name: z.string().trim().min(1).max(80),
         instructions: z.string().max(20000),
-        model: z.string().min(3).max(120),
+        /** Sem escolha, o agente segue o time padrão do workspace. */
+        model: z.string().min(3).max(120).optional(),
         area: agentArea.nullable().optional(),
+        work: workKind.nullable().optional(),
+        autonomy: autonomy.optional(),
+        connectionIds: z.array(z.uuid()).max(50).optional(),
       }),
     )
     .output(agent),
+  /** Vale a partir da próxima execução. */
+  setModel: oc.input(z.object({ agentId: z.string(), model: z.string().min(3).max(120) })).output(agent),
+  /** Define a lista inteira de apps do agente; só conexões do workspace. */
+  setConnections: oc
+    .input(z.object({ agentId: z.string(), connectionIds: z.array(z.uuid()).max(50) }))
+    .output(z.object({ agentId: z.string(), connectionIds: z.array(z.string()) })),
 };
 
 export const runsContract = {

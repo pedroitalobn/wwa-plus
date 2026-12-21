@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 043 ponta a ponta (E3-004): uma tarefa que repete o mesmo erro escala no segundo resultado igual, e o teto de gasto para uma
@@ -31,9 +32,7 @@ async function openAgents(page: Page, agentName: string) {
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agentName);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: agentName })).toHaveCount(1);
+  await createAgent(page, agentName);
   await page.getByTestId("agente-escolha").selectOption({ label: agentName });
 }
 
@@ -53,7 +52,7 @@ test("tarefa que repete o mesmo erro escala para a pessoa no segundo resultado i
   await expect(run.getByTestId("execucao-diario").getByText("Ferramenta concluiu")).toHaveCount(2);
 
   // A escalada fica na auditoria do ambiente, com o agente como autor.
-  await page.getByTestId("nav-workspace").click();
+  await nav(page, "nav-workspace");
   await page.getByTestId("tab-audit").click();
   const entry = page.getByTestId("audit-entry").filter({ hasText: "Escalou uma tarefa para uma pessoa" }).first();
   await expect(entry).toContainText("Agente");

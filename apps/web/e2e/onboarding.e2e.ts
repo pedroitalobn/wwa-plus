@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 105 ponta a ponta (E5-006): criar uma organização informando site e CNPJ e ver as áreas e conexões sugeridas, com o motivo de
@@ -71,6 +72,6 @@ test("criar uma organização pelo site e pelo CNPJ e ver as áreas e conexões 
   await expect(choices.filter({ hasText: "Chefe" })).toHaveCount(1);
   await expect(choices.filter({ hasText: "Produção" })).toHaveCount(0);
 
-  await page.getByTestId("nav-workspace").click();
+  await nav(page, "nav-workspace");
   await expect(page.getByTestId("workspace-name")).toHaveText(`${name} · Principal`);
 });

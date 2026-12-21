@@ -6,6 +6,7 @@ import type { HarnessTool } from "./types.ts";
 export const waitTool: HarnessTool = {
   spec: {
     name: "wait",
+    sample: true,
     description: "Espera alguns segundos (trabalho longo de exemplo).",
     undo: "one_click",
     parameters: {
@@ -36,6 +37,7 @@ export const waitTool: HarnessTool = {
 export const checkTool: HarnessTool = {
   spec: {
     name: "check",
+    sample: true,
     description: "Confere um item e devolve o esperado e o visto.",
     undo: "one_click",
     parameters: { type: "object", properties: { item: { type: "string" } }, required: ["item"] },
@@ -55,6 +57,7 @@ export const checkTool: HarnessTool = {
 export const sendEmailTool: HarnessTool = {
   spec: {
     name: "send_email",
+    sample: true,
     description: "Envia um e-mail a um cliente (simulado).",
     parameters: {
       type: "object",

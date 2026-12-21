@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectNoNav, nav } from "./nav.ts";
 
 /**
  * Spec 004 ponta a ponta: a dona cria o papel "Ler auditoria" e a função Supervisor e atribui ao Caio só no Atendimento. Tela e API
@@ -12,7 +13,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 async function enterAs(page: Page, name: string, workspace?: string) {
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByTestId("dev-user").selectOption({ label: name });
   if (workspace !== undefined) await page.getByTestId("workspace").selectOption({ label: workspace });
   await expect(page.getByTestId("workspace-name")).toBeVisible();
@@ -42,14 +43,14 @@ test("Supervisor no Atendimento vê a auditoria lá e não no E-commerce; membro
   await enterAs(page, "Caio Colaborador", "Atendimento");
   await expect(page.getByTestId("tab-notes")).toBeVisible();
   await expect(page.getByTestId("tab-audit")).toHaveCount(0);
-  await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
+  await expectNoNav(page, "nav-acessos");
   expect(await auditStatus(page, CAIO, ATENDIMENTO)).toBe(403);
   await page.goto("/access");
   await expect(page.getByTestId("acessos").getByRole("status")).toHaveText("Você não tem permissão para isso.");
 
   // A dona monta o papel, a função e a atribuição pela tela.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await page.getByTestId("papel-nome").fill(roleName);
   await page.getByLabel("Ver a auditoria").check();
   await page.getByTestId("papel-criar").click();
@@ -84,11 +85,11 @@ test("Supervisor no Atendimento vê a auditoria lá e não no E-commerce; membro
   await expect(page.getByTestId("workspace-name")).toHaveText("Alfa Varejo · E-commerce");
   await expect(page.getByTestId("tab-audit")).toHaveCount(0);
   expect(await auditStatus(page, CAIO, ECOMMERCE)).toBe(403);
-  await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
+  await expectNoNav(page, "nav-acessos");
 
   // A dona remove a atribuição: a próxima requisição já é recusada.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await caioRow.getByTestId("acessos-atribuicao").getByRole("button").click();
   await expect(caioRow.getByTestId("acessos-atribuicao")).toHaveCount(0);
   expect(await auditStatus(page, CAIO, ATENDIMENTO)).toBe(403);
@@ -108,7 +109,7 @@ test("Admin só num workspace não abre a gestão; gerir acessos sem ver membros
   const manager = `Gestor ${stamp}`;
 
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   const createFunction = async (name: string, label: string) => {
     await page.getByTestId("funcao-nome").fill(name);
     await page.getByLabel(label, { exact: true }).check();
@@ -128,13 +129,13 @@ test("Admin só num workspace não abre a gestão; gerir acessos sem ver membros
   // Admin no Atendimento: a gestão é da organização inteira, então nem o link nem a tela aparecem (e a API recusaria).
   await enterAs(page, "Caio Colaborador", "Atendimento");
   await expect(page.getByTestId("tab-audit")).toBeVisible();
-  await expect(page.getByTestId("nav-acessos")).toHaveCount(0);
+  await expectNoNav(page, "nav-acessos");
   await page.goto("/access");
   await expect(page.getByTestId("acessos").getByRole("status")).toHaveText("Você não tem permissão para isso.");
 
   // Papel com access.manage e sem members.read na organização inteira: gere papéis e funções, sem a lista de pessoas.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await page.getByTestId("papel-nome").fill(roleName);
   await page.getByLabel("Gerir funções e acessos").check();
   await page.getByTestId("papel-criar").click();
@@ -143,7 +144,7 @@ test("Admin só num workspace não abre a gestão; gerir acessos sem ver membros
   await assign(manager, "Toda a organização");
 
   await enterAs(page, "Caio Colaborador", "Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await expect(page.getByTestId("acessos-funcao").filter({ hasText: manager })).toHaveCount(1);
   await expect(page.getByTestId("papel-nome")).toBeVisible();
   await expect(page.getByTestId("acessos-pessoa")).toHaveCount(0);
@@ -151,7 +152,7 @@ test("Admin só num workspace não abre a gestão; gerir acessos sem ver membros
 
   // Limpeza pela dona: apagar a função leva as atribuições junto; depois o papel.
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   for (const name of [local, manager]) {
     await page.getByTestId("acessos-funcao").filter({ hasText: name }).getByRole("button").click();
     await expect(page.getByTestId("acessos-funcao").filter({ hasText: name })).toHaveCount(0);

@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 121 ponta a ponta (E5-005): pedir um relatório ao agente, comentar um trecho (selecionando o texto) e ver a nova versão, exportar
@@ -40,8 +41,7 @@ test("pedir um relatório, comentar um trecho, ver a nova versão e exportar em 
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, agent);
   await page.getByTestId("agente-escolha").selectOption({ label: agent });
   await page.getByTestId("agente-tarefa").fill(`Faça um relatório sobre entregas ${stamp}`);
   await page.getByTestId("agente-executar").click();
@@ -49,7 +49,7 @@ test("pedir um relatório, comentar um trecho, ver a nova versão e exportar em 
   await expect(run.getByTestId("execucao-saida")).toHaveText(`Artefato criado: ${title}.`, { timeout: 20_000 });
 
   // Abrir o artefato e selecionar um trecho do texto: o campo do comentário é preenchido.
-  await page.getByTestId("nav-artefatos").click();
+  await nav(page, "nav-artefatos");
   await page.getByTestId("artefato-item").filter({ hasText: title }).click();
   const opened = page.getByTestId("artefato-aberto");
   await expect(opened.getByTestId("artefato-conteudo")).toContainText("42 pedidos, 3 atrasos");

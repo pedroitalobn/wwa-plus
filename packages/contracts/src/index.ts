@@ -4,6 +4,7 @@ import { artifactsContract } from "./artifacts.ts";
 import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
+import { builderContract } from "./builder.ts";
 import { departmentsContract, directoryContract, membershipsContract, teamsContract } from "./directory.ts";
 import { galleryContract } from "./gallery.ts";
 import { agendaContract, filesContract, insightsContract } from "./insights.ts";
@@ -11,6 +12,7 @@ import { liveContract } from "./live.ts";
 import { mapContract } from "./map.ts";
 import { mcpContract } from "./mcp.ts";
 import { miniAppsContract } from "./miniapps.ts";
+import { modelsContract } from "./models.ts";
 import { onboardingContract } from "./onboarding.ts";
 import { memoryContract, settingsContract } from "./settings.ts";
 import { skillsContract } from "./skills.ts";
@@ -27,6 +29,7 @@ export * from "./artifacts.ts";
 export * from "./auth.ts";
 export * from "./authz.ts";
 export * from "./billing.ts";
+export * from "./builder.ts";
 export * from "./desktop.ts";
 export * from "./directory.ts";
 export * from "./gallery.ts";
@@ -35,6 +38,7 @@ export * from "./live.ts";
 export * from "./map.ts";
 export * from "./mcp.ts";
 export * from "./miniapps.ts";
+export * from "./models.ts";
 export * from "./onboarding.ts";
 export * from "./public.ts";
 export * from "./settings.ts";
@@ -68,7 +72,8 @@ export const contract = {
   billing: billingContract,
   apiKeys: apiKeysContract,
   webhooks: webhooksContract,
-  agents: agentsContract,
+  agents: { ...agentsContract, ...builderContract },
+  models: modelsContract,
   runs: runsContract,
   approvals: approvalsContract,
   conversations: conversationsContract,

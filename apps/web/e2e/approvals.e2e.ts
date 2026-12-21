@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 111 ponta a ponta (E3-003): ação sem desfazer pede aprovação; recusar não roda nada; aprovar roda e o recibo assinado aparece
@@ -32,9 +33,7 @@ async function askEmail(page: Page, to: string) {
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: name })).toHaveCount(1);
+  await createAgent(page, name);
   await page.getByTestId("agente-escolha").selectOption({ label: name });
   await page.getByTestId("agente-tarefa").fill(`Envie o e-mail de cobrança para ${to}`);
   await page.getByTestId("agente-executar").click();
@@ -68,7 +67,7 @@ test("aprovar roda a ação uma vez e o recibo assinado aparece conferido no di�
   await expect(run.getByTestId("diario-receipt")).toContainText("Recibo assinado");
   await expect(run.getByTestId("diario-receipt")).toContainText("assinatura conferida");
 
-  await page.getByTestId("nav-workspace").click();
+  await nav(page, "nav-workspace");
   await page.getByTestId("tab-audit").click();
   const entries = page.getByTestId("audit-entry");
   await expect(entries.filter({ hasText: "Executou uma ação com recibo assinado" }).first()).toContainText("Agente");

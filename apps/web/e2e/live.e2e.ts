@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 125 ponta a ponta (E6-003): o time ao vivo com agentes trabalhando. A delegação do Chefe para outra área e o pedido de aprovação
@@ -25,13 +26,6 @@ test.afterAll(() => {
   worker?.kill("SIGKILL");
 });
 
-async function createAgent(page: Page, name: string, area: string) {
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-area").selectOption(area);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: name })).toHaveCount(1);
-}
-
 async function ask(page: Page, agent: string, task: string) {
   await page.getByTestId("agente-escolha").selectOption({ label: agent });
   await page.getByTestId("agente-tarefa").fill(task);
@@ -54,7 +48,7 @@ test("delegação e aprovação viram linhas; o modo TV mostra só números e es
   await ask(page, caixa, `Envie o e-mail do fechamento para ${to}`);
   await expect(page.getByTestId("aprovacao").filter({ hasText: to })).toHaveCount(1, { timeout: 20_000 });
 
-  await page.getByTestId("nav-ao-vivo").click();
+  await nav(page, "nav-ao-vivo");
   const chefeNode = page.getByTestId("live-agente").filter({ hasText: chefe });
   const caixaNode = page.getByTestId("live-agente").filter({ hasText: caixa });
   await expect(chefeNode).toHaveCount(1);
@@ -105,7 +99,7 @@ test("delegação e aprovação viram linhas; o modo TV mostra só números e es
   // Aprovar some com a linha de aprovação.
   await page.getByTestId("nav-agentes").click();
   await page.getByTestId("aprovacao").filter({ hasText: to }).getByTestId("aprovar").click();
-  await page.getByTestId("nav-ao-vivo").click();
+  await nav(page, "nav-ao-vivo");
   await expect(page.locator(`[data-testid="live-edge"][data-kind="approval"][data-from="${caixaId}"]`)).toHaveCount(0, {
     timeout: 20_000,
   });
