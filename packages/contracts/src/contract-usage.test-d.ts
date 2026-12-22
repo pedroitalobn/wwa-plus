@@ -46,6 +46,7 @@ import type {
   SystemStatus,
   TaskCreateInput,
   TaskResponseBody,
+  WorkflowDetail,
   WorkKind,
 } from "./index.ts";
 
@@ -446,4 +447,13 @@ export type ContractShapes = [
     >
   >,
   Expect<Equal<BrainSignals["metrics"], { open: number; proposed: number; fixed: number; repeated: number }>>,
+];
+
+/** Workflows (spec 139): os cartões, a versão ativa e o que a simulação mostra. */
+export type WorkflowChecks = [
+  Expect<Equal<WorkflowDetail["activeVersion"], number | null>>,
+  Expect<Equal<WorkflowDetail["definition"]["trigger"]["kind"], "manual" | "event" | "schedule">>,
+  Expect<Equal<WorkflowDetail["definition"]["steps"][number]["kind"], "task" | "decision">>,
+  Expect<Equal<WorkflowDetail["runs"][number]["status"], "running" | "completed" | "stopped" | "canceled">>,
+  Expect<Equal<WorkflowDetail["issues"], { kind: "no_agent" | "no_steps"; stepId: string | null }[]>>,
 ];

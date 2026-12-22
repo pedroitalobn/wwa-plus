@@ -38,8 +38,10 @@ import {
   callMiniApp,
   callPublicMiniApp,
   cancelRun,
+  cancelWorkflowRun,
   changeRoutine,
   changeRow,
+  changeWorkflow,
   checkAllMcp,
   commentArtifact,
   confirmCheckout,
@@ -57,9 +59,12 @@ import {
   createProxyProfile,
   createRole,
   createRoutine,
+  createSimulatedModel,
   createTable,
   createTeam,
   createWebhookEndpoint,
+  createWorkflow,
+  createWorkflowAddress,
   curateSignals,
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
@@ -111,6 +116,7 @@ import {
   getRun,
   getSignals,
   getTable,
+  getWorkflow,
   groupOf,
   type HealthPort,
   handleProviderEvent,
@@ -149,6 +155,7 @@ import {
   listSkills,
   listTables,
   listWebhooks,
+  listWorkflows,
   liveTeam,
   type McpConnectionRecord,
   type McpDeps,
@@ -181,6 +188,7 @@ import {
   type RunDetail,
   type RunRecord,
   readCompany,
+  receiveWorkflowEvent,
   recommendModels,
   redeliverWebhook,
   refreshMcp,
@@ -196,6 +204,7 @@ import {
   requestStatus,
   rereadBrainSource,
   resumeAgents,
+  revertWorkflow,
   revokeApiKey,
   revokeClient,
   runRoutineNow,
@@ -203,11 +212,13 @@ import {
   type SecretBox,
   SIMULATED_MODELS,
   type SignedReceipt,
+  type SimulateDeps,
   type SkillCatalogPort,
   type SkillRecord,
   type StatusConfig,
   SYSTEM_ROLE_KEYS,
   SYSTEM_ROLES,
+  saveWorkflow,
   scrapePage,
   searchAll,
   sendMessage,
@@ -225,8 +236,10 @@ import {
   setRoiBaseline,
   setTableAccess,
   setVisibilityRule,
+  simulateWorkflow,
   startCheckout,
   startRun,
+  startWorkflow,
   stopAgents,
   systemRoleRef,
   type TableAccess,
@@ -247,6 +260,8 @@ import {
   type WebhookDeliveryRecord,
   type WebhookEndpointRecord,
   type WebScraper,
+  type WorkflowRecord,
+  type WorkflowView,
 } from "@wwa/core";
 import { Effect } from "effect";
 import { Hono } from "hono";
@@ -480,6 +495,43 @@ const toSignal = ({ runId: _run, attempts: _attempts, change, ...s }: KnowledgeS
   createdAt: s.createdAt.toISOString(),
   updatedAt: s.updatedAt.toISOString(),
 });
+const toWorkflow = (w: WorkflowRecord) => ({
+  id: w.id,
+  name: w.name,
+  version: w.version,
+  definition: w.definition,
+  activeVersion: w.activeVersion,
+  simulatedVersion: w.simulatedVersion,
+  nextRunAt: w.nextRunAt?.toISOString() ?? null,
+  hasAddress: w.hasAddress,
+  updatedAt: w.updatedAt.toISOString(),
+});
+const toWorkflowDetail = (v: WorkflowView) => ({
+  ...toWorkflow(v.workflow),
+  issues: v.issues,
+  code: v.code,
+  versions: v.versions.map((x) => ({
+    version: x.version,
+    name: x.name,
+    createdBy: x.createdBy,
+    createdAt: x.createdAt.toISOString(),
+  })),
+  runs: v.runs.map((r) => ({
+    id: r.id,
+    version: r.version,
+    definition: r.definition,
+    data: r.data,
+    startedBy: r.startedBy,
+    status: r.status,
+    output: r.output,
+    stop: r.stop,
+    createdAt: r.createdAt.toISOString(),
+    finishedAt: r.finishedAt?.toISOString() ?? null,
+    steps: r.steps.map((s) => ({ ...s })),
+  })),
+});
+/** Só responde na simulação de um workspace sem modelo conectado (spec 139). */
+const demoModel = createSimulatedModel();
 const toRoutine = (r: RoutineRecord) => ({
   ...r,
   nextRunAt: r.nextRunAt.toISOString(),
@@ -776,6 +828,8 @@ export function createApp(deps: AppDeps): Hono {
     apps: deps.apps ?? [],
     fallbackArea: "administrativo",
   });
+
+  const simulation = (t: TenancyDeps): SimulateDeps => ({ store: t.store, models: builder(t).models, demo: demoModel });
 
   const withCatalog = <A>(program: (c: SkillCatalogPort) => Effect.Effect<A, TenancyError | WebError>) =>
     deps.skills === undefined
@@ -1574,6 +1628,75 @@ export function createApp(deps: AppDeps): Hono {
         toRun(await inTenant("agenda.runNow", context.headers, (t) => (ctx) => runRoutineNow(t.store, ctx, input.id))),
       ),
     },
+    workflows: {
+      list: os.workflows.list.handler(async ({ context }) =>
+        (await inTenant("workflows.list", context.headers, (t) => (ctx) => listWorkflows(t.store, ctx))).map(
+          ({ workflow, lastRun }) => ({
+            ...toWorkflow(workflow),
+            lastRun:
+              lastRun === null
+                ? null
+                : { id: lastRun.id, status: lastRun.status, createdAt: lastRun.createdAt.toISOString() },
+          }),
+        ),
+      ),
+      get: os.workflows.get.handler(async ({ context, input }) =>
+        toWorkflowDetail(
+          await inTenant("workflows.get", context.headers, (t) => (ctx) => getWorkflow(t.store, ctx, input.id)),
+        ),
+      ),
+      create: os.workflows.create.handler(async ({ context, input }) => {
+        const made = await inTenant(
+          "workflows.create",
+          context.headers,
+          (t) => (ctx) => createWorkflow(simulation(t), ctx, input),
+        );
+        return { id: made.workflow.id, by: made.by };
+      }),
+      save: os.workflows.save.handler(async ({ context, input }) =>
+        toWorkflowDetail(
+          await inTenant("workflows.save", context.headers, (t) => (ctx) => saveWorkflow(t.store, ctx, input)),
+        ),
+      ),
+      revert: os.workflows.revert.handler(async ({ context, input }) =>
+        toWorkflowDetail(
+          await inTenant("workflows.revert", context.headers, (t) => (ctx) => revertWorkflow(t.store, ctx, input)),
+        ),
+      ),
+      simulate: os.workflows.simulate.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "workflows.simulate",
+          context.headers,
+          (t) => (ctx) => simulateWorkflow(simulation(t), ctx, input),
+        );
+        if (r.state !== "step") return r;
+        const { costMicros, actions, ...step } = r.step;
+        return {
+          state: r.state,
+          step: {
+            ...step,
+            actions: actions.map((a) => ({ ...a, arguments: { ...a.arguments } })),
+            costUsd: costMicros / 1_000_000,
+          },
+        };
+      }),
+      change: os.workflows.change.handler(({ context, input }) =>
+        inTenant("workflows.change", context.headers, (t) => (ctx) => changeWorkflow(t.store, ctx, input)),
+      ),
+      createAddress: os.workflows.createAddress.handler(({ context, input }) =>
+        inTenant(
+          "workflows.createAddress",
+          context.headers,
+          (t) => (ctx) => createWorkflowAddress(t.store, ctx, input.id),
+        ),
+      ),
+      start: os.workflows.start.handler(({ context, input }) =>
+        inTenant("workflows.start", context.headers, (t) => (ctx) => startWorkflow(t.store, ctx, input)),
+      ),
+      cancelRun: os.workflows.cancelRun.handler(({ context, input }) =>
+        inTenant("workflows.cancelRun", context.headers, (t) => (ctx) => cancelWorkflowRun(t.store, ctx, input.runId)),
+      ),
+    },
     files: {
       list: os.files.list.handler(async ({ context, input }) => {
         const r = await inTenant(
@@ -2173,7 +2296,8 @@ export function createApp(deps: AppDeps): Hono {
       level: "info",
       msg: "request",
       method: c.req.method,
-      path: c.req.path,
+      // O endereço de um workflow é um segredo: nunca vai para o registro.
+      path: c.req.path.replace(/^(\/api\/hooks\/).+/, "$1***"),
       status: c.res.status,
       ms: Math.round(performance.now() - start),
     });
@@ -2211,6 +2335,32 @@ export function createApp(deps: AppDeps): Hono {
     if (result.success === "invalid") return c.json({ code: "INVALID_SIGNATURE" }, 400);
     return c.json({ received: true, outcome: result.success });
   });
+
+  // Outro sistema começa um workflow (spec 139): o segredo do endereço é a prova, e o corpo é só dado.
+  app.post(
+    "/api/hooks/:secret",
+    bodyLimit({ maxSize: 64_000, onError: (c) => c.json({ code: "PAYLOAD_TOO_LARGE" }, 413) }),
+    async (c) => {
+      const t = deps.tenancy;
+      if (t === undefined) return c.json({ code: "SERVICE_UNAVAILABLE" }, 503);
+      const result = await Effect.runPromise(
+        Effect.result(
+          receiveWorkflowEvent(t.store.workflows, {
+            secret: c.req.param("secret"),
+            key: c.req.header("idempotency-key") ?? c.req.header("webhook-id") ?? null,
+            data: await c.req.text(),
+          }),
+        ),
+      );
+      if (result._tag === "Failure") {
+        log?.({ level: "error", msg: "aviso de workflow não aplicado", error: result.failure._tag });
+        return c.json({ code: "SERVICE_UNAVAILABLE" }, 503);
+      }
+      if (result.success === "not_found") return c.json({ code: "NOT_FOUND" }, 404);
+      if (result.success === "busy") return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
+      return c.json({ received: true, repeated: result.success === "repeated" }, 202);
+    },
+  );
 
   app.all("/api/auth/*", async (c): Promise<Response> => {
     if (deps.auth === undefined) return Response.json({ code: "SERVICE_UNAVAILABLE" }, { status: 503 });

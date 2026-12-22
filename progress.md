@@ -549,3 +549,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - `pnpm validate`; banco; e2e completo, menos o de raspagem. E5-001 segue `false` até ver a divisão com modelo de verdade (docs/99 #18).
+
+## 2026-12-22 · Sessão de código 24 (workflow descrito em uma frase, spec 139)
+
+**Feito**
+- Da frase aos cartões editáveis, simulação sem efeitos, e o workflow ligado começa à mão, no horário ou por outro sistema. Detalhes em
+  `specs/139-workflow-natural/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E6-001 segue `false` até ver um modelo de verdade montar os passos (docs/99 #18).

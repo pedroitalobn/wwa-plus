@@ -345,6 +345,14 @@ describe("ferramentas do servidor MCP (spec 116)", () => {
     const source = await ana.brain.addText({ name: "Manual", text: "Cliente: Loja Azul\n- Paga por boleto" });
     const entity = await ana.map.addEntity({ kind: "cliente", name: "Loja Azul" });
     const taskId = String(done.data.taskId);
+    const flow = await ana.workflows.create({
+      objective: `Pedir a ${agent.name} o resumo`,
+      locale: "pt-BR",
+      timezone: "UTC",
+    });
+    for (const results of [[], [{ stepId: "s1", output: "ok" }]])
+      await ana.workflows.simulate({ id: flow.id, version: 1, data: "", results });
+    await ana.workflows.change({ id: flow.id, action: "activate" });
     const args: Record<string, Json> = {
       wwa_guide: { topic: "agents" },
       search_tools: { query: "parar agente" },
@@ -362,6 +370,8 @@ describe("ferramentas do servidor MCP (spec 116)", () => {
       tasks_get: { taskId },
       tasks_cancel: { taskId },
       runs_parts: { id: (await ana.runs.list())[0]?.id ?? "" },
+      workflows_get: { id: flow.id },
+      workflows_start: { id: flow.id, data: "" },
       files_get: { id: files[0]?.id ?? "" },
       conversations_get: { id: conversations[0]?.id ?? "" },
       memory_add: { agentId: agent.id, content: "Atende de manhã" },

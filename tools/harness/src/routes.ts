@@ -57,6 +57,8 @@ export const ROUTE_WORDS = new Set([
   "tables",
   "team",
   "web",
+  "workflow",
+  "workflows",
   "workspace",
 ]);
 

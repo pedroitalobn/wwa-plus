@@ -110,6 +110,13 @@ export type {
   VisibilityRule,
   WebhookDelivery,
   WebhookEndpoint,
+  Workflow,
+  WorkflowDefinition,
+  WorkflowDetail,
+  WorkflowRun,
+  WorkflowSimulation,
+  WorkflowStep,
+  WorkflowTrigger,
   WorkKind,
 } from "@wwa/contracts";
 export {

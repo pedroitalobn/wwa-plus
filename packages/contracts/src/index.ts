@@ -24,6 +24,7 @@ import { tablesContract } from "./tables.ts";
 import { auditContract, devContract, notesContract, organizationsContract, tenancyContract } from "./tenancy.ts";
 import { viewsContract } from "./views.ts";
 import { proxiesContract, webContract } from "./web.ts";
+import { workflowsContract } from "./workflows.ts";
 
 export * from "./admin.ts";
 export * from "./agents.ts";
@@ -55,6 +56,7 @@ export * from "./tasks.ts";
 export * from "./tenancy.ts";
 export * from "./views.ts";
 export * from "./web.ts";
+export * from "./workflows.ts";
 
 /** Contrato completo da API. Toda superfície usa este objeto; nenhuma redeclara formatos (FR-004, FR-006). */
 export const contract = {
@@ -97,6 +99,7 @@ export const contract = {
   brain: brainContract,
   insights: insightsContract,
   agenda: agendaContract,
+  workflows: workflowsContract,
   files: filesContract,
   skills: skillsContract,
   artifacts: artifactsContract,

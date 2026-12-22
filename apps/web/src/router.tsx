@@ -34,6 +34,8 @@ import { SkillsPage } from "./routes/skills.tsx";
 import { StatusPage } from "./routes/status.tsx";
 import { TablesPage } from "./routes/tables.tsx";
 import { WebPage } from "./routes/web.tsx";
+import { WorkflowScreen } from "./routes/workflow.tsx";
+import { WorkflowsScreen } from "./routes/workflows.tsx";
 import { WorkspacePage } from "./routes/workspace.tsx";
 import { Shell } from "./shell.tsx";
 
@@ -186,6 +188,14 @@ const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skill
 const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: PanelPage });
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
 const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/library", component: LibraryPage });
+const workflowsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/workflows", component: WorkflowsScreen });
+const workflowRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/workflows/$id",
+  component: function Workflow() {
+    return <WorkflowScreen id={workflowRoute.useParams().id} />;
+  },
+});
 const brainRoute = createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen });
 const brainPageRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -226,6 +236,8 @@ export const router = createRouter({
     doneForMeRoute,
     liveRoute,
     mapRoute,
+    workflowsRoute,
+    workflowRoute,
     brainRoute,
     brainPageRoute,
     panelRoute,

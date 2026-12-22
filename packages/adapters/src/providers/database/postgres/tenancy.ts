@@ -84,6 +84,7 @@ import { billingOps } from "./billing.ts";
 import { brainOps, brainRuns } from "./brain.ts";
 import { clientOps, createClientStore } from "./clients.ts";
 import { signalOps, signalRuns } from "./signals.ts";
+import { workflowOps, workflowQueue } from "./workflows.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1260,6 +1261,7 @@ export function createPostgresTenancy(
       });
     },
 
+    workflows: workflowQueue(transaction),
     runs: {
       ...brainRuns(transaction, leased),
       ...signalRuns(transaction, leased),
@@ -2042,6 +2044,7 @@ export function createPostgresTenancy(
           ...clientOps(c, ctx, scope, scopeArgs),
           ...brainOps(c, ctx, scope, scopeArgs),
           ...signalOps(c, ctx, scope, scopeArgs),
+          ...workflowOps(c, ctx, scope, scopeArgs),
           async getOrganizationProfile() {
             const r = await c.query<{
               name: string;

@@ -485,7 +485,10 @@ function Baseline() {
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
-function scheduleText(r: AgentRoutine, t: ReturnType<typeof usePreferences>["t"]) {
+export function scheduleText(
+  r: Pick<AgentRoutine, "kind" | "everyHours" | "weekday" | "atTime">,
+  t: ReturnType<typeof usePreferences>["t"],
+) {
   if (r.kind === "hourly") return t("agenda.cadaHoras", { n: r.everyHours ?? 1 });
   if (r.kind === "weekly")
     return t("agenda.semanal", { dia: t(`agenda.dia.${r.weekday ?? 1}` as MessageKey), hora: r.atTime ?? "" });

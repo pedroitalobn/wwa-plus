@@ -5,7 +5,7 @@ import type { AgentArea, DoneWhen, RunQueue } from "../harness/types.ts";
 import { isAgentArea } from "../harness/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
-import { isTimezone, nextRun } from "./schedule.ts";
+import { nextRun, scheduleProblem } from "./schedule.ts";
 import type { ModelUsageRow, ReviewRow, RoutineKind, UsageRow } from "./types.ts";
 
 /**
@@ -274,21 +274,19 @@ export const createRoutine = (
     if (!UUID.test(input.agentId)) return yield* Effect.fail(new NotFound());
     const task = input.task.trim();
     if (task.length < 1 || task.length > 2000) return yield* Effect.fail(new InvalidInput({ field: "task" }));
-    if (!isTimezone(input.timezone)) return yield* Effect.fail(new InvalidInput({ field: "timezone" }));
     const hourly = input.kind === "hourly";
-    const atTime = hourly ? null : input.atTime;
-    if (!hourly && (atTime === null || !/^([01]\d|2[0-3]):[0-5]\d$/.test(atTime)))
-      return yield* Effect.fail(new InvalidInput({ field: "atTime" }));
-    const weekday = input.kind === "weekly" ? input.weekday : null;
-    if (input.kind === "weekly" && (weekday === null || weekday < 0 || weekday > 6))
-      return yield* Effect.fail(new InvalidInput({ field: "weekday" }));
-    const everyHours = hourly ? input.everyHours : null;
-    if (hourly && (everyHours === null || everyHours < 1 || everyHours > 168))
-      return yield* Effect.fail(new InvalidInput({ field: "everyHours" }));
+    const schedule = {
+      kind: input.kind,
+      atTime: hourly ? null : input.atTime,
+      weekday: input.kind === "weekly" ? input.weekday : null,
+      everyHours: hourly ? input.everyHours : null,
+      timezone: input.timezone,
+    };
+    const wrong = scheduleProblem(schedule);
+    if (wrong !== null) return yield* Effect.fail(new InvalidInput({ field: wrong }));
     const doneWhen = input.doneWhen;
     if (doneWhen !== null && !DEFAULT_TOOLS.some((t) => t.spec.name === doneWhen.tool))
       return yield* Effect.fail(new InvalidInput({ field: "doneWhen" }));
-    const schedule = { kind: input.kind, atTime, weekday, everyHours, timezone: input.timezone };
     const routine = yield* inTenant(store, ctx, async (tx) => {
       const created = await tx.insertRoutine({
         agentId: input.agentId,

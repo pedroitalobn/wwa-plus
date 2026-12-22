@@ -52,6 +52,7 @@ import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
 import type { TaskRequest } from "../tasks/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
+import { createMemoryWorkflows } from "../workflows/memory.ts";
 import type {
   ApiKeyRecord,
   AuditRecord,
@@ -547,6 +548,19 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     (runEvents.findLast((e) => e.runId === runId && e.kind === "review" && (e.data as CrossReview).callId === callId)
       ?.data as CrossReview | undefined) ?? null;
   const runBy = (id: string) => runs.findIndex((r) => r.id === id);
+  const cancelRun = (id: string) => {
+    const index = runBy(id);
+    const r = runs[index];
+    if (r === undefined) return;
+    runs[index] = {
+      ...r,
+      cancelRequested: true,
+      ...(r.status === "queued" || r.status === "awaiting_approval"
+        ? { status: "canceled" as const, finishedAt: now() }
+        : {}),
+    };
+    nextTurn(id);
+  };
   const holds = (id: string, token: number) => {
     const r = runs[runBy(id)];
     return r?.status === "running" && r.token === token && r.leaseUntil >= now().getTime();
@@ -619,6 +633,55 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     },
   });
 
+  // Workflows (spec 139): cada passo é uma execução comum.
+  const workflowSteps: { workflowRunId: string; stepId: string; runId: string }[] = [];
+  const workflows = createMemoryWorkflows({
+    now,
+    nextId,
+    agents,
+    isMember: (userId, organizationId) =>
+      seed.organizations.find((o) => o.id === organizationId)?.members.includes(userId) === true,
+    steps: (id) =>
+      workflowSteps
+        .filter((s) => s.workflowRunId === id)
+        .flatMap((s) => {
+          const r = runs[runBy(s.runId)];
+          return r === undefined
+            ? []
+            : [{ id: r.id, agentId: r.agentId, stepId: s.stepId, status: r.status, output: r.output }];
+        }),
+    startStep(run, stepId, agentId, input) {
+      const made = newRun({
+        scope: { organizationId: run.organizationId, workspaceId: run.workspaceId, environment: run.environment },
+        agentId,
+        input,
+        createdBy: run.createdBy,
+        conversationId: null,
+        parentRunId: null,
+        requesterChain: [{ kind: "person", id: run.createdBy }],
+        budgetMicros: agents.find((a) => a.id === agentId)?.runBudgetMicros ?? null,
+        doneWhen: null,
+      });
+      workflowSteps.push({ workflowRunId: run.id, stepId, runId: made.id });
+    },
+    cancelStep: cancelRun,
+    audit(scope, actorId, action, workflowId, data) {
+      audit.push({
+        id: nextId(),
+        actorId,
+        actorKind: "person",
+        action,
+        targetType: "workflow",
+        targetId: workflowId,
+        at: now(),
+        organizationId: scope.organizationId,
+        workspaceId: scope.workspaceId,
+        environment: scope.environment as EnvironmentName,
+        data,
+      });
+    },
+  });
+
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
   const assignments: (Assignment & { organizationId: string })[] = [];
@@ -641,6 +704,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
       };
     },
+    workflows: workflows.queue,
     runs: {
       ...brain.runs,
       ...signals.runs,
@@ -1907,6 +1971,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         ...clients.tx(ctx),
         ...brain.tx(ctx),
         ...signals.tx(ctx),
+        ...workflows.tx(ctx),
         async pauseAgents(agentId) {
           const mine = agents.filter((a) => scoped(a) && (agentId === null || a.id === agentId));
           const agentIds = mine.filter((a) => a.pausedAt === null).map((a) => a.id);
@@ -2778,16 +2843,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async requestCancel(id) {
           const index = runs.findIndex((x) => x.id === id && scoped(x));
-          const r = runs[index];
-          if (r === undefined) return false;
-          runs[index] = {
-            ...r,
-            cancelRequested: true,
-            ...(r.status === "queued" || r.status === "awaiting_approval"
-              ? { status: "canceled" as const, finishedAt: now() }
-              : {}),
-          };
-          nextTurn(id);
+          if (index < 0) return false;
+          cancelRun(id);
           return true;
         },
         async listApprovals() {

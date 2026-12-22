@@ -53,6 +53,7 @@ import type { TaskRequest } from "../tasks/types.ts";
 import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
+import type { WorkflowQueue, WorkflowTx } from "../workflows/types.ts";
 
 export type EnvironmentName = "live" | "test";
 
@@ -144,7 +145,7 @@ export interface NewAudit {
 }
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
-export interface TenantTx extends ClientTx, BrainTx, SignalTx {
+export interface TenantTx extends ClientTx, BrainTx, SignalTx, WorkflowTx {
   /** Mini apps (specs 122 e 123). */
   listMiniApps(): Promise<MiniAppRecord[]>;
   getMiniApp(
@@ -468,6 +469,8 @@ export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore,
   readonly webhooks: WebhookQueue;
   /** Fila de execuções do harness para o trabalhador (todos os tenants). */
   readonly runs: RunQueue;
+  /** Workflows vistos pelo trabalhador e pelo endereço secreto (spec 139). */
+  readonly workflows: WorkflowQueue;
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**

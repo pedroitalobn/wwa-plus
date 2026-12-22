@@ -3,6 +3,7 @@ import {
   addEntity,
   addMemory,
   addToTeam,
+  advanceWorkflows,
   agenda,
   approveClient,
   approveMiniApp,
@@ -15,8 +16,10 @@ import {
   callMiniApp,
   callPublicMiniApp,
   cancelRun,
+  cancelWorkflowRun,
   changeRoutine,
   changeRow,
+  changeWorkflow,
   commentArtifact,
   confirmCheckout,
   createAgent,
@@ -34,6 +37,8 @@ import {
   createTask,
   createTeam,
   createWebhookEndpoint,
+  createWorkflow,
+  createWorkflowAddress,
   DEFAULT_TOOLS,
   DEV_IDS,
   DEV_RECEIPTS_SEED,
@@ -52,6 +57,7 @@ import {
   executeRun,
   finishActionRequest,
   fireDueRoutines,
+  fireDueWorkflows,
   forgetEverywhere,
   getActionRequest,
   getArtifact,
@@ -65,6 +71,7 @@ import {
   getOnboarding,
   getRun,
   getTable,
+  getWorkflow,
   type HarnessTool,
   handleProviderEvent,
   hmacHex,
@@ -88,6 +95,7 @@ import {
   listRuns,
   listSkills,
   listWebhooks,
+  listWorkflows,
   liveTeam,
   type ModelProvider,
   markSeen,
@@ -102,6 +110,7 @@ import {
   type RunnerDeps,
   type RunQueue,
   readTask,
+  receiveWorkflowEvent,
   redeemCode,
   redeemDevice,
   refreshTokens,
@@ -118,6 +127,7 @@ import {
   revokeClient,
   runOnce,
   type SignedReceipt,
+  saveWorkflow,
   scrapePage,
   sendMessage,
   sendQueuedNow,
@@ -131,6 +141,7 @@ import {
   setRequireTwoFactor,
   setTableAccess,
   sha256Hex,
+  simulateWorkflow,
   staffAudit,
   staffImpersonate,
   staffOrganizations,
@@ -139,6 +150,7 @@ import {
   startCheckout,
   startPairing,
   startRun,
+  startWorkflow,
   stopAgents,
   type TenancyStore,
   type TenantContext,
@@ -147,6 +159,7 @@ import {
   unassignFunction,
   updateDepartment,
   verifyReceipt,
+  type WorkflowStep,
 } from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import { Effect } from "effect";
@@ -334,6 +347,9 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "teams",
         "webhook_deliveries",
         "webhook_endpoints",
+        "workflow_runs",
+        "workflow_versions",
+        "workflows",
         "workspaces",
       ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
@@ -3546,6 +3562,164 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         Effect.flip(setAgentProfile(store, ana, { agentId: agent?.id ?? "", responsibleUserId: DEV_IDS.bruno })),
       );
       expect(outsider._tag).toBe("InvalidInput");
+    });
+  });
+
+  describe("workflows (E6-001, spec 139)", () => {
+    const at = (userId: string, workspace: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, workspace, "test", "agents.manage"));
+    const setup = async (objective: string) => {
+      const ana = await at(DEV_IDS.ana, DEV_IDS.atendimento);
+      const stamp = Date.now();
+      const agent = await okOf(
+        createAgent(store, ana, {
+          name: `Passos ${stamp}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "chefe",
+        }),
+      );
+      const sim = { store, demo: createSimulatedModel() };
+      const { workflow: drafted } = await okOf(
+        createWorkflow(sim, ana, { objective, locale: "pt-BR", timezone: "America/Sao_Paulo" }),
+      );
+      const mine = (steps: readonly WorkflowStep[]): WorkflowStep[] =>
+        steps.map((s) =>
+          s.kind === "task"
+            ? { ...s, agentId: agent.id }
+            : { ...s, agentId: agent.id, yes: mine(s.yes), no: mine(s.no) },
+        );
+      const { workflow } = await okOf(
+        saveWorkflow(store, ana, {
+          id: drafted.id,
+          version: 1,
+          name: drafted.name,
+          definition: { ...drafted.definition, steps: mine(drafted.definition.steps) },
+        }),
+      );
+      const simulate = async (data: string) => {
+        const results: { stepId: string; output: string }[] = [];
+        for (;;) {
+          const r = await okOf(simulateWorkflow(sim, ana, { id: workflow.id, version: 2, data, results }));
+          if (r.state !== "step") return { state: r.state, ids: results.map((x) => x.stepId) };
+          results.push(r.step);
+        }
+      };
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 30,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const work = async () => {
+        for (let i = 0; i < 60; i += 1) {
+          const moved = await advanceWorkflows(store.workflows);
+          if (!(await runOnce(deps)) && moved === 0) return;
+        }
+      };
+      const view = () => okOf(getWorkflow(store, ana, workflow.id));
+      const change = (action: "activate" | "deactivate" | "delete") =>
+        changeWorkflow(store, ana, { id: workflow.id, action });
+      return { ana, workflow, simulate, work, view, change };
+    };
+    const ORDER =
+      "Quando chegar um pedido, avaliar o pedido. Se faltar produto, enviar e-mail para vendas@loja.com; senão, emitir a nota.";
+
+    it("o mesmo roteiro da memória: simula sem efeito, roda com aprovação e segue os dois lados do se", async () => {
+      const { ana, workflow, simulate, work, view, change } = await setup(ORDER);
+      const before = (await okOf(listRuns(store, ana))).length;
+      expect(await simulate("Pedido 7: falta camiseta")).toEqual({ state: "finished", ids: ["s1", "s2", "s3"] });
+      expect((await okOf(listRuns(store, ana))).length).toBe(before);
+      await okOf(change("activate"));
+      await okOf(startWorkflow(store, ana, { id: workflow.id, data: "Pedido 8: falta boné" }));
+      await work();
+      const waiting = (await view()).runs[0];
+      expect(waiting).toMatchObject({ status: "running", steps: [{}, {}, { status: "awaiting_approval" }] });
+      const pending = (await okOf(listApprovals(store, ana))).find((a) => a.runId === waiting?.steps[2]?.runId);
+      await okOf(decideApproval(store, ana, { id: pending?.id ?? "", decision: "approved" }));
+      await work();
+      expect((await view()).runs[0]).toMatchObject({
+        status: "completed",
+        output: "E-mail enviado para vendas@loja.com.",
+        steps: [{ stepId: "s1" }, { stepId: "s2" }, { stepId: "s3" }],
+      });
+      await okOf(startWorkflow(store, ana, { id: workflow.id, data: "Pedido 9 completo" }));
+      await work();
+      expect((await view()).runs[0]).toMatchObject({ status: "completed", output: "Feito: Emitir a nota." });
+    });
+
+    it("quatro trabalhadores ao mesmo tempo criam um passo só; aviso repetido não recomeça; cancelar para o passo", async () => {
+      const { ana, workflow, simulate, view, change } = await setup(ORDER);
+      await simulate("completo");
+      await okOf(change("activate"));
+      const { secret } = await okOf(createWorkflowAddress(store, ana, workflow.id));
+      const send = (key: string) =>
+        okOf(receiveWorkflowEvent(store.workflows, { secret, key, data: "Pedido 1\u0000 completo" }));
+      expect((await Promise.all([send("p1"), send("p1"), send("p1")])).sort()).toEqual([
+        "repeated",
+        "repeated",
+        "started",
+      ]);
+      await Promise.all(Array.from({ length: 4 }, () => advanceWorkflows(store.workflows)));
+      const run = (await view()).runs[0];
+      expect(run?.steps).toHaveLength(1);
+      expect(run).toMatchObject({ startedBy: "event", data: "Pedido 1 completo" });
+      await okOf(cancelWorkflowRun(store, ana, run?.id ?? ""));
+      await store.runs.claim("T", 1);
+      expect((await view()).runs[0]).toMatchObject({ status: "canceled", steps: [{ status: "canceled" }] });
+      expect((await view()).runs[0]?.steps).toHaveLength(1);
+    });
+
+    it("só quem é da organização vê; no horário começa uma vez; quem ativou e saiu não começa mais nada", async () => {
+      const { ana, workflow, simulate, view, change } = await setup("Todo dia às 8h, resumir as vendas");
+      const bruno = await at(DEV_IDS.bruno, DEV_IDS.suporte);
+      expect((await Effect.runPromise(Effect.flip(getWorkflow(store, bruno, workflow.id))))._tag).toBe("NotFound");
+      expect((await okOf(listWorkflows(store, bruno))).length).toBe(0);
+      await simulate("");
+      await okOf(change("activate"));
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        const past = async () => {
+          await admin.query(
+            "update workflows set next_run_at = date_trunc('second', now()) - interval '1 minute' where id = $1",
+            [workflow.id],
+          );
+        };
+        await past();
+        const fired = await Promise.all([fireDueWorkflows(store.workflows), fireDueWorkflows(store.workflows)]);
+        expect(fired.sort()).toEqual([0, 1]);
+        const after = await view();
+        expect(after.runs).toMatchObject([{ startedBy: "schedule", status: "running" }]);
+        expect(after.workflow.nextRunAt?.getTime()).toBeGreaterThan(Date.now());
+        await past();
+        await admin.query("begin");
+        // Ana sai da organização: nem começa outra vez nem anda a que estava aberta.
+        // (Ela responde por outras coisas na semente; aqui só interessa a saída, e a transação volta atrás.)
+        await admin.query("set local session_replication_role = replica");
+        await admin.query("delete from organization_members where organization_id = $1 and user_id = $2", [
+          ana.organizationId,
+          ana.userId,
+        ]);
+        const started = await admin.query(
+          "select wwa_workflow_fire(id, next_run_at, now() + interval '1 day') as id from workflows where id = $1",
+          [workflow.id],
+        );
+        expect(started.rows[0].id).toBeNull();
+        const step = await admin.query("select wwa_workflow_advance($1, 0, 's1', $2, 'x') as r", [
+          after.runs[0]?.id,
+          DEV_IDS.ana,
+        ]);
+        expect(step.rows[0].r).toBe("no_person");
+        await admin.query("rollback");
+      } finally {
+        await admin.end();
+      }
+      await okOf(cancelWorkflowRun(store, ana, (await view()).runs[0]?.id ?? ""));
+      await okOf(change("delete"));
+      expect(await fireDueWorkflows(store.workflows)).toBe(0);
     });
   });
 });

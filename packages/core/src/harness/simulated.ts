@@ -1,6 +1,7 @@
 import { demoAnswer, demoCurationTurn, demoFlag, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
 import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
+import { demoStep, demoTask } from "../workflows/demo.ts";
 import { demoVerdict, REVIEW_VERDICT } from "./review.ts";
 import { SPLIT_WORK } from "./team.ts";
 import type { ModelProvider } from "./types.ts";
@@ -35,7 +36,8 @@ export function createSimulatedModel(): ModelProvider {
     entries: SIMULATED_MODELS,
     async complete({ model, messages, tools }) {
       // A tarefa é a mensagem da pessoa sem origem; histórico, direcionamentos e feedback vêm marcados.
-      const task = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
+      const asked = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
+      const task = demoTask(asked);
       const steer = [...messages].reverse().find((m) => m.role === "user" && m.origin === "steer");
       const steps = Math.min(Math.max(Number(/(\d+)\s*passos?/i.exec(task)?.[1] ?? 3), 1), 20);
       const seconds = Math.min(Math.max(Number(/(\d+(?:\.\d+)?)\s*segundos?/i.exec(task)?.[1] ?? 1), 0), 30);
@@ -59,6 +61,9 @@ export function createSimulatedModel(): ModelProvider {
         const call = demoVerdict(model, messages.at(-1)?.content ?? "");
         return { turn: { type: "tools", text: "", calls: [call] }, usage };
       }
+      // A pergunta de sim ou não de um workflow (spec 139).
+      const decided = demoStep(asked);
+      if (decided !== null) return { turn: { type: "final", text: decided }, usage };
       // "Escreva uma proposta para a Loja Azul": inventa um preço de propósito, para um dos revisores apontar.
       const proposal = /escreva\s+uma\s+proposta\s+para\s+(?:o\s+|a\s+)?(.+?)(\s+com\s+garantia)?\.?$/iu.exec(task);
       if (proposal !== null) {
@@ -309,7 +314,9 @@ export function createSimulatedModel(): ModelProvider {
         };
       }
       const email =
-        /envi[ae]\s+(?:o\s+|um\s+)?e-?mail\s+(?:de\s+)?(.*?)\s*para\s+([^\s,;]+@[^\s,;]+?)\.?(?:\s|$)/iu.exec(task);
+        /envi(?:ar|[ae])\s+(?:o\s+|um\s+)?e-?mail\s+(?:de\s+)?(.*?)\s*para\s+([^\s,;]+@[^\s,;]+?)\.?(?:\s|$)/iu.exec(
+          task,
+        );
       if (email !== null) {
         const last = [...messages].reverse().find((m) => m.role === "tool");
         if (last !== undefined) {
@@ -347,6 +354,9 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // Um passo de workflow com o que já aconteceu: sem roteiro próprio, diz o que fez (spec 139).
+      if (asked !== task && !/passos?\b/i.test(task))
+        return { turn: { type: "final", text: `Feito: ${task.replace(/[.\s]+$/, "")}.` }, usage };
       // O Chefe com um pedido amplo (spec 102): divide entre as áreas que o pedido toca e junta o que voltou.
       const team = teamOf(messages.find((m) => m.role === "system")?.content ?? "");
       if (tools.some((t) => t.name === SPLIT_WORK) && team.length > 0 && !/passos?\b/i.test(task)) {

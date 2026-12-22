@@ -7,6 +7,7 @@ import {
   parseEndpoints,
 } from "@wwa/adapters";
 import {
+  advanceWorkflows,
   authorize,
   type ClaimedRun,
   createReceiptSigner,
@@ -15,6 +16,7 @@ import {
   DEFAULT_TOOLS,
   DEV_RECEIPTS_SEED,
   fireDueRoutines,
+  fireDueWorkflows,
   type Permission,
   runOnce,
 } from "@wwa/core";
@@ -100,6 +102,9 @@ async function loop(slot: number) {
       if (slot === 0) {
         const fired = await fireDueRoutines(deps.queue);
         if (fired > 0) log({ level: "info", msg: "rotinas disparadas", fired });
+        // Workflows (spec 139): começa os do horário e cria o próximo passo de quem não tem passo aberto.
+        await fireDueWorkflows(tenancy.store.workflows);
+        await advanceWorkflows(tenancy.store.workflows);
       }
       const worked = await runOnce(deps);
       if (!worked) await new Promise((resolve) => setTimeout(resolve, pollMs));

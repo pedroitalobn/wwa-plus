@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { agentState, areaOrDefault } from "@wwa/agents-render";
-import { formatDate, type MessageKey } from "@wwa/i18n";
+import type { MessageKey } from "@wwa/i18n";
 import type { Agent, AgentRun, AgentRunEvent, Exchange, RunApproval, SendOutcome } from "@wwa/sdk";
 import { usePreferences } from "@wwa/ui";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +16,7 @@ import { Parts, useParts } from "../parts.tsx";
 import { usePermissions } from "../permissions.ts";
 import { modelName, useAgents, useModels, useScope } from "../queries.ts";
 import { ReviewOpinions } from "../review.tsx";
-import { human, input, label, secondary } from "../styles.ts";
+import { input, label, secondary } from "../styles.ts";
 
 /** O que dizer depois de enviar (spec 152): começou, direcionada ou na fila, com o motivo quando não deu para direcionar. */
 const noticeKey = (o: SendOutcome): MessageKey =>

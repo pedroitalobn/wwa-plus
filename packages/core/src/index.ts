@@ -37,3 +37,4 @@ export * from "./tenancy/index.ts";
 export * from "./views/index.ts";
 export * from "./web/index.ts";
 export * from "./webhooks/index.ts";
+export * from "./workflows/index.ts";
