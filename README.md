@@ -64,6 +64,7 @@ que uma empresa liga em minutos, com **fluxos prontos por área de negócio**.
 41. [Raspagem, navegação e proxies](docs/41-raspagem-navegacao-e-proxies.md): Crawl4AI num worker próprio para ler páginas como Markdown, perfis de proxy por workspace com credenciais no cofre, regras de uso e CloakBrowser opcional
 42. [Hosts compartilhados, VPS e Auditoria e Uso](docs/42-hosts-compartilhados-vps-e-auditoria.md): agentes rodando no computador ou servidor da empresa, compartilhados com times e departamentos por túnel só de saída, VPS plug and play e o módulo de auditoria e consumo
 43. [Admin, usuários e infra da Uniq mapeados](docs/43-uniq-admin-usuarios-e-infra-mapeados.md): backoffice, gestão de usuários e infraestrutura da Uniq comparados com o WWA+, com o que replicar, adaptar ou deixar de fora e as specs 160 a 169
+44. [Lacunas frente a Orca, OpenBot e agentes.chat](docs/44-lacunas-orca-openbot-agentes-chat.md): o que os três têm e o WWA+ ainda não, feature a feature, conferido no código, com ordem sugerida de construção
 
 **Resumo do plano:** [docs/00-plano-resumido.md](docs/00-plano-resumido.md)
 

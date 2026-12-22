@@ -577,3 +577,9 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - `pnpm validate`; e2e completo, menos o de raspagem. Nenhuma feature mudou de estado.
+
+## 2026-12-22 · Levantamento de lacunas (Orca, OpenBot e agentes.chat)
+
+**Feito**
+- Pedido do dono do produto: comparar os três produtos com o WWA+, feature a feature, contra o código. Resultado e ordem sugerida em
+  `docs/44-lacunas-orca-openbot-agentes-chat.md`. Só documento; nenhum código de produto nem feature mudou.

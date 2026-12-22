@@ -1,5 +1,8 @@
 # 39 · OpenBot mapeado: como replicar no WWA+ (sala limpa)
 
+> O retrato do que ainda falta frente ao OpenBot, ao Orca e ao agentes.chat está no
+> [doc 44](44-lacunas-orca-openbot-agentes-chat.md), de 22/12/2026, conferido no código.
+
 Estudo da arquitetura do OpenBot (versão 0.81, licença PolyForm Noncommercial) feito pela leitura da documentação, da estrutura do
 repositório e dos textos de interface, **escrito com as nossas palavras**. Pela regra de sala limpa (doc [05](05-referencias-open-source.md),
 ADR 094), daqui sai só **especificação**: nenhuma linha de código, nome interno ou texto do OpenBot entra no WWA+. O código reaproveitável
