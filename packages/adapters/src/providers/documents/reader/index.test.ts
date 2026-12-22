@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { createDocumentReader } from "./index.ts";
+import type { FileProblem } from "./problem.ts";
 
 const reader = createDocumentReader();
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -96,19 +97,25 @@ describe("leitor de arquivos do Cérebro", () => {
     expect(await read("a.txt", new Uint8Array([0x61, 0xe7, 0xe3, 0x6f]))).toBe("ação");
   });
 
-  it("diz por que não leu", async () => {
-    expect(await problemOf("vazio.pdf", await pdf([""]))).toBe("empty");
-    expect(await problemOf("vazio.txt", "  \n")).toBe("empty");
-    expect(await problemOf("a.pdf", "%PDF-1.7 lixo")).toBe("broken");
-    expect(await problemOf("a.docx", new Uint8Array([0x50, 0x4b, 3, 4, 9, 9]))).toBe("broken");
-    expect(await problemOf("a.exe", "MZ")).toBe("unsupported");
-    expect(await problemOf("a.txt", new Uint8Array([1, 0, 2]))).toBe("unsupported");
-    expect(await problemOf("a.zip", await zip({ "a.txt": "x" }))).toBe("unsupported");
-    const ole = [0xd0, 0xcf, 0x11, 0xe0];
-    expect(await problemOf("a.doc", new Uint8Array(ole))).toBe("unsupported");
-    expect(await problemOf("a.docx", new Uint8Array([...ole, ...Buffer.from("EncryptedPackage", "utf16le")]))).toBe(
+  // Um caso por teste: cada arquivo abre num trabalhador próprio, e nove em série passavam do limite no Windows do CI.
+  const ole = [0xd0, 0xcf, 0x11, 0xe0];
+  it.each<[string, string, FileProblem, () => Promise<Uint8Array> | Uint8Array | string]>([
+    ["PDF sem texto", "vazio.pdf", "empty", () => pdf([""])],
+    ["texto em branco", "vazio.txt", "empty", () => "  \n"],
+    ["PDF quebrado", "a.pdf", "broken", () => "%PDF-1.7 lixo"],
+    ["Word quebrado", "a.docx", "broken", () => new Uint8Array([0x50, 0x4b, 3, 4, 9, 9])],
+    ["programa", "a.exe", "unsupported", () => "MZ"],
+    ["binário com nome de texto", "a.txt", "unsupported", () => new Uint8Array([1, 0, 2])],
+    ["zip comum", "a.zip", "unsupported", () => zip({ "a.txt": "x" })],
+    ["Word antigo", "a.doc", "unsupported", () => new Uint8Array(ole)],
+    [
+      "Word com senha",
+      "a.docx",
       "protected",
-    );
+      () => new Uint8Array([...ole, ...Buffer.from("EncryptedPackage", "utf16le")]),
+    ],
+  ])("diz por que não leu: %s", async (_case, name, problem, data) => {
+    expect(await problemOf(name, await data())).toBe(problem);
   });
 
   it("bomba de zip e arquivo lento param sem derrubar o processo", async () => {
