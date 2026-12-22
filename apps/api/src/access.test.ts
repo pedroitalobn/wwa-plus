@@ -137,6 +137,7 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "webhooks.redeliver": { id: SOME_ID },
   "agents.list": undefined,
   "agents.create": { name: "A", instructions: "", model: "simulated/scripted" },
+  "agents.setReview": { agentId: SOME_ID, reviewDeliveries: true },
   "agents.setModel": { agentId: SOME_ID, model: "team/quality" },
   "agents.setConnections": { agentId: SOME_ID, connectionIds: [] },
   "agents.draft": { objective: "Responder clientes", answers: {}, locale: "pt-BR" },

@@ -23,6 +23,7 @@ import {
   type AgentRecord,
   type ApprovalRecord,
   type ConversationRecord,
+  type CrossReview,
   type JournalEvent,
   LeaseLost,
   type QueuedMessageRecord,
@@ -161,6 +162,7 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   doneWhen: r.doneWhen,
   closing: r.closing,
   evidence: r.evidence,
+  review: r.review,
   conversationId: r.conversationId,
   parentRunId: r.parentRunId,
   requesterChain: r.requesterChain,
@@ -474,6 +476,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       doneWhen: input.doneWhen,
       closing: null,
       evidence: null,
+      review: null,
       conversationId: input.conversationId,
       parentRunId: input.parentRunId,
       requesterChain: input.requesterChain,
@@ -526,6 +529,10 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     runEvents.push({ runId, seq, kind, data: JSON.parse(JSON.stringify(data ?? {})), at: now() });
     return seq;
   };
+  /** O parecer sobre uma chamada, para o pedido de aprovação (spec 132). */
+  const reviewOf = (runId: string, callId: string) =>
+    (runEvents.findLast((e) => e.runId === runId && e.kind === "review" && (e.data as CrossReview).callId === callId)
+      ?.data as CrossReview | undefined) ?? null;
   const runBy = (id: string) => runs.findIndex((r) => r.id === id);
   const holds = (id: string, token: number) => {
     const r = runs[runBy(id)];
@@ -709,6 +716,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           work: agent?.work ?? null,
           autonomy: agent?.autonomy ?? "undoable",
           purpose: r.purpose,
+          reviewDeliveries:
+            agent?.reviewDeliveries === true || agentDefaults.get(scopeKey(r))?.reviewDeliveries === true,
         };
       },
       async resources(runId, token) {
@@ -759,10 +768,20 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         const stored = JSON.parse(JSON.stringify(data ?? {}));
         runEvents.push({ runId, seq, kind, data: stored, at: now() });
         // Como o banco: o custo de cada turno do modelo soma no gasto da execução (spec 043).
-        const cost = kind === "model_turn" ? Number(stored?.usage?.costMicros ?? 0) : 0;
+        const cost =
+          kind === "model_turn"
+            ? Number(stored?.usage?.costMicros ?? 0)
+            : kind === "review"
+              ? (stored as CrossReview).opinions.reduce((n, o) => n + o.usage.costMicros, 0)
+              : 0;
         const index = runBy(runId);
         const r = runs[index];
-        if (cost > 0 && r !== undefined) runs[index] = { ...r, spentMicros: r.spentMicros + Math.floor(cost) };
+        if (r !== undefined)
+          runs[index] = {
+            ...r,
+            spentMicros: r.spentMicros + Math.floor(cost),
+            review: kind === "review" && (stored as CrossReview).callId === null ? (stored as CrossReview) : r.review,
+          };
         return seq;
       },
       async takeSteers(runId, token) {
@@ -1145,6 +1164,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             requestedAt: now(),
             decidedBy: null,
             decidedAt: null,
+            review: reviewOf(runId, call.id),
             organizationId: r.organizationId,
             workspaceId: r.workspaceId,
             environment: r.environment,
@@ -1876,6 +1896,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             ...input,
             work: input.work ?? null,
             autonomy: input.autonomy ?? ("undoable" as const),
+            reviewDeliveries: input.reviewDeliveries ?? false,
             maxConcurrency: 2,
             runBudgetMicros: null,
             memberId: member.id,
@@ -2237,6 +2258,15 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           }
           return [...rows.values()];
         },
+        async listReviews(since) {
+          return runs
+            .filter((r) => scoped(r) && r.createdAt >= since)
+            .flatMap((r) =>
+              runEvents
+                .filter((e) => e.runId === r.id && e.kind === "review")
+                .map((e) => ({ ...(e.data as CrossReview), runId: r.id, agentId: r.agentId })),
+            );
+        },
         async listRoiBaselines() {
           const prefix = `${scopeKey(ctx)}|`;
           return [...baselines.entries()].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v);
@@ -2384,6 +2414,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
               area: "atendimento",
               runBudgetMicros: null,
               modelTeam: "balanced",
+              reviewDeliveries: false,
               updatedAt: null,
             }
           );

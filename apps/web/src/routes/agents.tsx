@@ -13,6 +13,7 @@ import { StopEveryone } from "../emergency.tsx";
 import { errorKey } from "../errors.ts";
 import { ModelSelect } from "../model-choice.tsx";
 import { usePermissions } from "../permissions.ts";
+import { ReviewOpinions } from "../review.tsx";
 import { useSelection } from "../selection.ts";
 
 const card =
@@ -464,6 +465,7 @@ function Run({ run, agentName, chain }: { run: AgentRun; agentName: string; chai
           {run.output}
         </p>
       )}
+      {run.review !== null && <ReviewOpinions review={run.review} />}
       {run.error !== null && <p className="m-0 text-[var(--error)]">{run.error}</p>}
       {run.escalation !== null && (
         <div
@@ -589,6 +591,7 @@ export function Approvals({ canManage }: { canManage: boolean }) {
               )}
             </div>
             <code className="break-all text-sm text-[var(--text2)]">{JSON.stringify(a.arguments)}</code>
+            {a.review !== null && <ReviewOpinions review={a.review} />}
           </li>
         ))}
       </ul>

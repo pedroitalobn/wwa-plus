@@ -103,6 +103,29 @@ export const setAgentModel = (
     return agent;
   });
 
+/** Liga ou desliga a revisão cruzada das entregas do agente (spec 132). A das ações sem desfazer não tem como desligar. */
+export const setAgentReview = (
+  store: TenancyStore,
+  ctx: TenantContext,
+  input: { agentId: string; reviewDeliveries: boolean },
+) =>
+  Effect.gen(function* () {
+    if (!UUID.test(input.agentId)) return yield* Effect.fail(new NotFound());
+    const agent = yield* inTenant(store, ctx, async (tx) => {
+      const saved = await tx.updateAgent(input.agentId, { reviewDeliveries: input.reviewDeliveries });
+      if (saved !== null)
+        await tx.appendAudit({
+          action: "agent.review_changed",
+          targetType: "agent",
+          targetId: saved.id,
+          data: { reviewDeliveries: saved.reviewDeliveries },
+        });
+      return saved;
+    });
+    if (agent === null) return yield* Effect.fail(new NotFound());
+    return agent;
+  });
+
 /** Define os apps que o agente pode usar (spec 138). */
 export const setAgentConnections = (
   store: TenancyStore,

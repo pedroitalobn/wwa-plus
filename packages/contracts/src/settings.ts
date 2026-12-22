@@ -8,7 +8,13 @@ import { agentArea } from "./agents.ts";
 const usd = z.number().positive().max(1000).nullable();
 const at = z.iso.datetime({ offset: true });
 
-export const agentDefaults = z.object({ area: agentArea, runBudgetUsd: usd, updatedAt: at.nullable() });
+export const agentDefaults = z.object({
+  area: agentArea,
+  runBudgetUsd: usd,
+  /** Toda entrega do workspace passa por dois revisores (spec 132). */
+  reviewDeliveries: z.boolean(),
+  updatedAt: at.nullable(),
+});
 export const agentMemory = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
@@ -28,7 +34,9 @@ export const settingsContract = {
       agents: z.array(z.object({ id: z.uuid(), name: z.string(), area: agentArea, runBudgetUsd: usd })),
     }),
   ),
-  setAgentDefaults: oc.input(z.object({ area: agentArea, runBudgetUsd: usd })).output(agentDefaults),
+  setAgentDefaults: oc
+    .input(z.object({ area: agentArea, runBudgetUsd: usd, reviewDeliveries: z.boolean().optional() }))
+    .output(agentDefaults),
   /** `null` volta a seguir o padrão. */
   setAgentBudget: oc
     .input(z.object({ agentId: z.string(), runBudgetUsd: usd }))

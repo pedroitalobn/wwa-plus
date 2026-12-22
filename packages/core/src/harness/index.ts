@@ -24,6 +24,7 @@ export {
   listRuns,
   setAgentConnections,
   setAgentModel,
+  setAgentReview,
   startRun,
 } from "./programs.ts";
 export {
@@ -33,6 +34,7 @@ export {
   sha256Base64Url,
   verifyReceipt,
 } from "./receipts.ts";
+export { pickReviewers, REVIEW_VERDICT, reviewMessages, SIMULATED_REVIEWERS } from "./review.ts";
 export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunAccess, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
 export {
@@ -61,6 +63,7 @@ export {
   type ClaimedRun,
   type Closing,
   type ConversationRecord,
+  type CrossReview,
   type DoneWhen,
   type Escalation,
   type Evidence,
@@ -75,6 +78,7 @@ export {
   type ModelReplay,
   type ModelTurn,
   type QueuedMessageRecord,
+  type ReviewOpinion,
   type RunApp,
   type RunDetail,
   type RunPurpose,

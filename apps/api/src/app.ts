@@ -32,6 +32,7 @@ import {
   type ClientConnection,
   type CompanyLookup,
   type ConversationRecord,
+  type CrossReview,
   callMiniApp,
   callPublicMiniApp,
   cancelRun,
@@ -210,6 +211,7 @@ import {
   setAgentConnections,
   setAgentDefaults,
   setAgentModel,
+  setAgentReview,
   setAgentSkill,
   setDefaultTeam,
   setNightly,
@@ -339,6 +341,7 @@ const toAgent = (a: AgentRecord) => ({
   area: a.area,
   work: a.work,
   autonomy: a.autonomy,
+  reviewDeliveries: a.reviewDeliveries,
   runBudgetUsd: a.runBudgetMicros === null ? null : a.runBudgetMicros / 1_000_000,
   pausedAt: a.pausedAt?.toISOString() ?? null,
   createdAt: a.createdAt.toISOString(),
@@ -351,6 +354,7 @@ const toMemory = (m: MemoryRecord) => ({
 const toDefaults = (d: AgentDefaults) => ({
   area: d.area,
   runBudgetUsd: d.runBudgetMicros === null ? null : d.runBudgetMicros / 1_000_000,
+  reviewDeliveries: d.reviewDeliveries,
   updatedAt: d.updatedAt?.toISOString() ?? null,
 });
 const toModelEntry = (e: ModelEntry) => ({
@@ -497,6 +501,7 @@ const toRun = (r: RunRecord) => ({
   doneWhen: r.doneWhen === null ? null : { ...r.doneWhen },
   closing: r.closing,
   evidence: r.evidence === null ? null : { ...r.evidence },
+  review: toReview(r.review),
   conversationId: r.conversationId,
   parentRunId: r.parentRunId,
   requesterChain: r.requesterChain.map((link) => ({ ...link })),
@@ -616,6 +621,19 @@ const toReceipt = (r: GalleryInstallationRecord) => ({
   installedAt: r.installedAt.toISOString(),
 });
 
+const toReview = (r: CrossReview | null) =>
+  r === null
+    ? null
+    : {
+        outcome: r.outcome,
+        why: r.why,
+        opinions: r.opinions.map((o) => ({
+          vendor: o.vendor,
+          model: o.requested,
+          verdict: o.verdict,
+          findings: [...o.findings],
+        })),
+      };
 const toApproval = (a: ApprovalRecord) => ({
   id: a.id,
   runId: a.runId,
@@ -623,6 +641,7 @@ const toApproval = (a: ApprovalRecord) => ({
   tool: a.tool,
   arguments: { ...a.arguments },
   requestedAt: a.requestedAt.toISOString(),
+  review: toReview(a.review),
 });
 
 const toApiKey = (k: ApiKeyRecord) => ({
@@ -1134,6 +1153,11 @@ export function createApp(deps: AppDeps): Hono {
             context.headers,
             (t) => (ctx) => createAgent(t.store, ctx, input, catalogIds),
           ),
+        ),
+      ),
+      setReview: os.agents.setReview.handler(async ({ context, input }) =>
+        toAgent(
+          await inTenant("agents.setReview", context.headers, (t) => (ctx) => setAgentReview(t.store, ctx, input)),
         ),
       ),
       setModel: os.agents.setModel.handler(async ({ context, input }) =>

@@ -189,7 +189,12 @@ export const disconnectModelVendor = (store: TenancyStore, ctx: TenantContext, v
 export const setDefaultTeam = (store: TenancyStore, ctx: TenantContext, team: ModelTeam) =>
   inTenant(store, ctx, async (tx) => {
     const current = await tx.getAgentDefaults();
-    await tx.setAgentDefaults({ area: current.area, runBudgetMicros: current.runBudgetMicros, modelTeam: team });
+    await tx.setAgentDefaults({
+      area: current.area,
+      runBudgetMicros: current.runBudgetMicros,
+      modelTeam: team,
+      reviewDeliveries: current.reviewDeliveries,
+    });
     await tx.appendAudit({
       action: "agent_defaults.updated",
       targetType: "workspace",

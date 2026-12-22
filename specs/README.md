@@ -201,7 +201,7 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) · **[primeira fase feita: catálogo, chave por workspace, times e custo estimado](131-curadoria-modelos/spec.md)** | 092, 108 | MVP (E3) |
-| 132 | **Revisão cruzada entre fornecedores** (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
+| 132 | **Revisão cruzada entre fornecedores** ([spec](132-revisao-cruzada/spec.md)) (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
 
 ### Agentes como membros · ver [docs/34](../docs/34-agentes-como-membros.md)
 | # | Spec | Depende de | Fase |

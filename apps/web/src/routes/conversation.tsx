@@ -13,6 +13,7 @@ import { Markdown } from "../markdown.tsx";
 import { dollars, ModelSelect } from "../model-choice.tsx";
 import { usePermissions } from "../permissions.ts";
 import { modelName, useAgents, useModels, useScope } from "../queries.ts";
+import { ReviewOpinions } from "../review.tsx";
 import { human, input, label, secondary } from "../styles.ts";
 
 /** O que dizer depois de enviar (spec 152): começou, direcionada ou na fila, com o motivo quando não deu para direcionar. */
@@ -313,6 +314,12 @@ function Turn({
         {run.output !== null ? (
           <div data-testid="turno-resposta" className="flex flex-col gap-3 break-words">
             <Markdown text={run.output} />
+            {run.review !== null && run.closing !== null && (
+              <p data-testid="turno-fechamento" className={`m-0 ${label} text-[var(--text2)]`}>
+                {t(`agentes.fechamento.${run.closing}` as MessageKey)}
+              </p>
+            )}
+            {run.review !== null && <ReviewOpinions review={run.review} />}
           </div>
         ) : (
           <p className="m-0 flex items-center gap-3 text-[var(--text2)]">
@@ -379,7 +386,9 @@ function Steps({ run, latest }: { run: AgentRun; latest: boolean }) {
   });
   const events = detail.data?.events ?? [];
   const results = new Map(events.filter((e) => e.kind === "tool_result").map((e) => [text(record(e.data).callId), e]));
-  const steps = events.filter((e) => ["model_turn", "approval", "steer", "verification", "receipt"].includes(e.kind));
+  const steps = events.filter((e) =>
+    ["model_turn", "review", "approval", "steer", "verification", "receipt"].includes(e.kind),
+  );
   const count = steps.reduce((n, e) => n + Math.max(1, callsOf(e).length), 0);
   const nameOf = (id: string) =>
     id.startsWith("simulated/") ? t("modelos.demonstracao") : (modelName(models.data, id) ?? id.split("/")[1] ?? id);
@@ -464,6 +473,14 @@ function Step({
   }
   if (event.kind === "approval")
     return <li>{t(data.decision === "approved" ? "conversa.aprovou" : "conversa.recusou")}</li>;
+  if (event.kind === "review")
+    return (
+      <li data-testid="passo-revisao">
+        {t(data.outcome === "unavailable" ? "conversa.semRevisao" : "conversa.revisou", {
+          resultado: t(`revisao.curto.${text(data.outcome)}` as MessageKey),
+        })}
+      </li>
+    );
   if (event.kind === "steer") return <li>{t("conversa.direcionou", { texto: text(data.body) })}</li>;
   if (event.kind === "receipt")
     return (
@@ -514,6 +531,7 @@ function Approval({
           </div>
         ))}
       </dl>
+      {approval.review !== null && <ReviewOpinions review={approval.review} />}
       {canManage ? (
         <div className="flex gap-2">
           <button

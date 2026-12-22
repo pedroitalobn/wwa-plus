@@ -6,11 +6,19 @@ import { READING_RULES, READING_TOOLS } from "../brain/tools.ts";
 import type { BrainEntry } from "../brain/types.ts";
 import type { MapProposal } from "../map/types.ts";
 import type { MiniAppWrite } from "../miniapps/types.ts";
-import { pickModel, workOf } from "../models/curation.ts";
+import { effortFor, pickModel, workOf } from "../models/curation.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
-import { type ClaimedRun, type HarnessTool, LeaseLost, type ModelProvider, type RunQueue } from "./types.ts";
+import { askReviewer, outcomeOf, pickReviewers, type ReviewSubject, reviewMessages } from "./review.ts";
+import {
+  type ClaimedRun,
+  type CrossReview,
+  type HarnessTool,
+  LeaseLost,
+  type ModelProvider,
+  type RunQueue,
+} from "./types.ts";
 
 export interface RunnerDeps {
   readonly queue: RunQueue;
@@ -103,6 +111,39 @@ export async function executeRun(
     // Aí, ferramenta que não existe só volta como desconhecida: um documento não pode gerar pedido de aprovação.
     const undoOf = (name: string) =>
       tools.find((t) => t.spec.name === name)?.spec.undo ?? (closed !== null ? "one_click" : "none");
+    const work = claim.work ?? workOf(claim.area);
+    /** Os dois revisores rodam ao mesmo tempo, cada um com o próprio pedido (spec 132). */
+    const review = async (subject: ReviewSubject, skip: "budget" | null): Promise<CrossReview> => {
+      const callId = subject.kind === "action" ? subject.call.id : null;
+      const chosen =
+        pick === null || skip !== null
+          ? []
+          : pickReviewers(
+              pick.entry,
+              work,
+              providers.flatMap((p) => p.entries ?? []),
+            );
+      const asked = chosen.flatMap((entry) => {
+        // O revisor de demonstração é atendido por quem atende o executor de demonstração.
+        const by =
+          entry.simulated === true ? provider : providers.find((p) => p.entries?.some((e) => e.id === entry.id));
+        return by === undefined ? [] : [{ entry, provider: by }];
+      });
+      if (asked.length < 2) return { callId, outcome: "unavailable", why: skip ?? "vendors", opinions: [] };
+      const messages = reviewMessages({
+        task: claim.input,
+        doneWhen: claim.doneWhen,
+        subject,
+        tool:
+          subject.kind === "action"
+            ? tools.find((t) => t.spec.name === subject.call.name)?.spec.description
+            : undefined,
+      });
+      const opinions = await Promise.all(
+        asked.map((r) => askReviewer({ ...r, effort: effortFor(r.entry, "high"), messages, signal: abort.signal })),
+      );
+      return { callId, outcome: outcomeOf(opinions), why: null, opinions };
+    };
     const journal = await deps.queue.journal(claim.runId, claim.token);
     await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
     const extra = closed !== null ? closed.rules : routerText(await deps.queue.brainRouter(claim.runId, claim.token));
@@ -117,6 +158,7 @@ export async function executeRun(
         budgetMicros: claim.budgetMicros,
         doneWhen: claim.doneWhen,
         history: claim.history,
+        review: { actions: true, deliveries: claim.reviewDeliveries && closed === null },
         // "Sempre pergunta": o que mexe em algo espera aprovação, mesmo o que daria para limpar depois.
         undoOf: (name) => {
           const undo = undoOf(name);
@@ -124,8 +166,15 @@ export async function executeRun(
         },
       });
       // Cancelada: nada novo começa. O que já rodou continua indo para o diário, com o recibo.
-      const starts = step.action === "call_model" || step.action === "run_tools" || step.action === "request_approval";
+      const starts = ["call_model", "run_tools", "request_approval", "review"].includes(step.action);
       if (starts && !(await renew())) break;
+      if (step.action === "review") {
+        const data = await review(step.subject, step.skip);
+        deps.log?.({ level: "info", msg: "revisão cruzada", run: claim.runId, outcome: data.outcome });
+        const seq = await deps.queue.append(claim.runId, claim.token, "review", data);
+        journal.push({ seq, kind: "review", data });
+        continue;
+      }
       if (step.action === "request_approval") {
         deps.log?.({ level: "info", msg: "aprovação pedida", run: claim.runId, tool: step.call.name });
         await deps.queue.requestApproval(claim.runId, claim.token, step.call);

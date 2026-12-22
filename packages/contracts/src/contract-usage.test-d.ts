@@ -6,6 +6,7 @@
 import type {
   Agent,
   AgentDraft,
+  AgentRun,
   AgentTrial,
   ApiKey,
   AssignmentScope,
@@ -19,6 +20,7 @@ import type {
   BrainSignals,
   ClientConnection,
   ClientRequest,
+  CrossReview,
   CustomRole,
   Directory,
   EchoInput,
@@ -37,6 +39,7 @@ import type {
   PermissionCatalog,
   ProxyProfile,
   Reach,
+  RunApproval,
   RuntimeInfo,
   ScrapeResult,
   SystemStatus,
@@ -286,7 +289,31 @@ export type ContractShapes = [
   Expect<
     Equal<
       InsightsPanel["byModel"],
-      Flat<{ vendor: string; model: string; answered: string | null } & ExpectedModelUsage>[]
+      Flat<{ vendor: string; model: string; answered: string | null; review: boolean } & ExpectedModelUsage>[]
+    >
+  >,
+  Expect<
+    Equal<
+      InsightsPanel["reviewers"],
+      { model: string; reviews: number; problems: number; alone: number; spentMicros: number }[]
+    >
+  >,
+  Expect<Equal<Agent["reviewDeliveries"], boolean>>,
+  Expect<Equal<AgentRun["review"], CrossReview | null>>,
+  Expect<Equal<RunApproval["review"], CrossReview | null>>,
+  Expect<
+    Equal<
+      CrossReview,
+      {
+        outcome: "approved" | "split" | "flagged" | "incomplete" | "unavailable";
+        why: "vendors" | "budget" | null;
+        opinions: {
+          vendor: string;
+          model: string;
+          verdict: "approve" | "problem" | "failed";
+          findings: string[];
+        }[];
+      }
     >
   >,
   Expect<Equal<TaskCreateInput["metadata"], Record<string, string> | undefined>>,

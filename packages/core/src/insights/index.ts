@@ -17,6 +17,7 @@ export type {
   FileMeta,
   FileRecord,
   ModelUsageRow,
+  ReviewRow,
   RoiBaseline,
   RoutineKind,
   RoutineRecord,

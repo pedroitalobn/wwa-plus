@@ -31,6 +31,7 @@ export type {
   ClientRequest,
   CompanyProfile,
   Conversation,
+  CrossReview,
   CustomRole,
   Department,
   DependencyHealth,

@@ -122,6 +122,7 @@ import {
   setAgentConnections,
   setAgentDefaults,
   setAgentModel,
+  setAgentReview,
   setAgentSkill,
   setRequireTwoFactor,
   setTableAccess,
@@ -2140,7 +2141,12 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       const app = await store.inTenant(ctx, async (tx) => {
         const c = await tx.insertMcpConnection({ name: "ERP", url: "https://erp.example/mcp", scope: "workspace" });
         await tx.updateMcpConnection(c.id, { status: "active", authSealed: "v1.tok.en" });
-        await tx.setAgentDefaults({ area: "atendimento", runBudgetMicros: null, modelTeam: "quality" });
+        await tx.setAgentDefaults({
+          area: "atendimento",
+          runBudgetMicros: null,
+          modelTeam: "quality",
+          reviewDeliveries: false,
+        });
         return c;
       });
       const agent = await okOf(
@@ -2196,7 +2202,12 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       }
       await store.runs.finish(run.id, claim.token, { status: "canceled", output: null, error: null });
       await store.inTenant(ctx, (tx) =>
-        tx.setAgentDefaults({ area: "atendimento", runBudgetMicros: null, modelTeam: "balanced" }),
+        tx.setAgentDefaults({
+          area: "atendimento",
+          runBudgetMicros: null,
+          modelTeam: "balanced",
+          reviewDeliveries: false,
+        }),
       );
     });
   });
@@ -2793,6 +2804,83 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         const elsewhere = await okOf(insights(store, other, 1));
         expect(elsewhere.byVendor.some((v) => v.vendor === alfa || v.vendor === beta)).toBe(false);
       }
+    });
+  });
+
+  describe("Revisão cruzada (spec 132)", () => {
+    it("ação e entrega revisadas, custo no gasto, uso separado, o mais exigente vale e outro ambiente não vê", async () => {
+      const open = (environment: "live" | "test", permission: "agents.run" | "agents.manage" = "agents.manage") =>
+        okOf(
+          resolveAuthorizedTenant(
+            store,
+            { userId: DEV_IDS.ana, via: "dev" },
+            DEV_IDS.atendimento,
+            environment,
+            permission,
+          ),
+        );
+      const ctx = await open("test");
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Redator ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "R",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const go = async (input: string) => {
+        const run = await okOf(startRun(store, ctx, { agentId: agent.id, input }));
+        const now = () => okOf(getRun(store, ctx, run.id));
+        for (let i = 0; i < 20 && ["queued", "running"].includes((await now()).status); i++) await runOnce(deps);
+        return now();
+      };
+      const before = await okOf(insights(store, ctx, 1));
+      const reviewsOf = (p: typeof before) => p.reviewers.reduce((n, r) => n + r.reviews, 0);
+
+      expect((await go("Escreva uma proposta para a Loja Azul")).review).toBeNull();
+      expect(
+        (await okOf(setAgentReview(store, ctx, { agentId: agent.id, reviewDeliveries: true }))).reviewDeliveries,
+      ).toBe(true);
+      const run = await go("Escreva uma proposta para a Loja Azul");
+      expect(run).toMatchObject({
+        status: "completed",
+        closing: "needs_review",
+        review: { callId: null, outcome: "split", opinions: [{ verdict: "approve" }, { verdict: "problem" }] },
+      });
+      const costs = run.events.flatMap((e) => {
+        const data = e.data as { usage?: { costMicros: number }; opinions?: { usage: { costMicros: number } }[] };
+        return e.kind === "review"
+          ? (data.opinions ?? []).map((o) => o.usage.costMicros)
+          : [data.usage?.costMicros ?? 0];
+      });
+      expect(run.spentMicros).toBe(costs.reduce((a, b) => a + b, 0));
+
+      const asked = await go("Envie o e-mail de garantia para cliente@exemplo.com");
+      expect(asked).toMatchObject({ status: "awaiting_approval", review: null });
+      const pending = (await okOf(listApprovals(store, ctx))).find((a) => a.runId === asked.id);
+      expect(pending?.review).toMatchObject({ outcome: "split", opinions: [{ verdict: "problem" }, {}] });
+      await okOf(decideApproval(store, ctx, { id: pending?.id ?? "", decision: "refused" }));
+      for (let i = 0; i < 20 && (await okOf(getRun(store, ctx, asked.id))).status !== "completed"; i++)
+        await runOnce(deps);
+
+      const after = await okOf(insights(store, ctx, 1));
+      // Entrega, ação e a entrega depois da recusa: três rodadas de dois revisores.
+      expect(reviewsOf(after) - reviewsOf(before)).toBe(6);
+      expect(after.byModel.some((m) => m.review)).toBe(true);
+      expect(after.total.spentMicros).toBe(after.byModel.reduce((n, m) => n + m.spentMicros, 0));
+      expect((await okOf(insights(store, await open("live"), 1))).reviewers).toEqual([]);
+
+      // Desligado no agente, exigido pelo workspace.
+      await okOf(setAgentReview(store, ctx, { agentId: agent.id, reviewDeliveries: false }));
+      const defaults = await store.inTenant(ctx, (tx) => tx.getAgentDefaults());
+      const { updatedAt: _at, ...kept } = defaults;
+      await store.inTenant(ctx, (tx) => tx.setAgentDefaults({ ...kept, reviewDeliveries: true }));
+      expect((await go("Escreva uma proposta para a Loja Verde")).review?.outcome).toBe("split");
+      await store.inTenant(ctx, (tx) => tx.setAgentDefaults(kept));
+      expect((await go("Escreva uma proposta para a Loja Verde")).review).toBeNull();
     });
   });
 

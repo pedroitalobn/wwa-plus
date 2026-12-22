@@ -15,6 +15,7 @@ import {
   type ChainLink,
   type Closing,
   type ConversationRecord,
+  type CrossReview,
   type Department,
   type DirectoryTx,
   type DoneWhen,
@@ -216,11 +217,12 @@ interface AgentRow {
   run_budget_micros: string | null;
   work: WorkKind | null;
   autonomy: Autonomy;
+  review_deliveries: boolean;
   paused_at: Date | null;
   created_at: Date;
 }
 const AGENT_COLUMNS =
-  "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, work, autonomy, paused_at, created_at";
+  "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, work, autonomy, review_deliveries, paused_at, created_at";
 interface ModelConnectionDb {
   id: string;
   vendor: string;
@@ -576,6 +578,7 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   runBudgetMicros: r.run_budget_micros === null ? null : Number(r.run_budget_micros),
   work: r.work,
   autonomy: r.autonomy,
+  reviewDeliveries: r.review_deliveries,
   pausedAt: r.paused_at,
   createdAt: r.created_at,
 });
@@ -724,6 +727,7 @@ interface RunRow {
   done_when: DoneWhen | null;
   closing: Closing | null;
   evidence: Evidence | null;
+  review: CrossReview | null;
   conversation_id: string | null;
   parent_run_id: string | null;
   requester_chain: ChainLink[];
@@ -732,7 +736,7 @@ interface RunRow {
   finished_at: Date | null;
 }
 const RUN_COLUMNS =
-  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, " +
+  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, review, " +
   "conversation_id, parent_run_id, requester_chain, routine_id, created_at, finished_at";
 const toRun = (r: RunRow): RunRecord => ({
   id: r.id,
@@ -748,6 +752,7 @@ const toRun = (r: RunRow): RunRecord => ({
   doneWhen: r.done_when,
   closing: r.closing,
   evidence: r.evidence,
+  review: r.review,
   conversationId: r.conversation_id,
   parentRunId: r.parent_run_id,
   requesterChain: r.requester_chain,
@@ -1278,6 +1283,7 @@ export function createPostgresTenancy(
               work: WorkKind | null;
               autonomy: Autonomy;
               purpose: RunPurpose;
+              review_deliveries: boolean;
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -1300,6 +1306,7 @@ export function createPostgresTenancy(
                 work: r.work,
                 autonomy: r.autonomy,
                 purpose: r.purpose,
+                reviewDeliveries: r.review_deliveries,
               };
         });
       },
@@ -2090,8 +2097,8 @@ export function createPostgresTenancy(
           async insertAgent(input) {
             const r = await c.query<AgentRow>(
               `insert into agents (partner_id, enterprise_id, organization_id, workspace_id, environment, name, instructions, model,
-                                   created_by, area, work, autonomy)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${AGENT_COLUMNS}`,
+                                   created_by, area, work, autonomy, review_deliveries)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning ${AGENT_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2105,6 +2112,7 @@ export function createPostgresTenancy(
                 input.area,
                 input.work ?? null,
                 input.autonomy ?? "undoable",
+                input.reviewDeliveries ?? false,
               ],
             );
             const row = r.rows[0];
@@ -2114,7 +2122,7 @@ export function createPostgresTenancy(
           async updateAgent(id, patch) {
             const r = await c.query<AgentRow>(
               `update agents set model = coalesce($5, model), work = case when $6 then $7 else work end,
-                                 autonomy = coalesce($8, autonomy)
+                                 autonomy = coalesce($8, autonomy), review_deliveries = coalesce($9, review_deliveries)
                 where ${scope} and id = $4 and archived_at is null returning ${AGENT_COLUMNS}`,
               [
                 ...scopeArgs,
@@ -2123,6 +2131,7 @@ export function createPostgresTenancy(
                 patch.work !== undefined,
                 patch.work ?? null,
                 patch.autonomy ?? null,
+                patch.reviewDeliveries ?? null,
               ],
             );
             const row = r.rows[0];
@@ -2612,6 +2621,16 @@ export function createPostgresTenancy(
               spentMicros: Number(x.spent_micros),
             }));
           },
+          async listReviews(since) {
+            const r = await c.query<{ run_id: string; agent_id: string; data: CrossReview }>(
+              `select r.id as run_id, r.agent_id, e.data from agent_runs r
+                 join agent_run_events e on e.run_id = r.id and e.kind = 'review'
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3 and r.created_at >= $4
+                order by e.created_at, e.id`,
+              [...scopeArgs, since],
+            );
+            return r.rows.map((x) => ({ ...x.data, runId: x.run_id, agentId: x.agent_id }));
+          },
           async listRoiBaselines() {
             const r = await c.query<{ area: AgentArea; minutes_per_delivery: number; hourly_cost_micros: string }>(
               `select area, minutes_per_delivery, hourly_cost_micros from roi_baselines where ${scope} order by area`,
@@ -2833,26 +2852,38 @@ export function createPostgresTenancy(
               area: AgentArea;
               run_budget_micros: string | null;
               model_team: ModelTeam;
+              review_deliveries: boolean;
               updated_at: Date;
-            }>(`select area, run_budget_micros, model_team, updated_at from agent_defaults where ${scope}`, scopeArgs);
+            }>(
+              `select area, run_budget_micros, model_team, review_deliveries, updated_at from agent_defaults where ${scope}`,
+              scopeArgs,
+            );
             const row = r.rows[0];
             return row === undefined
-              ? { area: "atendimento", runBudgetMicros: null, modelTeam: "balanced", updatedAt: null }
+              ? {
+                  area: "atendimento",
+                  runBudgetMicros: null,
+                  modelTeam: "balanced",
+                  reviewDeliveries: false,
+                  updatedAt: null,
+                }
               : {
                   area: row.area,
                   runBudgetMicros: row.run_budget_micros === null ? null : Number(row.run_budget_micros),
                   modelTeam: row.model_team,
+                  reviewDeliveries: row.review_deliveries,
                   updatedAt: row.updated_at,
                 };
           },
           async setAgentDefaults(input) {
             const r = await c.query<{ updated_at: Date }>(
               `insert into agent_defaults (partner_id, enterprise_id, organization_id, workspace_id, environment, area, run_budget_micros, model_team,
-                                           updated_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                                           updated_by, review_deliveries)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                on conflict (workspace_id, environment)
                do update set area = excluded.area, run_budget_micros = excluded.run_budget_micros,
-                             model_team = excluded.model_team, updated_by = excluded.updated_by, updated_at = now()
+                             model_team = excluded.model_team, review_deliveries = excluded.review_deliveries,
+                             updated_by = excluded.updated_by, updated_at = now()
                returning updated_at`,
               [
                 ctx.partnerId,
@@ -2864,6 +2895,7 @@ export function createPostgresTenancy(
                 input.runBudgetMicros,
                 input.modelTeam,
                 ctx.userId,
+                input.reviewDeliveries,
               ],
             );
             return { ...input, updatedAt: r.rows[0]?.updated_at ?? new Date() };
@@ -3646,8 +3678,12 @@ export function createPostgresTenancy(
               requested_at: Date;
               decided_by: string | null;
               decided_at: Date | null;
+              review: CrossReview | null;
             }>(
-              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at
+              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at,
+                      (select e.data from agent_run_events e
+                        where e.run_id = a.run_id and e.kind = 'review' and e.data ->> 'callId' = a.call_id
+                        order by e.seq desc limit 1) as review
                  from run_approvals a join agent_runs r on r.id = a.run_id
                 where a.organization_id = $1 and a.workspace_id = $2 and a.environment = $3
                   and a.status = 'pending' and r.status = 'awaiting_approval'
@@ -3664,6 +3700,7 @@ export function createPostgresTenancy(
               requestedAt: a.requested_at,
               decidedBy: a.decided_by,
               decidedAt: a.decided_at,
+              review: a.review,
             }));
           },
           async decideApproval(id, decision) {

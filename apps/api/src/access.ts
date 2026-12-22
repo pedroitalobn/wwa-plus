@@ -66,6 +66,7 @@ export const ROUTE_ACCESS = {
   "agents.list": "agents.run",
   "agents.create": "agents.manage",
   "agents.setModel": "agents.manage",
+  "agents.setReview": "agents.manage",
   "agents.setConnections": "agents.manage",
   "agents.draft": "agents.manage",
   "agents.try": "agents.manage",

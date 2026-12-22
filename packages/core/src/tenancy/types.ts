@@ -25,6 +25,7 @@ import type {
   FileMeta,
   FileRecord,
   ModelUsageRow,
+  ReviewRow,
   RoiBaseline,
   RoutineKind,
   RoutineRecord,
@@ -198,11 +199,12 @@ export interface TenantTx extends ClientTx, BrainTx, SignalTx {
     area: AgentArea;
     work?: WorkKind | null;
     autonomy?: Autonomy;
+    reviewDeliveries?: boolean;
   }): Promise<AgentRecord>;
   /** Muda só o que veio; `null` se o agente não existe neste workspace e ambiente. */
   updateAgent(
     id: string,
-    patch: { model?: string; work?: WorkKind | null; autonomy?: Autonomy },
+    patch: { model?: string; work?: WorkKind | null; autonomy?: Autonomy; reviewDeliveries?: boolean },
   ): Promise<AgentRecord | null>;
   /** Chaves de fornecedor de modelo (spec 131), lacradas; uma por fornecedor. */
   listModelConnections(): Promise<ModelConnectionRecord[]>;
@@ -345,6 +347,8 @@ export interface TenantTx extends ClientTx, BrainTx, SignalTx {
   /** Painéis, agenda e biblioteca (specs 141, 142 e 143). */
   listUsage(since: Date): Promise<UsageRow[]>;
   listModelUsage(since: Date): Promise<ModelUsageRow[]>;
+  /** Revisões cruzadas do período (spec 132). */
+  listReviews(since: Date): Promise<ReviewRow[]>;
   listRoiBaselines(): Promise<RoiBaseline[]>;
   setRoiBaseline(input: RoiBaseline): Promise<void>;
   listRoutines(): Promise<RoutineRecord[]>;
@@ -382,6 +386,7 @@ export interface TenantTx extends ClientTx, BrainTx, SignalTx {
     area: AgentArea;
     runBudgetMicros: number | null;
     modelTeam: ModelTeam;
+    reviewDeliveries: boolean;
   }): Promise<AgentDefaults>;
   /** `false` se o agente não existe neste workspace e ambiente. */
   setAgentRunBudget(agentId: string, runBudgetMicros: number | null): Promise<boolean>;

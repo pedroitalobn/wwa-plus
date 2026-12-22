@@ -1,5 +1,5 @@
 /** Painéis, agenda e biblioteca (specs 141, 142 e 143, fase E6-005). */
-import type { AgentArea, Closing, DoneWhen, RunStatus } from "../harness/types.ts";
+import type { AgentArea, Closing, CrossReview, DoneWhen, RunStatus } from "../harness/types.ts";
 
 /** Uma execução com o que ela consumiu (tokens dos turnos do modelo) para os painéis de uso e ROI. */
 export interface UsageRow {
@@ -25,6 +25,12 @@ export interface ModelUsageRow {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly spentMicros: number;
+}
+
+/** Uma revisão cruzada com a execução dela (spec 132). */
+export interface ReviewRow extends CrossReview {
+  readonly runId: string;
+  readonly agentId: string;
 }
 
 /** Linha de base do ROI de uma área: quantos minutos uma entrega poupa e quanto custa a hora de quem faria. */

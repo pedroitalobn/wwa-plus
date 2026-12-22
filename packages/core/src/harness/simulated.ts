@@ -1,6 +1,7 @@
 import { demoAnswer, demoCurationTurn, demoFlag, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
 import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
+import { demoVerdict, REVIEW_VERDICT } from "./review.ts";
 import type { ModelProvider } from "./types.ts";
 
 const MAP_KINDS = ENTITY_KINDS.join("|");
@@ -15,7 +16,7 @@ export function createSimulatedModel(): ModelProvider {
   return {
     id: "simulated",
     entries: SIMULATED_MODELS,
-    async complete({ messages, tools }) {
+    async complete({ model, messages, tools }) {
       // A tarefa é a mensagem da pessoa sem origem; histórico, direcionamentos e feedback vêm marcados.
       const task = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
       const steer = [...messages].reverse().find((m) => m.role === "user" && m.origin === "steer");
@@ -36,6 +37,18 @@ export function createSimulatedModel(): ModelProvider {
       // Um sinal do Cérebro (spec 117): quem resolve só tem as ferramentas disso.
       if (tools.some((t) => t.name === "signal_read"))
         return { turn: demoCurationTurn(messages.filter((m) => m.role === "tool")), usage };
+      // Revisor de demonstração (spec 132): o pedido traz só a ferramenta do parecer.
+      if (tools.some((t) => t.name === REVIEW_VERDICT)) {
+        const call = demoVerdict(model, messages.at(-1)?.content ?? "");
+        return { turn: { type: "tools", text: "", calls: [call] }, usage };
+      }
+      // "Escreva uma proposta para a Loja Azul": inventa um preço de propósito, para um dos revisores apontar.
+      const proposal = /escreva\s+uma\s+proposta\s+para\s+(?:o\s+|a\s+)?(.+?)(\s+com\s+garantia)?\.?$/iu.exec(task);
+      if (proposal !== null) {
+        const promise = proposal[2] === undefined ? "" : " Garantimos o prazo.";
+        const text = `Proposta para ${proposal[1] ?? ""}: R$ 4.800 por mês, com entrega em 10 dias úteis.${promise}`;
+        return { turn: { type: "final", text }, usage };
+      }
       const lastTool = [...messages].reverse().find((m) => m.role === "tool");
       // Retomar depois do handoff (spec 015): mostra que o histórico traz a troca com a pessoa.
       if (/resuma a conversa/i.test(task)) {

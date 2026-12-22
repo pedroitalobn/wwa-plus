@@ -197,6 +197,26 @@ export interface Evidence {
   readonly output: string;
 }
 
+/** Parecer de um revisor (spec 132). `failed`: não respondeu ou não veio no formato; nunca conta como aprovação. */
+export interface ReviewOpinion {
+  /** Quem criou o modelo, não o gateway que o entrega. */
+  readonly vendor: string;
+  readonly requested: string;
+  readonly model: string;
+  readonly effort: Effort | null;
+  readonly verdict: "approve" | "problem" | "failed";
+  readonly findings: readonly string[];
+  readonly usage: TurnUsage;
+}
+/** Revisão cruzada de uma ação sem desfazer (`callId`) ou da entrega (`null`). O código conta o consenso; ninguém desempata. */
+export interface CrossReview {
+  readonly callId: string | null;
+  readonly outcome: "approved" | "split" | "flagged" | "incomplete" | "unavailable";
+  /** Por que não houve revisão: faltam dois fornecedores além do executor, ou o teto de gasto acabou. */
+  readonly why: "vendors" | "budget" | null;
+  readonly opinions: readonly ReviewOpinion[];
+}
+
 /** Por que a execução parou e precisa da pessoa (spec 043): teto de gasto ou o mesmo resultado duas vezes. */
 export type Escalation =
   | {
@@ -261,6 +281,7 @@ export type JournalEvent =
         readonly decidedAt: string;
       };
     }
+  | { readonly seq: number; readonly kind: "review"; readonly data: CrossReview }
   | { readonly seq: number; readonly kind: "receipt"; readonly data: SignedReceipt }
   | { readonly seq: number; readonly kind: "steer"; readonly data: { readonly body: string } }
   | {
@@ -298,6 +319,8 @@ export interface ClaimedRun {
   readonly work: WorkKind | null;
   readonly autonomy: Autonomy;
   readonly purpose: RunPurpose;
+  /** A entrega também passa por dois revisores (spec 132): ligado no agente ou no workspace. */
+  readonly reviewDeliveries: boolean;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
@@ -373,6 +396,8 @@ export interface AgentRecord {
   /** Tipo de trabalho para a curadoria de modelos (spec 131); `null` = o típico da área. */
   readonly work: WorkKind | null;
   readonly autonomy: Autonomy;
+  /** Dois revisores também nas entregas (spec 132). Ações sem desfazer são sempre revisadas. */
+  readonly reviewDeliveries: boolean;
   /** Parado por uma pessoa (spec 116): não começa nada até alguém retomar. */
   readonly pausedAt: Date | null;
   readonly createdAt: Date;
@@ -391,6 +416,8 @@ export interface ApprovalRecord {
   readonly requestedAt: Date;
   readonly decidedBy: string | null;
   readonly decidedAt: Date | null;
+  /** Os pareceres sobre a ação (spec 132); `null` em pedidos anteriores à revisão. */
+  readonly review: CrossReview | null;
 }
 
 export interface RunRecord {
@@ -407,6 +434,8 @@ export interface RunRecord {
   readonly doneWhen: DoneWhen | null;
   readonly closing: Closing | null;
   readonly evidence: Evidence | null;
+  /** Revisão cruzada da entrega (spec 132); `null` quando ela não passou por revisão. */
+  readonly review: CrossReview | null;
   readonly conversationId: string | null;
   readonly parentRunId: string | null;
   readonly requesterChain: readonly ChainLink[];

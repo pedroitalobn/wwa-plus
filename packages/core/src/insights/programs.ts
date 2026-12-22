@@ -6,7 +6,7 @@ import { isAgentArea } from "../harness/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
 import { isTimezone, nextRun } from "./schedule.ts";
-import type { ModelUsageRow, RoutineKind, UsageRow } from "./types.ts";
+import type { ModelUsageRow, ReviewRow, RoutineKind, UsageRow } from "./types.ts";
 
 /**
  * Painéis de ROI e consumo (specs 141 e 142), agenda (spec 141) e biblioteca (spec 143). Ler exige `agents.run`; mudar linha de base e
@@ -73,12 +73,53 @@ const heaviest = (
 const UNKNOWN = "unknown";
 const vendorOf = (model: string | null) => model?.split("/")[0] ?? UNKNOWN;
 
-/** Consumo por fornecedor, com a parte de cada agente, e por modelo pedido e que respondeu (spec 142). */
-export function modelUsage(rows: readonly ModelUsageRow[]) {
+/** Cada parecer como consumo do modelo que o deu (spec 132). */
+const reviewUsage = (reviews: readonly ReviewRow[]) =>
+  reviews.flatMap((r) =>
+    r.opinions.map(
+      (o): ModelUsageRow => ({
+        runId: r.runId,
+        agentId: r.agentId,
+        model: o.requested,
+        answered: o.model,
+        turns: 1,
+        inputTokens: o.usage.inputTokens,
+        outputTokens: o.usage.outputTokens,
+        spentMicros: o.usage.costMicros,
+      }),
+    ),
+  );
+
+/** O que cada revisor pegou (spec 132): `alone` conta quando só ele apontou um problema e o outro aprovou. */
+export function reviewerStats(reviews: readonly ReviewRow[]) {
+  const by = new Map<
+    string,
+    { model: string; reviews: number; problems: number; alone: number; spentMicros: number }
+  >();
+  for (const r of reviews)
+    for (const o of r.opinions) {
+      const s = by.get(o.requested) ?? { model: o.requested, reviews: 0, problems: 0, alone: 0, spentMicros: 0 };
+      s.reviews += 1;
+      if (o.verdict === "problem") {
+        s.problems += 1;
+        if (r.outcome === "split") s.alone += 1;
+      }
+      s.spentMicros += o.usage.costMicros;
+      by.set(o.requested, s);
+    }
+  return [...by.values()].sort((a, b) => b.reviews - a.reviews || a.model.localeCompare(b.model));
+}
+
+/** Consumo por fornecedor, com a parte de cada agente, e por modelo pedido e que respondeu (spec 142), trabalho e revisão separados. */
+export function modelUsage(work: readonly ModelUsageRow[], reviews: readonly ReviewRow[] = []) {
+  const rows = [
+    ...work.map((r) => ({ ...r, review: false })),
+    ...reviewUsage(reviews).map((r) => ({ ...r, review: true })),
+  ];
   const vendors = new Map<string, ModelBucket>();
   const agents = new Map<string, Map<string, ModelBucket>>();
   const models = new Map<string, ModelBucket>();
-  const keys = new Map<string, { model: string; answered: string | null }>();
+  const keys = new Map<string, { model: string; answered: string | null; review: boolean }>();
   for (const r of rows) {
     const vendor = vendorOf(r.model);
     slice(vendors, vendor, r);
@@ -86,8 +127,8 @@ export function modelUsage(rows: readonly ModelUsageRow[]) {
     agents.set(vendor, inVendor);
     slice(inVendor, r.agentId, r);
     const model = r.model ?? UNKNOWN;
-    const key = JSON.stringify([model, r.answered]);
-    keys.set(key, { model, answered: r.answered });
+    const key = JSON.stringify([model, r.answered, r.review]);
+    keys.set(key, { model, answered: r.answered, review: r.review });
     slice(models, key, r);
   }
   return {
@@ -102,8 +143,8 @@ export function modelUsage(rows: readonly ModelUsageRow[]) {
       .sort(heaviest),
     byModel: [...models.entries()]
       .map(([key, b]) => {
-        const { model, answered } = keys.get(key) ?? { model: UNKNOWN, answered: null };
-        return { vendor: vendorOf(model), model, answered, ...totals(b) };
+        const { model, answered, review } = keys.get(key) ?? { model: UNKNOWN, answered: null, review: false };
+        return { vendor: vendorOf(model), model, answered, review, ...totals(b) };
       })
       .sort(heaviest),
   };
@@ -114,9 +155,10 @@ export const insights = (store: TenancyStore, ctx: TenantContext, days: number) 
   inTenant(store, ctx, async (tx) => {
     const span = Math.min(Math.max(Math.trunc(days), 1), 90);
     const since = new Date(Date.now() - span * DAY_MS);
-    const [rows, turns, agents, baselines] = await Promise.all([
+    const [rows, turns, allReviews, agents, baselines] = await Promise.all([
       tx.listUsage(since),
       tx.listModelUsage(since),
+      tx.listReviews(since),
       tx.listAgents(),
       tx.listRoiBaselines(),
     ]);
@@ -125,7 +167,17 @@ export const insights = (store: TenancyStore, ctx: TenantContext, days: number) 
     const byArea = new Map<AgentArea, Bucket>();
     const byDay = new Map<string, Bucket>();
     const total = empty();
-    for (const r of rows) {
+    const reviews = allReviews.filter((r) => areaOf.has(r.agentId));
+    // O gasto da execução já traz a revisão; os tokens dela entram aqui.
+    const reviewTokens = new Map<string, { input: number; output: number }>();
+    for (const r of reviews)
+      for (const o of r.opinions) {
+        const t = reviewTokens.get(r.runId) ?? { input: 0, output: 0 };
+        reviewTokens.set(r.runId, { input: t.input + o.usage.inputTokens, output: t.output + o.usage.outputTokens });
+      }
+    for (const row of rows) {
+      const extra = reviewTokens.get(row.runId) ?? { input: 0, output: 0 };
+      const r = { ...row, inputTokens: row.inputTokens + extra.input, outputTokens: row.outputTokens + extra.output };
       const area = areaOf.get(r.agentId);
       if (area === undefined) continue;
       for (const [map, key] of [
@@ -161,7 +213,11 @@ export const insights = (store: TenancyStore, ctx: TenantContext, days: number) 
         area: areaOf.get(agentId) ?? "atendimento",
         ...b,
       })),
-      ...modelUsage(turns.filter((r) => areaOf.has(r.agentId))),
+      ...modelUsage(
+        turns.filter((r) => areaOf.has(r.agentId)),
+        reviews,
+      ),
+      reviewers: reviewerStats(reviews),
       byArea: roi,
       byDay: [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, b]) => ({ day, ...b })),
       baselines,

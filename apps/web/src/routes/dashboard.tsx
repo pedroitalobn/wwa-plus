@@ -9,6 +9,7 @@ import { useSession } from "../auth.ts";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { modelName, useModels } from "../queries.ts";
+import { useReviewerName } from "../review.tsx";
 import { useSelection } from "../selection.ts";
 
 const card =
@@ -290,14 +291,16 @@ function UsageCells({
 
 /** Consumo por fornecedor, com a parte de cada agente, e por modelo (spec 142). */
 function ModelUsage({ data, nameOf }: { data: InsightsPanel; nameOf: (agentId: string) => string }) {
-  const { t } = usePreferences();
+  const { t, locale } = usePreferences();
   const models = useModels();
   const vendorName = (id: string) => {
     if (id === "simulated") return t("modelos.demonstracao");
     if (id === "unknown") return t("painel.naoRegistrado");
     return models.data?.vendors.find((v) => v.id === id)?.name ?? id;
   };
+  const reviewerName = useReviewerName();
   const nameOfModel = (id: string) => {
+    if (id.startsWith("simulated/review-")) return reviewerName(id);
     if (id.startsWith("simulated/")) return t("modelos.demonstracao");
     if (id === "unknown") return t("painel.naoRegistrado");
     return modelName(models.data, id) ?? id.split("/").at(-1) ?? id;
@@ -347,13 +350,14 @@ function ModelUsage({ data, nameOf }: { data: InsightsPanel; nameOf: (agentId: s
               const answered = m.answered === null ? name : nameOfModel(m.answered);
               return (
                 <tr
-                  key={`${m.model} ${m.answered}`}
+                  key={`${m.model} ${m.answered} ${m.review}`}
                   data-testid="painel-modelo"
                   data-model={m.model}
                   className="border-t border-[var(--border)]"
                 >
                   <td className={td}>
                     {name}
+                    {m.review && <span className="block text-[var(--text3)]">{t("painel.revisao")}</span>}
                     {answered !== name && (
                       <span className="block text-[var(--text3)]">{t("painel.respondeu", { modelo: answered })}</span>
                     )}
@@ -365,6 +369,41 @@ function ModelUsage({ data, nameOf }: { data: InsightsPanel; nameOf: (agentId: s
           </tbody>
         </table>
       </div>
+      {data.reviewers.length > 0 && (
+        <>
+          <h2 className="m-0 text-xl font-medium">{t("painel.revisores")}</h2>
+          <p className="m-0 text-sm text-[var(--text2)]">{t("painel.revisoresDica")}</p>
+          <div className={frame}>
+            <table className="w-full border-collapse text-sm" data-testid="painel-revisores">
+              <thead>
+                <tr>
+                  {(["modelo", "revisoes", "problemas", "sozinho", "custo"] as const).map((c) => (
+                    <th key={c} className={th}>
+                      {t(`painel.col.${c}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.reviewers.map((r) => (
+                  <tr
+                    key={r.model}
+                    data-testid="painel-revisor"
+                    data-model={r.model}
+                    className="border-t border-[var(--border)]"
+                  >
+                    <td className={td}>{nameOfModel(r.model)}</td>
+                    <td className={td}>{formatNumber(r.reviews, locale)}</td>
+                    <td className={td}>{formatNumber(r.problems, locale)}</td>
+                    <td className={td}>{formatNumber(r.alone, locale)}</td>
+                    <td className={`${td} whitespace-nowrap`}>{usd(r.spentMicros, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </>
   );
 }

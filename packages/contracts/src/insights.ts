@@ -40,9 +40,25 @@ export const insightsPanel = z.object({
       agents: z.array(z.object({ agentId: z.uuid(), ...modelBucket })),
     }),
   ),
-  /** Por modelo pedido e o que o fornecedor disse que respondeu. */
+  /** Por modelo pedido e o que o fornecedor disse que respondeu; `review` separa a revisão cruzada (spec 132) do trabalho. */
   byModel: z.array(
-    z.object({ vendor: z.string(), model: z.string(), answered: z.string().nullable(), ...modelBucket }),
+    z.object({
+      vendor: z.string(),
+      model: z.string(),
+      answered: z.string().nullable(),
+      review: z.boolean(),
+      ...modelBucket,
+    }),
+  ),
+  /** O que cada revisor pegou; `alone`: problemas que só ele apontou. */
+  reviewers: z.array(
+    z.object({
+      model: z.string(),
+      reviews: z.number().int(),
+      problems: z.number().int(),
+      alone: z.number().int(),
+      spentMicros: z.number().int(),
+    }),
   ),
   byArea: z.array(
     z.object({

@@ -352,6 +352,7 @@ describe("ferramentas do servidor MCP (spec 116)", () => {
       agents_try: { instructions: "", model: "simulated/scripted", area: "vendas", work: "sales", message: "oi" },
       agents_create: { name: "Novo", instructions: "", model: "simulated/scripted" },
       agents_set_model: { agentId: agent.id, model: "team/quality" },
+      agents_set_review: { agentId: agent.id, reviewDeliveries: true },
       agents_set_apps: { agentId: agent.id, connectionIds: [] },
       models_recommend: { area: "vendas", team: "balanced" },
       gallery_install: { versionId: versions[0]?.id ?? "", name: "Da galeria" },

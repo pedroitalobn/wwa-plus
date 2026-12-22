@@ -8,6 +8,8 @@ export interface AgentDefaults {
   readonly runBudgetMicros: number | null;
   /** Time de modelos dos agentes "no padrão" (spec 131). */
   readonly modelTeam: ModelTeam;
+  /** Toda entrega do workspace passa por dois revisores (spec 132). */
+  readonly reviewDeliveries: boolean;
   /** `null` enquanto ninguém mudou os padrões deste workspace e ambiente. */
   readonly updatedAt: Date | null;
 }

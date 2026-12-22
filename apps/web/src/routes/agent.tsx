@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { agentState, areaOrDefault } from "@wwa/agents-render";
 import { formatDate, type MessageKey } from "@wwa/i18n";
@@ -10,7 +10,7 @@ import { StopAgent } from "../emergency.tsx";
 import { Failure, Gate, Notice } from "../gate.tsx";
 import { dollars, ModelSelect, usePickText } from "../model-choice.tsx";
 import { usePermissions } from "../permissions.ts";
-import { useAgents, useAllConversations, useModels, useRuns } from "../queries.ts";
+import { useAgents, useAllConversations, useModels, useRuns, useScope } from "../queries.ts";
 import { card, primary } from "../styles.ts";
 
 /** Página de um agente: conversar com ele, trocar o modelo, escolher os apps e ler as instruções. */
@@ -45,6 +45,17 @@ function Details({ id }: { id: string }) {
     mutationFn: (connectionIds: string[]) => api.agents.setConnections({ agentId: id, connectionIds }),
     onSuccess: refresh,
   });
+  const setReview = useMutation({
+    mutationFn: (reviewDeliveries: boolean) => api.agents.setReview({ agentId: id, reviewDeliveries }),
+    onSuccess: refresh,
+  });
+  const scope = useScope();
+  const defaults = useQuery({
+    queryKey: ["agent-defaults", ...scope],
+    queryFn: () => api.settings.agentDefaults(),
+    retry: false,
+  });
+  const everywhere = defaults.data?.defaults.reviewDeliveries === true;
   if (agents.error) return <Failure error={agents.error} />;
   if (agents.data === undefined) return null;
   const agent = agents.data.agents.find((a) => a.id === id);
@@ -103,6 +114,23 @@ function Details({ id }: { id: string }) {
         )}
         <p className="m-0 text-xs text-[var(--text3)]">{t("agente.modeloQuando")}</p>
         <Failure error={setModel.error} />
+      </div>
+
+      <div className={card}>
+        <h2 className="m-0 text-[22px] font-medium">{t("revisao.titulo")}</h2>
+        <p className="m-0 text-sm text-[var(--text2)]">{t("revisao.explica")}</p>
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            data-testid="agente-revisao"
+            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            checked={agent.reviewDeliveries || everywhere}
+            disabled={!canManage || everywhere || setReview.isPending}
+            onChange={(e) => setReview.mutate(e.target.checked)}
+          />
+          <span>{t(everywhere ? "revisao.doWorkspace" : "revisao.entregas")}</span>
+        </label>
+        <Failure error={setReview.error} />
       </div>
 
       <div className={card}>

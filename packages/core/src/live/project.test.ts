@@ -17,6 +17,7 @@ const agent = (id: string, name: string, area: AgentRecord["area"] = "atendiment
   pausedAt: null,
   work: null,
   autonomy: "undoable",
+  reviewDeliveries: false,
   createdAt: ago(600),
 });
 const run = (over: Partial<RunRecord> & Pick<RunRecord, "id" | "agentId" | "status">): RunRecord => ({
@@ -30,6 +31,7 @@ const run = (over: Partial<RunRecord> & Pick<RunRecord, "id" | "agentId" | "stat
   doneWhen: null,
   closing: null,
   evidence: null,
+  review: null,
   conversationId: null,
   parentRunId: null,
   requesterChain: [{ kind: "person", id: ANA }],
@@ -48,6 +50,7 @@ const approval = (runId: string, minutes: number): ApprovalRecord => ({
   requestedAt: ago(minutes),
   decidedBy: null,
   decidedAt: null,
+  review: null,
 });
 
 const agents = [agent("chefe", "Chefe", "chefe"), agent("fin", "Caixa", "financas"), agent("rh", "Pessoas", "rh")];

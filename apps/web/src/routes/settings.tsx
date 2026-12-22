@@ -171,11 +171,14 @@ function Defaults() {
   const view = useQuery({ queryKey: key, queryFn: () => api.settings.agentDefaults(), retry: false });
   const [area, setArea] = useState<Area | null>(null);
   const [budget, setBudget] = useState<string | null>(null);
+  const [review, setReview] = useState<boolean | null>(null);
   const save = useMutation({
-    mutationFn: (input: { area: Area; runBudgetUsd: number | null }) => api.settings.setAgentDefaults(input),
+    mutationFn: (input: { area: Area; runBudgetUsd: number | null; reviewDeliveries: boolean }) =>
+      api.settings.setAgentDefaults(input),
     onSuccess: async () => {
       setArea(null);
       setBudget(null);
+      setReview(null);
       await client.invalidateQueries({ queryKey: ["agent-defaults"] });
     },
   });
@@ -194,9 +197,14 @@ function Defaults() {
   const { defaults, agents } = view.data;
   const currentArea = area ?? areaOrDefault(defaults.area);
   const currentBudget = budget ?? (defaults.runBudgetUsd === null ? "" : String(defaults.runBudgetUsd));
+  const currentReview = review ?? defaults.reviewDeliveries;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate({ area: currentArea, runBudgetUsd: currentBudget.trim() === "" ? null : Number(currentBudget) });
+    save.mutate({
+      area: currentArea,
+      runBudgetUsd: currentBudget.trim() === "" ? null : Number(currentBudget),
+      reviewDeliveries: currentReview,
+    });
   };
   return (
     <>
@@ -231,6 +239,17 @@ function Defaults() {
             value={currentBudget}
             onChange={(e) => setBudget(e.target.value)}
           />
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            data-testid="padrao-revisao"
+            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            disabled={!canManage}
+            checked={currentReview}
+            onChange={(e) => setReview(e.target.checked)}
+          />
+          <span>{t("padroes.revisao")}</span>
         </label>
         {canManage ? (
           <button type="submit" data-testid="padrao-salvar" className={primary} disabled={save.isPending}>

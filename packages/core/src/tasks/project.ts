@@ -1,4 +1,4 @@
-import type { JournalEvent, RunDetail, RunStatus } from "../harness/types.ts";
+import type { CrossReview, JournalEvent, RunDetail, RunStatus } from "../harness/types.ts";
 import type { FileMeta } from "../insights/types.ts";
 import type { TaskEvent, TaskFile, TaskItem, TaskResponse, TaskStatus, TaskView } from "./types.ts";
 
@@ -98,6 +98,12 @@ function walk(view: TaskView, emit: (type: string, data: Record<string, unknown>
         calls.set(call.id, output_index);
         emit("response.output_item.added", { output_index, item });
         emit("response.mcp_call.in_progress", { output_index, item_id: item.id });
+      }
+    } else if (line.kind === "review") {
+      // A revisão cruzada (spec 132) é consumo da tarefa, sem item na resposta.
+      for (const o of (line.data as CrossReview).opinions) {
+        usage.input += o.usage.inputTokens;
+        usage.output += o.usage.outputTokens;
       }
     } else if (line.kind === "tool_result") {
       const data = line.data as Extract<JournalEvent, { kind: "tool_result" }>["data"];

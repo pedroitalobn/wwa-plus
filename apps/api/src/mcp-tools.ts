@@ -26,6 +26,7 @@ const ROUTES = {
   agents_try: ["agents", "read", "agents.try", "untrusted"],
   agents_create: ["agents", "cleanup", "agents.create"],
   agents_set_model: ["agents", "one_click", "agents.setModel"],
+  agents_set_review: ["agents", "one_click", "agents.setReview"],
   agents_set_apps: ["agents", "cleanup", "agents.setConnections"],
   models_recommend: ["agents", "read", "models.recommend"],
   gallery_list: ["agents", "read", "gallery.list"],

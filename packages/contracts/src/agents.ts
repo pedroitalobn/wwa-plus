@@ -42,6 +42,8 @@ export const agent = z.object({
   /** `null` segue o trabalho típico da área. */
   work: workKind.nullable(),
   autonomy,
+  /** Dois revisores também nas entregas (spec 132). Ações sem desfazer são sempre revisadas. */
+  reviewDeliveries: z.boolean(),
   /** Orçamento próprio por tarefa em dólar (spec 147); `null` segue o padrão do workspace. */
   runBudgetUsd: z.number().nullable(),
   /** Parado por uma pessoa (spec 116): não começa nada até alguém retomar. */
@@ -83,6 +85,22 @@ export const runEscalation = z.discriminatedUnion("reason", [
   }),
 ]);
 
+/** Revisão cruzada (spec 132): dois modelos de fornecedores diferentes, cada um sem ver o outro. Ninguém desempata. */
+export const crossReview = z.object({
+  /** `incomplete`: um revisor não respondeu. `unavailable`: não houve revisão, e `why` diz por quê. */
+  outcome: z.enum(["approved", "split", "flagged", "incomplete", "unavailable"]),
+  why: z.enum(["vendors", "budget"]).nullable(),
+  opinions: z.array(
+    z.object({
+      vendor: z.string(),
+      model: z.string(),
+      verdict: z.enum(["approve", "problem", "failed"]),
+      findings: z.array(z.string()),
+    }),
+  ),
+});
+export type CrossReview = z.infer<typeof crossReview>;
+
 export const agentRun = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
@@ -99,6 +117,8 @@ export const agentRun = z.object({
   doneWhen: doneWhen.nullable(),
   closing: runClosing.nullable(),
   evidence: runEvidence.nullable(),
+  /** Revisão da entrega; `null` quando ela não passou por revisão. */
+  review: crossReview.nullable(),
   /** Conversa (spec 152), execução mãe na delegação e a cadeia de quem pediu (a primeira é a pessoa que começou). */
   conversationId: z.uuid().nullable(),
   parentRunId: z.uuid().nullable(),
@@ -126,6 +146,8 @@ export const runApproval = z.object({
   tool: z.string(),
   arguments: z.record(z.string(), z.unknown()),
   requestedAt: z.iso.datetime({ offset: true }),
+  /** Os pareceres sobre a ação; `null` em pedidos anteriores à revisão. */
+  review: crossReview.nullable(),
 });
 export type RunApproval = z.infer<typeof runApproval>;
 
@@ -169,6 +191,8 @@ export const agentsContract = {
     )
     .output(agent),
   /** Vale a partir da próxima execução. */
+  /** Liga a revisão cruzada das entregas do agente (spec 132). */
+  setReview: oc.input(z.object({ agentId: z.string(), reviewDeliveries: z.boolean() })).output(agent),
   setModel: oc.input(z.object({ agentId: z.string(), model: z.string().min(3).max(120) })).output(agent),
   /** Define a lista inteira de apps do agente; só conexões do workspace. */
   setConnections: oc

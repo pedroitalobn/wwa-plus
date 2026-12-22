@@ -71,6 +71,7 @@ describe("padrões dos agentes e memória pela API (spec 147)", () => {
     expect((await ana.settings.agentDefaults()).defaults).toEqual({
       area: "atendimento",
       runBudgetUsd: null,
+      reviewDeliveries: false,
       updatedAt: null,
     });
     expect((await ana.settings.setAgentDefaults({ area: "financas", runBudgetUsd: 0.5 })).area).toBe("financas");
@@ -99,6 +100,25 @@ describe("padrões dos agentes e memória pela API (spec 147)", () => {
     expect((await caio.settings.agentDefaults()).defaults.area).toBe("financas");
     expect(await codeOf(caio.settings.setAgentDefaults({ area: "rh", runBudgetUsd: null }))).toBe("FORBIDDEN");
     expect(await codeOf(caio.settings.setAgentBudget({ agentId: agent.id, runBudgetUsd: 1 }))).toBe("FORBIDDEN");
+  });
+
+  it("revisão das entregas (spec 132): no agente ou no workspace, e mudar outro padrão não desliga", async () => {
+    const { as } = setup();
+    const ana = as(DEV_IDS.ana);
+    const agent = await ana.agents.create({ name: "Redator", instructions: "", model: "simulated/scripted" });
+    expect(agent.reviewDeliveries).toBe(false);
+    expect((await ana.agents.setReview({ agentId: agent.id, reviewDeliveries: true })).reviewDeliveries).toBe(true);
+    expect(
+      await codeOf(ana.agents.setReview({ agentId: agent.id, reviewDeliveries: "sim" as unknown as boolean })),
+    ).toBe("BAD_REQUEST");
+    expect(await codeOf(ana.agents.setReview({ agentId: crypto.randomUUID(), reviewDeliveries: true }))).toBe(
+      "NOT_FOUND",
+    );
+    expect(await codeOf(as(CAIO).agents.setReview({ agentId: agent.id, reviewDeliveries: false }))).toBe("FORBIDDEN");
+    await ana.settings.setAgentDefaults({ area: "vendas", runBudgetUsd: null, reviewDeliveries: true });
+    await ana.settings.setAgentDefaults({ area: "rh", runBudgetUsd: 1 });
+    await ana.models.setDefaultTeam({ team: "quality" });
+    expect((await ana.settings.agentDefaults()).defaults).toMatchObject({ area: "rh", reviewDeliveries: true });
   });
 
   it("memória: o agente guarda, a pessoa corrige e apaga, busca e o esquecer em todas", async () => {
