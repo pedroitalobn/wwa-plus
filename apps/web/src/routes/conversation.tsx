@@ -7,6 +7,7 @@ import { usePreferences } from "@wwa/ui";
 import { useEffect, useRef, useState } from "react";
 import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
+import { Approval } from "../approval.tsx";
 import { Composer } from "../composer.tsx";
 import { Failure, Gate } from "../gate.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -309,7 +310,7 @@ function Turn({
       <div className="flex flex-col gap-3">
         <Steps run={run} latest={latest} />
         {approvals.map((a) => (
-          <Approval key={a.id} approval={a} agent={agent} canManage={canManage} />
+          <Approval key={a.id} approval={a} agentName={agent?.name ?? ""} canManage={canManage} />
         ))}
         {run.output !== null ? (
           <div data-testid="turno-resposta" className="flex flex-col gap-3 break-words">
@@ -490,75 +491,6 @@ function Step({
       </li>
     );
   return <li>{t("agentes.evento.verification")}</li>;
-}
-
-/** O momento em que a pessoa decide: a única parte laranja da conversa. */
-function Approval({
-  approval,
-  agent,
-  canManage,
-}: {
-  approval: RunApproval;
-  agent: Agent | undefined;
-  canManage: boolean;
-}) {
-  const { t, locale } = usePreferences();
-  const client = useQueryClient();
-  const decide = useMutation({
-    mutationFn: (decision: "approved" | "refused") => api.approvals.decide({ id: approval.id, decision }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["approvals"] });
-      await client.invalidateQueries({ queryKey: ["conversation"] });
-    },
-  });
-  return (
-    <div
-      data-testid="aprovacao"
-      className="flex flex-col gap-3 rounded-[20px] border border-[var(--human)] bg-[var(--surface1)] p-4"
-    >
-      <span className={`${label} text-[var(--human)]`}>{t("conversa.suaDecisao")}</span>
-      <p className="m-0">
-        {t("conversa.querUsar", { nome: agent?.name ?? "", ferramenta: approval.tool })}{" "}
-        <span className="text-sm text-[var(--text3)]">{formatDate(approval.requestedAt, locale)}</span>
-      </p>
-      <dl className="m-0 flex flex-col gap-1 text-sm">
-        {Object.entries(approval.arguments).map(([key, value]) => (
-          <div key={key} className="flex flex-wrap gap-x-2">
-            <dt className="text-[var(--text3)]">{key}</dt>
-            <dd className="m-0 min-w-0 whitespace-pre-wrap break-words">
-              {typeof value === "string" ? value : JSON.stringify(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {approval.review !== null && <ReviewOpinions review={approval.review} />}
-      {canManage ? (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            data-testid="aprovar"
-            className={human}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate("approved")}
-          >
-            {t("agentes.aprovar")}
-          </button>
-          <button
-            type="button"
-            data-testid="recusar"
-            className={secondary}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate("refused")}
-          >
-            {t("agentes.recusar")}
-          </button>
-        </div>
-      ) : (
-        <p className="m-0 text-sm text-[var(--text3)]">{t("agentes.aprovacaoSemPermissao")}</p>
-      )}
-      <Failure error={decide.error} />
-    </div>
-  );
 }
 
 type Queued = { id: string; body: string; status: "queued" | "steer_pending" };

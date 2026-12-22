@@ -426,6 +426,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const COLUMN_OK = (type: string, v: unknown) =>
     type === "number" ? typeof v === "number" : type === "boolean" ? typeof v === "boolean" : typeof v === "string";
   const agentResponsible = new Map<string, string>();
+  /** `pessoa|execução` (spec 135). */
+  const attentionSeen = new Set<string>();
   const runs: (RunRecord &
     RunScope & {
       purpose: RunPurpose;
@@ -1954,6 +1956,43 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             if (agentConnections[i]?.agentId === agentId) agentConnections.splice(i, 1);
           for (const connectionId of new Set(connectionIds)) agentConnections.push({ agentId, connectionId });
           return true;
+        },
+        async listAttentionRuns(since, limit) {
+          return runs
+            .filter((r, i) => {
+              if (!scoped(r)) return false;
+              if (r.status === "awaiting_approval") return true;
+              const mine =
+                (r.requesterChain[0]?.kind === "person" && r.requesterChain[0].id === ctx.userId) ||
+                agentResponsible.get(r.agentId) === ctx.userId;
+              const check =
+                r.status === "completed" &&
+                r.closing === "needs_review" &&
+                (r.routineId !== null || (r.review !== null && r.review.outcome !== "approved"));
+              return (
+                mine &&
+                r.purpose === "task" &&
+                r.parentRunId === null &&
+                r.createdAt >= since &&
+                (check || r.status === "escalated" || r.status === "failed") &&
+                !attentionSeen.has(`${ctx.userId}|${r.id}`) &&
+                (r.conversationId === null || !runs.slice(i + 1).some((x) => x.conversationId === r.conversationId))
+              );
+            })
+            .reverse()
+            .sort((a, b) => Number(b.status === "awaiting_approval") - Number(a.status === "awaiting_approval"))
+            .slice(0, limit)
+            .map((r) => ({ run: toRunRecord(r), agentName: agents.find((a) => a.id === r.agentId)?.name ?? "" }));
+        },
+        async markAttentionSeen(runId) {
+          if (!runs.some((r) => r.id === runId && scoped(r))) return false;
+          attentionSeen.add(`${ctx.userId}|${runId}`);
+          return true;
+        },
+        async mapProposals() {
+          const open = [...mapFacts, ...mapLinks].filter((x) => scoped(x) && x.status === "proposed");
+          const times = open.map((x) => x.createdAt.getTime());
+          return { count: open.length, oldest: times.length === 0 ? null : new Date(Math.min(...times)) };
         },
         async listRunsRequestedBy(userId, limit) {
           return runs

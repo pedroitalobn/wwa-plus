@@ -33,6 +33,7 @@ const ROUTES = {
   gallery_install: ["agents", "cleanup", "gallery.install"],
   runs_list: ["tasks", "read", "runs.list", "untrusted"],
   files_get: ["tasks", "read", "files.get", "untrusted"],
+  attention_list: ["inbox", "read", "attention.list", "untrusted"],
   approvals_list: ["inbox", "read", "approvals.list", "untrusted"],
   inbox_list: ["inbox", "read", "inbox.list", "untrusted"],
   conversations_get: ["inbox", "read", "conversations.get", "untrusted"],

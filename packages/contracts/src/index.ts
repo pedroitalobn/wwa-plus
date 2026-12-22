@@ -1,6 +1,7 @@
 import { agentsContract, approvalsContract, conversationsContract, inboxContract, runsContract } from "./agents.ts";
 import { apiKeysContract, webhooksContract } from "./apikeys.ts";
 import { artifactsContract } from "./artifacts.ts";
+import { attentionContract } from "./attention.ts";
 import { authContract } from "./auth.ts";
 import { assignmentsContract, authzContract, functionsContract, membersContract, rolesContract } from "./authz.ts";
 import { billingContract } from "./billing.ts";
@@ -28,6 +29,7 @@ export * from "./admin.ts";
 export * from "./agents.ts";
 export * from "./apikeys.ts";
 export * from "./artifacts.ts";
+export * from "./attention.ts";
 export * from "./auth.ts";
 export * from "./authz.ts";
 export * from "./billing.ts";
@@ -83,6 +85,7 @@ export const contract = {
   approvals: approvalsContract,
   conversations: conversationsContract,
   inbox: inboxContract,
+  attention: attentionContract,
   mcp: mcpContract,
   gallery: galleryContract,
   views: viewsContract,

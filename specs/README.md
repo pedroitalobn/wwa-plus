@@ -212,7 +212,7 @@ marco M2 as frentes andam juntas.
 ### Ilha e fila de atenção · ver [docs/35](../docs/35-ilha-e-fila-de-atencao.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 135 | **Fila de atenção** (projeção por pessoa, prioridade, resolver em um lugar e sumir de todos; alimenta inbox, push, Live Activity e Android) | 015, 040, 134 | MVP (E4) |
+| 135 | **Fila de atenção** ([spec](135-fila-de-atencao/spec.md)) (projeção por pessoa, prioridade, resolver em um lugar e sumir de todos; alimenta inbox, push, Live Activity e Android) | 015, 040, 134 | MVP (E4) |
 | 136 | **Ilha do desktop** (estados, ações rápidas com portões, Touch ID e Windows Hello, proteção contra captura de tela, ajustes, cuidados por sistema; pílula na web) | 135, 030, 119 | Com o desktop, depois do núcleo |
 
 ### Criação fluida · ver [docs/36](../docs/36-criacao-fluida.md)

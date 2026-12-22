@@ -10,6 +10,7 @@ import type {
   AgentTrial,
   ApiKey,
   AssignmentScope,
+  AttentionItem,
   Audience,
   AuditEntry,
   Autonomy,
@@ -298,6 +299,7 @@ export type ContractShapes = [
       { model: string; reviews: number; problems: number; alone: number; spentMicros: number }[]
     >
   >,
+  Expect<Equal<AttentionItem["kind"], "approval" | "request" | "failure" | "message" | "check" | "knowledge" | "map">>,
   Expect<Equal<Agent["reviewDeliveries"], boolean>>,
   Expect<Equal<AgentRun["review"], CrossReview | null>>,
   Expect<Equal<RunApproval["review"], CrossReview | null>>,

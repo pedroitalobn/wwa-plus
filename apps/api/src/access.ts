@@ -155,6 +155,8 @@ export const ROUTE_ACCESS = {
   "views.doneForMe": "agents.run",
   "views.myAgents": "agents.run",
   "views.activity": "agents.run",
+  "attention.list": "agents.run",
+  "attention.seen": "agents.run",
   "gallery.item": "agents.run",
   "gallery.install": "agents.manage",
   "gallery.installations": "agents.run",

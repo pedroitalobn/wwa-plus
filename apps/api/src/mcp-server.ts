@@ -18,6 +18,7 @@ import {
   type Permission,
   readTask,
   requestAction,
+  requestStatus,
   resolveTenant,
   responseId,
   sha256Hex,
@@ -489,10 +490,6 @@ export function createMcpServer(
     };
   }
 }
-
-/** Pendente fora do prazo aparece vencido: ninguém mais consegue aprovar. */
-export const requestStatus = (r: ClientRequest, now = new Date()) =>
-  r.status === "pending" && r.expiresAt <= now ? ("expired" as const) : r.status;
 
 const CODE_OF: Partial<Record<(TenancyError | WebError)["_tag"], string>> = {
   NotFound: "NOT_FOUND",

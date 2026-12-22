@@ -3,7 +3,7 @@ import { sha256Hex } from "../apikeys/programs.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
 import { Conflict } from "../web/errors.ts";
-import type { ClientGrant, ClientSettings, NewClientRequest, OAuthClient, TokenPair } from "./types.ts";
+import type { ClientGrant, ClientRequest, ClientSettings, NewClientRequest, OAuthClient, TokenPair } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -15,6 +15,10 @@ export const ACCESS_MS = 60 * MINUTE;
 export const REFRESH_MS = 60 * 24 * 60 * MINUTE;
 /** Pedidos esperando por conexão: acima disso o cliente está insistindo, não trabalhando. */
 export const PENDING_LIMIT = 50;
+
+/** Pendente fora do prazo aparece vencido: ninguém mais consegue aprovar. */
+export const requestStatus = (r: ClientRequest, now = new Date()) =>
+  r.status === "pending" && r.expiresAt <= now ? ("expired" as const) : r.status;
 
 const attempt = <A>(work: () => Promise<A>) =>
   Effect.tryPromise({ try: work, catch: (cause) => new Unavailable({ cause }) });

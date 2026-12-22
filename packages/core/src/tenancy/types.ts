@@ -1,4 +1,5 @@
 import type { ArtifactComment, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
+import type { AttentionRun } from "../attention/types.ts";
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { SignalTx } from "../brain/signals.ts";
@@ -264,6 +265,15 @@ export interface TenantTx extends ClientTx, BrainTx, SignalTx {
   /** Inbox do workspace e ambiente (spec 015), mais recente primeiro. */
   listInbox(): Promise<InboxItem[]>;
   /** Visões de convivência (spec 134). */
+  /**
+   * Fila de atenção (spec 135): toda execução que espera aprovação e, desde `since`, as que a pessoa do contexto pediu (ou cujo agente é dela)
+   * e que travaram ou ficaram por conferir, menos as que ela já viu e as que a conversa já passou adiante.
+   */
+  listAttentionRuns(since: Date, limit: number): Promise<AttentionRun[]>;
+  /** `false` se a execução não existe neste workspace e ambiente. */
+  markAttentionSeen(runId: string): Promise<boolean>;
+  /** Propostas de agentes que esperam uma pessoa no Mapa Vivo. */
+  mapProposals(): Promise<{ count: number; oldest: Date | null }>;
   listRunsRequestedBy(userId: string, limit: number): Promise<DoneForMeItem[]>;
   listAgentStats(): Promise<AgentStats[]>;
   listMemberActivity(): Promise<MemberActivity[]>;

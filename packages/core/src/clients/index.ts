@@ -19,6 +19,7 @@ export {
   refreshTokens,
   registerClient,
   requestAction,
+  requestStatus,
   resumeAgents,
   revokeClient,
   startAuthorization,

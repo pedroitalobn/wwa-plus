@@ -10,6 +10,7 @@ import {
   type ArtifactComment,
   type ArtifactRecord,
   type Assignment,
+  type AttentionItem,
   acceptMcpTool,
   activateAreas,
   addBrainFile,
@@ -26,6 +27,7 @@ import {
   askBrain,
   askScout,
   assignFunction,
+  attention,
   authorize,
   type BillingView,
   type BuilderDeps,
@@ -158,6 +160,7 @@ import {
   type ModelEntry,
   type ModelGateway,
   type ModelPick,
+  markSeen,
   memberActivity,
   modelOverview,
   moveQueuedMessage,
@@ -189,6 +192,7 @@ import {
   removeSkill,
   replyAsPerson,
   requestPublication,
+  requestStatus,
   rereadBrainSource,
   resumeAgents,
   revokeApiKey,
@@ -247,7 +251,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { PermissionRoute } from "./access.ts";
 import { createAdminApi } from "./admin.ts";
-import { createMcpServer, type McpServerOptions, requestStatus } from "./mcp-server.ts";
+import { createMcpServer, type McpServerOptions } from "./mcp-server.ts";
 import { createPublicApi } from "./public.ts";
 import type { TaskApiOptions } from "./tasks.ts";
 import {
@@ -673,6 +677,10 @@ const returnAddress = (uri: string) => {
   const url = new URL(uri);
   return url.origin === "null" ? `${url.protocol}//${url.host}` : url.origin;
 };
+const toAttention = ({ at, ...i }: AttentionItem) =>
+  i.kind === "approval"
+    ? { ...i, at: at.toISOString(), approval: toApproval(i.approval) }
+    : { ...i, at: at.toISOString() };
 const personPermissions = (t: TenancyDeps, ctx: TenantContext) =>
   myPermissions(t.store, { userId: ctx.userId, via: "session" }, ctx);
 
@@ -1849,6 +1857,24 @@ export function createApp(deps: AppDeps): Hono {
           ...a,
         })),
       ),
+    },
+    attention: {
+      list: os.attention.list.handler(async ({ context }) =>
+        (
+          await inTenant(
+            "attention.list",
+            context.headers,
+            (t) => (ctx) =>
+              Effect.flatMap(personPermissions(t, ctx), (mine) =>
+                attention(t.store, ctx, mine.includes("agents.manage")),
+              ),
+          )
+        ).map(toAttention),
+      ),
+      seen: os.attention.seen.handler(async ({ context, input }) => {
+        await inTenant("attention.seen", context.headers, (t) => (ctx) => markSeen(t.store, ctx, input.runId));
+        return { runId: input.runId };
+      }),
     },
     gallery: {
       list: os.gallery.list.handler(async ({ context, input }) =>

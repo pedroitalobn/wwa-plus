@@ -235,6 +235,8 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "views.doneForMe": undefined,
   "views.myAgents": undefined,
   "views.activity": undefined,
+  "attention.list": undefined,
+  "attention.seen": { runId: SOME_ID },
   "gallery.item": { slug: "atendente" },
   "gallery.install": { versionId: SOME_ID, name: "A" },
   "gallery.installations": undefined,

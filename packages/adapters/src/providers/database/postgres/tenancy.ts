@@ -3250,6 +3250,50 @@ export function createPostgresTenancy(
             if (row === undefined) throw new Error("insert sem retorno");
             return toMessage(row);
           },
+          async listAttentionRuns(since, limit) {
+            const r = await c.query<RunRow & { agent_name: string }>(
+              `select ${RUN_COLUMNS.split(", ")
+                .map((col) => `r.${col}`)
+                .join(", ")}, a.name as agent_name
+                 from agent_runs r
+                 join agents a on a.id = r.agent_id
+                 left join members m on m.id = a.member_id
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                  and (r.status = 'awaiting_approval'
+                       or (r.created_at >= $5 and r.parent_run_id is null and r.purpose = 'task'
+                           and ((r.requester_chain -> 0 ->> 'kind' = 'person' and r.requester_chain -> 0 ->> 'id' = $4)
+                                or m.responsible_user_id = $4::uuid)
+                           and (r.status in ('escalated', 'failed')
+                                or (r.status = 'completed' and r.closing = 'needs_review'
+                                    and (r.routine_id is not null or r.review ->> 'outcome' <> 'approved')))
+                           and not exists (select 1 from attention_seen s where s.run_id = r.id and s.user_id = $4::uuid)
+                           and not exists (select 1 from agent_runs x
+                                            where x.conversation_id = r.conversation_id and x.created_at > r.created_at)))
+                order by (r.status = 'awaiting_approval') desc, r.created_at desc, r.id limit $6`,
+              [...scopeArgs, ctx.userId, since, limit],
+            );
+            return r.rows.map((row) => ({ run: toRun(row), agentName: row.agent_name }));
+          },
+          async markAttentionSeen(runId) {
+            const r = await c.query(
+              `insert into attention_seen (partner_id, enterprise_id, organization_id, workspace_id, environment, user_id, run_id)
+               select partner_id, enterprise_id, organization_id, workspace_id, environment, $5, id
+                 from agent_runs where organization_id = $1 and workspace_id = $2 and environment = $3 and id = $4
+               on conflict (user_id, run_id) do update set seen_at = attention_seen.seen_at`,
+              [...scopeArgs, runId, ctx.userId],
+            );
+            return (r.rowCount ?? 0) > 0;
+          },
+          async mapProposals() {
+            const r = await c.query<{ count: string; oldest: Date | null }>(
+              `select count(*) as count, min(created_at) as oldest from (
+                 select created_at from map_facts where ${scope} and status = 'proposed'
+                 union all
+                 select created_at from map_links where ${scope} and status = 'proposed') p`,
+              scopeArgs,
+            );
+            return { count: Number(r.rows[0]?.count ?? 0), oldest: r.rows[0]?.oldest ?? null };
+          },
           async listRunsRequestedBy(userId, limit) {
             const r = await c.query<RunRow & { agent_name: string; has_receipt: boolean }>(
               `select ${RUN_COLUMNS.split(", ")

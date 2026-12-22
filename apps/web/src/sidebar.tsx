@@ -4,6 +4,7 @@ import type { MessageKey } from "@wwa/i18n";
 import type { Agent, AgentRun, Conversation } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { useState } from "react";
+import { useAttentionCount } from "./attention.tsx";
 import { useSession } from "./auth.ts";
 import { ContextBar } from "./context-bar.tsx";
 import { usePermissions } from "./permissions.ts";
@@ -44,6 +45,7 @@ export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
     }
   };
   const run = can("agents.run");
+  const waiting = useAttentionCount();
 
   const groups = [
     {
@@ -128,7 +130,16 @@ export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
           {run && (
             <li>
               <Link to="/inbox" data-testid="nav-inbox" className={row} activeProps={active}>
-                {t("nav.inbox")}
+                <span className="flex-1">{t("nav.inbox")}</span>
+                {waiting > 0 && (
+                  <span
+                    data-testid="nav-inbox-total"
+                    className="rounded-full border border-[var(--human)] px-2 text-xs text-[var(--text1)]"
+                  >
+                    <span aria-hidden="true">{waiting}</span>
+                    <span className="sr-only">{t("atencao.contagem", { n: waiting })}</span>
+                  </span>
+                )}
               </Link>
             </li>
           )}

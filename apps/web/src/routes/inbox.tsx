@@ -4,13 +4,12 @@ import type { InboxItem } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
+import { AttentionQueue } from "../attention.tsx";
 import { useSession } from "../auth.ts";
-import { ClientRequests } from "../client-connections.tsx";
 import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
-import { Approvals } from "./agents.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
@@ -43,8 +42,7 @@ export function InboxPage() {
   else
     body = (
       <>
-        <Approvals canManage={can("agents.manage")} />
-        <ClientRequests canManage={can("agents.manage")} />
+        <AttentionQueue />
         <Inbox />
       </>
     );

@@ -35,6 +35,17 @@ export function useRuns(every = 4000) {
   });
 }
 
+/** Fila de atenção (spec 135): o que some numa tela some nas outras em até dois segundos. */
+export function useAttention() {
+  return useQuery({
+    queryKey: ["attention", ...useScope()],
+    queryFn: () => api.attention.list(),
+    enabled: useAllowed(),
+    retry: false,
+    refetchInterval: 2000,
+  });
+}
+
 export function useAllConversations() {
   return useQuery({
     queryKey: ["conversations", "all", ...useScope()],

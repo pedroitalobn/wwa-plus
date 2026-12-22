@@ -7,6 +7,7 @@ import {
   approveClient,
   approveMiniApp,
   assignFunction,
+  attention,
   authorize,
   type CheckoutResult,
   type ClaimedRun,
@@ -88,6 +89,7 @@ import {
   listWebhooks,
   liveTeam,
   type ModelProvider,
+  markSeen,
   memberActivity,
   myAgents,
   myPermissions,
@@ -282,6 +284,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "artifact_comments",
         "artifact_versions",
         "artifacts",
+        "attention_seen",
         "audit_log",
         "billing_accounts",
         "brain_passages",
@@ -3129,6 +3132,92 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       expect(tv.agents.every((a) => a.task === null)).toBe(true);
       expect(JSON.stringify(tv)).not.toContain("cobrança");
       for (const id of [parent.id, mail.id]) await okOf(cancelRun(store, ana, id));
+    });
+  });
+
+  describe("fila de atenção (spec 135)", () => {
+    it("o mesmo roteiro da memória: quem recebe, resolver tira de todos, 'já vi' é de cada pessoa", async () => {
+      const ctxOf = (userId: string, environment: "test" | "live" = "test") =>
+        okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, environment, "agents.run"));
+      const ana = await ctxOf(DEV_IDS.ana);
+      const caio = await ctxOf(CAIO);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "Q",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Fila ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const go = async (ctx: TenantContext, input: string, doneWhen?: { tool: string; contains: string }) => {
+        const run = await okOf(
+          startRun(store, ctx, { agentId: agent.id, input, ...(doneWhen === undefined ? {} : { doneWhen }) }),
+        );
+        for (let i = 0; i < 40; i++) {
+          if (!["queued", "running"].includes((await okOf(getRun(store, ctx, run.id))).status)) break;
+          await runOnce(deps);
+        }
+        return run.id;
+      };
+      // Os outros testes deixam itens no mesmo workspace: aqui só contam os deste agente.
+      const own = async (ctx: TenantContext, decides: boolean, now?: Date) =>
+        (await okOf(attention(store, ctx, decides, now))).filter((i) => "agentId" in i && i.agentId === agent.id);
+      const kinds = async (ctx: TenantContext, decides: boolean) => (await own(ctx, decides)).map((i) => i.kind);
+
+      const stuck = await go(caio, "Confira o caixa em 20 tentativas", { tool: "check", contains: "OK" });
+      await go(caio, "Envie o e-mail de cobrança para fila@exemplo.com");
+      expect(await kinds(ana, true)).toEqual(["approval", "failure"]);
+      expect(await kinds(caio, false)).toEqual(["failure"]);
+      expect(await kinds(await ctxOf(DEV_IDS.ana, "live"), true)).toEqual([]);
+
+      const [first] = await own(ana, true);
+      if (first?.kind !== "approval") throw new Error("esperava uma aprovação");
+      await okOf(decideApproval(store, ana, { id: first.approval.id, decision: "refused" }));
+      expect(await kinds(ana, true)).toEqual(["failure"]);
+
+      await okOf(markSeen(store, caio, stuck));
+      await okOf(markSeen(store, caio, stuck));
+      expect(await kinds(caio, false)).toEqual([]);
+      expect(await kinds(ana, true)).toEqual(["failure"]);
+      expect(await own(ana, true, new Date(Date.now() + 15 * 86_400_000))).toEqual([]);
+      expect(await tagOf(markSeen(store, await ctxOf(DEV_IDS.ana, "live"), stuck))).toBe("NotFound");
+      // O "já vi" de outra pessoa não aparece nem pode ser gravado no nome dela.
+      const settings = {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "test",
+      };
+      expect(await asApp("select 1 from attention_seen where run_id = $1", settings, [stuck])).toEqual([]);
+      await expect(
+        asApp(
+          `insert into attention_seen (partner_id, enterprise_id, organization_id, workspace_id, environment, user_id, run_id)
+           select partner_id, enterprise_id, organization_id, workspace_id, environment, $2, id from agent_runs where id = $1`,
+          settings,
+          [stuck, CAIO],
+        ),
+      ).rejects.toThrow(/row-level security/);
+
+      await okOf(setAgentReview(store, ana, { agentId: agent.id, reviewDeliveries: true }));
+      await go(ana, "Escreva uma proposta para a Loja Azul");
+      expect(await kinds(ana, true)).toEqual(["failure", "check"]);
+      const conversation = await okOf(
+        createConversation(store, ana, { agentId: agent.id, title: "Cliente", delivery: "queue" }),
+      );
+      await okOf(takeConversation(store, ana, conversation.id));
+      await okOf(sendMessage(store, caio, { conversationId: conversation.id, body: "Alguém aí?" }));
+      expect(
+        (await okOf(attention(store, ana, true))).find((i) => i.id === `conversation:${conversation.id}`),
+      ).toMatchObject({ kind: "message", waiting: 1 });
+
+      const proposals = async () =>
+        (await okOf(attention(store, ana, true))).flatMap((i) => (i.kind === "map" ? [i.count] : []))[0] ?? 0;
+      const before = await proposals();
+      await go(ana, `Registre no mapa: contrato F-${Date.now()} -> é do -> cliente Fila`);
+      expect(await proposals()).toBe(before + 1);
     });
   });
 

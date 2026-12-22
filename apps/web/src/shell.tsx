@@ -2,6 +2,7 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { formatDate } from "@wwa/i18n";
 import { Rich, usePreferences } from "@wwa/ui";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { AttentionPill } from "./attention.tsx";
 import { auth, useRefreshIdentity } from "./auth.ts";
 import { useReach, useWorkspaceFallback, workspacesOf } from "./context-bar.tsx";
 import { useSelection } from "./selection.ts";
@@ -49,10 +50,11 @@ export function Shell() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         {!wide && (
-          <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--background)] px-4">
+          <div className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--background)] px-4">
             <span className="text-xl font-medium tracking-tight">
               <Rich text={t("app.marca")} />
             </span>
+            <AttentionPill />
             <button
               type="button"
               data-testid="abrir-menu"

@@ -522,3 +522,21 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - `pnpm validate`; banco; e2e completo, menos o de raspagem (roda no CI). E3-005 segue `false` até ler documentos comuns com chave de
   verdade (docs/99 #18).
+
+## 2026-12-22 · Sessões de código 20 e 21 (sinais de conhecimento, spec 117; revisão cruzada, spec 132)
+
+**Feito**
+- Dado errado sinalizado e corrigido pelo Curador com recibo (`specs/117-*/progress.md`) e dois modelos de fornecedores diferentes revisando
+  ações e entregas (`specs/132-revisao-cruzada/progress.md`).
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E3-006 e E3-007 seguem `false` até medir com chave de verdade (docs/99 #18).
+
+## 2026-12-22 · Sessão de código 22 (fila de atenção, spec 135)
+
+**Feito**
+- Tudo o que espera a pessoa numa lista só, em qualquer tela; resolver em uma tira das outras. App instalável no celular. Detalhes em
+  `specs/135-fila-de-atencao/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E4-004 segue `false` até a decisão do docs/99 #16.

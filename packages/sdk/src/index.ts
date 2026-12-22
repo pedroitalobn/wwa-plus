@@ -15,6 +15,7 @@ export type {
   ArtifactComment,
   ArtifactVersion,
   AssignmentScope,
+  AttentionItem,
   Audience,
   AuditEntry,
   AuthProviders,
