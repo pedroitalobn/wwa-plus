@@ -335,6 +335,8 @@ export interface TenantTx extends ClientTx, BrainTx, SignalTx {
     id: string,
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
+  /** Partes em que o Chefe dividiu a execução (spec 102), na ordem. */
+  listParts(runId: string): Promise<RunRecord[]>;
   listRuns(limit: number): Promise<RunRecord[]>;
   /** Artefatos de tipo (spec 121). */
   listArtifacts(): Promise<ArtifactRecord[]>;

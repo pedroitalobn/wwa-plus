@@ -40,6 +40,9 @@ export const TEXTS: Readonly<Record<BuilderLocale, BuilderTexts>> = {
       contabil: "Contábil",
       projetos: "Projetos",
       qualidade: "Qualidade",
+      assistente: "Assistente pessoal",
+      tarefas: "Tarefas em massa",
+      comunicacoes: "Comunicações",
     },
     does: {
       service: ["Responde dúvidas com o que a empresa já definiu", "Chama uma pessoa quando o caso foge da regra"],
@@ -128,6 +131,9 @@ export const TEXTS: Readonly<Record<BuilderLocale, BuilderTexts>> = {
       contabil: "Accounting",
       projetos: "Projects",
       qualidade: "Quality",
+      assistente: "Personal assistant",
+      tarefas: "Bulk tasks",
+      comunicacoes: "Communications",
     },
     does: {
       service: [
@@ -222,6 +228,9 @@ export const TEXTS: Readonly<Record<BuilderLocale, BuilderTexts>> = {
       contabil: "Contabilidad",
       projetos: "Proyectos",
       qualidade: "Calidad",
+      assistente: "Asistente personal",
+      tarefas: "Tareas en masa",
+      comunicacoes: "Comunicaciones",
     },
     does: {
       service: [

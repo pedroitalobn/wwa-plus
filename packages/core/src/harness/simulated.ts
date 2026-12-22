@@ -2,9 +2,26 @@ import { demoAnswer, demoCurationTurn, demoFlag, demoQuestion, demoReadingTurn }
 import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
 import { demoVerdict, REVIEW_VERDICT } from "./review.ts";
+import { SPLIT_WORK } from "./team.ts";
 import type { ModelProvider } from "./types.ts";
 
 const MAP_KINDS = ENTITY_KINDS.join("|");
+
+/** O time como o Chefe o recebe nas instruções (`teamText`). */
+const teamOf = (instructions: string) =>
+  [...instructions.matchAll(/^- (.+?)(?: · .+?)? \(área: ([a-z]+)\)$/gmu)].map((m) => ({
+    name: m[1] ?? "",
+    area: m[2] ?? "",
+  }));
+/** Palavras que dizem ao simulado quais áreas um pedido toca. */
+const TOUCHES: Readonly<Record<string, RegExp>> = {
+  marketing: /campanha|divulg|lan[cç]|conte[uú]do|campaign|launch|campaña/i,
+  vendas: /campanha|vend|lan[cç]|propost|sales|launch|venta/i,
+  atendimento: /campanha|client|d[uú]vida|customer|support/i,
+  financas: /fech\w+ o m[eê]s|caixa|cobran|or[cç]amento|budget|finan/i,
+  administrativo: /fech\w+ o m[eê]s|contrato|documento/i,
+  rh: /contrata|vaga|hiring/i,
+};
 
 /**
  * Modelo simulado (doc 06 F5, sandbox): determinístico, sem rede e sem custo. Lê da tarefa quantos passos dar ("5 passos") e quanto
@@ -326,6 +343,28 @@ export function createSimulatedModel(): ModelProvider {
             type: "tools",
             text: `Tentativa ${attempt} de ${tries}.`,
             calls: [{ id: `tentativa-${attempt}`, name: "check", arguments: { item: check[1]?.trim() ?? "item" } }],
+          },
+          usage,
+        };
+      }
+      // O Chefe com um pedido amplo (spec 102): divide entre as áreas que o pedido toca e junta o que voltou.
+      const team = teamOf(messages.find((m) => m.role === "system")?.content ?? "");
+      if (tools.some((t) => t.name === SPLIT_WORK) && team.length > 0 && !/passos?\b/i.test(task)) {
+        if (lastTool !== undefined)
+          return { turn: { type: "final", text: `O time terminou.\n\n${lastTool.content}` }, usage };
+        const touched = team.filter((m) => TOUCHES[m.area]?.test(task) === true);
+        const chosen = (touched.length > 1 ? touched : [...new Set([...touched, ...team])]).slice(0, 3);
+        return {
+          turn: {
+            type: "tools",
+            text: `Vou dividir entre ${chosen.map((m) => m.name).join(", ")}.`,
+            calls: [
+              {
+                id: "dividir-1",
+                name: SPLIT_WORK,
+                arguments: { parts: chosen.map((m) => ({ agent: m.name, task: `A sua parte do pedido: ${task}` })) },
+              },
+            ],
           },
           usage,
         };

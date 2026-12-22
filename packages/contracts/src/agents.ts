@@ -22,6 +22,9 @@ export const agentArea = z.enum([
   "contabil",
   "projetos",
   "qualidade",
+  "assistente",
+  "tarefas",
+  "comunicacoes",
 ]);
 export type AgentArea = z.infer<typeof agentArea>;
 
@@ -34,6 +37,8 @@ export type Autonomy = z.infer<typeof autonomy>;
 
 export const agent = z.object({
   id: z.uuid(),
+  /** Membro do diretório que representa o agente no organograma (spec 134). */
+  memberId: z.uuid().nullable(),
   name: z.string(),
   instructions: z.string(),
   /** `fornecedor/modelo` ou `team/default`, `team/economy`, `team/balanced`, `team/quality`. */
@@ -192,6 +197,18 @@ export const agentsContract = {
     .output(agent),
   /** Vale a partir da próxima execução. */
   /** Liga a revisão cruzada das entregas do agente (spec 132). */
+  /** Função e responsável no organograma (spec 133); muda só o que veio. Exige `agents.manage`. */
+  setProfile: oc
+    .input(
+      z
+        .object({
+          agentId: z.string(),
+          title: z.string().trim().max(120).nullable().optional(),
+          responsibleUserId: z.uuid().optional(),
+        })
+        .refine((v) => v.title !== undefined || v.responsibleUserId !== undefined, { message: "nada para alterar" }),
+    )
+    .output(z.object({ agentId: z.uuid() })),
   setReview: oc.input(z.object({ agentId: z.string(), reviewDeliveries: z.boolean() })).output(agent),
   setModel: oc.input(z.object({ agentId: z.string(), model: z.string().min(3).max(120) })).output(agent),
   /** Define a lista inteira de apps do agente; só conexões do workspace. */
@@ -216,6 +233,8 @@ export const runsContract = {
     .output(agentRun),
   get: oc.input(z.object({ id: z.string() })).output(agentRun.extend({ events: z.array(agentRunEvent) })),
   cancel: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
+  /** As partes em que o Chefe dividiu a execução (spec 102), na ordem; vazio se ele não dividiu. */
+  parts: oc.input(z.object({ id: z.string() })).output(z.array(agentRun)),
 };
 
 /** Conversas com agentes e fila de mensagens (spec 152). Tudo exige `agents.run`. */

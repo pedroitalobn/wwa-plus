@@ -1,6 +1,9 @@
 import { Effect } from "effect";
+import type { BuilderLocale } from "../builder/types.ts";
 import { createAgent } from "../harness/programs.ts";
-import { type AgentArea, isAgentArea } from "../harness/types.ts";
+import { type AgentArea, type AgentRecord, isAgentArea } from "../harness/types.ts";
+import { TEAM_AREAS } from "../team/areas.ts";
+import { areaInstructions, placeInTeam } from "../team/programs.ts";
 import { InvalidInput, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext } from "../tenancy/types.ts";
 import { cnpjDigits, suggest, validCnpj } from "./suggest.ts";
@@ -94,50 +97,48 @@ export const getOnboarding = (store: TenancyStore, ctx: TenantContext) =>
     catch: (cause) => new Unavailable({ cause }),
   });
 
-const AREA_NAMES: Readonly<Record<AgentArea, string>> = {
-  chefe: "Chefe",
-  atendimento: "Atendimento",
-  vendas: "Vendas",
-  comercial: "Comercial",
-  financas: "Finanças",
-  inteligencia: "Inteligência",
-  marketing: "Marketing",
-  logistica: "Logística",
-  rh: "RH · Pessoas",
-  juridico: "Jurídico",
-  ti: "TI · Tecnologia",
-  compras: "Compras",
-  administrativo: "Administrativo",
-  sucesso: "Sucesso do cliente",
-  producao: "Produção",
-  contabil: "Contábil · Fiscal",
-  projetos: "Projetos",
-  qualidade: "Qualidade",
-};
-
-/** Ativa as áreas escolhidas: um agente por área no workspace, com a forma e a cor da área (spec 119). */
-export const activateAreas = (store: TenancyStore, ctx: TenantContext, areas: readonly string[]) =>
+/**
+ * Ativa as áreas escolhidas (specs 102, 103 e 119): um agente por área no workspace, com a definição da área na língua de quem ativa e
+ * começando em "sempre pergunta" (doc 26, N1). Com `place`, cada um entra no organograma com função e responsável. Ativar de novo não
+ * duplica: só completa o que falta.
+ */
+export const activateAreas = (
+  store: TenancyStore,
+  ctx: TenantContext,
+  areas: readonly string[],
+  options: { readonly locale?: BuilderLocale | undefined; readonly place?: boolean } = {},
+) =>
   Effect.gen(function* () {
     const chosen = [...new Set(areas)];
-    if (chosen.length < 1 || chosen.length > 18 || !chosen.every(isAgentArea))
+    if (chosen.length < 1 || !chosen.every(isAgentArea))
       return yield* Effect.fail(new InvalidInput({ field: "areas" }));
-    const existing = new Set(
-      (yield* Effect.tryPromise({
-        try: () => store.inTenant(ctx, (tx) => tx.listAgents()),
-        catch: (cause) => new Unavailable({ cause }),
-      })).map((a) => a.area),
-    );
+    const locale = options.locale ?? "pt-BR";
+    const existing = yield* Effect.tryPromise({
+      try: () => store.inTenant(ctx, (tx) => tx.listAgents()),
+      catch: (cause) => new Unavailable({ cause }),
+    });
     const created = [];
+    const team: AgentRecord[] = [];
     for (const area of chosen as AgentArea[]) {
-      if (existing.has(area)) continue;
-      created.push(
-        yield* createAgent(store, ctx, {
-          name: AREA_NAMES[area],
-          instructions: `Você é o agente de ${AREA_NAMES[area]} da empresa.`,
-          model: "team/default",
-          area,
-        }),
-      );
+      const present = existing.find((a) => a.area === area);
+      if (present !== undefined) {
+        team.push(present);
+        continue;
+      }
+      const agent = yield* createAgent(store, ctx, {
+        name: TEAM_AREAS[locale][area].name,
+        instructions: areaInstructions(area, locale),
+        model: "team/default",
+        area,
+        autonomy: "ask",
+      });
+      created.push(agent);
+      team.push(agent);
     }
+    if (options.place === true)
+      yield* Effect.tryPromise({
+        try: () => store.inDirectory(ctx.userId, ctx.organizationId, (tx) => placeInTeam(tx, team, locale)),
+        catch: (cause) => new Unavailable({ cause }),
+      });
     return created;
   });

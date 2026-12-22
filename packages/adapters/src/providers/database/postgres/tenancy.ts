@@ -49,6 +49,7 @@ import {
   type OrganizationProfile,
   type OrgTableRecord,
   type OrgTableRow,
+  type PartResult,
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
@@ -72,6 +73,7 @@ import {
   sha256Hex,
   type TableColumn,
   type TableInsertResult,
+  type TeamMate,
   type TenancyStore,
   type TenantContext,
   type TenantTx,
@@ -1385,6 +1387,25 @@ export function createPostgresTenancy(
           }),
         );
       },
+      team(runId, token) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ team: TeamMate[] }>("select wwa_run_team($1, $2) as team", [runId, token]);
+            return r.rows[0]?.team ?? [];
+          }),
+        );
+      },
+      split(runId, token, callId, parts) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ results: PartResult[] | null }>(
+              "select wwa_run_split($1, $2, $3, $4) as results",
+              [runId, token, callId, JSON.stringify(parts)],
+            );
+            return r.rows[0]?.results ?? null;
+          }),
+        );
+      },
       artifactWrite(runId, token, input) {
         return leased(() =>
           transaction({}, async (c) => {
@@ -1775,8 +1796,10 @@ export function createPostgresTenancy(
               name: string | null;
               user_name: string | null;
               email: string | null;
+              title: string | null;
+              responsible_user_id: string | null;
             }>(
-              `select m.id, m.kind, m.user_id, m.name, u.name as user_name, u.email
+              `select m.id, m.kind, m.user_id, m.name, u.name as user_name, u.email, m.title, m.responsible_user_id
                  from members m left join users u on u.id = m.user_id
                 where m.organization_id = $1 order by coalesce(u.name, m.name), m.id`,
               [organizationId],
@@ -1806,6 +1829,8 @@ export function createPostgresTenancy(
                 userId: m.user_id,
                 name: m.user_name ?? m.name ?? "",
                 email: m.email,
+                title: m.title,
+                responsibleUserId: m.responsible_user_id,
               })),
               departments: departments.rows.map(toDept),
               teams: teams.rows.map((t) => ({ id: t.id, name: t.name, departmentId: t.department_id })),
@@ -1957,6 +1982,24 @@ export function createPostgresTenancy(
           },
           async removeFromTeam(id) {
             return one("delete from team_memberships where organization_id = $1 and id = $2", [organizationId, id]);
+          },
+          async updateAgentMember(input) {
+            const responsible = input.responsibleUserId ?? null;
+            if (
+              responsible !== null &&
+              !(await one("select 1 from members where organization_id = $1 and user_id = $2", [
+                organizationId,
+                responsible,
+              ]))
+            )
+              return "not_person";
+            const changed = await one(
+              `update members set title = case when $3 then $4 else title end,
+                                  responsible_user_id = coalesce($5, responsible_user_id)
+                where organization_id = $1 and id = $2 and kind = 'agent'`,
+              [organizationId, input.memberId, input.title !== undefined, input.title ?? null, responsible],
+            );
+            return changed ? "ok" : "not_found";
           },
           async setVisibilityRule(rule) {
             await c.query("update organizations set visibility_rule = $2 where id = $1", [organizationId, rule]);
@@ -3119,6 +3162,14 @@ export function createPostgresTenancy(
               teamId,
             ]);
             return (r.rowCount ?? 0) > 0;
+          },
+          async listParts(runId) {
+            const r = await c.query<RunRow>(
+              `select ${RUN_COLUMNS} from agent_runs
+                where ${scope} and parent_run_id = $4 and parent_call_id is not null order by created_at, parent_part, id`,
+              [...scopeArgs, runId],
+            );
+            return r.rows.map(toRun);
           },
           async listRuns(limit) {
             const r = await c.query<RunRow>(

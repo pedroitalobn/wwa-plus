@@ -12,6 +12,7 @@ import { Composer } from "../composer.tsx";
 import { Failure, Gate } from "../gate.tsx";
 import { Markdown } from "../markdown.tsx";
 import { dollars, ModelSelect } from "../model-choice.tsx";
+import { Parts, useParts } from "../parts.tsx";
 import { usePermissions } from "../permissions.ts";
 import { modelName, useAgents, useModels, useScope } from "../queries.ts";
 import { ReviewOpinions } from "../review.tsx";
@@ -139,7 +140,7 @@ function Conversation({ id }: { id: string }) {
               run={item.run}
               agent={agent}
               latest={item.run.id === last?.id}
-              approvals={(approvals.data ?? []).filter((a) => a.runId === item.run?.id)}
+              approvals={approvals.data ?? []}
               canManage={canManage}
             />
           ) : (
@@ -304,14 +305,18 @@ function Turn({
 }) {
   const { t, locale } = usePreferences();
   const running = run.status === "queued" || run.status === "running";
+  const parts = useParts(run, agent).data ?? [];
   return (
     <li data-testid="turno" data-status={run.status} className="flex flex-col gap-4">
       <p className={bubble}>{run.input}</p>
       <div className="flex flex-col gap-3">
         <Steps run={run} latest={latest} />
-        {approvals.map((a) => (
-          <Approval key={a.id} approval={a} agentName={agent?.name ?? ""} canManage={canManage} />
-        ))}
+        {approvals
+          .filter((a) => a.runId === run.id)
+          .map((a) => (
+            <Approval key={a.id} approval={a} agentName={agent?.name ?? ""} canManage={canManage} />
+          ))}
+        <Parts parts={parts} approvals={approvals} canManage={canManage} />
         {run.output !== null ? (
           <div data-testid="turno-resposta" className="flex flex-col gap-3 break-words">
             <Markdown text={run.output} />
@@ -331,7 +336,9 @@ function Turn({
                 <span />
               </span>
             )}
-            <span data-testid="turno-resposta">{t(`agentes.status.${run.status}` as MessageKey)}</span>
+            <span data-testid="turno-resposta">
+              {running && parts.length > 0 ? t("partes.trabalhando") : t(`agentes.status.${run.status}` as MessageKey)}
+            </span>
           </p>
         )}
         {run.error !== null && <p className="m-0 text-sm text-[var(--error)]">{run.error}</p>}

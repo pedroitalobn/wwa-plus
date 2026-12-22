@@ -152,7 +152,15 @@ type ExpectedCatalog = {
 
 type ExpectedDirectory = {
   visibilityRule: "team" | "open";
-  members: { id: string; kind: "person" | "agent"; userId: string | null; name: string; email: string | null }[];
+  members: {
+    id: string;
+    kind: "person" | "agent";
+    userId: string | null;
+    name: string;
+    email: string | null;
+    title: string | null;
+    responsibleUserId: string | null;
+  }[];
   departments: { id: string; name: string; parentId: string | null; leadMemberId: string | null }[];
   teams: { id: string; name: string; departmentId: string }[];
   memberships: { id: string; teamId: string; memberId: string; role: "member" | "lead" }[];

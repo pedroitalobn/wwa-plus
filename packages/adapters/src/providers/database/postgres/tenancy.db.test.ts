@@ -84,6 +84,7 @@ import {
   listMemories,
   listMiniApps,
   listNotes,
+  listParts,
   listRuns,
   listSkills,
   listWebhooks,
@@ -124,6 +125,7 @@ import {
   setAgentConnections,
   setAgentDefaults,
   setAgentModel,
+  setAgentProfile,
   setAgentReview,
   setAgentSkill,
   setRequireTwoFactor,
@@ -3345,6 +3347,205 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         organization_id: created.organizationId,
       });
       expect(audit.map((a) => a.action)).toEqual(["organization.created"]);
+    });
+  });
+
+  describe("time base e o Chefe (E5-001, specs 102, 103 e 133)", () => {
+    const MODEL = "chefe-teste/roteiro";
+    const chief = (parts: readonly { agent: string; task: string }[], seen: string[] = []): ModelProvider => ({
+      id: "chefe-teste",
+      async complete({ messages, tools }) {
+        seen.push(messages.find((m) => m.role === "system")?.content ?? "", tools.map((t) => t.name).join(","));
+        const back = messages.findLast((m) => m.role === "tool");
+        return {
+          turn:
+            back === undefined
+              ? { type: "tools", text: "Dividindo.", calls: [{ id: "d1", name: "split_work", arguments: { parts } }] }
+              : { type: "final", text: `Síntese\n${back.content}` },
+          usage: { inputTokens: 1, outputTokens: 1 },
+        };
+      },
+    });
+    const at = (userId: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));
+
+    it("o mesmo roteiro da memória: divide, espera a aprovação, junta, não repete e cancela junto", async () => {
+      const ana = await at(DEV_IDS.ana);
+      const stamp = Date.now();
+      const boss = await okOf(
+        createAgent(store, ana, { name: `Chefe ${stamp}`, instructions: "", model: MODEL, area: "chefe" }, [MODEL]),
+      );
+      const make = (name: string, area: string) =>
+        okOf(
+          createAgent(store, ana, { name: `${name} ${stamp}`, instructions: "", model: "simulated/scripted", area }),
+        );
+      const sales = await make("Vendas", "vendas");
+      const marketing = await make("Marketing", "marketing");
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const parts = [
+        { agent: `vendas ${stamp}`, task: "Faça 1 passo de 0 segundos" },
+        { agent: `Marketing ${stamp}`, task: "Envie um e-mail para c@d.co" },
+        { agent: `Jurídico ${stamp}`, task: "Revise o contrato" },
+        { agent: `Chefe ${stamp}`, task: "Faça tudo" },
+      ];
+      const seen: string[] = [];
+      const deps = {
+        queue: store.runs,
+        models: [chief(parts, seen), createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 30,
+        receipts,
+      };
+      const drain = async () => {
+        while (await runOnce(deps));
+      };
+      await drain();
+      const run = await okOf(startRun(store, ana, { agentId: boss.id, input: "Lance a campanha", budgetUsd: 1 }));
+      await drain();
+      expect(seen[0]).toContain(`- Vendas ${stamp} (área: vendas)`);
+      const open = await okOf(listParts(store, ana, run.id));
+      expect(open.map((p) => [p.agentId, p.status])).toEqual([
+        [sales.id, "completed"],
+        [marketing.id, "awaiting_approval"],
+      ]);
+      expect(open[0]?.requesterChain).toEqual([
+        { kind: "person", id: ana.userId },
+        { kind: "agent", id: boss.id },
+      ]);
+      expect(open.every((p) => (p.budgetMicros ?? 0) > 0 && (p.budgetMicros ?? 0) <= 250_000)).toBe(true);
+      expect((await okOf(getRun(store, ana, run.id))).status).toBe("queued");
+      const pending = (await okOf(listApprovals(store, ana))).find((a) => a.runId === open[1]?.id);
+      await okOf(decideApproval(store, ana, { id: pending?.id ?? "", decision: "approved" }));
+      await drain();
+      const done = await okOf(getRun(store, ana, run.id));
+      expect(done.status).toBe("completed");
+      expect(done.output).toContain(`### Vendas ${stamp}: PRONTO\nConcluí os 1 passos.`);
+      expect(done.output).toContain(`### Marketing ${stamp}: PRONTO\nE-mail enviado`);
+      expect(done.output).toContain(`### Jurídico ${stamp}: NÃO FOI FEITO`);
+      expect(done.output).toContain(`### Chefe ${stamp}: NÃO FOI FEITO`);
+      expect(done.events.filter((e) => e.kind === "model_turn")).toHaveLength(2);
+
+      // Queda depois de dividir: a mesma chamada só lê.
+      const crash = await okOf(startRun(store, ana, { agentId: boss.id, input: "Divida" }));
+      const first = await store.runs.claim("w1", 30);
+      expect(first?.runId).toBe(crash.id);
+      expect(await store.runs.split(crash.id, first?.token ?? 0, "d1", parts.slice(0, 1))).toBeNull();
+      await expect(store.runs.append(crash.id, first?.token ?? 0, "resumed", {})).rejects.toThrow();
+      await runOnce(deps);
+      const second = await store.runs.claim("w2", 30);
+      expect(second?.runId).toBe(crash.id);
+      for (let i = 0; i < 2; i += 1)
+        expect(await store.runs.split(crash.id, second?.token ?? 0, "d1", parts.slice(0, 1))).toMatchObject([
+          {
+            part: 1,
+            agent: `Vendas ${stamp}`,
+            status: "completed",
+            closing: "needs_review",
+            output: "Concluí os 1 passos.",
+          },
+        ]);
+      await okOf(cancelRun(store, ana, crash.id));
+      await store.runs.heartbeat(crash.id, second?.token ?? 0, 5);
+      await store.runs.finish(crash.id, second?.token ?? 0, { status: "canceled", output: null, error: "cancelada" });
+
+      // Cancelar o pedido cancela a parte que esperava a pessoa.
+      const stop = await okOf(startRun(store, ana, { agentId: boss.id, input: "Lance de novo" }));
+      await drain();
+      await okOf(cancelRun(store, ana, stop.id));
+      await drain();
+      expect((await okOf(getRun(store, ana, stop.id))).status).toBe("canceled");
+      expect((await okOf(listParts(store, ana, stop.id))).map((p) => p.status)).toEqual(["completed", "canceled"]);
+    });
+
+    it("uma parte que trava volta escrita para o Chefe, e o resto segue", async () => {
+      const ana = await at(DEV_IDS.ana);
+      const stamp = Date.now();
+      const boss = await okOf(
+        createAgent(store, ana, { name: `CF ${stamp}`, instructions: "", model: MODEL, area: "chefe" }, [MODEL]),
+      );
+      for (const n of ["trava", "anda"])
+        await okOf(createAgent(store, ana, { name: `${n} ${stamp}`, instructions: "", model: "simulated/scripted" }));
+      const parts = [
+        { agent: `trava ${stamp}`, task: "Confira o caixa em 20 tentativas" },
+        { agent: `anda ${stamp}`, task: "Faça 1 passo de 0 segundos" },
+      ];
+      const run = await okOf(startRun(store, ana, { agentId: boss.id, input: "Divida" }));
+      while (
+        await runOnce({
+          queue: store.runs,
+          models: [chief(parts), createSimulatedModel()],
+          tools: DEFAULT_TOOLS,
+          worker: "T",
+          leaseSeconds: 30,
+        })
+      );
+      const done = await okOf(getRun(store, ana, run.id));
+      expect((await okOf(listParts(store, ana, run.id))).map((p) => p.status)).toEqual(["escalated", "completed"]);
+      expect(done.status).toBe("completed");
+      expect(done.output).toContain(
+        `### trava ${stamp}: PAROU E PRECISA DE UMA PESSOA\nMotivo: check deu o mesmo resultado 2 vezes`,
+      );
+      expect(done.output).toContain(`### anda ${stamp}: PRONTO`);
+    });
+
+    it("as duas últimas partes terminando ao mesmo tempo chamam o Chefe de volta uma vez", async () => {
+      const ana = await at(DEV_IDS.ana);
+      const stamp = Date.now();
+      const boss = await okOf(
+        createAgent(store, ana, { name: `C ${stamp}`, instructions: "", model: MODEL, area: "chefe" }, [MODEL]),
+      );
+      for (const n of ["x", "y"])
+        await okOf(createAgent(store, ana, { name: `${n} ${stamp}`, instructions: "", model: "simulated/scripted" }));
+      for (let round = 0; round < 5; round += 1) {
+        const run = await okOf(startRun(store, ana, { agentId: boss.id, input: "Divida" }));
+        const mine = await store.runs.claim("w", 30);
+        expect(mine?.runId).toBe(run.id);
+        const work = ["x", "y"].map((n) => ({ agent: `${n} ${stamp}`, task: "Trabalhe" }));
+        expect(await store.runs.split(run.id, mine?.token ?? 0, "d1", work)).toBeNull();
+        const [a, b] = [await store.runs.claim("a", 30), await store.runs.claim("b", 30)];
+        await Promise.all(
+          [a, b].map((c) =>
+            store.runs.finish(c?.runId ?? "", c?.token ?? 0, { status: "completed", output: "ok", error: null }),
+          ),
+        );
+        const back = await store.runs.claim("w", 30);
+        expect(back?.runId).toBe(run.id);
+        expect(await store.runs.split(run.id, back?.token ?? 0, "d1", work)).toHaveLength(2);
+        await store.runs.finish(run.id, back?.token ?? 0, { status: "completed", output: "ok", error: null });
+      }
+    });
+
+    it("ativar o time põe cada agente no organograma com função e responsável; trocar o responsável vale em Meus agentes", async () => {
+      const ana = { ...(await at(DEV_IDS.ana)), environment: "live" as const };
+      const areas = ["chefe", "rh", "assistente"];
+      await okOf(activateAreas(store, ana, areas, { locale: "pt-BR", place: true }));
+      expect(await okOf(activateAreas(store, ana, areas, { locale: "pt-BR", place: true }))).toEqual([]);
+      const identity = { userId: DEV_IDS.ana, via: "dev" as const };
+      const dir = await okOf(getDirectory(store, identity, DEV_IDS.alfaVarejo));
+      const placeOf = (title: string) =>
+        dir.members
+          .filter((m) => m.kind === "agent" && m.title === title)
+          .map((m) => {
+            const team = dir.teams.find((x) => dir.memberships.some((k) => k.memberId === m.id && k.teamId === x.id));
+            return [dir.departments.find((d) => d.id === team?.departmentId)?.name, team?.name, m.responsibleUserId];
+          });
+      expect(placeOf("Coordenação do time")).toEqual([["Diretoria", "Chefe", DEV_IDS.ana]]);
+      expect(placeOf("Pessoas e contratações")).toEqual([["RH · Pessoas", "RH · Pessoas", DEV_IDS.ana]]);
+      expect(placeOf("Agenda e combinados")).toEqual([["Serviços do time", "Assistente pessoal", DEV_IDS.ana]]);
+
+      const agent = (await okOf(listAgents(store, ana))).find((a) => a.area === "rh");
+      await okOf(
+        setAgentProfile(store, ana, { agentId: agent?.id ?? "", title: "Recrutamento", responsibleUserId: CAIO }),
+      );
+      const changed = (await okOf(getDirectory(store, identity, DEV_IDS.alfaVarejo))).members.find(
+        (m) => m.id === agent?.memberId,
+      );
+      expect(changed).toMatchObject({ title: "Recrutamento", responsibleUserId: CAIO });
+      const outsider = await Effect.runPromise(
+        Effect.flip(setAgentProfile(store, ana, { agentId: agent?.id ?? "", responsibleUserId: DEV_IDS.bruno })),
+      );
+      expect(outsider._tag).toBe("InvalidInput");
     });
   });
 });

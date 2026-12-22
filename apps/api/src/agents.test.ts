@@ -75,6 +75,7 @@ describe("agentes e execuções pela API (spec 010)", () => {
         { name: "check", undo: "one_click" },
         { name: "send_email", undo: "none" },
         { name: "delegate", undo: "one_click" },
+        { name: "split_work", undo: "one_click" },
         { name: "list_members", undo: "one_click" },
         { name: "table_insert", undo: "cleanup" },
         { name: "remember", undo: "one_click" },

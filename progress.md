@@ -540,3 +540,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - `pnpm validate`; banco; e2e completo, menos o de raspagem. E4-004 segue `false` até a decisão do docs/99 #16.
+
+## 2026-12-22 · Sessão de código 23 (time base com o Chefe, spec 102)
+
+**Feito**
+- O time nasce nos departamentos, com função e responsável, e o Chefe divide um pedido amplo entre as áreas e junta o resultado. Detalhes em
+  `specs/102-time-base/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E5-001 segue `false` até ver a divisão com modelo de verdade (docs/99 #18).

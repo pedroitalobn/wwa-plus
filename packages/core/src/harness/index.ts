@@ -21,9 +21,11 @@ export {
   listAgentConnections,
   listAgents,
   listApprovals,
+  listParts,
   listRuns,
   setAgentConnections,
   setAgentModel,
+  setAgentProfile,
   setAgentReview,
   startRun,
 } from "./programs.ts";
@@ -37,6 +39,7 @@ export {
 export { pickReviewers, REVIEW_VERDICT, reviewMessages, SIMULATED_REVIEWERS } from "./review.ts";
 export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunAccess, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
+export { MAX_PARTS, SPLIT_WORK, splitWorkTool } from "./team.ts";
 export {
   appWriteTool,
   artifactWriteTool,
@@ -77,6 +80,7 @@ export {
   type ModelProvider,
   type ModelReplay,
   type ModelTurn,
+  type PartResult,
   type QueuedMessageRecord,
   type ReviewOpinion,
   type RunApp,
@@ -87,9 +91,12 @@ export {
   type RunResources,
   type RunStatus,
   type SignedReceipt,
+  type TeamMate,
   type ToolCall,
   type ToolContext,
   type ToolSpec,
   type TurnUsage,
   type UndoPrice,
+  WaitingForTeam,
+  type WorkPart,
 } from "./types.ts";

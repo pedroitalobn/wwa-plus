@@ -63,8 +63,40 @@ export interface ToolSpec {
   readonly sample?: true;
 }
 
+/** Um agente do time que o Chefe pode chamar (spec 102). */
+export interface TeamMate {
+  readonly name: string;
+  readonly area: AgentArea;
+  readonly title: string | null;
+}
+/** Uma parte do pedido, para um agente. */
+export interface WorkPart {
+  readonly agent: string;
+  readonly task: string;
+}
+/** Como a parte terminou. `part` é a posição (a partir de 1); parte que não pôde ser criada não aparece. */
+export interface PartResult {
+  readonly part: number;
+  readonly agent: string;
+  readonly status: RunStatus;
+  readonly closing: Closing | null;
+  readonly output: string | null;
+  /** Por que falhou ou parou, quando não entregou: o Chefe diz o que ficou pendente em vez de calar. */
+  readonly error: string | null;
+  readonly escalation: Escalation | null;
+}
+/** A execução dividiu o trabalho e espera as partes: o trabalhador a solta, e ela volta à fila quando a última termina. */
+export class WaitingForTeam extends Error {
+  constructor() {
+    super("esperando o time");
+    this.name = "WaitingForTeam";
+  }
+}
+
 /** O que o harness oferece às ferramentas durante a execução. */
 export interface ToolContext {
+  /** Divide o pedido entre agentes do time (spec 102). Lança `WaitingForTeam` enquanto houver parte em aberto. */
+  splitWork(parts: readonly WorkPart[]): Promise<readonly PartResult[]>;
   /** Delega uma tarefa a outro agente do mesmo workspace; a cadeia de quem pediu segue junto. `null` se o agente não existe. */
   delegate(agentName: string, task: string): Promise<string | null>;
   /** Insere uma linha numa tabela da organização como o agente (spec 151): o agente precisa estar num time com acesso de escrita. */
@@ -153,6 +185,8 @@ export interface RunResources {
 /** Ferramenta do harness. `run` pode demorar; o resultado volta como texto para o modelo. */
 export interface HarnessTool {
   readonly spec: ToolSpec;
+  /** Só agentes destas áreas recebem a ferramenta; sem a lista, todos. */
+  readonly areas?: readonly AgentArea[];
   run(args: Readonly<Record<string, unknown>>, signal: AbortSignal, context: ToolContext): Promise<string>;
 }
 
@@ -338,6 +372,10 @@ export interface RunQueue extends BrainRuns, SignalRuns {
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
   /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
   delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
+  /** Agentes ativos do workspace que a execução pode chamar (spec 102). */
+  team(runId: string, token: number): Promise<TeamMate[]>;
+  /** Divide em partes uma vez por chamada; `null` = há parte em aberto, e o aluguel já foi solto. */
+  split(runId: string, token: number, callId: string, parts: readonly WorkPart[]): Promise<PartResult[] | null>;
   /** Rotinas vencidas e o disparo de uma vez (agenda, spec 141); `null` se outra já disparou. */
   dueRoutines(limit: number): Promise<DueRoutine[]>;
   fireRoutine(id: string, expected: Date, next: Date): Promise<string | null>;
@@ -454,7 +492,7 @@ export interface RunDetail extends RunRecord {
   }[];
 }
 
-/** As 18 áreas do time base (doc 26, spec 119). */
+/** As 18 áreas do time base e os 3 transversais (doc 26, specs 119 e 102). */
 export const AGENT_AREAS = [
   "chefe",
   "atendimento",
@@ -474,6 +512,9 @@ export const AGENT_AREAS = [
   "contabil",
   "projetos",
   "qualidade",
+  "assistente",
+  "tarefas",
+  "comunicacoes",
 ] as const;
 export type AgentArea = (typeof AGENT_AREAS)[number];
 export const isAgentArea = (value: string): value is AgentArea => (AGENT_AREAS as readonly string[]).includes(value);

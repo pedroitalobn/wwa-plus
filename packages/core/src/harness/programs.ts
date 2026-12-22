@@ -216,6 +216,55 @@ export const getRun = (store: TenancyStore, ctx: TenantContext, id: string) =>
     return run;
   });
 
+/** Partes em que o Chefe dividiu a execução (spec 102). Quem vê a execução vê as partes. */
+export const listParts = (store: TenancyStore, ctx: TenantContext, id: string) =>
+  Effect.gen(function* () {
+    if (!UUID.test(id)) return yield* Effect.fail(new NotFound());
+    const parts = yield* inTenant(store, ctx, async (tx) => ((await tx.getRun(id)) === null ? null : tx.listParts(id)));
+    if (parts === null) return yield* Effect.fail(new NotFound());
+    return parts;
+  });
+
+/** Função e responsável de um agente no organograma (spec 133). O responsável é sempre uma pessoa da organização. */
+export const setAgentProfile = (
+  store: TenancyStore,
+  ctx: TenantContext,
+  input: { agentId: string; title?: string | null | undefined; responsibleUserId?: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const { agentId, responsibleUserId } = input;
+    if (!UUID.test(agentId)) return yield* Effect.fail(new NotFound());
+    const title = input.title === undefined ? undefined : input.title?.trim() || null;
+    if (title != null && title.length > 120) return yield* Effect.fail(new InvalidInput({ field: "title" }));
+    if (responsibleUserId !== undefined && !UUID.test(responsibleUserId))
+      return yield* Effect.fail(new InvalidInput({ field: "responsibleUserId" }));
+    const agent = (yield* inTenant(store, ctx, (tx) => tx.listAgents())).find((a) => a.id === agentId);
+    const memberId = agent?.memberId ?? null;
+    if (memberId === null) return yield* Effect.fail(new NotFound());
+    const result = yield* Effect.tryPromise({
+      try: () =>
+        store.inDirectory(ctx.userId, ctx.organizationId, async (tx) => {
+          const changed = await tx.updateAgentMember({
+            memberId,
+            ...(title === undefined ? {} : { title }),
+            ...(responsibleUserId === undefined ? {} : { responsibleUserId }),
+          });
+          if (changed === "ok")
+            await tx.appendAudit({
+              action: "directory.agent_updated",
+              targetType: "member",
+              targetId: memberId,
+              data: { agentId, title, responsibleUserId },
+            });
+          return changed;
+        }),
+      catch: (cause) => new Unavailable({ cause }),
+    });
+    if (result === null || result === "not_found") return yield* Effect.fail(new NotFound());
+    if (result === "not_person") return yield* Effect.fail(new InvalidInput({ field: "responsibleUserId" }));
+    return { agentId };
+  });
+
 export const cancelRun = (store: TenancyStore, ctx: TenantContext, id: string) =>
   Effect.gen(function* () {
     if (!UUID.test(id)) return yield* Effect.fail(new NotFound());

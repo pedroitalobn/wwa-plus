@@ -35,6 +35,9 @@ const WORK_OF_AREA: Readonly<Record<AgentArea, WorkKind>> = {
   contabil: "analysis",
   projetos: "operations",
   qualidade: "analysis",
+  assistente: "operations",
+  tarefas: "operations",
+  comunicacoes: "content",
 };
 export const workOf = (area: AgentArea): WorkKind => WORK_OF_AREA[area];
 export const roleOf = (area: AgentArea): ModelRole => (area === "chefe" ? "coordinator" : "executor");

@@ -2,6 +2,7 @@ import { flagKnowledgeTool } from "../brain/curation.ts";
 import { brainSearchTool } from "../brain/tools.ts";
 import { checkMiniApp } from "../miniapps/checks.ts";
 import { CAPABILITIES } from "../miniapps/types.ts";
+import { splitWorkTool } from "./team.ts";
 import type { HarnessTool } from "./types.ts";
 
 /** Ferramenta de teste: espera alguns segundos (simula trabalho longo, como uma consulta lenta). */
@@ -77,7 +78,7 @@ export const sendEmailTool: HarnessTool = {
 export const delegateTool: HarnessTool = {
   spec: {
     name: "delegate",
-    description: "Delega uma tarefa a outro agente do workspace.",
+    description: "Delega uma tarefa a outro agente do workspace e segue sem esperar o resultado.",
     parameters: {
       type: "object",
       properties: { agent: { type: "string" }, task: { type: "string" } },
@@ -293,6 +294,7 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   checkTool,
   sendEmailTool,
   delegateTool,
+  splitWorkTool,
   listMembersTool,
   tableInsertTool,
   rememberTool,

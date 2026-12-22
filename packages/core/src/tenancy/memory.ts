@@ -206,6 +206,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         userId,
         name: u?.name ?? "",
         email: u?.email ?? null,
+        title: null,
+        responsibleUserId: null,
         organizationId: o.id,
       };
     }),
@@ -425,7 +427,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     `${s.organizationId}|${s.workspaceId}|${s.environment}`;
   const COLUMN_OK = (type: string, v: unknown) =>
     type === "number" ? typeof v === "number" : type === "boolean" ? typeof v === "boolean" : typeof v === "string";
-  const agentResponsible = new Map<string, string>();
+  const responsibleOf = (agent: { memberId: string | null } | undefined) =>
+    members.find((m) => m.id === agent?.memberId)?.responsibleUserId ?? null;
   /** `pessoa|execução` (spec 135). */
   const attentionSeen = new Set<string>();
   const runs: (RunRecord &
@@ -436,6 +439,9 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       leaseUntil: number;
       cancelRequested: boolean;
       createdBy: string;
+      parentCallId: string | null;
+      parentPart: number | null;
+      waitingTeam: boolean;
     })[] = [];
   const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
   const approvals: (ApprovalRecord & RunScope)[] = [];
@@ -463,6 +469,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     doneWhen: { tool: string; contains: string } | null;
     routineId?: string | null;
     purpose?: RunPurpose;
+    parentCallId?: string;
+    parentPart?: number;
   }) => {
     const run = {
       id: nextId(),
@@ -481,6 +489,9 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       review: null,
       conversationId: input.conversationId,
       parentRunId: input.parentRunId,
+      parentCallId: input.parentCallId ?? null,
+      parentPart: input.parentPart ?? null,
+      waitingTeam: false,
       requesterChain: input.requesterChain,
       routineId: input.routineId ?? null,
       createdAt: now(),
@@ -644,12 +655,29 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           runs[i] = { ...x, status: "canceled", error: "cancelada", finishedAt: now(), leaseUntil: 0 };
           nextTurn(x.id);
         }
+        // Como o banco: cancelar o pedido cancela as partes; a última que termina chama o Chefe de volta (spec 102).
+        for (const [i, x] of runs.entries()) {
+          if (x.parentCallId === null || !ACTIVE.includes(x.status) || x.cancelRequested) continue;
+          if (runs[runBy(x.parentRunId ?? "")]?.status !== "canceled") continue;
+          runs[i] = {
+            ...x,
+            cancelRequested: true,
+            ...(x.status === "running" ? {} : { status: "canceled" as const, finishedAt: now() }),
+          };
+        }
+        for (const [i, x] of runs.entries())
+          if (
+            x.waitingTeam &&
+            !runs.some((c) => c.parentRunId === x.id && c.parentCallId !== null && ACTIVE.includes(c.status))
+          )
+            runs[i] = { ...x, waitingTeam: false };
         // Como o banco: pula agentes no limite de concorrência e prioriza a organização com menos execuções rodando.
         const limitOf = (agentId: string) => agents.find((a) => a.id === agentId)?.maxConcurrency ?? 2;
         const r = runs
           .filter(
             (x) =>
               !x.cancelRequested &&
+              !x.waitingTeam &&
               agents.find((a) => a.id === x.agentId)?.pausedAt === null &&
               (x.status === "queued" || (x.status === "running" && x.leaseUntil < now().getTime())) &&
               runningCount((y) => y.agentId === x.agentId) < limitOf(x.agentId),
@@ -826,6 +854,74 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async team(runId, token) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        return agents
+          .filter(
+            (a) =>
+              a.workspaceId === r.workspaceId &&
+              a.environment === r.environment &&
+              a.pausedAt === null &&
+              a.id !== r.agentId,
+          )
+          .map((a) => ({ name: a.name, area: a.area, title: members.find((m) => m.id === a.memberId)?.title ?? null }));
+      },
+      async split(runId, token, callId, parts) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const index = runBy(runId);
+        const r = runs[index];
+        if (r === undefined) throw new LeaseLost();
+        const made = () => runs.filter((c) => c.parentRunId === runId && c.parentCallId === callId);
+        if (made().length === 0) {
+          const few = parts.slice(0, 8);
+          const share =
+            r.budgetMicros === null
+              ? null
+              : Math.max(1, Math.floor((r.budgetMicros - r.spentMicros) / Math.max(1, few.length)));
+          for (const [i, part] of few.entries()) {
+            const target = agents
+              .filter(
+                (a) =>
+                  a.workspaceId === r.workspaceId &&
+                  a.environment === r.environment &&
+                  a.pausedAt === null &&
+                  a.name.toLowerCase() === part.agent.trim().toLowerCase(),
+              )
+              .at(-1);
+            // Como o banco: quem já está na cadeia não recebe parte.
+            if (target === undefined || target.id === r.agentId || part.task.trim() === "") continue;
+            if (r.requesterChain.some((l) => l.kind === "agent" && l.id === target.id)) continue;
+            newRun({
+              scope: { organizationId: r.organizationId, workspaceId: r.workspaceId, environment: r.environment },
+              agentId: target.id,
+              input: part.task.slice(0, 20000),
+              createdBy: r.createdBy,
+              conversationId: null,
+              parentRunId: r.id,
+              parentCallId: callId,
+              parentPart: i + 1,
+              requesterChain: [...r.requesterChain, { kind: "agent", id: r.agentId }],
+              budgetMicros: share,
+              doneWhen: null,
+            });
+          }
+        }
+        if (made().some((c) => ACTIVE.includes(c.status))) {
+          runs[index] = { ...r, status: "queued", waitingTeam: true, leaseUntil: 0 };
+          return null;
+        }
+        return made().map((c) => ({
+          part: c.parentPart ?? 0,
+          agent: agents.find((a) => a.id === c.agentId)?.name ?? "",
+          status: c.status,
+          closing: c.closing,
+          output: c.output?.slice(0, 4000) ?? null,
+          error: c.error,
+          escalation: c.escalation,
+        }));
       },
       async artifactWrite(runId, token, input) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -1526,6 +1622,19 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           teamMemberships.splice(index, 1);
           return true;
         },
+        async updateAgentMember(input) {
+          const index = members.findIndex((m) => here(m) && m.id === input.memberId && m.kind === "agent");
+          const current = members[index];
+          if (current === undefined) return "not_found";
+          if (input.responsibleUserId !== undefined && !isMemberOf(input.responsibleUserId, organizationId))
+            return "not_person";
+          members[index] = {
+            ...current,
+            ...(input.title === undefined ? {} : { title: input.title }),
+            ...(input.responsibleUserId === undefined ? {} : { responsibleUserId: input.responsibleUserId }),
+          };
+          return "ok";
+        },
         async setVisibilityRule(rule) {
           visibilityRules.set(organizationId, rule);
         },
@@ -1753,6 +1862,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         userId,
         name: u?.name ?? "",
         email: u?.email ?? null,
+        title: null,
+        responsibleUserId: null,
         organizationId,
       });
       orgProfiles.set(organizationId, {
@@ -1890,6 +2001,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             userId: null,
             name: input.name,
             email: null,
+            title: null,
+            responsibleUserId: ctx.userId,
             organizationId: ctx.organizationId,
           };
           members.push(member);
@@ -1909,7 +2022,6 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             environment: ctx.environment,
           };
           agents.push(agent);
-          agentResponsible.set(agent.id, ctx.userId);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = agent;
           return visible;
         },
@@ -1964,7 +2076,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
               if (r.status === "awaiting_approval") return true;
               const mine =
                 (r.requesterChain[0]?.kind === "person" && r.requesterChain[0].id === ctx.userId) ||
-                agentResponsible.get(r.agentId) === ctx.userId;
+                responsibleOf(agents.find((a) => a.id === r.agentId)) === ctx.userId;
               const check =
                 r.status === "completed" &&
                 r.closing === "needs_review" &&
@@ -2013,7 +2125,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
               agentId: a.id,
               memberId: a.memberId,
               name: a.name,
-              responsibleUserId: agentResponsible.get(a.id) ?? null,
+              responsibleUserId: responsibleOf(a),
               total: own.length,
               delivered: own.filter((r) => r.status === "completed").length,
               failed: own.filter((r) => r.status === "failed").length,
@@ -2092,6 +2204,9 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async getTaskRequest(runId) {
           return runs.some((r) => r.id === runId && scoped(r)) ? (taskRequests.get(runId) ?? null) : null;
+        },
+        async listParts(runId) {
+          return runs.filter((r) => scoped(r) && r.parentRunId === runId && r.parentCallId !== null).map(toRunRecord);
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);

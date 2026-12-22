@@ -8,17 +8,10 @@ import { type FormEvent, useState } from "react";
 import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
+import { BASE_AREAS, SHARED_AREAS } from "../base-team.ts";
 import { errorKey } from "../errors.ts";
 import { updateSelection, useSelection } from "../selection.ts";
-
-const card =
-  "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
-const input =
-  "w-full rounded-[14px] border border-[var(--border-visible)] bg-[var(--surface1)] px-3 py-2 text-[var(--text1)] font-[inherit]";
-const primary =
-  "h-10 shrink-0 cursor-pointer self-start rounded-full border-0 bg-[var(--accent)] px-5 font-medium text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-50";
-const secondary =
-  "h-10 shrink-0 cursor-pointer self-start rounded-full border border-[var(--border-visible)] bg-transparent px-5 text-[var(--text1)] disabled:opacity-50";
+import { card, input, primary, secondary } from "../styles.ts";
 
 /**
  * Onboarding com site e CNPJ (spec 105): a pessoa informa o site e o CNPJ, vê o que deu para ler da empresa, as áreas sugeridas (cada
@@ -76,7 +69,7 @@ function Wizard() {
   const preview = useMutation({
     mutationFn: () => api.onboarding.preview(company()),
     onSuccess: (r) => {
-      setChosen(new Set(r.suggestions.areas.map((a) => a.area)));
+      setChosen(new Set([...r.suggestions.areas.map((a) => a.area), ...SHARED_AREAS]));
       if (name.trim() === "") setName(r.profile.name);
     },
   });
@@ -87,7 +80,7 @@ function Wizard() {
       // SDK lê a cada pedido: ativar as áreas já cai no workspace novo.
       await client.refetchQueries({ queryKey: ["tenancy"] });
       updateSelection({ workspaceId: created.workspaceId, environment: "live" });
-      const agents = await api.onboarding.activate({ areas: [...chosen] as Area[] });
+      const agents = await api.onboarding.activate({ areas: [...chosen] as Area[], locale });
       return { created, agents };
     },
   });
@@ -108,18 +101,39 @@ function Wizard() {
       <div className={card} data-testid="onboarding-pronto">
         <h2 className="m-0 text-xl font-medium">{t("onboarding.pronto", { nome: create.data.created.name })}</h2>
         <p className="m-0 text-[var(--text2)]">{t("onboarding.prontoDica", { n: create.data.agents.length })}</p>
-        <Link
-          to="/agents"
-          data-testid="onboarding-ver-time"
-          className={`${primary} inline-flex items-center no-underline`}
-        >
-          {t("onboarding.verTime")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/team" data-testid="onboarding-organograma" className={primary}>
+            {t("onboarding.verOrganograma")}
+          </Link>
+          <Link to="/agents" data-testid="onboarding-ver-time" className={secondary}>
+            {t("onboarding.verTime")}
+          </Link>
+        </div>
       </div>
     );
   }
 
   const data = preview.data;
+  const suggested = data?.suggestions.areas.map((s) => s.area as string) ?? [];
+  const groups = [
+    {
+      id: "para-todos",
+      title: "onboarding.paraTodos",
+      hint: "onboarding.paraTodosDica",
+      areas: SHARED_AREAS as readonly Area[],
+    },
+    {
+      id: "mais-areas",
+      title: "onboarding.maisAreas",
+      hint: "onboarding.maisAreasDica",
+      areas: BASE_AREAS.filter((a) => !suggested.includes(a)) as readonly Area[],
+    },
+  ].filter((g) => g.areas.length > 0) as {
+    id: string;
+    title: MessageKey;
+    hint: MessageKey;
+    areas: readonly Area[];
+  }[];
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={read} className={card}>
@@ -170,35 +184,34 @@ function Wizard() {
           <p className="m-0 text-sm text-[var(--text2)]">{t("onboarding.areasDica")}</p>
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
             {data.suggestions.areas.map((s) => (
-              <li key={s.area}>
-                <label
-                  data-testid="onboarding-area"
-                  data-area={s.area}
-                  className="flex cursor-pointer items-center gap-3 rounded-[20px] bg-[var(--surface2)] p-3"
-                >
-                  <input
-                    type="checkbox"
-                    checked={chosen.has(s.area)}
-                    onChange={() => toggle(s.area)}
-                    className="h-4 w-4 accent-[var(--accent)]"
-                  />
-                  <AgentAvatar
-                    area={s.area as Area}
-                    expression="feliz"
-                    label={t(`area.${s.area}` as MessageKey)}
-                    size={48}
-                    still
-                  />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-medium">{t(`area.${s.area}` as MessageKey)}</span>
-                    <span className="text-xs text-[var(--text2)]" data-testid="onboarding-motivo">
-                      {reasons(s.reasons)}
-                    </span>
-                  </span>
-                </label>
-              </li>
+              <AreaChoice
+                key={s.area}
+                area={s.area}
+                hint={reasons(s.reasons)}
+                chosen={chosen.has(s.area)}
+                onToggle={() => toggle(s.area)}
+              />
             ))}
           </ul>
+          {groups.map((g) => (
+            <div key={g.id} className="mt-3 flex flex-col gap-3" data-testid={`onboarding-${g.id}`}>
+              <div>
+                <h3 className="m-0 text-base font-medium">{t(g.title)}</h3>
+                <p className="m-0 text-sm text-[var(--text2)]">{t(g.hint)}</p>
+              </div>
+              <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+                {g.areas.map((area) => (
+                  <AreaChoice
+                    key={area}
+                    area={area}
+                    hint={t(`onboarding.faz.${area}` as MessageKey)}
+                    chosen={chosen.has(area)}
+                    onToggle={() => toggle(area)}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
 
@@ -251,6 +264,39 @@ function Wizard() {
         </div>
       )}
     </div>
+  );
+}
+
+function AreaChoice({
+  area,
+  hint,
+  chosen,
+  onToggle,
+}: {
+  area: string;
+  hint: string;
+  chosen: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = usePreferences();
+  const name = t(`area.${area}` as MessageKey);
+  return (
+    <li>
+      <label
+        data-testid="onboarding-area"
+        data-area={area}
+        className="flex cursor-pointer items-center gap-3 rounded-[20px] bg-[var(--surface2)] p-3"
+      >
+        <input type="checkbox" checked={chosen} onChange={onToggle} className="h-4 w-4 accent-[var(--accent)]" />
+        <AgentAvatar area={area as Area} expression="feliz" label={name} size={48} still />
+        <span className="flex min-w-0 flex-col">
+          <span className="font-medium">{name}</span>
+          <span className="text-xs text-[var(--text2)]" data-testid="onboarding-motivo">
+            {hint}
+          </span>
+        </span>
+      </label>
+    </li>
   );
 }
 

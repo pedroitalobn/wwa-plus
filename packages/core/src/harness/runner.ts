@@ -11,6 +11,7 @@ import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
 import { askReviewer, outcomeOf, pickReviewers, type ReviewSubject, reviewMessages } from "./review.ts";
+import { SPLIT_WORK, teamText } from "./team.ts";
 import {
   type ClaimedRun,
   type CrossReview,
@@ -18,6 +19,8 @@ import {
   LeaseLost,
   type ModelProvider,
   type RunQueue,
+  WaitingForTeam,
+  type WorkPart,
 } from "./types.ts";
 
 export interface RunnerDeps {
@@ -62,7 +65,7 @@ export const REFUSED_OUTPUT = "RECUSADO pela pessoa: nada foi executado.";
 export async function executeRun(
   deps: RunnerDeps,
   claim: ClaimedRun,
-): Promise<"completed" | "failed" | "canceled" | "escalated" | "awaiting_approval" | "lost"> {
+): Promise<"completed" | "failed" | "canceled" | "escalated" | "awaiting_approval" | "waiting_team" | "lost"> {
   const abort = new AbortController();
   // Estado do aluguel atualizado pela renovação em segundo plano.
   const lease: { state: "ok" | "lost" | "canceled" } = { state: "ok" };
@@ -105,6 +108,7 @@ export async function executeRun(
     const offered = closed !== null ? closed.tools : [...deps.tools, ...(access?.tools ?? [])];
     const tools = offered.filter(
       (t) =>
+        (t.areas === undefined || t.areas.includes(claim.area)) &&
         !(real && t.spec.sample === true) &&
         !(claim.autonomy === "read_only" && (t.spec.undo ?? "none") !== "one_click"),
     );
@@ -147,7 +151,11 @@ export async function executeRun(
     const journal = await deps.queue.journal(claim.runId, claim.token);
     await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
     const extra = closed !== null ? closed.rules : routerText(await deps.queue.brainRouter(claim.runId, claim.token));
-    const instructions = [claim.instructions, extra].filter((x) => x.trim() !== "").join("\n\n");
+    const team =
+      closed === null && tools.some((t) => t.spec.name === SPLIT_WORK)
+        ? teamText(await deps.queue.team(claim.runId, claim.token))
+        : "";
+    const instructions = [claim.instructions, team, extra].filter((x) => x.trim() !== "").join("\n\n");
     for (let guard = 0; guard < 10_000; guard += 1) {
       if (lease.state !== "ok") break;
       const step = nextStep({
@@ -282,6 +290,11 @@ export async function executeRun(
           continue;
         }
         const context = {
+          splitWork: async (parts: readonly WorkPart[]) => {
+            const results = await deps.queue.split(claim.runId, claim.token, call.id, parts);
+            if (results === null) throw new WaitingForTeam();
+            return results;
+          },
           delegate: (agentName: string, task: string) => deps.queue.delegate(claim.runId, claim.token, agentName, task),
           tableInsert: (table: string, values: Readonly<Record<string, unknown>>) =>
             deps.queue.tableInsert(claim.runId, claim.token, table, values),
@@ -309,6 +322,7 @@ export async function executeRun(
     }
     return lease.state === "canceled" ? await finishCanceled() : "lost";
   } catch (error) {
+    if (error instanceof WaitingForTeam) return "waiting_team";
     // Uma gravação recusada pode ser cancelamento, não perda do aluguel: quem ainda tem a execução precisa encerrá-la.
     if (error instanceof LeaseLost && lease.state === "ok") await renew().catch(() => undefined);
     if (lease.state === "canceled") return finishCanceled();

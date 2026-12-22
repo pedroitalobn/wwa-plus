@@ -4,6 +4,9 @@
 > cuidam do trabalho do dia a dia de todo mundo. A lista segue o time de 18 áreas do design system da WWA (uma área, um agente, uma forma,
 > uma cor). Cada agente de área lidera **especialistas** (sub-agentes e skills da Galeria, doc 23) e começa em autonomia N1, com aprovação humana (doc 10).
 
+> **No produto (fase E5-001, spec 102):** o Chefe, as 7 áreas do MVP e três transversais (Assistente pessoal, Tarefas em massa e Comunicações)
+> nascem no onboarding, cada um no departamento, com função e responsável. O Chefe divide um pedido amplo entre as áreas e junta o resultado.
+
 ## Como o time se organiza
 
 ```

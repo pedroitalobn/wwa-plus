@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
+import { OrgChart, useDirectory } from "../org-chart.tsx";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
 
@@ -205,12 +206,7 @@ function Team() {
   const organizationId = useReach().data?.organizations.find((o) =>
     o.workspaces.some((w) => w.id === selection.workspaceId),
   )?.id;
-  const directory = useQuery({
-    queryKey: ["directory", organizationId],
-    queryFn: () => api.directory.get({ organizationId: organizationId ?? "" }),
-    enabled: organizationId !== undefined,
-    retry: false,
-  });
+  const directory = useDirectory(organizationId);
   const activity = useQuery({
     queryKey: ["activity", selection.devUserId, selection.workspaceId, selection.environment],
     queryFn: () => api.views.activity(),
@@ -251,6 +247,7 @@ function Team() {
   return (
     <>
       {failure && <Plain text={t(errorKey(failure))} />}
+      {d !== undefined && <OrgChart directory={d} />}
       {d?.teams.length === 0 && <Plain text={t("paginaTime.semTimes")} />}
       {(d?.teams.length ?? 0) > 0 && (
         <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">

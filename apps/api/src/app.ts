@@ -142,6 +142,7 @@ import {
   listMemories,
   listMiniApps,
   listNotes,
+  listParts,
   listProxyProfiles,
   listRoles,
   listRuns,
@@ -215,6 +216,7 @@ import {
   setAgentConnections,
   setAgentDefaults,
   setAgentModel,
+  setAgentProfile,
   setAgentReview,
   setAgentSkill,
   setDefaultTeam,
@@ -339,6 +341,7 @@ const toAssignment = (a: Assignment) => ({
 
 const toAgent = (a: AgentRecord) => ({
   id: a.id,
+  memberId: a.memberId,
   name: a.name,
   instructions: a.instructions,
   model: a.model,
@@ -1163,6 +1166,9 @@ export function createApp(deps: AppDeps): Hono {
           ),
         ),
       ),
+      setProfile: os.agents.setProfile.handler(({ context, input }) =>
+        inTenant("agents.setProfile", context.headers, (t) => (ctx) => setAgentProfile(t.store, ctx, input)),
+      ),
       setReview: os.agents.setReview.handler(async ({ context, input }) =>
         toAgent(
           await inTenant("agents.setReview", context.headers, (t) => (ctx) => setAgentReview(t.store, ctx, input)),
@@ -1290,6 +1296,9 @@ export function createApp(deps: AppDeps): Hono {
       ),
       cancel: os.runs.cancel.handler(({ context, input }) =>
         inTenant("runs.cancel", context.headers, (t) => (ctx) => cancelRun(t.store, ctx, input.id)),
+      ),
+      parts: os.runs.parts.handler(async ({ context, input }) =>
+        (await inTenant("runs.parts", context.headers, (t) => (ctx) => listParts(t.store, ctx, input.id))).map(toRun),
       ),
     },
     conversations: {
@@ -1428,7 +1437,15 @@ export function createApp(deps: AppDeps): Hono {
           await inTenant(
             "onboarding.activate",
             context.headers,
-            (t) => (ctx) => activateAreas(t.store, ctx, input.areas),
+            (t) => (ctx) =>
+              // Pôr no organograma é da organização: quem não gere times ativa os agentes, e eles ficam fora dele.
+              authorize(t.store, { userId: ctx.userId, via: "session" }, "teams.manage", {
+                organizationId: ctx.organizationId,
+              }).pipe(
+                Effect.as(true),
+                Effect.orElseSucceed(() => false),
+                Effect.flatMap((place) => activateAreas(t.store, ctx, input.areas, { locale: input.locale, place })),
+              ),
           )
         ).map(toAgent),
       ),

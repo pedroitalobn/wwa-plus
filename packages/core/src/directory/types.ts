@@ -8,6 +8,10 @@ export interface DirectoryMember {
   readonly userId: string | null;
   readonly name: string;
   readonly email: string | null;
+  /** Função (cargo) no organograma (spec 133). */
+  readonly title: string | null;
+  /** Pessoa que responde pelo agente; `null` em pessoas. */
+  readonly responsibleUserId: string | null;
 }
 
 export interface Department {
@@ -62,6 +66,12 @@ export interface DirectoryTx {
     role: "member" | "lead";
   }): Promise<TeamMembership | "not_found" | "not_person">;
   removeFromTeam(id: string): Promise<boolean>;
+  /** Função e responsável de um agente; muda só o que veio. `not_person` se o responsável não é uma pessoa da organização. */
+  updateAgentMember(input: {
+    memberId: string;
+    title?: string | null;
+    responsibleUserId?: string;
+  }): Promise<"ok" | "not_found" | "not_person">;
   setVisibilityRule(rule: VisibilityRule): Promise<void>;
   appendAudit(entry: {
     action: string;

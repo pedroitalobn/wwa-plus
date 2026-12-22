@@ -74,5 +74,14 @@ export const onboardingContract = {
       suggestions: suggestions.nullable(),
     }),
   ),
-  activate: oc.input(z.object({ areas: z.array(agentArea).min(1).max(18) })).output(z.array(agent)),
+  /** Monta o time nas áreas escolhidas; quem gere times também o põe no organograma. Devolve só os agentes criados agora. */
+  activate: oc
+    .input(
+      z.object({
+        areas: z.array(agentArea).min(1).max(agentArea.options.length),
+        /** Língua do nome, da função e das instruções. */
+        locale: z.enum(["pt-BR", "en", "es"]).default("pt-BR"),
+      }),
+    )
+    .output(z.array(agent)),
 };
