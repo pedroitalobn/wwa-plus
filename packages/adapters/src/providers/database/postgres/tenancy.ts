@@ -14,6 +14,8 @@ import {
   type Autonomy,
   type ChainLink,
   type Closing,
+  type ConductFinding,
+  type ConductRule,
   type ConversationRecord,
   type CrossReview,
   type Department,
@@ -83,6 +85,7 @@ import pg from "pg";
 import { billingOps } from "./billing.ts";
 import { brainOps, brainRuns } from "./brain.ts";
 import { clientOps, createClientStore } from "./clients.ts";
+import { conductOps } from "./conduct.ts";
 import { signalOps, signalRuns } from "./signals.ts";
 import { workflowOps, workflowQueue } from "./workflows.ts";
 
@@ -1288,6 +1291,7 @@ export function createPostgresTenancy(
               autonomy: Autonomy;
               purpose: RunPurpose;
               review_deliveries: boolean;
+              conduct: ConductRule[];
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -1311,6 +1315,7 @@ export function createPostgresTenancy(
                 autonomy: r.autonomy,
                 purpose: r.purpose,
                 reviewDeliveries: r.review_deliveries,
+                conduct: r.conduct,
               };
         });
       },
@@ -1514,15 +1519,16 @@ export function createPostgresTenancy(
           }),
         );
       },
-      requestApproval(runId, token, call) {
+      requestApproval(runId, token, call, conduct = null) {
         return leased(() =>
           transaction({}, async (c) => {
-            const r = await c.query<{ id: string }>("select wwa_run_request_approval($1, $2, $3, $4, $5) as id", [
+            const r = await c.query<{ id: string }>("select wwa_run_request_approval($1, $2, $3, $4, $5, $6) as id", [
               runId,
               token,
               call.id,
               call.name,
               JSON.stringify(call.arguments ?? {}),
+              conduct === null ? null : JSON.stringify(conduct),
             ]);
             return r.rows[0]?.id ?? "";
           }),
@@ -2045,6 +2051,7 @@ export function createPostgresTenancy(
           ...brainOps(c, ctx, scope, scopeArgs),
           ...signalOps(c, ctx, scope, scopeArgs),
           ...workflowOps(c, ctx, scope, scopeArgs),
+          ...conductOps(c, ctx),
           async getOrganizationProfile() {
             const r = await c.query<{
               name: string;
@@ -3777,8 +3784,9 @@ export function createPostgresTenancy(
               decided_by: string | null;
               decided_at: Date | null;
               review: CrossReview | null;
+              conduct: ConductFinding | null;
             }>(
-              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at,
+              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at, a.conduct,
                       (select e.data from agent_run_events e
                         where e.run_id = a.run_id and e.kind = 'review' and e.data ->> 'callId' = a.call_id
                         order by e.seq desc limit 1) as review
@@ -3799,6 +3807,7 @@ export function createPostgresTenancy(
               decidedBy: a.decided_by,
               decidedAt: a.decided_at,
               review: a.review,
+              conduct: a.conduct,
             }));
           },
           async decideApproval(id, decision) {

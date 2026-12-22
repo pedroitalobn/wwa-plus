@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { runStatus } from "./agents.ts";
+import { conductFinding } from "./conduct.ts";
 import { routineKind } from "./insights.ts";
 
 const at = z.iso.datetime();
@@ -110,8 +111,15 @@ export const workflowSimulation = z.discriminatedUnion("state", [
       output: z.string(),
       /** O que o agente faria. Nada disso roda. */
       actions: z.array(
-        z.object({ tool: z.string(), arguments: z.record(z.string(), z.unknown()), approval: z.boolean() }),
+        z.object({
+          tool: z.string(),
+          arguments: z.record(z.string(), z.unknown()),
+          approval: z.boolean(),
+          conduct: conductFinding.nullable(),
+        }),
       ),
+      /** O que o agente quis dizer e uma regra da empresa barrou (spec 073). */
+      barred: z.array(z.object({ text: z.string(), conduct: conductFinding })),
       model: z.string(),
       demo: z.boolean(),
       costUsd: z.number(),

@@ -489,6 +489,8 @@ function Run({ run, agentName, chain }: { run: AgentRun; agentName: string; chai
                 {t("agentes.escalada.visto")}: {run.escalation.seen}
               </span>
             </>
+          ) : run.escalation.reason === "conduct" ? (
+            <span>{t("agentes.escalada.conduct", { n: run.escalation.attempts, regra: run.escalation.rule })}</span>
           ) : (
             <>
               <span>

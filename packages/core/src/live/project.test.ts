@@ -51,6 +51,7 @@ const approval = (runId: string, minutes: number): ApprovalRecord => ({
   decidedBy: null,
   decidedAt: null,
   review: null,
+  conduct: null,
 });
 
 const agents = [agent("chefe", "Chefe", "chefe"), agent("fin", "Caixa", "financas"), agent("rh", "Pessoas", "rh")];

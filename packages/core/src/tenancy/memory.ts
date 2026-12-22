@@ -10,6 +10,7 @@ import { createMemoryBrain } from "../brain/memory.ts";
 import { createMemorySignals } from "../brain/signals-memory.ts";
 import { nameKey } from "../brain/text.ts";
 import { createMemoryClients } from "../clients/memory.ts";
+import { createMemoryConduct } from "../conduct/memory.ts";
 import type {
   Department,
   DirectoryMember,
@@ -633,6 +634,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     },
   });
 
+  const conduct = createMemoryConduct(now);
   // Workflows (spec 139): cada passo é uma execução comum.
   const workflowSteps: { workflowRunId: string; stepId: string; runId: string }[] = [];
   const workflows = createMemoryWorkflows({
@@ -810,6 +812,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           work: agent?.work ?? null,
           autonomy: agent?.autonomy ?? "undoable",
           purpose: r.purpose,
+          conduct: conduct.rulesOf(r.organizationId),
           reviewDeliveries:
             agent?.reviewDeliveries === true || agentDefaults.get(scopeKey(r))?.reviewDeliveries === true,
         };
@@ -1309,7 +1312,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         });
         return { status: "ok", rowId: row.id };
       },
-      async requestApproval(runId, token, call) {
+      async requestApproval(runId, token, call, conduct = null) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
         const index = runBy(runId);
         const r = runs[index];
@@ -1327,6 +1330,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             decidedBy: null,
             decidedAt: null,
             review: reviewOf(runId, call.id),
+            conduct,
             organizationId: r.organizationId,
             workspaceId: r.workspaceId,
             environment: r.environment,
@@ -1337,6 +1341,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             callId: call.id,
             tool: call.name,
             arguments: call.arguments,
+            ...(conduct === null ? {} : { conduct }),
           });
         }
         runs[index] = { ...r, status: "awaiting_approval", leaseUntil: 0 };
@@ -1972,6 +1977,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         ...brain.tx(ctx),
         ...signals.tx(ctx),
         ...workflows.tx(ctx),
+        ...conduct.tx(ctx),
         async pauseAgents(agentId) {
           const mine = agents.filter((a) => scoped(a) && (agentId === null || a.id === agentId));
           const agentIds = mine.filter((a) => a.pausedAt === null).map((a) => a.id);

@@ -1,3 +1,5 @@
+import { conductFeedback } from "../conduct/match.ts";
+import type { ConductFinding } from "../conduct/types.ts";
 import type { ReviewSubject } from "./review.ts";
 import type {
   CrossReview,
@@ -28,7 +30,9 @@ export type NextStep =
   /** Revisão cruzada (spec 132) antes de pedir a assinatura ou de fechar a entrega; `skip` = sem dinheiro para revisar. */
   | { readonly action: "review"; readonly subject: ReviewSubject; readonly skip: "budget" | null }
   /** Portão (spec 111): chamada sem desfazer espera a assinatura de uma pessoa. */
-  | { readonly action: "request_approval"; readonly call: ToolCall }
+  | { readonly action: "request_approval"; readonly call: ToolCall; readonly conduct?: ConductFinding }
+  /** Uma regra da empresa barra a ação (spec 073), mesmo que alguém já tenha aprovado. */
+  | { readonly action: "conduct_block"; readonly call: ToolCall; readonly conduct: ConductFinding }
   /** A pessoa recusou: grava "recusado" sem rodar a ferramenta. */
   | { readonly action: "refuse_tool"; readonly call: ToolCall }
   /** Ação com efeito rodou e ainda não tem recibo (por exemplo, o trabalhador caiu logo depois). */
@@ -73,6 +77,8 @@ export function nextStep(input: {
   history?: readonly { readonly input: string | null; readonly output: string | null }[];
   /** O que passa pela revisão cruzada (spec 132); sem isso, nada é revisado. */
   review?: { readonly deliveries: boolean; readonly actions: boolean };
+  /** O que as regras da empresa dizem de uma ação (spec 073). */
+  conductOf?: (call: ToolCall) => ConductFinding | null;
 }): NextStep {
   const messages: ModelMessage[] = [];
   if (input.instructions.trim() !== "") messages.push({ role: "system", content: input.instructions });
@@ -95,6 +101,7 @@ export function nextStep(input: {
   let verifiedAfterLastTurn = false;
   const reviewed = new Set<string>();
   let deliveryReview: CrossReview | null = null;
+  const barred: ConductFinding[] = [];
   for (const event of input.journal) {
     if (event.kind === "model_turn") {
       verifiedAfterLastTurn = false;
@@ -113,6 +120,11 @@ export function nextStep(input: {
             }
           : { role: "assistant", content: lastTurn.text },
       );
+      if (lastTurn.type === "final" && event.data.conduct !== undefined) {
+        barred.push(event.data.conduct);
+        messages.push({ role: "user", content: conductFeedback(event.data.conduct), origin: "feedback" });
+        lastTurn = null;
+      }
     } else if (event.kind === "review") {
       for (const o of event.data.opinions) spentMicros += o.usage.costMicros;
       if (event.data.callId === null) deliveryReview = event.data;
@@ -200,11 +212,18 @@ export function nextStep(input: {
     return { action: "verification_failed", expected, seen };
   }
   if (repeated !== null) return { action: "escalate", escalation: repeated };
+  // Reescrever uma vez é normal; insistir na mesma regra é caso para uma pessoa.
+  const hit = barred.at(-1)?.hits[0];
+  const again = barred.filter((f) => f.hits.some((h) => h.ruleId === hit?.ruleId)).length;
+  if (hit !== undefined && lastTurn === null && again >= 2)
+    return { action: "escalate", escalation: { reason: "conduct", rule: hit.rule, seen: hit.seen, attempts: again } };
   if (lastTurn?.type === "tools") {
     const pending = lastTurn.calls.filter((c) => !done.has(c.id));
     const next = pending[0];
     if (next !== undefined) {
-      if (input.undoOf(next.name) !== "none") return { action: "run_tools", calls: [next] };
+      const conduct = input.conductOf?.(next) ?? null;
+      if (conduct?.outcome === "block") return { action: "conduct_block", call: next, conduct };
+      if (input.undoOf(next.name) !== "none" && conduct === null) return { action: "run_tools", calls: [next] };
       const d = decisions.get(next.id);
       if (d === undefined && input.review?.actions === true && !reviewed.has(next.id))
         return {
@@ -212,7 +231,7 @@ export function nextStep(input: {
           subject: { kind: "action", call: next, said: lastTurn.text },
           skip: broke ? "budget" : null,
         };
-      if (d === undefined) return { action: "request_approval", call: next };
+      if (d === undefined) return { action: "request_approval", call: next, ...(conduct === null ? {} : { conduct }) };
       return d.decision === "approved" ? { action: "run_tools", calls: [next] } : { action: "refuse_tool", call: next };
     }
   }

@@ -18,6 +18,7 @@ const GROUP = {
   "nav-artefatos": "resources",
   "nav-tabelas": "resources",
   "nav-web": "resources",
+  "nav-regras": "company",
   "nav-workspace": "company",
   "nav-acessos": "company",
   "nav-cobranca": "company",

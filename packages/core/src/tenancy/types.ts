@@ -5,6 +5,7 @@ import type { BillingStore, RatedResource } from "../billing/types.ts";
 import type { SignalTx } from "../brain/signals.ts";
 import type { BrainTx } from "../brain/types.ts";
 import type { ClientStore, ClientTx } from "../clients/types.ts";
+import type { ConductTx } from "../conduct/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
 import type {
@@ -145,7 +146,7 @@ export interface NewAudit {
 }
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
-export interface TenantTx extends ClientTx, BrainTx, SignalTx, WorkflowTx {
+export interface TenantTx extends ClientTx, BrainTx, SignalTx, WorkflowTx, ConductTx {
   /** Mini apps (specs 122 e 123). */
   listMiniApps(): Promise<MiniAppRecord[]>;
   getMiniApp(

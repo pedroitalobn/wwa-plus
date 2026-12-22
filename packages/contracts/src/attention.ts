@@ -24,7 +24,7 @@ export const attentionItem = z.discriminatedUnion("kind", [
   z.object({
     ...fromRun,
     kind: z.literal("failure"),
-    reason: z.enum(["verification_failed", "budget", "repeated_result", "error"]),
+    reason: z.enum(["verification_failed", "budget", "repeated_result", "conduct", "error"]),
   }),
   z.object({
     ...base,

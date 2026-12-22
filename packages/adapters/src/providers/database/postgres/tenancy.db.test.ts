@@ -13,6 +13,8 @@ import {
   type CheckoutResult,
   type ClaimedRun,
   type CompanyLookup,
+  type ConductRule,
+  type ConductView,
   callMiniApp,
   callPublicMiniApp,
   cancelRun,
@@ -21,6 +23,7 @@ import {
   changeRow,
   changeWorkflow,
   commentArtifact,
+  conductInForce,
   confirmCheckout,
   createAgent,
   createApiKey,
@@ -62,6 +65,7 @@ import {
   getActionRequest,
   getArtifact,
   getBilling,
+  getConduct,
   getConversation,
   getDirectory,
   getFile,
@@ -107,6 +111,7 @@ import {
   type PaymentProvider,
   ProxyNameTaken,
   pkceChallenge,
+  publishConduct,
   type RunnerDeps,
   type RunQueue,
   readTask,
@@ -127,6 +132,7 @@ import {
   revokeClient,
   runOnce,
   type SignedReceipt,
+  saveConduct,
   saveWorkflow,
   scrapePage,
   sendMessage,
@@ -156,6 +162,7 @@ import {
   type TenantContext,
   type TenantTx,
   takeConversation,
+  tryConduct,
   unassignFunction,
   updateDepartment,
   verifyReceipt,
@@ -309,6 +316,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "brain_sources",
         "client_connections",
         "client_requests",
+        "conduct_versions",
         "conversation_messages",
         "credit_ledger",
         "departments",
@@ -3562,6 +3570,155 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         Effect.flip(setAgentProfile(store, ana, { agentId: agent?.id ?? "", responsibleUserId: DEV_IDS.bruno })),
       );
       expect(outsider._tag).toBe("InvalidInput");
+    });
+  });
+
+  describe("regras da empresa (E6-004, specs 073 e 074)", () => {
+    const at = (userId: string, workspace: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, workspace, "test", "agents.manage"));
+    const demo = createSimulatedModel();
+    const RULE = "Cashback até 5% livre, até 10% com aprovação, nunca mais que isso";
+    const RULES: ConductRule[] = [
+      {
+        id: "cashback",
+        text: RULE,
+        check: { kind: "limit", about: ["cashback"], unit: "percent", ask: 5, block: 10 },
+      },
+    ];
+
+    it("o mesmo roteiro da memória: testa sem efeito, publica, segura a ação e o texto, e a versão publicada não muda", async () => {
+      const ana = await at(DEV_IDS.ana, DEV_IDS.atendimento);
+      const bruno = await at(DEV_IDS.bruno, DEV_IDS.suporte);
+      const view = async () => okOf<ConductView, unknown>(getConduct(store, ana, "pt-BR"));
+      const base = async () => {
+        const { current } = await view();
+        return { version: current?.version ?? 0, revision: current?.revision ?? 0 };
+      };
+      const agent = await okOf(
+        createAgent(store, ana, {
+          name: `Regras ${Date.now()}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "vendas",
+        }),
+      );
+      const publish = async (rules: ConductRule[]) => {
+        await okOf(saveConduct(store, ana, { ...(await base()), rules }));
+        const seen = await base();
+        const { scenarios } = await view();
+        const results: string[] = [];
+        for (const s of scenarios)
+          results.push(
+            (
+              await okOf(
+                tryConduct({ store, demo }, ana, { ...seen, scenarioId: s.id, agentId: agent.id, locale: "pt-BR" }),
+              )
+            ).result,
+          );
+        await okOf(publishConduct(store, ana, seen));
+        return results;
+      };
+      const before = (await okOf(listRuns(store, ana))).length;
+      const first = await base();
+      // Duas pessoas ao mesmo tempo sobre a mesma leitura: uma grava, a outra recebe conflito.
+      const both = await Promise.all(
+        [1, 2].map(() =>
+          Effect.runPromise(
+            Effect.match(saveConduct(store, ana, { ...first, rules: [] }), {
+              onSuccess: () => "ok",
+              onFailure: (e) => e._tag,
+            }),
+          ),
+        ),
+      );
+      expect(both.sort()).toEqual(["Conflict", "ok"]);
+      expect(await publish(RULES)).toEqual(["passed", "held", "held", "held"]);
+      expect((await okOf(listRuns(store, ana))).length).toBe(before);
+      expect(await okOf(conductInForce(store, ana))).toEqual([RULE]);
+      expect(await okOf(conductInForce(store, bruno))).toEqual([]);
+
+      const deps = {
+        queue: store.runs,
+        models: [demo],
+        tools: DEFAULT_TOOLS,
+        worker: "R",
+        leaseSeconds: 30,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const run = async (input: string) => {
+        const { id } = await okOf(startRun(store, ana, { agentId: agent.id, input }));
+        while (await runOnce(deps));
+        return okOf(getRun(store, ana, id));
+      };
+      const ask = await run('Mande para loja@cliente.example: "8% de cashback"');
+      expect(ask.status).toBe("awaiting_approval");
+      const pending = (await okOf(listApprovals(store, ana))).find((a) => a.runId === ask.id);
+      expect(pending?.conduct).toMatchObject({ outcome: "ask", hits: [{ ruleId: "cashback", rule: RULE }] });
+      await okOf(cancelRun(store, ana, ask.id));
+      const block = await run('Mande para loja@cliente.example: "20% de cashback"');
+      expect(block.events.find((e) => e.kind === "tool_result")?.data).toMatchObject({
+        refused: true,
+        conduct: { outcome: "block" },
+      });
+      expect((await run('Responda só: "Dou 20% de cashback"')).output).toContain("regra da empresa");
+
+      // A versão publicada fica como está, mesmo por SQL com o papel da aplicação.
+      const { version } = await base();
+      const who = { user_id: ana.userId, organization_id: ana.organizationId };
+      expect(await asApp("select version from conduct_versions where version = $1", who, [version])).toHaveLength(1);
+      expect(
+        await asApp("update conduct_versions set rules = '[]' where version = $1 returning version", who, [version]),
+      ).toEqual([]);
+
+      // Quem insiste para, e a regra fica gravada para a pessoa que assume.
+      const stubborn: ModelProvider = {
+        id: "simulated",
+        complete: async () => ({
+          turn: { type: "final", text: "Dou 20% de cashback." },
+          usage: { inputTokens: 1, outputTokens: 1 },
+        }),
+      };
+      const { id } = await okOf(startRun(store, ana, { agentId: agent.id, input: "Quero cashback" }));
+      while (await runOnce({ ...deps, models: [stubborn] }));
+      expect(await okOf(getRun(store, ana, id))).toMatchObject({
+        status: "escalated",
+        output: null,
+        escalation: { reason: "conduct", rule: RULE, attempts: 2 },
+      });
+
+      // Proibição com aprovação e horário, com o relógio do trabalhador.
+      await publish([
+        {
+          id: "refund",
+          text: "Estorno só com aprovação",
+          check: { kind: "forbid", about: ["estorno"], approval: true },
+        },
+        {
+          id: "hours",
+          text: "Só agir das 8h às 18h",
+          check: { kind: "hours", from: "08:00", to: "18:00", days: [0, 1, 2, 3, 4, 5, 6], timezone: "UTC" },
+        },
+      ]);
+      const clock = async (iso: string) => {
+        const started = await okOf(
+          startRun(store, ana, { agentId: agent.id, input: 'Mande para loja@cliente.example: "Estorno liberado"' }),
+        );
+        while (await runOnce({ ...deps, now: () => new Date(iso) }));
+        return okOf(getRun(store, ana, started.id));
+      };
+      const day = await clock("2026-12-22T12:00:00Z");
+      expect(day.status).toBe("awaiting_approval");
+      expect((await okOf(listApprovals(store, ana))).find((a) => a.runId === day.id)?.conduct).toMatchObject({
+        hits: [{ ruleId: "refund" }],
+      });
+      await okOf(cancelRun(store, ana, day.id));
+      expect((await clock("2026-12-22T22:00:00Z")).events.find((e) => e.kind === "tool_result")?.data).toMatchObject({
+        refused: true,
+        conduct: { outcome: "block" },
+      });
+
+      expect(await publish([])).toEqual([]);
+      expect(await okOf(conductInForce(store, ana))).toEqual([]);
     });
   });
 

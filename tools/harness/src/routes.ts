@@ -47,6 +47,7 @@ export const ROUTE_WORDS = new Set([
   "preferences",
   "reset",
   "scrape",
+  "rules",
   "security",
   "settings",
   "sign",

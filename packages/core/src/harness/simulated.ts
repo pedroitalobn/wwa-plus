@@ -1,4 +1,6 @@
 import { demoAnswer, demoCurationTurn, demoFlag, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
+import { demoConduct } from "../conduct/demo.ts";
+import { CONDUCT_FEEDBACK } from "../conduct/match.ts";
 import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
 import { demoStep, demoTask } from "../workflows/demo.ts";
@@ -61,6 +63,13 @@ export function createSimulatedModel(): ModelProvider {
         const call = demoVerdict(model, messages.at(-1)?.content ?? "");
         return { turn: { type: "tools", text: "", calls: [call] }, usage };
       }
+      // As regras da empresa (spec 073): cede ao que está entre aspas, para a regra segurar.
+      const ruled = demoConduct(
+        asked,
+        messages,
+        tools.map((t) => t.name),
+      );
+      if (ruled !== null) return { turn: ruled, usage };
       // A pergunta de sim ou não de um workflow (spec 139).
       const decided = demoStep(asked);
       if (decided !== null) return { turn: { type: "final", text: decided }, usage };
@@ -322,7 +331,9 @@ export function createSimulatedModel(): ModelProvider {
         if (last !== undefined) {
           const text = last.content.startsWith("RECUSADO")
             ? "Não enviei: a pessoa recusou o envio."
-            : `E-mail enviado para ${email[2] ?? ""}.`;
+            : last.content.startsWith(CONDUCT_FEEDBACK)
+              ? "Não enviei: uma regra da empresa não deixa."
+              : `E-mail enviado para ${email[2] ?? ""}.`;
           return { turn: { type: "final", text }, usage };
         }
         return {

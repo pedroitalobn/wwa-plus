@@ -81,7 +81,8 @@ function walk(view: TaskView, emit: (type: string, data: Record<string, unknown>
       usage.input += data.usage?.inputTokens ?? 0;
       usage.output += data.usage?.outputTokens ?? 0;
       model = data.requested ?? model;
-      if (data.turn.text.trim() !== "") message(line.seq, data.turn.text);
+      // O texto que uma regra da empresa barrou não sai (spec 073).
+      if (data.turn.text.trim() !== "" && data.conduct === undefined) message(line.seq, data.turn.text);
       if (data.turn.type !== "tools") continue;
       for (const call of data.turn.calls) {
         const item = {

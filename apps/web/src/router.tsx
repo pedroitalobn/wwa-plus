@@ -27,6 +27,7 @@ import { ModelsPage } from "./routes/models.tsx";
 import { NewAgentPage } from "./routes/new-agent.tsx";
 import { NewOrganizationPage } from "./routes/new-organization.tsx";
 import { ResetPasswordPage } from "./routes/reset-password.tsx";
+import { RulesScreen } from "./routes/rules.tsx";
 import { SecurityPage } from "./routes/security.tsx";
 import { AgentDefaultsPage, MemoryPage, SettingsPage } from "./routes/settings.tsx";
 import { SignInPage } from "./routes/sign-in.tsx";
@@ -188,6 +189,7 @@ const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skill
 const panelRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: PanelPage });
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agenda", component: AgendaPage });
 const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/library", component: LibraryPage });
+const rulesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/rules", component: RulesScreen });
 const workflowsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/workflows", component: WorkflowsScreen });
 const workflowRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -236,6 +238,7 @@ export const router = createRouter({
     doneForMeRoute,
     liveRoute,
     mapRoute,
+    rulesRoute,
     workflowsRoute,
     workflowRoute,
     brainRoute,

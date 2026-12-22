@@ -1,4 +1,5 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
+
 import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
 import type {
   FlagResult,
@@ -9,6 +10,7 @@ import type {
   SignalRuns,
 } from "../brain/signals.ts";
 import type { BrainCandidates, BrainEntry, BrainPart, BrainRuns, BrainWriteResult } from "../brain/types.ts";
+import type { ConductFinding, ConductRule } from "../conduct/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
 import type { McpToolDefinition } from "../mcp/types.ts";
@@ -259,6 +261,8 @@ export type Escalation =
       readonly seen: string;
       readonly attempts: number;
     }
+  /** Insistiu em algo que uma regra da empresa barra (spec 073). */
+  | { readonly reason: "conduct"; readonly rule: string; readonly seen: string; readonly attempts: number }
   | { readonly reason: "budget"; readonly spentMicros: number; readonly budgetMicros: number }
   | {
       readonly reason: "repeated_result";
@@ -282,6 +286,8 @@ export type JournalEvent =
         readonly model?: string;
         readonly effort?: Effort | null;
         readonly replay?: ModelReplay;
+        /** O texto feriu uma regra da empresa (spec 073): não vale como resposta e não sai daqui. */
+        readonly conduct?: ConductFinding;
       };
     }
   | {
@@ -292,6 +298,8 @@ export type JournalEvent =
         readonly name: string;
         readonly output: string;
         readonly refused?: boolean;
+        /** A regra da empresa que barrou a ação (spec 073). */
+        readonly conduct?: ConductFinding;
       };
     }
   | {
@@ -353,6 +361,8 @@ export interface ClaimedRun {
   readonly work: WorkKind | null;
   readonly autonomy: Autonomy;
   readonly purpose: RunPurpose;
+  /** As regras da empresa que valem agora (spec 073). */
+  readonly conduct: readonly ConductRule[];
   /** A entrega também passa por dois revisores (spec 132): ligado no agente ou no workspace. */
   readonly reviewDeliveries: boolean;
 }
@@ -397,7 +407,8 @@ export interface RunQueue extends BrainRuns, SignalRuns {
     values: Readonly<Record<string, unknown>>,
   ): Promise<TableInsertResult>;
   /** Pede a assinatura de uma pessoa para uma chamada sem desfazer: grava o pedido, para a execução e solta o aluguel (spec 111). */
-  requestApproval(runId: string, token: number, call: ToolCall): Promise<string>;
+  /** `conduct`: a regra da empresa que pediu a aprovação (spec 073). */
+  requestApproval(runId: string, token: number, call: ToolCall, conduct?: ConductFinding | null): Promise<string>;
   finish(
     runId: string,
     token: number,
@@ -456,6 +467,8 @@ export interface ApprovalRecord {
   readonly decidedAt: Date | null;
   /** Os pareceres sobre a ação (spec 132); `null` em pedidos anteriores à revisão. */
   readonly review: CrossReview | null;
+  /** A regra da empresa que pediu a aprovação (spec 073). */
+  readonly conduct: ConductFinding | null;
 }
 
 export interface RunRecord {

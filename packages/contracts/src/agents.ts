@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { conductFinding } from "./conduct.ts";
 
 /** Agentes do workspace e ambiente selecionados (spec 010). Criar exige `agents.manage`; listar e executar, `agents.run`. */
 /** As 18 áreas do time base (spec 119): definem a forma e a cor do agente. */
@@ -88,6 +89,8 @@ export const runEscalation = z.discriminatedUnion("reason", [
     result: z.string(),
     attempts: z.number().int(),
   }),
+  /** Insistiu em algo que uma regra da empresa barra (spec 073). */
+  z.object({ reason: z.literal("conduct"), rule: z.string(), seen: z.string(), attempts: z.number().int() }),
 ]);
 
 /** Revisão cruzada (spec 132): dois modelos de fornecedores diferentes, cada um sem ver o outro. Ninguém desempata. */
@@ -153,6 +156,8 @@ export const runApproval = z.object({
   requestedAt: z.iso.datetime({ offset: true }),
   /** Os pareceres sobre a ação; `null` em pedidos anteriores à revisão. */
   review: crossReview.nullable(),
+  /** A regra da empresa que pediu a aprovação (spec 073). */
+  conduct: conductFinding.nullable(),
 });
 export type RunApproval = z.infer<typeof runApproval>;
 

@@ -8,6 +8,7 @@ import { billingContract } from "./billing.ts";
 import { brainContract } from "./brain.ts";
 import { builderContract } from "./builder.ts";
 import { clientsContract, emergencyContract } from "./clients.ts";
+import { conductContract } from "./conduct.ts";
 import { departmentsContract, directoryContract, membershipsContract, teamsContract } from "./directory.ts";
 import { galleryContract } from "./gallery.ts";
 import { agendaContract, filesContract, insightsContract } from "./insights.ts";
@@ -37,6 +38,7 @@ export * from "./billing.ts";
 export * from "./brain.ts";
 export * from "./builder.ts";
 export * from "./clients.ts";
+export * from "./conduct.ts";
 export * from "./desktop.ts";
 export * from "./directory.ts";
 export * from "./gallery.ts";
@@ -100,6 +102,7 @@ export const contract = {
   insights: insightsContract,
   agenda: agendaContract,
   workflows: workflowsContract,
+  conduct: conductContract,
   files: filesContract,
   skills: skillsContract,
   artifacts: artifactsContract,

@@ -558,3 +558,13 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 
 **Verificado**
 - `pnpm validate`; banco; e2e completo, menos o de raspagem. E6-001 segue `false` até ver um modelo de verdade montar os passos (docs/99 #18).
+
+## 2026-12-22 · Sessão de código 25 (regras da empresa e Laboratório de conduta, specs 073 e 074)
+
+**Feito**
+- Regra escrita em português vira verificação que o motor aplica a toda ação e resposta, testada no Laboratório antes de publicar. Detalhes em
+  `specs/073-constituicao/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E6-004 segue `false` até ver um modelo de verdade (docs/99 #18).
+- Todas as features que ainda estão `false` dependem de algo do dono do produto; a lista está no docs/99.

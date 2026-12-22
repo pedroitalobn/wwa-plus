@@ -6,6 +6,7 @@ export * from "./billing/index.ts";
 export * from "./brain/index.ts";
 export * from "./builder/index.ts";
 export * from "./clients/index.ts";
+export * from "./conduct/index.ts";
 export * from "./directory/index.ts";
 export * from "./gallery/index.ts";
 export * from "./harness/index.ts";

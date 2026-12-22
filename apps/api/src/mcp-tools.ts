@@ -29,6 +29,7 @@ const ROUTES = {
   agents_set_review: ["agents", "one_click", "agents.setReview"],
   agents_set_profile: ["agents", "one_click", "agents.setProfile"],
   agents_set_apps: ["agents", "cleanup", "agents.setConnections"],
+  company_rules: ["agents", "read", "conduct.rules"],
   models_recommend: ["agents", "read", "models.recommend"],
   gallery_list: ["agents", "read", "gallery.list"],
   gallery_install: ["agents", "cleanup", "gallery.install"],

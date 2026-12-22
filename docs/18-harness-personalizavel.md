@@ -4,6 +4,10 @@
 > cada empresa defina sua própria **constituição** (valores, conduta, políticas, alçadas, tom, apetite de risco) e a transforma em
 > comportamento verificável de todos os agentes, inclusive os de terceiros. E permite **testar** essa conduta antes de publicar.
 
+> **No produto (fase E6-004, specs 073 e 074):** só a camada da organização. A regra escrita em português vira limite, proibição, horário ou
+> orientação, o motor aplica a toda ação com efeito e a toda resposta, e o Laboratório testa antes de publicar. Tom e valores ainda não são
+> conferidos; camadas por time e agente, publicação aos poucos e painel de adesão ficam para depois.
+
 ## Camadas de conduta (precedência)
 
 ```

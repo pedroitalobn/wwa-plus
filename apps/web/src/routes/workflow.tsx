@@ -698,6 +698,10 @@ const readable = (args: Readonly<Record<string, unknown>>) =>
     .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
     .join(" · ");
 
+const Ruled = ({ rule }: { rule: string }) => (
+  <span className="text-[var(--warning)]">{usePreferences().t("fluxo.porRegra", { regra: rule })}</span>
+);
+
 /** O que a simulação mostrou neste cartão. */
 function Result({ step }: { step: Simulated }) {
   const { t } = usePreferences();
@@ -708,6 +712,9 @@ function Result({ step }: { step: Simulated }) {
     >
       <span className={`${label} text-[var(--text3)]`}>{t("fluxo.simulou")}</span>
       <p className="m-0 line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{step.output}</p>
+      {step.barred.map((b) => (
+        <Ruled key={b.text} rule={b.conduct.hits[0]?.rule ?? ""} />
+      ))}
       {step.actions.map((a, i) => (
         <p
           // biome-ignore lint/suspicious/noArrayIndexKey: a lista não muda depois de chegar.
@@ -719,6 +726,7 @@ function Result({ step }: { step: Simulated }) {
             {t("fluxo.faria")} <span className="font-[family-name:var(--font-mono)] text-xs">{a.tool}</span>
           </span>
           <span className="text-xs text-[var(--text2)] [overflow-wrap:anywhere]">{readable(a.arguments)}</span>
+          {a.conduct !== null && <Ruled rule={a.conduct.hits[0]?.rule ?? ""} />}
           {a.approval && <span className="font-medium text-[var(--human)]">{t("fluxo.pediria")}</span>}
         </p>
       ))}

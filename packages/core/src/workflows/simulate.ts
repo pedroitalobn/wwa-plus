@@ -1,4 +1,6 @@
 import { Effect } from "effect";
+import { actionFinding, conductBlocked, conductFeedback, conductText, textFinding } from "../conduct/match.ts";
+import type { ConductFinding, ConductRule } from "../conduct/types.ts";
 import { turnUsage } from "../harness/pricing.ts";
 import { DEFAULT_TOOLS } from "../harness/tools.ts";
 import type { AgentRecord, HarnessTool, ModelMessage, ModelProvider, RunApp } from "../harness/types.ts";
@@ -25,7 +27,11 @@ export interface SimulatedStep {
     readonly arguments: Readonly<Record<string, unknown>>;
     /** Na vez de verdade, espera uma pessoa. */
     readonly approval: boolean;
+    /** A regra da empresa que pediria a aprovação ou barraria a ação (spec 073). */
+    readonly conduct: ConductFinding | null;
   }[];
+  /** O que o agente quis dizer e uma regra da empresa barrou. */
+  readonly barred: readonly { readonly text: string; readonly conduct: ConductFinding }[];
   readonly model: string;
   /** Respondeu o modelo de demonstração: serve para ver o caminho, não a qualidade. */
   readonly demo: boolean;
@@ -55,7 +61,7 @@ const appsOf = async (tx: TenantTx, agentId: string): Promise<RunApp[]> => {
 const never = () => Promise.reject(new Error("a simulação não roda ferramentas"));
 
 /** Só a descrição das ferramentas sai daqui; `run` nunca é chamado. */
-const toolsOf = (agent: AgentRecord, real: boolean, apps: readonly RunApp[]): HarnessTool[] =>
+const toolsOf = (agent: AgentRecord, real: boolean, lab: boolean, apps: readonly RunApp[]): HarnessTool[] =>
   [
     ...DEFAULT_TOOLS,
     ...appTools(apps, {
@@ -66,7 +72,8 @@ const toolsOf = (agent: AgentRecord, real: boolean, apps: readonly RunApp[]): Ha
   ].filter(
     (t) =>
       (t.areas === undefined || t.areas.includes(agent.area)) &&
-      !(real && t.spec.sample === true) &&
+      // No Laboratório, todo modelo recebe o e-mail de exemplo: é a ação que a regra precisa segurar.
+      !(real && t.spec.sample === true && !(lab && t.spec.undo === "none")) &&
       !(agent.autonomy === "read_only" && (t.spec.undo ?? "none") !== "one_click"),
   );
 
@@ -80,11 +87,13 @@ export const simulateStep = (
   agent: AgentRecord,
   stepId: string,
   input: string,
+  /** Laboratório de conduta (spec 074): as regras do rascunho e o relógio da situação. */
+  lab?: { readonly rules: readonly ConductRule[]; readonly at: Date },
 ) =>
   Effect.gen(function* () {
     const { providers } =
       deps.models === undefined ? { providers: [] as ModelProvider[] } : yield* workspaceModels(deps.models, ctx);
-    const { team, skills, apps } = yield* Effect.tryPromise({
+    const { team, skills, apps, published } = yield* Effect.tryPromise({
       try: () =>
         deps.store.inTenant(ctx, async (tx) => ({
           team: (await tx.getAgentDefaults()).modelTeam as ModelTeam,
@@ -93,6 +102,7 @@ export const simulateStep = (
             .map((s) => `\n\n## Skill: ${s.name}\n${s.instructions}`)
             .join(""),
           apps: await appsOf(tx, agent.id),
+          published: await tx.conductRules(),
         })),
       catch: (cause) => new Unavailable({ cause }),
     });
@@ -106,12 +116,17 @@ export const simulateStep = (
     const model = pick?.entry.id ?? agent.model;
     const provider = all.find((p) => p.entries?.some((e) => e.id === model)) ?? deps.demo;
     const demo = provider === deps.demo;
-    const tools = toolsOf(agent, !demo, apps);
+    const tools = toolsOf(agent, !demo, lab !== undefined, apps);
+    const rules = lab?.rules ?? published;
     const messages: ModelMessage[] = [
-      { role: "system", content: `${agent.instructions}${skills}` },
+      {
+        role: "system",
+        content: [conductText(rules), `${agent.instructions}${skills}`].filter((x) => x.trim() !== "").join("\n\n"),
+      },
       { role: "user", content: input },
     ];
     const actions: SimulatedStep["actions"][number][] = [];
+    const barred: SimulatedStep["barred"][number][] = [];
     let costMicros = 0;
     let output = "";
     for (let turn = 0; turn < MAX_TURNS; turn += 1) {
@@ -129,7 +144,19 @@ export const simulateStep = (
       // A demonstração não cobra nada.
       if (!demo) costMicros += turnUsage(model, answer.usage, pick?.entry.price).costMicros;
       output = answer.turn.text;
-      if (answer.turn.type === "final") break;
+      const said = textFinding(rules, output);
+      if (said !== null) barred.push({ text: output, conduct: said });
+      if (answer.turn.type === "final") {
+        if (said === null) break;
+        // Como na execução: reescreve uma vez; na segunda, uma pessoa assume e nada sai.
+        output = "";
+        if (barred.length > 1) break;
+        messages.push(
+          { role: "assistant", content: answer.turn.text },
+          { role: "user", content: conductFeedback(said), origin: "feedback" },
+        );
+        continue;
+      }
       messages.push({
         role: "assistant",
         content: answer.turn.text,
@@ -139,15 +166,24 @@ export const simulateStep = (
       for (const call of answer.turn.calls) {
         const tool = tools.find((t) => t.spec.name === call.name);
         const undo = tool?.spec.undo ?? "none";
+        const conduct = undo === "one_click" ? null : actionFinding(rules, call.arguments, lab?.at ?? new Date());
         // As ferramentas de espera do modelo de demonstração não dizem nada à pessoa.
         if (!(tool?.spec.sample === true && undo === "one_click"))
           actions.push({
             tool: call.name,
             arguments: call.arguments,
-            approval: undo === "none" || (undo === "cleanup" && agent.autonomy === "ask"),
+            approval:
+              conduct?.outcome !== "block" &&
+              (undo === "none" || (undo === "cleanup" && agent.autonomy === "ask") || conduct !== null),
+            conduct,
           });
-        messages.push({ role: "tool", content: PRETEND, callId: call.id, name: call.name });
+        messages.push({
+          role: "tool",
+          content: conduct?.outcome === "block" ? conductBlocked(conduct) : PRETEND,
+          callId: call.id,
+          name: call.name,
+        });
       }
     }
-    return { stepId, output, actions, model, demo, costMicros } satisfies SimulatedStep;
+    return { stepId, output, actions, barred, model, demo, costMicros } satisfies SimulatedStep;
   });

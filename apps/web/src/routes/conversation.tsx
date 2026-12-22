@@ -351,10 +351,12 @@ function Turn({
                 })
               : run.escalation.reason === "verification_failed"
                 ? t("agentes.escalada.verification_failed", { n: run.escalation.attempts })
-                : t("agentes.escalada.repeated_result", {
-                    n: run.escalation.attempts,
-                    ferramenta: run.escalation.tool,
-                  })}
+                : run.escalation.reason === "conduct"
+                  ? t("agentes.escalada.conduct", { n: run.escalation.attempts, regra: run.escalation.rule })
+                  : t("agentes.escalada.repeated_result", {
+                      n: run.escalation.attempts,
+                      ferramenta: run.escalation.tool,
+                    })}
           </p>
         )}
       </div>
@@ -371,6 +373,11 @@ interface Call {
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+/** A regra da empresa que barrou este texto ou esta ação (spec 073). */
+const ruleOf = (data: Record<string, unknown>) => {
+  const { hits } = record(data.conduct);
+  return Array.isArray(hits) ? text(record(hits[0]).rule) : "";
+};
 const callsOf = (event: AgentRunEvent): Call[] => {
   const calls = record(record(event.data).turn).calls;
   if (!Array.isArray(calls)) return [];
@@ -461,6 +468,12 @@ function Step({
                   esforco: t(`modelos.esforco.${effort}` as MessageKey),
                 })}
         </span>
+        {ruleOf(data) !== "" && (
+          <span data-testid="passo-regra" className="flex flex-col gap-1">
+            <span className="text-[var(--warning)]">{t("conversa.regraBarrou", { regra: ruleOf(data) })}</span>
+            {calls.length === 0 && <span className="whitespace-pre-wrap">{said}</span>}
+          </span>
+        )}
         {calls.length > 0 && said !== "" && <span className="whitespace-pre-wrap text-[var(--text1)]">{said}</span>}
         {calls.map((call) => {
           const result = record(results.get(call.id)?.data);
@@ -468,6 +481,12 @@ function Step({
             <details key={call.id}>
               <summary className="cursor-pointer">
                 {t(result.refused === true ? "conversa.naoUsou" : "conversa.usou", { ferramenta: call.name })}
+                {ruleOf(result) !== "" && (
+                  <span data-testid="passo-regra" className="text-[var(--warning)]">
+                    {" "}
+                    {t("conversa.regraBarrou", { regra: ruleOf(result) })}
+                  </span>
+                )}
               </summary>
               <pre className="m-0 mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-[14px] bg-[var(--surface2)] p-3 text-xs">
                 {JSON.stringify(call.arguments, null, 2)}

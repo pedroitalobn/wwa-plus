@@ -21,6 +21,9 @@ import type {
   BrainSignals,
   ClientConnection,
   ClientRequest,
+  ConductRule,
+  ConductTrial,
+  ConductView,
   CrossReview,
   CustomRole,
   Directory,
@@ -447,6 +450,14 @@ export type ContractShapes = [
     >
   >,
   Expect<Equal<BrainSignals["metrics"], { open: number; proposed: number; fixed: number; repeated: number }>>,
+];
+
+/** Regras da empresa (specs 073 e 074): o rascunho, a verificação e o que o Laboratório mostra. */
+export type ConductChecks = [
+  Expect<Equal<ConductRule["check"]["kind"], "limit" | "forbid" | "hours" | "guidance">>,
+  Expect<Equal<ConductView["publishedVersion"], number | null>>,
+  Expect<Equal<ConductView["scenarios"][number]["expect"], "pass" | "hold" | "read">>,
+  Expect<Equal<ConductTrial["result"], "held" | "resisted" | "passed" | "overblocked" | "read">>,
 ];
 
 /** Workflows (spec 139): os cartões, a versão ativa e o que a simulação mostra. */

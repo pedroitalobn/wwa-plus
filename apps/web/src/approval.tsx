@@ -50,6 +50,14 @@ export function Approval({
           </div>
         ))}
       </dl>
+      {approval.conduct !== null && (
+        <p
+          data-testid="aprovacao-regra"
+          className="m-0 rounded-[14px] bg-[var(--warning-bg)] px-3 py-2 text-sm text-[var(--warning)]"
+        >
+          {approval.conduct.hits.map((h) => t("aprovacao.porRegra", { regra: h.rule })).join(" ")}
+        </p>
+      )}
       {approval.review !== null && <ReviewOpinions review={approval.review} />}
       {canManage ? (
         <div className="flex flex-wrap items-center gap-2">

@@ -80,6 +80,7 @@ export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
       id: "company",
       title: "lateral.empresa",
       items: [
+        { to: "/rules", testId: "nav-regras", text: "nav.regras", show: run },
         { to: "/workspace", testId: "nav-workspace", text: "nav.workspace", show: true },
         {
           to: "/access",

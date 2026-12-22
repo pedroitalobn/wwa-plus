@@ -4,6 +4,7 @@ import { routerText } from "../brain/recall.ts";
 import type { NewSignal, SignalOutcome } from "../brain/signals.ts";
 import { READING_RULES, READING_TOOLS } from "../brain/tools.ts";
 import type { BrainEntry } from "../brain/types.ts";
+import { actionFinding, conductBlocked, conductText, textFinding } from "../conduct/match.ts";
 import type { MapProposal } from "../map/types.ts";
 import type { MiniAppWrite } from "../miniapps/types.ts";
 import { effortFor, pickModel, workOf } from "../models/curation.ts";
@@ -29,6 +30,8 @@ export interface RunnerDeps {
   readonly tools: readonly HarnessTool[];
   readonly worker: string;
   readonly leaseSeconds: number;
+  /** Relógio das regras de horário (spec 073). */
+  readonly now?: () => Date;
   readonly log?: (entry: Record<string, unknown>) => void;
   /** Assina os recibos das ações com efeito (spec 111); sem ele, uma ação com efeito faz a execução falhar. */
   readonly receipts?: ReceiptSigner;
@@ -155,7 +158,11 @@ export async function executeRun(
       closed === null && tools.some((t) => t.spec.name === SPLIT_WORK)
         ? teamText(await deps.queue.team(claim.runId, claim.token))
         : "";
-    const instructions = [claim.instructions, team, extra].filter((x) => x.trim() !== "").join("\n\n");
+    // As regras da empresa (spec 073) vêm antes do agente. Quem só lê uma fonte não age nem responde a ninguém.
+    const rules = closed === null ? claim.conduct : [];
+    const instructions = [conductText(rules), claim.instructions, team, extra]
+      .filter((x) => x.trim() !== "")
+      .join("\n\n");
     for (let guard = 0; guard < 10_000; guard += 1) {
       if (lease.state !== "ok") break;
       const step = nextStep({
@@ -167,6 +174,11 @@ export async function executeRun(
         doneWhen: claim.doneWhen,
         history: claim.history,
         review: { actions: true, deliveries: claim.reviewDeliveries && closed === null },
+        // Consulta e o que se desfaz com um clique não passam pelas regras: não saem da empresa.
+        conductOf: (call) =>
+          rules.length === 0 || undoOf(call.name) === "one_click"
+            ? null
+            : actionFinding(rules, call.arguments, deps.now?.() ?? new Date()),
         // "Sempre pergunta": o que mexe em algo espera aprovação, mesmo o que daria para limpar depois.
         undoOf: (name) => {
           const undo = undoOf(name);
@@ -185,11 +197,19 @@ export async function executeRun(
       }
       if (step.action === "request_approval") {
         deps.log?.({ level: "info", msg: "aprovação pedida", run: claim.runId, tool: step.call.name });
-        await deps.queue.requestApproval(claim.runId, claim.token, step.call);
+        await deps.queue.requestApproval(claim.runId, claim.token, step.call, step.conduct ?? null);
         return "awaiting_approval";
       }
       if (step.action === "refuse_tool") {
         const data = { callId: step.call.id, name: step.call.name, output: REFUSED_OUTPUT, refused: true };
+        const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
+        journal.push({ seq, kind: "tool_result", data });
+        continue;
+      }
+      if (step.action === "conduct_block") {
+        deps.log?.({ level: "info", msg: "ação barrada por regra", run: claim.runId, tool: step.call.name });
+        const output = conductBlocked(step.conduct);
+        const data = { callId: step.call.id, name: step.call.name, output, refused: true, conduct: step.conduct };
         const seq = await deps.queue.append(claim.runId, claim.token, "tool_result", data);
         journal.push({ seq, kind: "tool_result", data });
         continue;
@@ -264,6 +284,7 @@ export async function executeRun(
           effort: pick?.effort ?? null,
           signal: abort.signal,
         });
+        const conduct = textFinding(rules, answer.turn.text);
         const data = {
           turn: answer.turn,
           usage: turnUsage(modelId, answer.usage, pick?.entry.price),
@@ -272,6 +293,7 @@ export async function executeRun(
           model: answer.model ?? modelId,
           effort: pick?.effort ?? null,
           ...(answer.replay === undefined ? {} : { replay: { model: modelId, content: answer.replay } }),
+          ...(conduct === null ? {} : { conduct }),
         } as const;
         const seq = await deps.queue.append(claim.runId, claim.token, "model_turn", data);
         journal.push({ seq, kind: "model_turn", data });

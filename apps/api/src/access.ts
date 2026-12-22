@@ -116,6 +116,13 @@ export const ROUTE_ACCESS = {
   "agenda.create": "agents.manage",
   "agenda.change": "agents.manage",
   "agenda.runNow": "agents.manage",
+  "conduct.get": "agents.run",
+  "conduct.rules": "agents.run",
+  // Também conferido na organização inteira: a regra vale para todo workspace.
+  "conduct.compile": "conduct.manage",
+  "conduct.save": "conduct.manage",
+  "conduct.try": "conduct.manage",
+  "conduct.publish": "conduct.manage",
   "workflows.list": "agents.run",
   "workflows.get": "agents.run",
   "workflows.create": "agents.manage",

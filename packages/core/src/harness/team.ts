@@ -33,6 +33,7 @@ const partsOf = (value: unknown): WorkPart[] =>
 
 const stoppedBecause = (e: Escalation) => {
   if (e.reason === "budget") return "Motivo: chegou ao teto de gasto.";
+  if (e.reason === "conduct") return `insistiu em algo que uma regra da empresa barra: "${e.rule}"`;
   if (e.reason === "repeated_result")
     return `Motivo: ${e.tool} deu o mesmo resultado ${e.attempts} vezes: ${e.result.slice(0, 500)}`;
   if (e.reason === "verification_failed")

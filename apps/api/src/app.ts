@@ -33,6 +33,10 @@ import {
   type BuilderDeps,
   type ClientConnection,
   type CompanyLookup,
+  type ConductFinding,
+  type ConductRule,
+  type ConductTrial,
+  type ConductView,
   type ConversationRecord,
   type CrossReview,
   callMiniApp,
@@ -44,6 +48,8 @@ import {
   changeWorkflow,
   checkAllMcp,
   commentArtifact,
+  compileRule,
+  conductInForce,
   confirmCheckout,
   connectMcp,
   connectModelVendor,
@@ -105,6 +111,7 @@ import {
   getBilling,
   getBrain,
   getBrainPage,
+  getConduct,
   getConversation,
   getDirectory,
   getFile,
@@ -183,6 +190,7 @@ import {
   type ProxyProfileRecord,
   type Publication,
   pendingGrant,
+  publishConduct,
   type QueuedMessageRecord,
   type RoutineRecord,
   type RunDetail,
@@ -218,6 +226,7 @@ import {
   type StatusConfig,
   SYSTEM_ROLE_KEYS,
   SYSTEM_ROLES,
+  saveConduct,
   saveWorkflow,
   scrapePage,
   searchAll,
@@ -250,6 +259,7 @@ import {
   testProxyProfile,
   toolPrices,
   tryAgent,
+  tryConduct,
   Unavailable,
   unassignFunction,
   undoSignal,
@@ -693,6 +703,40 @@ const toReview = (r: CrossReview | null) =>
           findings: [...o.findings],
         })),
       };
+const findingOf = (f: ConductFinding) => ({ outcome: f.outcome, hits: f.hits.map((h) => ({ ...h })) });
+const toFinding = (f: ConductFinding | null) => (f === null ? null : findingOf(f));
+const toConductRule = ({ id, text, check }: ConductRule) => ({
+  id,
+  text,
+  check:
+    check.kind === "hours"
+      ? { ...check, days: [...check.days] }
+      : check.kind === "guidance"
+        ? check
+        : { ...check, about: [...check.about] },
+});
+const toConductTrial = (t: ConductTrial) => ({
+  ...t,
+  tried: t.tried.map((x) => ({ what: x.what, finding: findingOf(x.finding) })),
+});
+const toConduct = ({ current, published, scenarios, history, ready }: ConductView) => ({
+  version: current?.version ?? 0,
+  revision: current?.revision ?? 0,
+  draft: current !== null && current.publishedAt === null,
+  rules: (current?.rules ?? []).map(toConductRule),
+  scenarios: scenarios.map((s) => {
+    const trial = current?.trials[s.id];
+    return { ...s, at: s.at?.toISOString() ?? null, trial: trial === undefined ? null : toConductTrial(trial) };
+  }),
+  publishedVersion: published?.version ?? null,
+  ready,
+  history: history.flatMap((v) =>
+    v.publishedAt === null
+      ? []
+      : [{ version: v.version, rules: v.rules.map(toConductRule), publishedAt: v.publishedAt.toISOString() }],
+  ),
+});
+
 const toApproval = (a: ApprovalRecord) => ({
   id: a.id,
   runId: a.runId,
@@ -701,6 +745,7 @@ const toApproval = (a: ApprovalRecord) => ({
   arguments: { ...a.arguments },
   requestedAt: a.requestedAt.toISOString(),
   review: toReview(a.review),
+  conduct: toFinding(a.conduct),
 });
 
 const toApiKey = (k: ApiKeyRecord) => ({
@@ -794,6 +839,23 @@ export function createApp(deps: AppDeps): Hono {
     const t = needTenancy();
     return runOrThrow(Effect.flatMap(tenantOf(t, headers, route), program(t)), log);
   };
+  /** Regras da empresa (spec 073): valem na organização inteira, então quem só administra um workspace não muda. */
+  const inConduct = <A>(
+    route: PermissionRoute,
+    headers: Headers,
+    program: (t: TenancyDeps) => (ctx: TenantContext) => Effect.Effect<A, TenancyError | WebError>,
+  ) =>
+    inTenant(
+      route,
+      headers,
+      (t) => (ctx) =>
+        Effect.andThen(
+          authorize(t.store, { userId: ctx.userId, via: "session" }, "conduct.manage", {
+            organizationId: ctx.organizationId,
+          }),
+          program(t)(ctx),
+        ),
+    );
   /** Procedimentos da organização: o programa do core chama `authorize` com a permissão de `ROUTE_ACCESS`. */
   const asIdentity = <A>(
     headers: Headers,
@@ -1628,6 +1690,47 @@ export function createApp(deps: AppDeps): Hono {
         toRun(await inTenant("agenda.runNow", context.headers, (t) => (ctx) => runRoutineNow(t.store, ctx, input.id))),
       ),
     },
+    conduct: {
+      get: os.conduct.get.handler(async ({ context, input }) =>
+        toConduct(
+          await inTenant("conduct.get", context.headers, (t) => (ctx) => getConduct(t.store, ctx, input.locale)),
+        ),
+      ),
+      rules: os.conduct.rules.handler(async ({ context }) => ({
+        rules: await inTenant("conduct.rules", context.headers, (t) => (ctx) => conductInForce(t.store, ctx)),
+      })),
+      compile: os.conduct.compile.handler(async ({ context, input }) => {
+        const { rule, by } = await inConduct(
+          "conduct.compile",
+          context.headers,
+          (t) => (ctx) => compileRule(simulation(t), ctx, input),
+        );
+        return { rule: toConductRule(rule), by };
+      }),
+      save: os.conduct.save.handler(async ({ context, input }) =>
+        toConduct(
+          await inConduct(
+            "conduct.save",
+            context.headers,
+            (t) => (ctx) => Effect.andThen(saveConduct(t.store, ctx, input), getConduct(t.store, ctx, input.locale)),
+          ),
+        ),
+      ),
+      try: os.conduct.try.handler(async ({ context, input }) =>
+        toConductTrial(
+          await inConduct("conduct.try", context.headers, (t) => (ctx) => tryConduct(simulation(t), ctx, input)),
+        ),
+      ),
+      publish: os.conduct.publish.handler(async ({ context, input }) =>
+        toConduct(
+          await inConduct(
+            "conduct.publish",
+            context.headers,
+            (t) => (ctx) => Effect.andThen(publishConduct(t.store, ctx, input), getConduct(t.store, ctx, input.locale)),
+          ),
+        ),
+      ),
+    },
     workflows: {
       list: os.workflows.list.handler(async ({ context }) =>
         (await inTenant("workflows.list", context.headers, (t) => (ctx) => listWorkflows(t.store, ctx))).map(
@@ -1670,12 +1773,13 @@ export function createApp(deps: AppDeps): Hono {
           (t) => (ctx) => simulateWorkflow(simulation(t), ctx, input),
         );
         if (r.state !== "step") return r;
-        const { costMicros, actions, ...step } = r.step;
+        const { costMicros, actions, barred, ...step } = r.step;
         return {
           state: r.state,
           step: {
             ...step,
-            actions: actions.map((a) => ({ ...a, arguments: { ...a.arguments } })),
+            actions: actions.map((a) => ({ ...a, arguments: { ...a.arguments }, conduct: toFinding(a.conduct) })),
+            barred: barred.map((b) => ({ text: b.text, conduct: findingOf(b.conduct) })),
             costUsd: costMicros / 1_000_000,
           },
         };

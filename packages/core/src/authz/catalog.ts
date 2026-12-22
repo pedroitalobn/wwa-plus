@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "agents.manage",
   "agents.run",
   "live.tv",
+  "conduct.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
