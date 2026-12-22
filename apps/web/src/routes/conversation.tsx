@@ -4,7 +4,7 @@ import { agentState, areaOrDefault } from "@wwa/agents-render";
 import type { MessageKey } from "@wwa/i18n";
 import type { Agent, AgentRun, AgentRunEvent, Exchange, RunApproval, SendOutcome } from "@wwa/sdk";
 import { usePreferences } from "@wwa/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
 import { Approval } from "../approval.tsx";
@@ -17,6 +17,7 @@ import { usePermissions } from "../permissions.ts";
 import { modelName, useAgents, useModels, useScope } from "../queries.ts";
 import { ReviewOpinions } from "../review.tsx";
 import { input, label, secondary } from "../styles.ts";
+import { Workbench } from "../workbench.tsx";
 
 /** O que dizer depois de enviar (spec 152): começou, direcionada ou na fila, com o motivo quando não deu para direcionar. */
 const noticeKey = (o: SendOutcome): MessageKey =>
@@ -69,10 +70,11 @@ function Conversation({ id }: { id: string }) {
   const refresh = () => client.invalidateQueries({ queryKey: ["conversation", id] });
   const conversation = view.data?.conversation;
   const send = useMutation({
-    mutationFn: () =>
-      api.conversations.send({ conversationId: id, body, mode: mode ?? conversation?.delivery ?? null }),
-    onSuccess: async (o) => {
-      setBody("");
+    mutationFn: (sent: string) =>
+      api.conversations.send({ conversationId: id, body: sent, mode: mode ?? conversation?.delivery ?? null }),
+    onSuccess: async (o, sent) => {
+      // Só limpa o que foi enviado: a próxima mensagem pode já estar sendo escrita.
+      setBody((now) => (now === sent ? "" : now));
       setNotice(noticeKey(o));
       await refresh();
     },
@@ -121,96 +123,102 @@ function Conversation({ id }: { id: string }) {
     );
 
   return (
-    <div className="flex flex-1 flex-col" data-testid="conversa">
-      <Header
-        title={conversation?.title ?? ""}
-        agent={agent}
-        runs={runs}
-        canManage={canManage}
-        teams={models.data?.agents.find((a) => a.id === agent?.id)?.teams ?? []}
-        onModel={(model) => agent !== undefined && setModel.mutate({ agentId: agent.id, model })}
-        busy={setModel.isPending}
-      />
+    <Workbench agent={agent} runs={runs} conversation>
+      {(toggle) => (
+        <div className="flex flex-1 flex-col" data-testid="conversa">
+          <Header
+            toggle={toggle}
+            title={conversation?.title ?? ""}
+            agent={agent}
+            runs={runs}
+            canManage={canManage}
+            teams={models.data?.agents.find((a) => a.id === agent?.id)?.teams ?? []}
+            onModel={(model) => agent !== undefined && setModel.mutate({ agentId: agent.id, model })}
+            busy={setModel.isPending}
+          />
 
-      <ol className="mx-auto flex w-full max-w-[52rem] flex-1 list-none flex-col gap-8 px-4 py-8 sm:px-8">
-        {items.map((item) =>
-          item.run !== null ? (
-            <Turn
-              key={item.key}
-              run={item.run}
-              agent={agent}
-              latest={item.run.id === last?.id}
-              approvals={approvals.data ?? []}
-              canManage={canManage}
-            />
-          ) : (
-            <Reply key={item.key} exchange={item.exchange} />
-          ),
-        )}
-      </ol>
-      <div ref={end} />
-
-      <div className="sticky bottom-0 z-10 bg-[var(--background)] px-4 pt-2 pb-4 sm:px-8">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
-          <Queue id={id} queue={view.data?.queue ?? []} onNotice={setNotice} />
-          {conversation != null && conversation.handledBy !== null && (
-            <p className="m-0 rounded-[20px] bg-[var(--surface2)] px-4 py-3 text-sm text-[var(--text2)]">
-              {t("conversa.comPessoa")}{" "}
-              <Link to="/inbox" className="text-[var(--accent)]">
-                {t("conversa.abrirInbox")}
-              </Link>
-            </p>
-          )}
-          <Composer
-            value={body}
-            onChange={setBody}
-            onSend={() => {
-              near.current = true;
-              send.mutate();
-            }}
-            busy={send.isPending}
-            label={t("inicio.mensagem")}
-            placeholder={t("inicio.escreva", { nome: agent?.name ?? "" })}
-            testId="conversa-mensagem"
-            sendTestId="conversa-enviar"
-          >
-            {current !== undefined && (
-              <>
-                <select
-                  data-testid="conversa-modo"
-                  aria-label={t("conversas.comOcupado")}
-                  className="h-9 rounded-full border border-[var(--border-visible)] bg-[var(--surface1)] px-3 text-sm text-[var(--text1)]"
-                  value={mode ?? conversation?.delivery ?? "queue"}
-                  onChange={(e) => setMode(e.target.value === "steer" ? "steer" : "queue")}
-                >
-                  <option value="queue">{t("conversas.modo.queue")}</option>
-                  <option value="steer">{t("conversas.modo.steer")}</option>
-                </select>
-                <button
-                  type="button"
-                  data-testid="conversa-parar"
-                  className={secondary}
-                  disabled={cancel.isPending}
-                  onClick={() => cancel.mutate(current.id)}
-                >
-                  {t("conversa.parar")}
-                </button>
-              </>
+          <ol className="mx-auto flex w-full max-w-[52rem] flex-1 list-none flex-col gap-8 px-4 py-8 sm:px-8">
+            {items.map((item) =>
+              item.run !== null ? (
+                <Turn
+                  key={item.key}
+                  run={item.run}
+                  agent={agent}
+                  latest={item.run.id === last?.id}
+                  approvals={approvals.data ?? []}
+                  canManage={canManage}
+                />
+              ) : (
+                <Reply key={item.key} exchange={item.exchange} />
+              ),
             )}
-          </Composer>
-          {notice !== null && (
-            <p role="status" data-testid="conversa-aviso" className="m-0 px-3 text-xs text-[var(--text3)]">
-              {t(notice)}
-            </p>
-          )}
-          <Failure error={send.error ?? cancel.error ?? setModel.error} />
+          </ol>
+          <div ref={end} />
+
+          <div className="sticky bottom-0 z-10 bg-[var(--background)] px-4 pt-2 pb-4 sm:px-8">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+              <Queue id={id} queue={view.data?.queue ?? []} onNotice={setNotice} />
+              {conversation != null && conversation.handledBy !== null && (
+                <p className="m-0 rounded-[20px] bg-[var(--surface2)] px-4 py-3 text-sm text-[var(--text2)]">
+                  {t("conversa.comPessoa")}{" "}
+                  <Link to="/inbox" className="text-[var(--accent)]">
+                    {t("conversa.abrirInbox")}
+                  </Link>
+                </p>
+              )}
+              <Composer
+                value={body}
+                onChange={setBody}
+                onSend={() => {
+                  near.current = true;
+                  send.mutate(body);
+                }}
+                busy={send.isPending}
+                label={t("inicio.mensagem")}
+                placeholder={t("inicio.escreva", { nome: agent?.name ?? "" })}
+                testId="conversa-mensagem"
+                sendTestId="conversa-enviar"
+              >
+                {current !== undefined && (
+                  <>
+                    <select
+                      data-testid="conversa-modo"
+                      aria-label={t("conversas.comOcupado")}
+                      className="h-9 rounded-full border border-[var(--border-visible)] bg-[var(--surface1)] px-3 text-sm text-[var(--text1)]"
+                      value={mode ?? conversation?.delivery ?? "queue"}
+                      onChange={(e) => setMode(e.target.value === "steer" ? "steer" : "queue")}
+                    >
+                      <option value="queue">{t("conversas.modo.queue")}</option>
+                      <option value="steer">{t("conversas.modo.steer")}</option>
+                    </select>
+                    <button
+                      type="button"
+                      data-testid="conversa-parar"
+                      className={secondary}
+                      disabled={cancel.isPending}
+                      onClick={() => cancel.mutate(current.id)}
+                    >
+                      {t("conversa.parar")}
+                    </button>
+                  </>
+                )}
+              </Composer>
+              {notice !== null && (
+                <p role="status" data-testid="conversa-aviso" className="m-0 px-3 text-xs text-[var(--text3)]">
+                  {t(notice)}
+                </p>
+              )}
+              <Failure error={send.error ?? cancel.error ?? setModel.error} />
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </Workbench>
   );
 }
 
 function Header({
+  toggle,
   title,
   agent,
   runs,
@@ -219,6 +227,7 @@ function Header({
   onModel,
   busy,
 }: {
+  toggle: ReactNode;
   title: string;
   agent: Agent | undefined;
   runs: AgentRun[];
@@ -254,18 +263,22 @@ function Header({
             )}
           </div>
         </div>
-        {agent !== undefined && canManage && (
-          <span className="flex max-w-[40%] shrink-0 justify-end">
-            <ModelSelect
-              compact
-              testId="conversa-modelo"
-              value={agent.model}
-              teams={teams ?? []}
-              disabled={busy}
-              onChange={onModel}
-            />
-          </span>
-        )}
+        <span className="flex max-w-[45%] shrink-0 items-center justify-end gap-2">
+          {/* No celular a troca fica nos detalhes, para sobrar espaço ao título. */}
+          {agent !== undefined && canManage && (
+            <span className="hidden min-w-0 sm:flex">
+              <ModelSelect
+                compact
+                testId="conversa-modelo"
+                value={agent.model}
+                teams={teams ?? []}
+                disabled={busy}
+                onChange={onModel}
+              />
+            </span>
+          )}
+          {toggle}
+        </span>
       </div>
     </header>
   );

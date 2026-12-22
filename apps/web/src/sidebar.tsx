@@ -10,7 +10,7 @@ import { ContextBar } from "./context-bar.tsx";
 import { usePermissions } from "./permissions.ts";
 import { useAgents, useAllConversations, useRuns } from "./queries.ts";
 import { Preferences } from "./routes/preferences.tsx";
-import { label, secondary } from "./styles.ts";
+import { input, label, secondary } from "./styles.ts";
 
 const row =
   "flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium text-[var(--text2)] no-underline transition-colors duration-200 hover:bg-[var(--surface2)] hover:text-[var(--text1)]";
@@ -147,7 +147,32 @@ export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
           )}
         </ul>
 
-        {run && <AgentList />}
+        {run && (
+          <div className="flex flex-col gap-2">
+            <fieldset
+              aria-label={t("lateral.ver")}
+              className="m-0 mx-2 grid min-w-0 grid-cols-2 rounded-full border-0 bg-[var(--surface2)] p-1"
+            >
+              {([false, true] as const).map((talks) => (
+                <button
+                  key={String(talks)}
+                  type="button"
+                  data-testid={talks ? "lateral-ver-conversas" : "lateral-ver-agentes"}
+                  aria-pressed={(opened.talks === true) === talks}
+                  onClick={() => toggle("talks", talks)}
+                  className={`h-8 cursor-pointer rounded-full border-0 text-sm font-medium transition-colors duration-200 ${
+                    (opened.talks === true) === talks
+                      ? "bg-[var(--background)] text-[var(--text1)]"
+                      : "bg-transparent text-[var(--text2)] hover:text-[var(--text1)]"
+                  }`}
+                >
+                  {t(talks ? "conversas.titulo" : "nav.agentes")}
+                </button>
+              ))}
+            </fieldset>
+            {opened.talks === true ? <TalkList /> : <AgentList />}
+          </div>
+        )}
 
         {groups.map((group) => {
           const items = group.items.filter((i) => i.show);
@@ -249,6 +274,76 @@ const STATE_COLOR: Readonly<Record<string, string>> = {
   entregou: "var(--success)",
 };
 
+const DAY = 86_400_000;
+/** Todas as conversas do workspace, por data, com busca pelo título ou pelo agente. */
+function TalkList() {
+  const { t } = usePreferences();
+  const [search, setSearch] = useState("");
+  const agents = new Map((useAgents().data?.agents ?? []).map((a) => [a.id, a]));
+  const talks = useAllConversations();
+  const wanted = search.trim().toLocaleLowerCase();
+  const shown = (talks.data ?? [])
+    .filter((c) => `${c.title} ${agents.get(c.agentId)?.name ?? ""}`.toLocaleLowerCase().includes(wanted))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const today = new Date().setHours(0, 0, 0, 0);
+  const groupOf = (iso: string) => {
+    const at = Date.parse(iso);
+    return at >= today ? "hoje" : at >= today - DAY ? "ontem" : at >= today - 7 * DAY ? "semana" : "antes";
+  };
+  return (
+    <div className="flex flex-col gap-3" data-testid="lateral-conversas">
+      <div className="px-2">
+        <input
+          type="search"
+          data-testid="lateral-buscar"
+          aria-label={t("lateral.buscar")}
+          placeholder={t("lateral.buscar")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className={`${input} text-sm`}
+        />
+      </div>
+      {talks.data !== undefined && shown.length === 0 && (
+        <p className="m-0 px-3 text-sm text-[var(--text3)]">
+          {t(wanted === "" ? "lateral.semConversas" : "lateral.nadaAchado")}
+        </p>
+      )}
+      {(["hoje", "ontem", "semana", "antes"] as const).map((group) => {
+        const items = shown.filter((c) => groupOf(c.createdAt) === group);
+        if (items.length === 0) return null;
+        return (
+          <div key={group} className="flex flex-col gap-0.5">
+            <span className={`${label} px-3 py-1 text-[var(--text3)]`}>{t(`lateral.quando.${group}`)}</span>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {items.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    to="/conversations/$id"
+                    params={{ id: c.id }}
+                    data-testid="lateral-conversa"
+                    className="flex items-center gap-2 rounded-[14px] px-3 py-1.5 text-[var(--text2)] no-underline transition-colors duration-200 hover:bg-[var(--surface2)] hover:text-[var(--text1)]"
+                    activeProps={active}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-[18px] shrink-0 rounded-full [clip-path:inset(0_0_19%_0)]"
+                      style={{ background: areaSwatch(areaOrDefault(agents.get(c.agentId)?.area ?? "chefe")) }}
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm font-medium">{c.title}</span>
+                      <span className="truncate text-xs text-[var(--text3)]">{agents.get(c.agentId)?.name}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Agentes de uso mais recente, cada um com as últimas conversas. Os demais ficam em "Agentes". */
 function AgentList() {
   const { t } = usePreferences();
@@ -265,15 +360,6 @@ function AgentList() {
 
   return (
     <div className="flex flex-col gap-1">
-      <Link
-        to="/agents"
-        data-testid="nav-agentes"
-        className={`${label} rounded-full px-3 py-1.5 text-[var(--text3)] no-underline hover:text-[var(--text1)]`}
-        activeProps={{ className: "text-[var(--text1)]" }}
-        activeOptions={{ exact: true }}
-      >
-        {t("nav.agentes")}
-      </Link>
       {agents.data !== undefined && list.length === 0 && (
         <p className="m-0 px-3 text-sm text-[var(--text3)]">{t("agentes.vazio")}</p>
       )}
@@ -282,11 +368,15 @@ function AgentList() {
           <AgentRow key={a.id} agent={a} runs={runs.data ?? []} talks={byAgent.get(a.id) ?? []} />
         ))}
       </ul>
-      {list.length > AGENTS_SHOWN && (
-        <Link to="/agents" className="px-3 py-1 text-sm text-[var(--text3)] no-underline hover:text-[var(--text1)]">
-          {t("agentes.time.todos", { n: String(list.length) })}
-        </Link>
-      )}
+      <Link
+        to="/agents"
+        data-testid="nav-agentes"
+        className="px-3 py-1 text-sm text-[var(--text3)] no-underline hover:text-[var(--text1)]"
+        activeProps={{ className: "text-[var(--text1)]" }}
+        activeOptions={{ exact: true }}
+      >
+        {t("lateral.todosAgentes")}
+      </Link>
     </div>
   );
 }

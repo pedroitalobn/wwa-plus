@@ -1912,6 +1912,23 @@ export const ptBR = {
   "regras.historico": "Versões publicadas",
   "regras.versao": "Versão {n}",
   "regras.voltar": "Voltar a esta",
+  "detalhes.titulo": "Detalhes do agente",
+  "detalhes.fechar": "Fechar",
+  "detalhes.ajustar": "Ajustar agente",
+  "detalhes.entregas": "Nesta conversa",
+  "detalhes.semEntregas": "Nenhum arquivo ainda.",
+  "detalhes.tarefas": { one: "{count} tarefa", other: "{count} tarefas" },
+  "detalhes.semApps": "Nenhum app conectado a ele.",
+  "detalhes.verRegras": "Ver as regras",
+  "lateral.ver": "Ver por",
+  "lateral.buscar": "Buscar conversa",
+  "lateral.semConversas": "Nenhuma conversa ainda.",
+  "lateral.nadaAchado": "Nada encontrado.",
+  "lateral.quando.hoje": "Hoje",
+  "lateral.quando.ontem": "Ontem",
+  "lateral.quando.semana": "Últimos 7 dias",
+  "lateral.quando.antes": "Antes",
+  "lateral.todosAgentes": "Ver todos os agentes",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof ptBR;

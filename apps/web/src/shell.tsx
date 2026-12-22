@@ -1,32 +1,23 @@
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { formatDate } from "@wwa/i18n";
 import { Rich, usePreferences } from "@wwa/ui";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import { AttentionPill } from "./attention.tsx";
 import { auth, useRefreshIdentity } from "./auth.ts";
 import { useReach, useWorkspaceFallback, workspacesOf } from "./context-bar.tsx";
+import { useMedia } from "./media.ts";
 import { useSelection } from "./selection.ts";
 import { Sidebar } from "./sidebar.tsx";
 import { secondary } from "./styles.ts";
 
 const WIDE = "(min-width: 1024px)";
-const useWide = () =>
-  useSyncExternalStore(
-    (listener) => {
-      const query = globalThis.matchMedia(WIDE);
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
-    },
-    () => globalThis.matchMedia(WIDE).matches,
-  );
-
 /** Moldura do app (spec 118): barra lateral no computador, gaveta no celular, e a tela ao lado. */
 export function Shell() {
   const { t } = usePreferences();
   const refresh = useRefreshIdentity();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const wide = useWide();
+  const wide = useMedia(WIDE);
   useWorkspaceFallback();
   const signOut = async () => {
     await auth.signOut();
@@ -38,8 +29,8 @@ export function Shell() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: trocar de tela fecha a gaveta
   useEffect(() => drawer.current?.close(), [href]);
   const menu = <Sidebar onSignOut={() => void signOut()} />;
-  // A conversa ocupa a altura toda e cuida do próprio espaço.
-  const full = path.startsWith("/conversations/");
+  // O início e a conversa têm as próprias colunas e cuidam do próprio espaço.
+  const full = path === "/" || path.startsWith("/conversations/");
 
   return (
     <div className="flex min-h-dvh">

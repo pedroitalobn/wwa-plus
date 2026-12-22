@@ -568,3 +568,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Verificado**
 - `pnpm validate`; banco; e2e completo, menos o de raspagem. E6-004 segue `false` até ver um modelo de verdade (docs/99 #18).
 - Todas as features que ainda estão `false` dependem de algo do dono do produto; a lista está no docs/99.
+
+## 2026-12-22 · Sessão de código 26 (conversa em três colunas, spec 118)
+
+**Feito**
+- Pedido do dono do produto: agentes ou conversas à esquerda, chat no centro, o agente e o que ele produziu à direita. Detalhes em
+  `specs/118-interface-conversa/progress.md`.
+
+**Verificado**
+- `pnpm validate`; e2e completo, menos o de raspagem. Nenhuma feature mudou de estado.

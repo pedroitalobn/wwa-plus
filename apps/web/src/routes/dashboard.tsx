@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AREAS, type Area, areaOrDefault, areaSwatch, runState } from "@wwa/agents-render";
 import { formatDate, formatNumber, type Locale, type MessageKey } from "@wwa/i18n";
-import type { AgentFile, AgentRoutine, AgentRun, InsightsPanel } from "@wwa/sdk";
+import type { AgentRoutine, AgentRun, InsightsPanel } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
@@ -11,6 +11,7 @@ import { usePermissions } from "../permissions.ts";
 import { modelName, useModels } from "../queries.ts";
 import { useReviewerName } from "../review.tsx";
 import { useSelection } from "../selection.ts";
+import { saveFile } from "../workbench.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
@@ -801,14 +802,6 @@ function Library() {
     },
   });
   const nameOf = (id: string) => agents.data?.agents.find((a) => a.id === id)?.name ?? "";
-  const download = (f: AgentFile & { content: string }) => {
-    const url = URL.createObjectURL(new Blob([f.content], { type: `${f.mime};charset=utf-8` }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = f.name;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
@@ -874,7 +867,7 @@ function Library() {
               type="button"
               data-testid="biblioteca-baixar"
               className={secondary}
-              onClick={() => file.data && download(file.data)}
+              onClick={() => file.data && saveFile(file.data)}
             >
               {t("biblioteca.baixar")}
             </button>

@@ -98,17 +98,18 @@ function Agents({ canManage }: { canManage: boolean }) {
   });
   const chosen = agentId !== "" ? agentId : (agents.data?.agents[0]?.id ?? "");
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: { task: string; budget: string; criterion: string }) =>
       api.runs.start({
         agentId: chosen,
-        input: task,
-        budgetUsd: budget.trim() === "" ? null : Number(budget),
-        doneWhen: criterionText.trim() === "" ? null : { tool: criterionTool, contains: criterionText.trim() },
+        input: sent.task,
+        budgetUsd: sent.budget.trim() === "" ? null : Number(sent.budget),
+        doneWhen: sent.criterion.trim() === "" ? null : { tool: criterionTool, contains: sent.criterion.trim() },
       }),
-    onSuccess: async () => {
-      setTask("");
-      setBudget("");
-      setCriterionText("");
+    onSuccess: async (_, sent) => {
+      // Só limpa o que foi enviado: a próxima tarefa pode já estar sendo escrita.
+      setTask((now) => (now === sent.task ? "" : now));
+      setBudget((now) => (now === sent.budget ? "" : now));
+      setCriterionText((now) => (now === sent.criterion ? "" : now));
       await client.invalidateQueries({ queryKey: ["runs"] });
     },
   });
@@ -119,7 +120,7 @@ function Agents({ canManage }: { canManage: boolean }) {
   };
   const submitRun = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen !== "" && task.trim() !== "") start.mutate();
+    if (chosen !== "" && task.trim() !== "") start.mutate({ task, budget, criterion: criterionText });
   };
   const agentName = (id: string) => agents.data?.agents.find((a) => a.id === id)?.name ?? "";
   const me = useReach().data?.user.id;
