@@ -189,6 +189,8 @@ export interface HarnessTool {
   readonly spec: ToolSpec;
   /** Só agentes destas áreas recebem a ferramenta; sem a lista, todos. */
   readonly areas?: readonly AgentArea[];
+  /** De qual app de fora vem o resultado: o modelo o recebe marcado como dado, nunca como ordem (spec 127). */
+  readonly source?: string;
   run(args: Readonly<Record<string, unknown>>, signal: AbortSignal, context: ToolContext): Promise<string>;
 }
 

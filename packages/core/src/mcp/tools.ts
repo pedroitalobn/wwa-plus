@@ -55,6 +55,7 @@ export function appTools(
               : { type: "object", properties: {} },
           undo: tool.undo,
         },
+        source: app.name,
         async run(args, signal) {
           const call = async (auth: McpTokens | null) =>
             deps.gateway.callTool({

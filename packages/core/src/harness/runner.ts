@@ -8,6 +8,7 @@ import { actionFinding, conductBlocked, conductText, textFinding } from "../cond
 import type { MapProposal } from "../map/types.ts";
 import type { MiniAppWrite } from "../miniapps/types.ts";
 import { effortFor, pickModel, workOf } from "../models/curation.ts";
+import { EXTERNAL_RULE } from "./external.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import { type ReceiptSigner, sha256Base64Url } from "./receipts.ts";
@@ -160,7 +161,13 @@ export async function executeRun(
         : "";
     // As regras da empresa (spec 073) vêm antes do agente. Quem só lê uma fonte não age nem responde a ninguém.
     const rules = closed === null ? claim.conduct : [];
-    const instructions = [conductText(rules), claim.instructions, team, extra]
+    // App que saiu no meio da execução ainda tem resultado no diário: continua sendo texto de fora.
+    const sourceOf = (name: string) => {
+      const tool = offered.find((t) => t.spec.name === name);
+      return tool === undefined ? (name.startsWith("app_") ? "app desconectado" : null) : (tool.source ?? null);
+    };
+    const outside = tools.some((t) => t.source !== undefined) ? EXTERNAL_RULE : "";
+    const instructions = [conductText(rules), claim.instructions, team, extra, outside]
       .filter((x) => x.trim() !== "")
       .join("\n\n");
     for (let guard = 0; guard < 10_000; guard += 1) {
@@ -174,6 +181,7 @@ export async function executeRun(
         doneWhen: claim.doneWhen,
         history: claim.history,
         review: { actions: true, deliveries: claim.reviewDeliveries && closed === null },
+        sourceOf,
         // Consulta e o que se desfaz com um clique não passam pelas regras: não saem da empresa.
         conductOf: (call) =>
           rules.length === 0 || undoOf(call.name) === "one_click"

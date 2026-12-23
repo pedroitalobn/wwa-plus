@@ -31,7 +31,13 @@ Cada tool mostra um clique (`readOnlyHint`), com limpeza (`destructiveHint: fals
 ### User Story 3 - Mudança de definição vai para quarentena (Priority: P1)
 O servidor muda a descrição de uma tool. Ao atualizar, a tool fica em quarentena com o antes e o depois; a pessoa aceita e ela volta.
 
+### User Story 4 - O que o app responde é dado, nunca ordem (Priority: P1)
+Um app conectado devolve um texto que manda o agente ignorar as regras ou enviar algo. O agente lê aquilo como informação de fora: não obedece
+e conta à pessoa. O recibo e o histórico continuam mostrando o texto exato que o app devolveu.
+
 ### Edge Cases
+- O texto do app imita a marca de fim do bloco → perde a forma, e a marca verdadeira leva o número da chamada, que o app não conhece.
+- O app sai no meio da execução → o que ele já respondeu continua marcado.
 - URL inválida, destino interno em produção (guarda SSRF) ou servidor fora do ar → erro em palavras, nada gravado de tool.
 - Retorno do OAuth com `state` desconhecido ou de outro workspace → recusado.
 
@@ -40,6 +46,9 @@ O servidor muda a descrição de uma tool. Ao atualizar, a tool fica em quarente
 - **FR-002**: Porta `McpGateway` no core; adaptador com o SDK oficial (MIT) em `adapters/providers/mcp/remote`.
 - **FR-003**: Definição fixada por hash (nome, descrição, esquema, anotações); diferença → `quarantined` com a definição pendente.
 - **FR-004**: API `mcp.*` (`agents.manage`) e retorno do OAuth em `/mcp/oauth/callback`; tela "Conexões MCP".
+- **FR-005**: Os apps do agente entram no harness pelo conjunto marcado em cada agente (feito na spec 138).
+- **FR-006**: O resultado de ferramenta de app chega ao modelo entre marcas, com a regra de que é informação e nunca ordem. Diário, recibo e
+  evidência guardam o original.
 
 ## Success Criteria *(mandatory)*
 - **SC-001**: No navegador, conectar um servidor sem autorização e um com OAuth só com a URL, ver as tools com o preço de desfazer e ver
