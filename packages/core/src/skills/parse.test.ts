@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { contextTokens, licenseOk, parseSkill, rawSkillUrl, scan, toolPrices } from "./parse.ts";
+import { contextTokens, licenseOk, parseSkill, rawSkillUrl, toolPrices } from "./parse.ts";
 import { convert } from "./programs.ts";
+import { scan } from "./scan.ts";
 
 const SKILL = `---
 name: Emitir boleto

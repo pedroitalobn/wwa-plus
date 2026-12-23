@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 134 ponta a ponta (E5-007): pedir tarefas a agentes, ver em "Feito para mim" com a evidência, ver "Meus agentes" e a página do time
@@ -38,8 +39,7 @@ test("Feito para mim com evidência, Meus agentes e a página do time com pessoa
 
   // Pedir uma tarefa com critério de conclusão.
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, agent);
   await page.getByTestId("agente-escolha").selectOption({ label: agent });
   await page.getByTestId("agente-tarefa").fill("Confira o caixa conciliado em 1 tentativa");
   await page.getByTestId("criterio-ferramenta").selectOption("check");
@@ -49,19 +49,19 @@ test("Feito para mim com evidência, Meus agentes e a página do time com pessoa
   await expect(run.getByTestId("execucao-fechamento")).toHaveText("ENTREGUE", { timeout: 20_000 });
 
   // Feito para mim: a entrega com a evidência.
-  await page.getByTestId("nav-para-mim").click();
+  await nav(page, "nav-para-mim");
   const delivered = page.getByTestId("para-mim-done").getByTestId("para-mim-item").filter({ hasText: agent });
   await expect(delivered.getByTestId("para-mim-fechamento")).toHaveText("ENTREGUE");
   await expect(delivered.getByTestId("para-mim-evidencia")).toContainText("OK o caixa conciliado");
   await expect(page.getByTestId("para-mim-totais")).toContainText("entregue(s)");
 
   // Meus agentes: a Ana responde pelo agente que criou.
-  await page.getByTestId("nav-meus-agentes").click();
+  await nav(page, "nav-meus-agentes");
   const mine = page.getByTestId("meus-agentes-item").filter({ hasText: agent });
   await expect(mine.getByTestId("meus-agentes-numeros")).toContainText("1 entregue(s)");
 
   // O agente entra num time pelo diretório, junto com a Ana.
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   await page.getByTestId("dept-nome").fill(`Financeiro ${stamp}`);
   await page.getByTestId("dept-criar").click();
   await page.getByTestId("time-nome").fill(`Tesouraria ${stamp}`);
@@ -76,7 +76,7 @@ test("Feito para mim com evidência, Meus agentes e a página do time com pessoa
   }
 
   // Página do time: pessoas e agentes lado a lado, e pedir a um agente do time.
-  await page.getByTestId("nav-time").click();
+  await nav(page, "nav-time");
   await page.getByTestId("time-escolha").selectOption({ label: `Tesouraria ${stamp}` });
   await expect(page.getByTestId("time-pessoas").getByTestId("time-pessoa")).toContainText("Ana Alfa");
   const agentCard = page.getByTestId("time-agentes").getByTestId("time-agente").filter({ hasText: agent });

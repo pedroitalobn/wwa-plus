@@ -91,7 +91,18 @@ services:
       WWA_STRIPE_WEBHOOK_SECRET: ${WWA_STRIPE_WEBHOOK_SECRET:-}
       WWA_CNPJ_API: ${WWA_CNPJ_API:-https://brasilapi.com.br/api/cnpj/v1/{cnpj}}
       WWA_SKILL_REGISTRIES: ${WWA_SKILL_REGISTRIES:-}
+      # Chaves de modelo da instalação: só valem com WWA_SHARED_MODEL_KEYS=true; sem isso, cada workspace conecta a sua (tela Modelos).
+      WWA_SHARED_MODEL_KEYS: ${WWA_SHARED_MODEL_KEYS:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
     # Domínio da API (WWA_API_DOMAIN) para API pública /v1, CLI, SDK, MCP e webhooks. O front não precisa dele: fala com a API pelo
     # próprio domínio, e o Caddy repassa.
     expose:
@@ -113,8 +124,21 @@ services:
     environment:
       <<: *server-env
       WWA_RECEIPTS_SEED: ${WWA_RECEIPTS_SEED:?defina WWA_RECEIPTS_SEED}
+      # A mesma da API: abre as chaves de modelo e as conexões guardadas de cada workspace.
+      WWA_SECRETS_KEY: ${WWA_SECRETS_KEY:?defina WWA_SECRETS_KEY}
       WWA_WORKER_CONCURRENCY: ${WWA_WORKER_CONCURRENCY:-4}
+      # Chaves de modelo da instalação: só valem com WWA_SHARED_MODEL_KEYS=true; sem isso, cada workspace conecta a sua (tela Modelos).
+      WWA_SHARED_MODEL_KEYS: ${WWA_SHARED_MODEL_KEYS:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

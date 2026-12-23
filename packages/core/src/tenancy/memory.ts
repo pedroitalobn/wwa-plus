@@ -5,6 +5,12 @@ import type { Grants } from "../authz/evaluate.ts";
 import { AccessNameTaken, type AccessTx, type Assignment, type CustomRole, type JobFunction } from "../authz/types.ts";
 import { DEFAULT_PLANS, FREE_CYCLE_MS } from "../billing/plans.ts";
 import { type BillingAccount, type BillingTx, type LedgerEntry, RATES } from "../billing/types.ts";
+import { curationTask } from "../brain/curation.ts";
+import { createMemoryBrain } from "../brain/memory.ts";
+import { createMemorySignals } from "../brain/signals-memory.ts";
+import { nameKey } from "../brain/text.ts";
+import { createMemoryClients } from "../clients/memory.ts";
+import { createMemoryConduct } from "../conduct/memory.ts";
 import type {
   Department,
   DirectoryMember,
@@ -18,23 +24,36 @@ import {
   type AgentRecord,
   type ApprovalRecord,
   type ConversationRecord,
+  type CrossReview,
   type JournalEvent,
   LeaseLost,
   type QueuedMessageRecord,
   type RunDetail,
+  type RunPurpose,
   type RunRecord,
+  type TurnUsage,
 } from "../harness/types.ts";
-import type { FileMeta, FileRecord, RoiBaseline, RoutineRecord } from "../insights/types.ts";
-import type { EntityKind, MapEntity, MapFact, MapLink, MapReceipt } from "../map/types.ts";
+import type { FileMeta, FileRecord, ModelUsageRow, RoiBaseline, RoutineRecord } from "../insights/types.ts";
+import {
+  ENTITY_KINDS,
+  type EntityKind,
+  type MapEntity,
+  type MapFact,
+  type MapLink,
+  type MapReceipt,
+} from "../map/types.ts";
 import type { McpConnectionRecord, McpToolRecord } from "../mcp/types.ts";
 import type { MiniAppData, MiniAppRecord, MiniAppVersion, Publication } from "../miniapps/types.ts";
+import type { ModelConnectionRecord } from "../models/types.ts";
 import type { OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { SkillRecord } from "../skills/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
+import type { TaskRequest } from "../tasks/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
 import type { ClaimedDelivery, WebhookDeliveryRecord, WebhookEndpointRecord } from "../webhooks/types.ts";
+import { createMemoryWorkflows } from "../workflows/memory.ts";
 import type {
   ApiKeyRecord,
   AuditRecord,
@@ -145,6 +164,7 @@ const toRunRecord = (r: RunRecord): RunRecord => ({
   doneWhen: r.doneWhen,
   closing: r.closing,
   evidence: r.evidence,
+  review: r.review,
   conversationId: r.conversationId,
   parentRunId: r.parentRunId,
   requesterChain: r.requesterChain,
@@ -188,6 +208,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         userId,
         name: u?.name ?? "",
         email: u?.email ?? null,
+        title: null,
+        responsibleUserId: null,
         organizationId: o.id,
       };
     }),
@@ -289,6 +311,9 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     return account;
   };
 
+  // Clientes MCP (spec 116).
+  const clients = createMemoryClients({ now, nextId, isMember: (u, o) => isMemberOf(u, o) });
+
   // Chaves de API e idempotência (spec 007).
   const apiKeys: (ApiKeyRecord & { secretHash: string; organizationId: string; workspaceId: string })[] = [];
   const idempotency = new Map<string, { requestHash: string; status: number | null; body: unknown }>();
@@ -360,6 +385,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       .join("");
   // Painéis, agenda e biblioteca (specs 141, 142 e 143).
   const baselines = new Map<string, RoiBaseline>();
+  const taskRequests = new Map<string, TaskRequest>();
   const routines: (RoutineRecord & RunScope & { deleted: boolean })[] = [];
   const files: (FileRecord & RunScope & { deleted: boolean })[] = [];
   const toRoutine = ({
@@ -381,14 +407,14 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
   const mapEntities: (MapEntity & RunScope)[] = [];
   const mapFacts: (MapFact & RunScope)[] = [];
   const mapLinks: (MapLink & RunScope)[] = [];
-  const KINDS = ["cliente", "produto", "contrato", "processo", "pessoa"];
+  const KINDS: readonly string[] = ENTITY_KINDS;
   const upsertEntity = (scope: RunScope, kind: EntityKind, name: string) => {
     const found = mapEntities.find(
       (e) =>
         e.workspaceId === scope.workspaceId &&
         e.environment === scope.environment &&
         e.kind === kind &&
-        e.name.toLowerCase() === name.toLowerCase(),
+        nameKey(e.name) === nameKey(name),
     );
     if (found !== undefined) return found;
     const entity = { id: nextId(), kind, name, createdAt: now(), ...scope };
@@ -403,14 +429,28 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     `${s.organizationId}|${s.workspaceId}|${s.environment}`;
   const COLUMN_OK = (type: string, v: unknown) =>
     type === "number" ? typeof v === "number" : type === "boolean" ? typeof v === "boolean" : typeof v === "string";
-  const agentResponsible = new Map<string, string>();
+  const responsibleOf = (agent: { memberId: string | null } | undefined) =>
+    members.find((m) => m.id === agent?.memberId)?.responsibleUserId ?? null;
+  /** `pessoa|execução` (spec 135). */
+  const attentionSeen = new Set<string>();
   const runs: (RunRecord &
-    RunScope & { maxSteps: number; token: number; leaseUntil: number; cancelRequested: boolean; createdBy: string })[] =
-    [];
+    RunScope & {
+      purpose: RunPurpose;
+      maxSteps: number;
+      token: number;
+      leaseUntil: number;
+      cancelRequested: boolean;
+      createdBy: string;
+      parentCallId: string | null;
+      parentPart: number | null;
+      waitingTeam: boolean;
+    })[] = [];
   const runEvents: { runId: string; seq: number; kind: string; data: unknown; at: Date }[] = [];
   const approvals: (ApprovalRecord & RunScope)[] = [];
   const conversations: (ConversationRecord & RunScope)[] = [];
   const mcpConnections: (McpConnectionRecord & RunScope)[] = [];
+  const modelConnections: (ModelConnectionRecord & RunScope)[] = [];
+  const agentConnections: { agentId: string; connectionId: string }[] = [];
   const installations: (GalleryInstallationRecord & RunScope)[] = [];
   const mcpTools: (McpToolRecord & RunScope)[] = [];
   const unscope = <T extends RunScope>({ organizationId: _o, workspaceId: _w, environment: _e, ...rest }: T) => rest;
@@ -430,6 +470,9 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     budgetMicros: number | null;
     doneWhen: { tool: string; contains: string } | null;
     routineId?: string | null;
+    purpose?: RunPurpose;
+    parentCallId?: string;
+    parentPart?: number;
   }) => {
     const run = {
       id: nextId(),
@@ -445,13 +488,18 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       doneWhen: input.doneWhen,
       closing: null,
       evidence: null,
+      review: null,
       conversationId: input.conversationId,
       parentRunId: input.parentRunId,
+      parentCallId: input.parentCallId ?? null,
+      parentPart: input.parentPart ?? null,
+      waitingTeam: false,
       requesterChain: input.requesterChain,
       routineId: input.routineId ?? null,
       createdAt: now(),
       finishedAt: null,
       maxSteps: 50,
+      purpose: input.purpose ?? "task",
       token: 0,
       leaseUntil: 0,
       cancelRequested: false,
@@ -496,13 +544,145 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     runEvents.push({ runId, seq, kind, data: JSON.parse(JSON.stringify(data ?? {})), at: now() });
     return seq;
   };
+  /** O parecer sobre uma chamada, para o pedido de aprovação (spec 132). */
+  const reviewOf = (runId: string, callId: string) =>
+    (runEvents.findLast((e) => e.runId === runId && e.kind === "review" && (e.data as CrossReview).callId === callId)
+      ?.data as CrossReview | undefined) ?? null;
   const runBy = (id: string) => runs.findIndex((r) => r.id === id);
+  const cancelRun = (id: string) => {
+    const index = runBy(id);
+    const r = runs[index];
+    if (r === undefined) return;
+    runs[index] = {
+      ...r,
+      cancelRequested: true,
+      ...(r.status === "queued" || r.status === "awaiting_approval"
+        ? { status: "canceled" as const, finishedAt: now() }
+        : {}),
+    };
+    nextTurn(id);
+  };
+  const holds = (id: string, token: number) => {
+    const r = runs[runBy(id)];
+    return r?.status === "running" && r.token === token && r.leaseUntil >= now().getTime();
+  };
   const leaseState = (id: string, token: number): "ok" | "lost" | "canceled" => {
     const r = runs[runBy(id)];
     if (r === undefined) return "lost";
     if (r.cancelRequested) return "canceled";
-    return r.status === "running" && r.token === token && r.leaseUntil >= now().getTime() ? "ok" : "lost";
+    return holds(id, token) ? "ok" : "lost";
   };
+
+  const holder = (id: string, token: number) => {
+    const r = runs[runBy(id)];
+    if (r === undefined || leaseState(id, token) !== "ok") throw new LeaseLost();
+    return r;
+  };
+  // Cérebro (spec 097): as páginas são as entidades do mapa.
+  const brain = createMemoryBrain({
+    now,
+    nextId,
+    entities: mapEntities,
+    facts: mapFacts,
+    links: mapLinks,
+    upsertEntity,
+    runStatus: (id) => runs[runBy(id)]?.status ?? "canceled",
+    agentExists: (id) => agents.some((a) => a.id === id),
+    holder,
+    audit(scope, agentId, sourceId, data) {
+      audit.push({
+        id: nextId(),
+        actorId: agentId,
+        actorKind: "agent",
+        action: "brain.written",
+        targetType: "brain_source",
+        targetId: sourceId,
+        at: now(),
+        organizationId: scope.organizationId,
+        workspaceId: scope.workspaceId,
+        environment: scope.environment as EnvironmentName,
+        data,
+      });
+    },
+  });
+
+  // Sinais (spec 117): mexem nos fatos do mapa, nos recibos do Cérebro e nas skills.
+  const signals = createMemorySignals({
+    now,
+    nextId,
+    entities: mapEntities,
+    facts: mapFacts,
+    skills,
+    proofs: brain.proofs,
+    upsertEntity,
+    runStatus: (id) => runs[runBy(id)]?.status ?? "canceled",
+    holder,
+    audit(scope, actor, action, signalId, data) {
+      audit.push({
+        id: nextId(),
+        actorId: actor.id,
+        actorKind: actor.kind,
+        action,
+        targetType: "knowledge_signal",
+        targetId: signalId,
+        at: now(),
+        organizationId: scope.organizationId,
+        workspaceId: scope.workspaceId,
+        environment: scope.environment as EnvironmentName,
+        data,
+      });
+    },
+  });
+
+  const conduct = createMemoryConduct(now);
+  // Workflows (spec 139): cada passo é uma execução comum.
+  const workflowSteps: { workflowRunId: string; stepId: string; runId: string }[] = [];
+  const workflows = createMemoryWorkflows({
+    now,
+    nextId,
+    agents,
+    isMember: (userId, organizationId) =>
+      seed.organizations.find((o) => o.id === organizationId)?.members.includes(userId) === true,
+    steps: (id) =>
+      workflowSteps
+        .filter((s) => s.workflowRunId === id)
+        .flatMap((s) => {
+          const r = runs[runBy(s.runId)];
+          return r === undefined
+            ? []
+            : [{ id: r.id, agentId: r.agentId, stepId: s.stepId, status: r.status, output: r.output }];
+        }),
+    startStep(run, stepId, agentId, input) {
+      const made = newRun({
+        scope: { organizationId: run.organizationId, workspaceId: run.workspaceId, environment: run.environment },
+        agentId,
+        input,
+        createdBy: run.createdBy,
+        conversationId: null,
+        parentRunId: null,
+        requesterChain: [{ kind: "person", id: run.createdBy }],
+        budgetMicros: agents.find((a) => a.id === agentId)?.runBudgetMicros ?? null,
+        doneWhen: null,
+      });
+      workflowSteps.push({ workflowRunId: run.id, stepId, runId: made.id });
+    },
+    cancelStep: cancelRun,
+    audit(scope, actorId, action, workflowId, data) {
+      audit.push({
+        id: nextId(),
+        actorId,
+        actorKind: "person",
+        action,
+        targetType: "workflow",
+        targetId: workflowId,
+        at: now(),
+        organizationId: scope.organizationId,
+        workspaceId: scope.workspaceId,
+        environment: scope.environment as EnvironmentName,
+        data,
+      });
+    },
+  });
 
   const roles: (CustomRole & { organizationId: string })[] = [];
   const functions: (JobFunction & { organizationId: string })[] = [];
@@ -526,14 +706,45 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           .map((a) => ({ scope: a.scope, roles: functions.find((f) => f.id === a.functionId)?.roles ?? [] })),
       };
     },
+    workflows: workflows.queue,
     runs: {
+      ...brain.runs,
+      ...signals.runs,
       async claim(_worker, leaseSeconds) {
+        // Como o banco: cancelamento que ficou sem trabalhador termina aqui.
+        for (const [i, x] of runs.entries()) {
+          const stranded =
+            x.status === "queued" ||
+            x.status === "awaiting_approval" ||
+            (x.status === "running" && x.leaseUntil < now().getTime());
+          if (!x.cancelRequested || !stranded) continue;
+          runs[i] = { ...x, status: "canceled", error: "cancelada", finishedAt: now(), leaseUntil: 0 };
+          nextTurn(x.id);
+        }
+        // Como o banco: cancelar o pedido cancela as partes; a última que termina chama o Chefe de volta (spec 102).
+        for (const [i, x] of runs.entries()) {
+          if (x.parentCallId === null || !ACTIVE.includes(x.status) || x.cancelRequested) continue;
+          if (runs[runBy(x.parentRunId ?? "")]?.status !== "canceled") continue;
+          runs[i] = {
+            ...x,
+            cancelRequested: true,
+            ...(x.status === "running" ? {} : { status: "canceled" as const, finishedAt: now() }),
+          };
+        }
+        for (const [i, x] of runs.entries())
+          if (
+            x.waitingTeam &&
+            !runs.some((c) => c.parentRunId === x.id && c.parentCallId !== null && ACTIVE.includes(c.status))
+          )
+            runs[i] = { ...x, waitingTeam: false };
         // Como o banco: pula agentes no limite de concorrência e prioriza a organização com menos execuções rodando.
         const limitOf = (agentId: string) => agents.find((a) => a.id === agentId)?.maxConcurrency ?? 2;
         const r = runs
           .filter(
             (x) =>
               !x.cancelRequested &&
+              !x.waitingTeam &&
+              agents.find((a) => a.id === x.agentId)?.pausedAt === null &&
               (x.status === "queued" || (x.status === "running" && x.leaseUntil < now().getTime())) &&
               runningCount((y) => y.agentId === x.agentId) < limitOf(x.agentId),
           )
@@ -556,7 +767,10 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         return {
           runId: r.id,
           token: claimed.token,
-          model: agent?.model ?? "",
+          model:
+            agent?.model === "team/default"
+              ? `team/${agentDefaults.get(scopeKey(r))?.modelTeam ?? "balanced"}`
+              : (agent?.model ?? ""),
           instructions: (agent?.instructions ?? "") + skillsText(r.agentId),
           input: r.input,
           maxSteps: r.maxSteps,
@@ -593,7 +807,50 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           requesterChain: r.requesterChain,
           organizationId: r.organizationId,
           workspaceId: r.workspaceId,
+          agentId: r.agentId,
+          area: agent?.area ?? "atendimento",
+          work: agent?.work ?? null,
+          autonomy: agent?.autonomy ?? "undoable",
+          purpose: r.purpose,
+          conduct: conduct.rulesOf(r.organizationId),
+          reviewDeliveries:
+            agent?.reviewDeliveries === true || agentDefaults.get(scopeKey(r))?.reviewDeliveries === true,
         };
+      },
+      async resources(runId, token) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        const same = (x: RunScope) =>
+          x.organizationId === r.organizationId && x.workspaceId === r.workspaceId && x.environment === r.environment;
+        const granted = agentConnections.filter((k) => k.agentId === r.agentId).map((k) => k.connectionId);
+        return {
+          models: modelConnections.filter(same).map(({ vendor, keySealed, models }) => ({ vendor, keySealed, models })),
+          apps: mcpConnections
+            .filter((c) => same(c) && granted.includes(c.id) && c.status === "active" && c.scope === "workspace")
+            .map((c) => ({
+              connectionId: c.id,
+              name: c.name,
+              url: c.url,
+              authSealed: c.authSealed,
+              tools: mcpTools
+                .filter((t) => t.connectionId === c.id && t.status === "active")
+                .map(({ name, definition, undo }) => ({ name, definition, undo })),
+            })),
+        };
+      },
+      async saveConnectionAuth(runId, token, connectionId, authSealed) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        const i = mcpConnections.findIndex((c) => c.id === connectionId);
+        const c = mcpConnections[i];
+        if (
+          c === undefined ||
+          !agentConnections.some((k) => k.agentId === r?.agentId && k.connectionId === connectionId)
+        )
+          return false;
+        mcpConnections[i] = { ...c, authSealed };
+        return true;
       },
       async journal(runId, token) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -602,15 +859,26 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           .map((e) => ({ seq: e.seq, kind: e.kind, data: e.data }) as JournalEvent);
       },
       async append(runId, token, kind, data) {
-        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        // Como o banco: cancelada ainda grava o que já rodou; quem perdeu o aluguel, não.
+        if (!holds(runId, token)) throw new LeaseLost();
         const seq = runEvents.filter((e) => e.runId === runId).length + 1;
         const stored = JSON.parse(JSON.stringify(data ?? {}));
         runEvents.push({ runId, seq, kind, data: stored, at: now() });
         // Como o banco: o custo de cada turno do modelo soma no gasto da execução (spec 043).
-        const cost = kind === "model_turn" ? Number(stored?.usage?.costMicros ?? 0) : 0;
+        const cost =
+          kind === "model_turn"
+            ? Number(stored?.usage?.costMicros ?? 0)
+            : kind === "review"
+              ? (stored as CrossReview).opinions.reduce((n, o) => n + o.usage.costMicros, 0)
+              : 0;
         const index = runBy(runId);
         const r = runs[index];
-        if (cost > 0 && r !== undefined) runs[index] = { ...r, spentMicros: r.spentMicros + Math.floor(cost) };
+        if (r !== undefined)
+          runs[index] = {
+            ...r,
+            spentMicros: r.spentMicros + Math.floor(cost),
+            review: kind === "review" && (stored as CrossReview).callId === null ? (stored as CrossReview) : r.review,
+          };
         return seq;
       },
       async takeSteers(runId, token) {
@@ -653,6 +921,74 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           doneWhen: null,
         });
         return child.id;
+      },
+      async team(runId, token) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const r = runs[runBy(runId)];
+        if (r === undefined) throw new LeaseLost();
+        return agents
+          .filter(
+            (a) =>
+              a.workspaceId === r.workspaceId &&
+              a.environment === r.environment &&
+              a.pausedAt === null &&
+              a.id !== r.agentId,
+          )
+          .map((a) => ({ name: a.name, area: a.area, title: members.find((m) => m.id === a.memberId)?.title ?? null }));
+      },
+      async split(runId, token, callId, parts) {
+        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
+        const index = runBy(runId);
+        const r = runs[index];
+        if (r === undefined) throw new LeaseLost();
+        const made = () => runs.filter((c) => c.parentRunId === runId && c.parentCallId === callId);
+        if (made().length === 0) {
+          const few = parts.slice(0, 8);
+          const share =
+            r.budgetMicros === null
+              ? null
+              : Math.max(1, Math.floor((r.budgetMicros - r.spentMicros) / Math.max(1, few.length)));
+          for (const [i, part] of few.entries()) {
+            const target = agents
+              .filter(
+                (a) =>
+                  a.workspaceId === r.workspaceId &&
+                  a.environment === r.environment &&
+                  a.pausedAt === null &&
+                  a.name.toLowerCase() === part.agent.trim().toLowerCase(),
+              )
+              .at(-1);
+            // Como o banco: quem já está na cadeia não recebe parte.
+            if (target === undefined || target.id === r.agentId || part.task.trim() === "") continue;
+            if (r.requesterChain.some((l) => l.kind === "agent" && l.id === target.id)) continue;
+            newRun({
+              scope: { organizationId: r.organizationId, workspaceId: r.workspaceId, environment: r.environment },
+              agentId: target.id,
+              input: part.task.slice(0, 20000),
+              createdBy: r.createdBy,
+              conversationId: null,
+              parentRunId: r.id,
+              parentCallId: callId,
+              parentPart: i + 1,
+              requesterChain: [...r.requesterChain, { kind: "agent", id: r.agentId }],
+              budgetMicros: share,
+              doneWhen: null,
+            });
+          }
+        }
+        if (made().some((c) => ACTIVE.includes(c.status))) {
+          runs[index] = { ...r, status: "queued", waitingTeam: true, leaseUntil: 0 };
+          return null;
+        }
+        return made().map((c) => ({
+          part: c.parentPart ?? 0,
+          agent: agents.find((a) => a.id === c.agentId)?.name ?? "",
+          status: c.status,
+          closing: c.closing,
+          output: c.output?.slice(0, 4000) ?? null,
+          error: c.error,
+          escalation: c.escalation,
+        }));
       },
       async artifactWrite(runId, token, input) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -770,7 +1106,13 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       async dueRoutines(limit) {
         const t = now().getTime();
         return routines
-          .filter((r) => !r.deleted && !r.paused && r.nextRunAt.getTime() <= t)
+          .filter(
+            (r) =>
+              !r.deleted &&
+              !r.paused &&
+              r.nextRunAt.getTime() <= t &&
+              agents.find((a) => a.id === r.agentId)?.pausedAt === null,
+          )
           .sort((a, b) => a.nextRunAt.getTime() - b.nextRunAt.getTime())
           .slice(0, limit)
           .map((r) => ({
@@ -796,6 +1138,28 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           return null;
         const agent = agents.find((a) => a.id === rt.agentId);
         const scope = { organizationId: rt.organizationId, workspaceId: rt.workspaceId, environment: rt.environment };
+        if (rt.purpose === "brain_curation") {
+          const due = signals.due(scope);
+          let last: string | null = null;
+          for (const s of due) {
+            last = newRun({
+              scope,
+              agentId: rt.agentId,
+              input: curationTask(s.subject),
+              createdBy: rt.createdBy,
+              conversationId: null,
+              parentRunId: null,
+              requesterChain: [{ kind: "person", id: rt.createdBy }],
+              budgetMicros: agent?.runBudgetMicros ?? agentDefaults.get(scopeKey(scope))?.runBudgetMicros ?? null,
+              doneWhen: null,
+              routineId: rt.id,
+              purpose: "brain_curation",
+            }).id;
+            signals.assign(s.id, last);
+          }
+          routines[i] = { ...rt, nextRunAt: next };
+          return last;
+        }
         const run = newRun({
           scope,
           agentId: rt.agentId,
@@ -948,7 +1312,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         });
         return { status: "ok", rowId: row.id };
       },
-      async requestApproval(runId, token, call) {
+      async requestApproval(runId, token, call, conduct = null) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
         const index = runBy(runId);
         const r = runs[index];
@@ -965,6 +1329,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             requestedAt: now(),
             decidedBy: null,
             decidedAt: null,
+            review: reviewOf(runId, call.id),
+            conduct,
             organizationId: r.organizationId,
             workspaceId: r.workspaceId,
             environment: r.environment,
@@ -975,6 +1341,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             callId: call.id,
             tool: call.name,
             arguments: call.arguments,
+            ...(conduct === null ? {} : { conduct }),
           });
         }
         runs[index] = { ...r, status: "awaiting_approval", leaseUntil: 0 };
@@ -1134,6 +1501,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       if (staffRoleOf(userId) !== "super_admin") return "forbidden";
       return staffLog.slice(-limit).reverse();
     },
+    clients: clients.store,
     async resolveApiKey(secret) {
       const hash = await sha256Hex(secret);
       const key = apiKeys.find((k) => k.secretHash === hash && k.revokedAt === null);
@@ -1322,6 +1690,19 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           if (index < 0) return false;
           teamMemberships.splice(index, 1);
           return true;
+        },
+        async updateAgentMember(input) {
+          const index = members.findIndex((m) => here(m) && m.id === input.memberId && m.kind === "agent");
+          const current = members[index];
+          if (current === undefined) return "not_found";
+          if (input.responsibleUserId !== undefined && !isMemberOf(input.responsibleUserId, organizationId))
+            return "not_person";
+          members[index] = {
+            ...current,
+            ...(input.title === undefined ? {} : { title: input.title }),
+            ...(input.responsibleUserId === undefined ? {} : { responsibleUserId: input.responsibleUserId }),
+          };
+          return "ok";
         },
         async setVisibilityRule(rule) {
           visibilityRules.set(organizationId, rule);
@@ -1550,6 +1931,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         userId,
         name: u?.name ?? "",
         email: u?.email ?? null,
+        title: null,
+        responsibleUserId: null,
         organizationId,
       });
       orgProfiles.set(organizationId, {
@@ -1590,6 +1973,42 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
       const withSecret = (p: StoredProxy | undefined) =>
         p === undefined ? null : { profile: publicProxy(p), credentialsSealed: p.credentialsSealed };
       const tx: TenantTx = {
+        ...clients.tx(ctx),
+        ...brain.tx(ctx),
+        ...signals.tx(ctx),
+        ...workflows.tx(ctx),
+        ...conduct.tx(ctx),
+        async pauseAgents(agentId) {
+          const mine = agents.filter((a) => scoped(a) && (agentId === null || a.id === agentId));
+          const agentIds = mine.filter((a) => a.pausedAt === null).map((a) => a.id);
+          for (const id of agentIds) {
+            const i = agents.findIndex((a) => a.id === id);
+            const a = agents[i];
+            if (a !== undefined) agents[i] = { ...a, pausedAt: now() };
+          }
+          const runIds = runs
+            .filter(
+              (r) =>
+                scoped(r) &&
+                (agentId === null || r.agentId === agentId) &&
+                !r.cancelRequested &&
+                (r.status === "queued" || r.status === "running" || r.status === "awaiting_approval"),
+            )
+            .map((r) => r.id);
+          for (const id of runIds) await tx.requestCancel(id);
+          return { agentIds, runIds };
+        },
+        async resumeAgents(agentId) {
+          const ids = agents
+            .filter((a) => scoped(a) && a.pausedAt !== null && (agentId === null || a.id === agentId))
+            .map((a) => a.id);
+          for (const id of ids) {
+            const i = agents.findIndex((a) => a.id === id);
+            const a = agents[i];
+            if (a !== undefined) agents[i] = { ...a, pausedAt: null };
+          }
+          return ids;
+        },
         async getOrganizationProfile() {
           const org = seed.organizations.find((o) => o.id === ctx.organizationId);
           const stored = orgProfiles.get(ctx.organizationId);
@@ -1653,24 +2072,110 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             userId: null,
             name: input.name,
             email: null,
+            title: null,
+            responsibleUserId: ctx.userId,
             organizationId: ctx.organizationId,
           };
           members.push(member);
           const agent = {
             id: nextId(),
             ...input,
+            work: input.work ?? null,
+            autonomy: input.autonomy ?? ("undoable" as const),
+            reviewDeliveries: input.reviewDeliveries ?? false,
             maxConcurrency: 2,
             runBudgetMicros: null,
             memberId: member.id,
+            pausedAt: null,
             createdAt: now(),
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
             environment: ctx.environment,
           };
           agents.push(agent);
-          agentResponsible.set(agent.id, ctx.userId);
           const { organizationId: _o, workspaceId: _w, environment: _e, ...visible } = agent;
           return visible;
+        },
+        async updateAgent(id, patch) {
+          const i = agents.findIndex((a) => a.id === id && scoped(a));
+          const a = agents[i];
+          if (a === undefined) return null;
+          const next = { ...a, ...patch };
+          agents[i] = next;
+          return unscope(next);
+        },
+        async listModelConnections() {
+          return modelConnections.filter(scoped).map(unscope);
+        },
+        async saveModelConnection(input) {
+          const i = modelConnections.findIndex((c) => c.vendor === input.vendor && scoped(c));
+          const saved = {
+            id: modelConnections[i]?.id ?? nextId(),
+            ...input,
+            checkedAt: now(),
+            createdBy: ctx.userId,
+            createdAt: now(),
+            organizationId: ctx.organizationId,
+            workspaceId: ctx.workspaceId,
+            environment: ctx.environment,
+          };
+          if (i >= 0) modelConnections[i] = saved;
+          else modelConnections.push(saved);
+          return unscope(saved);
+        },
+        async removeModelConnection(vendor) {
+          const i = modelConnections.findIndex((c) => c.vendor === vendor && scoped(c));
+          if (i < 0) return false;
+          modelConnections.splice(i, 1);
+          return true;
+        },
+        async listAgentConnections() {
+          const own = new Set(agents.filter(scoped).map((a) => a.id));
+          return agentConnections.filter((k) => own.has(k.agentId));
+        },
+        async setAgentConnections(agentId, connectionIds) {
+          if (!agents.some((a) => a.id === agentId && scoped(a))) return false;
+          for (let i = agentConnections.length - 1; i >= 0; i -= 1)
+            if (agentConnections[i]?.agentId === agentId) agentConnections.splice(i, 1);
+          for (const connectionId of new Set(connectionIds)) agentConnections.push({ agentId, connectionId });
+          return true;
+        },
+        async listAttentionRuns(since, limit) {
+          return runs
+            .filter((r, i) => {
+              if (!scoped(r)) return false;
+              if (r.status === "awaiting_approval") return true;
+              const mine =
+                (r.requesterChain[0]?.kind === "person" && r.requesterChain[0].id === ctx.userId) ||
+                responsibleOf(agents.find((a) => a.id === r.agentId)) === ctx.userId;
+              const check =
+                r.status === "completed" &&
+                r.closing === "needs_review" &&
+                (r.routineId !== null || (r.review !== null && r.review.outcome !== "approved"));
+              return (
+                mine &&
+                r.purpose === "task" &&
+                r.parentRunId === null &&
+                r.createdAt >= since &&
+                (check || r.status === "escalated" || r.status === "failed") &&
+                !attentionSeen.has(`${ctx.userId}|${r.id}`) &&
+                (r.conversationId === null || !runs.slice(i + 1).some((x) => x.conversationId === r.conversationId))
+              );
+            })
+            .reverse()
+            .sort((a, b) => Number(b.status === "awaiting_approval") - Number(a.status === "awaiting_approval"))
+            .slice(0, limit)
+            .map((r) => ({ run: toRunRecord(r), agentName: agents.find((a) => a.id === r.agentId)?.name ?? "" }));
+        },
+        async markAttentionSeen(runId) {
+          if (!runs.some((r) => r.id === runId && scoped(r))) return false;
+          attentionSeen.add(`${ctx.userId}|${runId}`);
+          return true;
+        },
+        async mapProposals() {
+          const open = [...mapFacts, ...mapLinks].filter((x) => scoped(x) && x.status === "proposed");
+          const times = open.map((x) => x.createdAt.getTime());
+          return { count: open.length, oldest: times.length === 0 ? null : new Date(Math.min(...times)) };
         },
         async listRunsRequestedBy(userId, limit) {
           return runs
@@ -1691,7 +2196,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
               agentId: a.id,
               memberId: a.memberId,
               name: a.name,
-              responsibleUserId: agentResponsible.get(a.id) ?? null,
+              responsibleUserId: responsibleOf(a),
               total: own.length,
               delivered: own.filter((r) => r.status === "completed").length,
               failed: own.filter((r) => r.status === "failed").length,
@@ -1757,8 +2262,22 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             budgetMicros: input.budgetMicros,
             doneWhen: input.doneWhen,
             routineId: input.routineId ?? null,
+            ...(input.purpose === undefined ? {} : { purpose: input.purpose }),
           });
           return toRunRecord(run);
+        },
+        async insertTaskRequest({ runId, ...request }) {
+          const { previousRunId } = request;
+          if (previousRunId !== null && [...taskRequests.values()].some((r) => r.previousRunId === previousRunId))
+            return false;
+          taskRequests.set(runId, request);
+          return true;
+        },
+        async getTaskRequest(runId) {
+          return runs.some((r) => r.id === runId && scoped(r)) ? (taskRequests.get(runId) ?? null) : null;
+        },
+        async listParts(runId) {
+          return runs.filter((r) => scoped(r) && r.parentRunId === runId && r.parentCallId !== null).map(toRunRecord);
         },
         async listRuns(limit) {
           return runs.filter(scoped).slice(-limit).reverse().map(toRunRecord);
@@ -1939,6 +2458,40 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
               };
             });
         },
+        async listModelUsage(since) {
+          const rows = new Map<string, ModelUsageRow>();
+          for (const r of runs) {
+            if (!scoped(r) || r.createdAt < since) continue;
+            for (const e of runEvents) {
+              if (e.runId !== r.id || e.kind !== "model_turn") continue;
+              const data = e.data as { usage?: Partial<TurnUsage>; requested?: string; model?: string };
+              const model = data.requested ?? null;
+              const answered = data.model ?? null;
+              const key = JSON.stringify([r.id, model, answered]);
+              const old = rows.get(key);
+              rows.set(key, {
+                runId: r.id,
+                agentId: r.agentId,
+                model,
+                answered,
+                turns: (old?.turns ?? 0) + 1,
+                inputTokens: (old?.inputTokens ?? 0) + (data.usage?.inputTokens ?? 0),
+                outputTokens: (old?.outputTokens ?? 0) + (data.usage?.outputTokens ?? 0),
+                spentMicros: (old?.spentMicros ?? 0) + (data.usage?.costMicros ?? 0),
+              });
+            }
+          }
+          return [...rows.values()];
+        },
+        async listReviews(since) {
+          return runs
+            .filter((r) => scoped(r) && r.createdAt >= since)
+            .flatMap((r) =>
+              runEvents
+                .filter((e) => e.runId === r.id && e.kind === "review")
+                .map((e) => ({ ...(e.data as CrossReview), runId: r.id, agentId: r.agentId })),
+            );
+        },
         async listRoiBaselines() {
           const prefix = `${scopeKey(ctx)}|`;
           return [...baselines.entries()].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v);
@@ -1954,6 +2507,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           const routine = {
             id: nextId(),
             ...input,
+            purpose: input.purpose ?? ("task" as const),
             paused: false,
             createdBy: ctx.userId,
             createdAt: now(),
@@ -2038,8 +2592,22 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         async insertMapLink(fromId, toId, relation) {
           const here = (id: string) => mapEntities.some((e) => e.id === id && scoped(e));
           if (!here(fromId) || !here(toId)) return null;
-          if (mapLinks.some((l) => l.fromId === fromId && l.toId === toId && l.relation === relation))
-            return "duplicate";
+          const same = mapLinks.findIndex((l) => l.fromId === fromId && l.toId === toId && l.relation === relation);
+          const old = mapLinks[same];
+          if (old !== undefined && old.status !== "withdrawn") return "duplicate";
+          // A fonte que sustentava a ligação saiu; agora quem afirma é a pessoa.
+          if (old !== undefined) {
+            const back = {
+              ...old,
+              status: "accepted" as const,
+              sourceKind: "person" as const,
+              sourceId: ctx.userId,
+              runId: null,
+              createdAt: now(),
+            };
+            mapLinks[same] = back;
+            return stripScope(back);
+          }
           const link = {
             id: nextId(),
             fromId,
@@ -2066,7 +2634,15 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           return true;
         },
         async getAgentDefaults() {
-          return agentDefaults.get(scopeKey(ctx)) ?? { area: "atendimento", runBudgetMicros: null, updatedAt: null };
+          return (
+            agentDefaults.get(scopeKey(ctx)) ?? {
+              area: "atendimento",
+              runBudgetMicros: null,
+              modelTeam: "balanced",
+              reviewDeliveries: false,
+              updatedAt: null,
+            }
+          );
         },
         async setAgentDefaults(input) {
           const saved = { ...input, updatedAt: now() };
@@ -2273,16 +2849,8 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         },
         async requestCancel(id) {
           const index = runs.findIndex((x) => x.id === id && scoped(x));
-          const r = runs[index];
-          if (r === undefined) return false;
-          runs[index] = {
-            ...r,
-            cancelRequested: true,
-            ...(r.status === "queued" || r.status === "awaiting_approval"
-              ? { status: "canceled" as const, finishedAt: now() }
-              : {}),
-          };
-          nextTurn(id);
+          if (index < 0) return false;
+          cancelRun(id);
           return true;
         },
         async listApprovals() {
@@ -2719,7 +3287,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             environment: ctx.environment,
             organizationId: ctx.organizationId,
             workspaceId: ctx.workspaceId,
-            data: entry.data,
+            data: ctx.origin === undefined ? entry.data : { ...entry.data, origin: ctx.origin },
           });
         },
         async listAudit(limit) {

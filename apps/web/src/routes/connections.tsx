@@ -5,6 +5,7 @@ import type { McpTool } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api.ts";
+import { takeReturn } from "../app-list.tsx";
 import { useSession } from "../auth.ts";
 import { useReach } from "../context-bar.tsx";
 import { errorKey } from "../errors.ts";
@@ -264,7 +265,7 @@ export function ConnectionsOAuthPage() {
   const state = params.get("state") ?? "";
   const finish = useMutation({
     mutationFn: () => api.mcp.finishAuthorization({ code, state }),
-    onSuccess: () => navigate({ to: "/connections" }),
+    onSuccess: () => navigate({ to: takeReturn() ?? "/connections" }),
   });
   const started = useRef(false);
   useEffect(() => {

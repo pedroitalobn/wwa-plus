@@ -472,3 +472,114 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - O link mágico e a entrada pelo celular do Better Auth não passam pelo 2FA: guardas próprias (mensagem sem link e 403 na verificação).
 - O limite de cadastro do Better Auth é por IP; os e2e em paralelo agora mandam um IP próprio por teste.
 - E1-009 (celular em produção) espera a decisão do canal, docs/99 #23.
+
+## 2026-12-21 · Sessão de código 15 (curadoria de modelos, criação guiada e interface, specs 131, 138 e 118)
+
+**Feito**
+- Criar um agente começa pelo objetivo: o WWA+ propõe nome, área, limites, modelo com motivo e custo, e apps para conectar na hora; a
+  pessoa muda o que quiser, testa e publica. Catálogo de 29 modelos com a chave de cada workspace.
+- Interface nova: barra lateral com agentes e conversas, início com campo de mensagem, conversa em tela cheia, gaveta no celular.
+- Detalhes em `specs/{131,138,118}*/progress.md`; agentes.chat (AGPL-3.0) registrado no doc 05 como só ideia.
+
+**Verificado**
+- `pnpm validate`; banco (adapters, API e trabalhador); e2e completo, menos o de raspagem (roda no CI).
+
+**Próximo / surpresas**
+- E2-002, E2-003 e E5-002 seguem `false`: tudo foi provado com um fornecedor de teste; falta uma chave de verdade (docs/99 #18).
+
+## 2026-12-21 · Sessão de código 16 (uso de modelos, spec 142)
+
+**Feito**
+- Aba Consumo do Painel por fornecedor, com cada agente, e por modelo, com o que respondeu. Detalhes em `specs/142-uso-de-modelos/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e com dois fornecedores de teste. E2-008 segue `false` até uma tarefa com chave de verdade (docs/99 #18).
+
+## 2026-12-21 · Sessão de código 17 (API de tarefas, spec 107)
+
+**Feito**
+- `/v1/responses` no formato da Responses API, com suíte de conformidade própria. Detalhes em `specs/107-api-de-tarefas/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e por curl, pela suíte e pelo SDK da OpenAI. E2-005 segue `false` até a suíte oficial do UHP (docs/99 #24).
+
+## 2026-12-21 · Sessão de código 18 (servidor MCP, spec 116)
+
+**Feito**
+- Claude, ChatGPT, Cursor ou o terminal operam os agentes do WWA+ por MCP, com a aprovação de uma pessoa, e a parada de emergência.
+  Detalhes em `specs/116-servidor-mcp/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem (roda no CI). E2-006 segue `false` até uma tarefa com chave de verdade
+  (docs/99 #18).
+
+## 2026-12-21 · Sessão de código 19 (Cérebro, spec 097)
+
+**Feito**
+- A empresa envia documentos; um agente lê e escreve uma página por cliente, produto ou regra, com a frase de onde saiu cada fato. Pergunta sem
+  gastar modelo, agente que cita a página, retirada que leva o que só aquela fonte provava. Detalhes em `specs/097-cerebro/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem (roda no CI). E3-005 segue `false` até ler documentos comuns com chave de
+  verdade (docs/99 #18).
+
+## 2026-12-22 · Sessões de código 20 e 21 (sinais de conhecimento, spec 117; revisão cruzada, spec 132)
+
+**Feito**
+- Dado errado sinalizado e corrigido pelo Curador com recibo (`specs/117-*/progress.md`) e dois modelos de fornecedores diferentes revisando
+  ações e entregas (`specs/132-revisao-cruzada/progress.md`).
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E3-006 e E3-007 seguem `false` até medir com chave de verdade (docs/99 #18).
+
+## 2026-12-22 · Sessão de código 22 (fila de atenção, spec 135)
+
+**Feito**
+- Tudo o que espera a pessoa numa lista só, em qualquer tela; resolver em uma tira das outras. App instalável no celular. Detalhes em
+  `specs/135-fila-de-atencao/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E4-004 segue `false` até a decisão do docs/99 #16.
+
+## 2026-12-22 · Sessão de código 23 (time base com o Chefe, spec 102)
+
+**Feito**
+- O time nasce nos departamentos, com função e responsável, e o Chefe divide um pedido amplo entre as áreas e junta o resultado. Detalhes em
+  `specs/102-time-base/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E5-001 segue `false` até ver a divisão com modelo de verdade (docs/99 #18).
+
+## 2026-12-22 · Sessão de código 24 (workflow descrito em uma frase, spec 139)
+
+**Feito**
+- Da frase aos cartões editáveis, simulação sem efeitos, e o workflow ligado começa à mão, no horário ou por outro sistema. Detalhes em
+  `specs/139-workflow-natural/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E6-001 segue `false` até ver um modelo de verdade montar os passos (docs/99 #18).
+
+## 2026-12-22 · Sessão de código 25 (regras da empresa e Laboratório de conduta, specs 073 e 074)
+
+**Feito**
+- Regra escrita em português vira verificação que o motor aplica a toda ação e resposta, testada no Laboratório antes de publicar. Detalhes em
+  `specs/073-constituicao/progress.md`.
+
+**Verificado**
+- `pnpm validate`; banco; e2e completo, menos o de raspagem. E6-004 segue `false` até ver um modelo de verdade (docs/99 #18).
+- Todas as features que ainda estão `false` dependem de algo do dono do produto; a lista está no docs/99.
+
+## 2026-12-22 · Sessão de código 26 (conversa em três colunas, spec 118)
+
+**Feito**
+- Pedido do dono do produto: agentes ou conversas à esquerda, chat no centro, o agente e o que ele produziu à direita. Detalhes em
+  `specs/118-interface-conversa/progress.md`.
+
+**Verificado**
+- `pnpm validate`; e2e completo, menos o de raspagem. Nenhuma feature mudou de estado.
+
+## 2026-12-22 · Levantamento de lacunas (Orca, OpenBot e agentes.chat)
+
+**Feito**
+- Pedido do dono do produto: comparar os três produtos com o WWA+, feature a feature, contra o código. Resultado e ordem sugerida em
+  `docs/44-lacunas-orca-openbot-agentes-chat.md`. Só documento; nenhum código de produto nem feature mudou.

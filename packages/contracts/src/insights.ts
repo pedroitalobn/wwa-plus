@@ -16,6 +16,13 @@ const bucket = {
   outputTokens: z.number().int(),
   spentMicros: z.number().int(),
 };
+const modelBucket = {
+  runs: z.number().int(),
+  turns: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  spentMicros: z.number().int(),
+};
 export const roiBaseline = z.object({
   area: agentArea,
   minutesPerDelivery: z.number().int(),
@@ -25,6 +32,34 @@ export const insightsPanel = z.object({
   days: z.number().int(),
   total: z.object(bucket),
   byAgent: z.array(z.object({ agentId: z.uuid(), area: agentArea, ...bucket })),
+  /** Por fornecedor de modelo, com a parte de cada agente (spec 142); `unknown` quando o turno não registrou o modelo. */
+  byVendor: z.array(
+    z.object({
+      vendor: z.string(),
+      ...modelBucket,
+      agents: z.array(z.object({ agentId: z.uuid(), ...modelBucket })),
+    }),
+  ),
+  /** Por modelo pedido e o que o fornecedor disse que respondeu; `review` separa a revisão cruzada (spec 132) do trabalho. */
+  byModel: z.array(
+    z.object({
+      vendor: z.string(),
+      model: z.string(),
+      answered: z.string().nullable(),
+      review: z.boolean(),
+      ...modelBucket,
+    }),
+  ),
+  /** O que cada revisor pegou; `alone`: problemas que só ele apontou. */
+  reviewers: z.array(
+    z.object({
+      model: z.string(),
+      reviews: z.number().int(),
+      problems: z.number().int(),
+      alone: z.number().int(),
+      spentMicros: z.number().int(),
+    }),
+  ),
   byArea: z.array(
     z.object({
       area: agentArea,
@@ -66,6 +101,8 @@ export const agentRoutine = z.object({
   nextRunAt: at,
   paused: z.boolean(),
   doneWhen: doneWhen.nullable(),
+  /** `brain_curation`: a passada noturna do Curador (spec 117). */
+  purpose: z.enum(["task", "brain_curation"]),
   createdBy: z.uuid(),
   createdAt: at,
 });

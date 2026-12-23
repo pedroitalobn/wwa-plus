@@ -4,6 +4,7 @@ import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
+import { ClientConnections } from "../client-connections.tsx";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
 import { useSelection } from "../selection.ts";
@@ -18,8 +19,8 @@ const secondary =
   "h-8 shrink-0 cursor-pointer rounded-full border border-[var(--border-visible)] bg-transparent px-3 text-sm text-[var(--text2)] disabled:opacity-50";
 const row = "flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--surface2)] px-4 py-3";
 
-/** O que a API pública expõe nesta fase (spec 007). */
-const PUBLIC_SCOPES = ["notes.read", "notes.write", "audit.read"] as const;
+/** O que a API pública expõe nesta fase (specs 007 e 107). */
+const PUBLIC_SCOPES = ["agents.run", "notes.read", "notes.write", "audit.read"] as const;
 
 /** Tela "Chaves de API" (spec 007): chaves do workspace e ambiente selecionados. Exige `api_keys.manage`. */
 export function ApiKeysPage() {
@@ -31,12 +32,18 @@ export function ApiKeysPage() {
   let body: React.ReactNode = null;
   if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
   else if (workspace === undefined || !ready) body = null;
-  else if (!can("api_keys.manage")) body = <Plain text={t("erro.semPermissao")} />;
+  else if (!can("api_keys.manage") && !can("agents.run")) body = <Plain text={t("erro.semPermissao")} />;
   else
     body = (
       <>
-        <Keys />
-        <Webhooks />
+        {can("agents.run") && <ClientConnections canManage={can("agents.manage")} />}
+        {can("api_keys.manage") && (
+          <>
+            <Keys />
+            {can("agents.run") && <Tasks />}
+            <Webhooks />
+          </>
+        )}
       </>
     );
 
@@ -171,6 +178,74 @@ function Keys() {
         <code className="break-all rounded-[14px] bg-[var(--surface2)] px-4 py-3 text-sm">{example}</code>
       </div>
     </>
+  );
+}
+
+/** Mandar uma tarefa para um agente pela API (spec 107): o comando pronto para o agente escolhido. */
+function Tasks() {
+  const { t } = usePreferences();
+  const selection = useSelection();
+  const scope = [selection.devUserId, selection.workspaceId, selection.environment];
+  const agents = useQuery({ queryKey: ["agents", ...scope], queryFn: () => api.agents.list(), retry: false });
+  const list = agents.data?.agents;
+  const [chosen, setChosen] = useState("");
+  const [copied, setCopied] = useState(false);
+  const agent = list?.find((a) => a.id === chosen) ?? list?.[0];
+  if (list === undefined) return null;
+  const body = { input: t("tarefasApi.pedido"), stream: true, metadata: { agent_id: agent?.id } };
+  const command = [
+    `curl -N ${globalThis.location.origin}/v1/responses \\`,
+    `  -H "Authorization: Bearer $WWA_API_KEY" \\`,
+    `  -H "Content-Type: application/json" \\`,
+    `  -d '${JSON.stringify(body).replaceAll("'", "\\u0027")}'`,
+  ].join("\n");
+  return (
+    <div className={card} data-testid="tarefas-api">
+      <h2 className="m-0 text-xl font-medium">{t("tarefasApi.titulo")}</h2>
+      <p className="m-0 text-sm text-[var(--text2)]">{t("tarefasApi.texto")}</p>
+      {agent === undefined ? (
+        <p className="m-0 text-[var(--text2)]">{t("tarefasApi.semAgentes")}</p>
+      ) : (
+        <>
+          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+            {t("tarefasApi.agente")}
+            <select
+              data-testid="tarefas-api-agente"
+              className={input}
+              value={agent.id}
+              onChange={(e) => {
+                setChosen(e.target.value);
+                setCopied(false);
+              }}
+            >
+              {list.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <pre
+            data-testid="tarefas-api-comando"
+            className="m-0 whitespace-pre-wrap break-all rounded-[14px] bg-[var(--surface2)] px-4 py-3 text-sm"
+          >
+            <code>{command}</code>
+          </pre>
+          <button
+            type="button"
+            className={`${secondary} self-start`}
+            onClick={() =>
+              navigator.clipboard.writeText(command).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              )
+            }
+          >
+            {copied ? t("tarefasApi.copiado") : t("tarefasApi.copiar")}
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

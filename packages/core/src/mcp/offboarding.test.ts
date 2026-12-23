@@ -43,6 +43,8 @@ describe("saúde das conexões e saída de pessoas (spec 129)", () => {
       finishAuthorization: async () => {
         throw new Error("sem OAuth");
       },
+      callTool: async () => ({ kind: "error", message: "sem tools" }),
+      refreshTokens: async () => null,
     };
     const ctxOf = (userId: string) =>
       ok(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));

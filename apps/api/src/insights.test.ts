@@ -111,6 +111,22 @@ describe("painéis, agenda e biblioteca pela API (specs 141, 142 e 143)", () => 
     });
     expect(before.total.runs).toBe(3);
     expect(before.byDay).toHaveLength(1);
+    // Por fornecedor e por modelo (spec 142): os dois agentes no mesmo fornecedor, e a soma bate com o total.
+    expect(before.byVendor).toHaveLength(1);
+    expect(before.byVendor[0]).toMatchObject({
+      vendor: "simulated",
+      runs: 3,
+      inputTokens: before.total.inputTokens,
+      outputTokens: before.total.outputTokens,
+      spentMicros: before.total.spentMicros,
+    });
+    expect(before.byVendor[0]?.agents.map((a) => [a.agentId, a.runs]).toSorted()).toEqual(
+      [
+        [seller.id, 2],
+        [desk.id, 1],
+      ].toSorted(),
+    );
+    expect(before.byModel).toMatchObject([{ model: "simulated/scripted", runs: 3 }]);
 
     expect(await codeOf(caio.insights.setBaseline({ area: "vendas", minutesPerDelivery: 30, hourlyCostUsd: 40 }))).toBe(
       "FORBIDDEN",

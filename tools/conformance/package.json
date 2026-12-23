@@ -1,0 +1,12 @@
+{
+  "name": "@wwa/conformance",
+  "private": true,
+  "type": "module",
+  "description": "Suíte de conformidade da API de tarefas (/v1/responses), executável contra qualquer endereço",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

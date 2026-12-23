@@ -6,11 +6,12 @@ import { agentArea, runStatus } from "./agents.ts";
  * Mapa Vivo (spec 100): lente Conhecimento (entidades, fatos e ligações com recibo) e lente Trabalho (agentes que trabalham em cada
  * entidade). Ler e afirmar exigem `agents.run`; decidir propostas de agentes exige `agents.manage`.
  */
-export const entityKind = z.enum(["cliente", "produto", "contrato", "processo", "pessoa"]);
+export const entityKind = z.enum(["cliente", "produto", "contrato", "processo", "pessoa", "fornecedor", "politica"]);
 const at = z.iso.datetime({ offset: true });
 const receipt = {
   status: z.enum(["accepted", "proposed", "rejected"]),
-  sourceKind: z.enum(["person", "agent"]),
+  /** `document`: veio de uma fonte do Cérebro (spec 097). */
+  sourceKind: z.enum(["person", "agent", "document"]),
   sourceId: z.uuid(),
   runId: z.uuid().nullable(),
   createdAt: at,

@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 147 ponta a ponta (E6-007): Ajustes por hierarquia (membro e admin veem seções diferentes), padrões dos agentes que um agente
@@ -36,7 +37,7 @@ const SECTIONS = ["pessoal", "workspace", "organizacao", "cobranca", "desenvolve
 
 test("membro e admin veem seções diferentes nos Ajustes", async ({ page }) => {
   await enterAs(page, "Caio Colaborador", "Atendimento");
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await expect(page.getByTestId("ajustes-secao-workspace")).toBeVisible();
   const visible = async () => {
     const seen: string[] = [];
@@ -50,7 +51,7 @@ test("membro e admin veem seções diferentes nos Ajustes", async ({ page }) => 
   await expect(page.getByTestId("padrao-area")).toBeDisabled();
 
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await expect(page.getByTestId("ajustes-secao-organizacao")).toBeVisible();
   expect(await visible()).toEqual(SECTIONS);
   await expect(page.getByTestId("ajustes-secao-organizacao")).toContainText("Membros, funções e times");
@@ -64,7 +65,7 @@ test("o agente novo segue os padrões; orçamento próprio difere; a memória mo
   await enterAs(page, "Ana Alfa", "Alfa Varejo · E-commerce");
 
   // Mudar os padrões: Finanças e US$ 0,50 por tarefa.
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await page.getByTestId("ajustes-item-padroes").click();
   await page.getByTestId("padrao-area").selectOption("financas");
   await page.getByTestId("padrao-orcamento").fill("0.5");
@@ -73,8 +74,7 @@ test("o agente novo segue os padrões; orçamento próprio difere; a memória mo
 
   // Um agente novo, sem escolher área, segue o padrão; a tarefa sem teto usa o orçamento padrão.
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, name);
   await expect(page.getByTestId("time-agente").filter({ hasText: name })).toContainText("Finanças");
   await page.getByTestId("agente-escolha").selectOption({ label: name });
   await page.getByTestId("agente-tarefa").fill(`Lembre que o cliente ${stamp} paga por Pix`);
@@ -86,7 +86,7 @@ test("o agente novo segue os padrões; orçamento próprio difere; a memória mo
   });
 
   // Nos padrões, o agente aparece "No padrão"; com orçamento próprio, mostra o que difere.
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await page.getByTestId("ajustes-item-padroes").click();
   const row = page.getByTestId("padrao-agente").filter({ hasText: name });
   await expect(row.getByTestId("padrao-agente-estado")).toHaveText("No padrão");
@@ -97,7 +97,7 @@ test("o agente novo segue os padrões; orçamento próprio difere; a memória mo
   await expect(row.getByTestId("padrao-agente-estado")).toHaveText("No padrão");
 
   // Memória: o que o agente guardou, corrigir, buscar e esquecer.
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await page.getByTestId("ajustes-item-memoria").click();
   await page.getByTestId("memoria-busca").fill(`cliente ${stamp}`);
   const item = page.getByTestId("memoria-item").filter({ hasText: String(stamp) });
@@ -114,7 +114,7 @@ test("o agente novo segue os padrões; orçamento próprio difere; a memória mo
   await expect(item).toHaveCount(0);
 
   // Volta os padrões do E-commerce.
-  await page.getByTestId("nav-ajustes").click();
+  await nav(page, "nav-ajustes");
   await page.getByTestId("ajustes-item-padroes").click();
   await page.getByTestId("padrao-area").selectOption("atendimento");
   await page.getByTestId("padrao-orcamento").fill("");

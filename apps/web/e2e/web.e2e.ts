@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 156 ponta a ponta: perfis de proxy, recusa de destino interno e raspagem real pelo worker (Crawl4AI).
@@ -48,7 +49,7 @@ test("raspa uma página pública como Markdown pelo worker", async ({ page }) =>
   await expect(page.getByTestId("scrape-markdown")).toContainText("documentation examples");
 
   // Spec 005: a raspagem lançou o débito de 1 crédito no ledger da organização.
-  await page.getByTestId("nav-cobranca").click();
+  await nav(page, "nav-cobranca");
   await expect(page.getByTestId("ledger-entry").first()).toContainText("Uso · Raspagem de página");
   await expect(page.getByTestId("ledger-entry").first()).toContainText("-1");
 });

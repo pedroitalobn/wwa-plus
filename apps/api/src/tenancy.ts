@@ -3,6 +3,7 @@ import { type AuditEntry, type DevIdentity, type Note, tenantHeaders } from "@ww
 import {
   type AuditRecord,
   type EnvironmentName,
+  type Identity,
   type IdentityResolver,
   identify,
   type NoteRecord,
@@ -58,6 +59,8 @@ export function toOrpcError(error: TenancyError | WebError, log?: Log): ORPCErro
       return new ORPCError(error.code === "TIMEOUT" ? "SCRAPE_TIMEOUT" : error.code, {
         status: SCRAPE_STATUS[error.code],
       });
+    case "UnreadableSource":
+      return new ORPCError("UNREADABLE_SOURCE", { status: 422, data: { problem: error.problem } });
     case "Unauthenticated":
       return new ORPCError("UNAUTHORIZED");
     case "TwoFactorRequired":
@@ -89,11 +92,27 @@ export function environmentFrom(headers: Headers): EnvironmentName {
 
 const noIdentity: IdentityResolver = { resolve: async () => null };
 
+/**
+ * Pedido feito de dentro do processo em nome de um cliente MCP já autenticado (spec 116). A chave é o próprio objeto `Headers` criado aqui:
+ * nenhum pedido de fora consegue estar neste mapa, seja qual for o cabeçalho que mande.
+ */
+const inProcess = new WeakMap<Headers, Identity>();
+export function headersFor(identity: Identity, workspaceId: string, environment: EnvironmentName): Headers {
+  const headers = new Headers({ [tenantHeaders.workspace]: workspaceId, [tenantHeaders.environment]: environment });
+  inProcess.set(headers, identity);
+  return headers;
+}
+
+export const identityOf = (deps: TenancyDeps, headers: Headers) => {
+  const known = inProcess.get(headers);
+  return known === undefined ? identify(deps.identities ?? noIdentity, headers) : Effect.succeed(known);
+};
+
 /** Identidade, tenant e permissão do pedido (a de `ROUTE_ACCESS`): o único caminho para os procedimentos de workspace. */
 export const tenantOf = (deps: TenancyDeps, headers: Headers, route: PermissionRoute) => {
   const environment = environmentFrom(headers);
   return Effect.gen(function* () {
-    const identity = yield* identify(deps.identities ?? noIdentity, headers);
+    const identity = yield* identityOf(deps, headers);
     return yield* resolveAuthorizedTenant(
       deps.store,
       identity,
@@ -103,8 +122,6 @@ export const tenantOf = (deps: TenancyDeps, headers: Headers, route: PermissionR
     );
   });
 };
-
-export const identityOf = (deps: TenancyDeps, headers: Headers) => identify(deps.identities ?? noIdentity, headers);
 
 export const toNote = (n: NoteRecord): Note => ({
   id: n.id,

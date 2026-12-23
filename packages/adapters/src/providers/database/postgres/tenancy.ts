@@ -11,9 +11,13 @@ import {
   type Assignment,
   type AssignmentScope,
   type AuditRecord,
+  type Autonomy,
   type ChainLink,
   type Closing,
+  type ConductFinding,
+  type ConductRule,
   type ConversationRecord,
+  type CrossReview,
   type Department,
   type DirectoryTx,
   type DoneWhen,
@@ -32,6 +36,7 @@ import {
   type JournalEvent,
   LeaseLost,
   type MapProposeResult,
+  type MapReceipt,
   type McpConnectionRecord,
   type McpToolDefinition,
   type McpToolRecord,
@@ -39,11 +44,14 @@ import {
   type MiniAppData,
   type MiniAppRecord,
   type MiniAppWriteResult,
+  type ModelConnectionRecord,
+  type ModelTeam,
   type NoteRecord,
   type OffboardResult,
   type OrganizationProfile,
   type OrgTableRecord,
   type OrgTableRow,
+  type PartResult,
   type Permission,
   ProxyNameTaken,
   type ProxyProfileRecord,
@@ -54,8 +62,11 @@ import {
   type RoleRef,
   type RoutineKind,
   type RoutineRecord,
+  type RunPurpose,
   type RunRecord,
+  type RunResources,
   type RunStatus,
+  type ServedModel,
   type SkillBadge,
   type SkillRecord,
   type SkillSourceKind,
@@ -64,12 +75,19 @@ import {
   sha256Hex,
   type TableColumn,
   type TableInsertResult,
+  type TeamMate,
   type TenancyStore,
   type TenantContext,
   type TenantTx,
+  type WorkKind,
 } from "@wwa/core";
 import pg from "pg";
 import { billingOps } from "./billing.ts";
+import { brainOps, brainRuns } from "./brain.ts";
+import { clientOps, createClientStore } from "./clients.ts";
+import { conductOps } from "./conduct.ts";
+import { signalOps, signalRuns } from "./signals.ts";
+import { workflowOps, workflowQueue } from "./workflows.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -203,9 +221,35 @@ interface AgentRow {
   member_id: string | null;
   area: AgentArea;
   run_budget_micros: string | null;
+  work: WorkKind | null;
+  autonomy: Autonomy;
+  review_deliveries: boolean;
+  paused_at: Date | null;
   created_at: Date;
 }
-const AGENT_COLUMNS = "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, created_at";
+const AGENT_COLUMNS =
+  "id, name, instructions, model, max_concurrency, member_id, area, run_budget_micros, work, autonomy, review_deliveries, paused_at, created_at";
+interface ModelConnectionDb {
+  id: string;
+  vendor: string;
+  key_sealed: string;
+  key_hint: string;
+  models: ServedModel[];
+  checked_at: Date;
+  created_by: string;
+  created_at: Date;
+}
+const MODEL_CONNECTION_COLUMNS = "id, vendor, key_sealed, key_hint, models, checked_at, created_by, created_at";
+const toModelConnection = (r: ModelConnectionDb): ModelConnectionRecord => ({
+  id: r.id,
+  vendor: r.vendor,
+  keySealed: r.key_sealed,
+  keyHint: r.key_hint,
+  models: r.models,
+  checkedAt: r.checked_at,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+});
 interface ArtifactDb {
   id: string;
   agent_id: string;
@@ -373,11 +417,12 @@ interface RoutineDb {
   next_run_at: Date;
   paused: boolean;
   done_when: DoneWhen | null;
+  purpose: RoutineRecord["purpose"];
   created_by: string;
   created_at: Date;
 }
 const ROUTINE_COLUMNS =
-  "id, agent_id, task, kind, at_time, weekday, every_hours, timezone, next_run_at, paused, done_when, created_by, created_at";
+  "id, agent_id, task, kind, at_time, weekday, every_hours, timezone, next_run_at, paused, done_when, purpose, created_by, created_at";
 const toRoutine = (r: RoutineDb): RoutineRecord => ({
   id: r.id,
   agentId: r.agent_id,
@@ -390,6 +435,7 @@ const toRoutine = (r: RoutineDb): RoutineRecord => ({
   nextRunAt: r.next_run_at,
   paused: r.paused,
   doneWhen: r.done_when,
+  purpose: r.purpose,
   createdBy: r.created_by,
   createdAt: r.created_at,
 });
@@ -414,8 +460,8 @@ const toFileMeta = (r: FileDb): FileMeta => ({
 });
 
 interface ReceiptDb {
-  status: "accepted" | "proposed" | "rejected";
-  source_kind: "person" | "agent";
+  status: MapReceipt["status"];
+  source_kind: MapReceipt["sourceKind"];
   source_id: string;
   run_id: string | null;
   created_at: Date;
@@ -536,6 +582,10 @@ const toAgent = (r: AgentRow): AgentRecord => ({
   memberId: r.member_id,
   area: r.area,
   runBudgetMicros: r.run_budget_micros === null ? null : Number(r.run_budget_micros),
+  work: r.work,
+  autonomy: r.autonomy,
+  reviewDeliveries: r.review_deliveries,
+  pausedAt: r.paused_at,
   createdAt: r.created_at,
 });
 
@@ -683,6 +733,7 @@ interface RunRow {
   done_when: DoneWhen | null;
   closing: Closing | null;
   evidence: Evidence | null;
+  review: CrossReview | null;
   conversation_id: string | null;
   parent_run_id: string | null;
   requester_chain: ChainLink[];
@@ -691,7 +742,7 @@ interface RunRow {
   finished_at: Date | null;
 }
 const RUN_COLUMNS =
-  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, " +
+  "id, agent_id, input, status, output, error, claims, budget_micros, spent_micros, escalation, done_when, closing, evidence, review, " +
   "conversation_id, parent_run_id, requester_chain, routine_id, created_at, finished_at";
 const toRun = (r: RunRow): RunRecord => ({
   id: r.id,
@@ -707,6 +758,7 @@ const toRun = (r: RunRow): RunRecord => ({
   doneWhen: r.done_when,
   closing: r.closing,
   evidence: r.evidence,
+  review: r.review,
   conversationId: r.conversation_id,
   parentRunId: r.parent_run_id,
   requesterChain: r.requester_chain,
@@ -1212,9 +1264,13 @@ export function createPostgresTenancy(
       });
     },
 
+    workflows: workflowQueue(transaction),
     runs: {
+      ...brainRuns(transaction, leased),
+      ...signalRuns(transaction, leased),
       claim(worker, leaseSeconds) {
         return transaction({}, async (c) => {
+          await c.query("select wwa_run_settle_canceled()");
           const r = (
             await c.query<{
               run_id: string;
@@ -1229,6 +1285,13 @@ export function createPostgresTenancy(
               requester_chain: ChainLink[];
               organization_id: string;
               workspace_id: string;
+              agent_id: string;
+              area: AgentArea;
+              work: WorkKind | null;
+              autonomy: Autonomy;
+              purpose: RunPurpose;
+              review_deliveries: boolean;
+              conduct: ConductRule[];
             }>("select * from wwa_run_claim($1, $2)", [worker, leaseSeconds])
           ).rows[0];
           return r === undefined
@@ -1246,8 +1309,42 @@ export function createPostgresTenancy(
                 requesterChain: r.requester_chain,
                 organizationId: r.organization_id,
                 workspaceId: r.workspace_id,
+                agentId: r.agent_id,
+                area: r.area,
+                work: r.work,
+                autonomy: r.autonomy,
+                purpose: r.purpose,
+                reviewDeliveries: r.review_deliveries,
+                conduct: r.conduct,
               };
         });
+      },
+      resources(runId, token) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<
+              | { kind: "model"; data: RunResources["models"][number] }
+              | { kind: "app"; data: RunResources["apps"][number] }
+            >("select * from wwa_run_resources($1, $2)", [runId, token]);
+            return {
+              models: r.rows.flatMap((x) => (x.kind === "model" ? [x.data] : [])),
+              apps: r.rows.flatMap((x) => (x.kind === "app" ? [x.data] : [])),
+            };
+          }),
+        );
+      },
+      saveConnectionAuth(runId, token, connectionId, authSealed) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ saved: boolean }>("select wwa_run_connection_auth($1, $2, $3, $4) as saved", [
+              runId,
+              token,
+              connectionId,
+              authSealed,
+            ]);
+            return r.rows[0]?.saved ?? false;
+          }),
+        );
       },
       journal(runId, token) {
         return leased(() =>
@@ -1294,6 +1391,25 @@ export function createPostgresTenancy(
               task,
             ]);
             return r.rows[0]?.id ?? null;
+          }),
+        );
+      },
+      team(runId, token) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ team: TeamMate[] }>("select wwa_run_team($1, $2) as team", [runId, token]);
+            return r.rows[0]?.team ?? [];
+          }),
+        );
+      },
+      split(runId, token, callId, parts) {
+        return leased(() =>
+          transaction({}, async (c) => {
+            const r = await c.query<{ results: PartResult[] | null }>(
+              "select wwa_run_split($1, $2, $3, $4) as results",
+              [runId, token, callId, JSON.stringify(parts)],
+            );
+            return r.rows[0]?.results ?? null;
           }),
         );
       },
@@ -1403,15 +1519,16 @@ export function createPostgresTenancy(
           }),
         );
       },
-      requestApproval(runId, token, call) {
+      requestApproval(runId, token, call, conduct = null) {
         return leased(() =>
           transaction({}, async (c) => {
-            const r = await c.query<{ id: string }>("select wwa_run_request_approval($1, $2, $3, $4, $5) as id", [
+            const r = await c.query<{ id: string }>("select wwa_run_request_approval($1, $2, $3, $4, $5, $6) as id", [
               runId,
               token,
               call.id,
               call.name,
               JSON.stringify(call.arguments ?? {}),
+              conduct === null ? null : JSON.stringify(conduct),
             ]);
             return r.rows[0]?.id ?? "";
           }),
@@ -1568,6 +1685,8 @@ export function createPostgresTenancy(
       });
     },
 
+    clients: createClientStore(transaction),
+
     async resolveApiKey(secret) {
       if (!/^wwa_(live|test)_[0-9A-Za-z]{20,80}$/.test(secret)) return null;
       const hash = await sha256Hex(secret);
@@ -1685,8 +1804,10 @@ export function createPostgresTenancy(
               name: string | null;
               user_name: string | null;
               email: string | null;
+              title: string | null;
+              responsible_user_id: string | null;
             }>(
-              `select m.id, m.kind, m.user_id, m.name, u.name as user_name, u.email
+              `select m.id, m.kind, m.user_id, m.name, u.name as user_name, u.email, m.title, m.responsible_user_id
                  from members m left join users u on u.id = m.user_id
                 where m.organization_id = $1 order by coalesce(u.name, m.name), m.id`,
               [organizationId],
@@ -1716,6 +1837,8 @@ export function createPostgresTenancy(
                 userId: m.user_id,
                 name: m.user_name ?? m.name ?? "",
                 email: m.email,
+                title: m.title,
+                responsibleUserId: m.responsible_user_id,
               })),
               departments: departments.rows.map(toDept),
               teams: teams.rows.map((t) => ({ id: t.id, name: t.name, departmentId: t.department_id })),
@@ -1868,6 +1991,24 @@ export function createPostgresTenancy(
           async removeFromTeam(id) {
             return one("delete from team_memberships where organization_id = $1 and id = $2", [organizationId, id]);
           },
+          async updateAgentMember(input) {
+            const responsible = input.responsibleUserId ?? null;
+            if (
+              responsible !== null &&
+              !(await one("select 1 from members where organization_id = $1 and user_id = $2", [
+                organizationId,
+                responsible,
+              ]))
+            )
+              return "not_person";
+            const changed = await one(
+              `update members set title = case when $3 then $4 else title end,
+                                  responsible_user_id = coalesce($5, responsible_user_id)
+                where organization_id = $1 and id = $2 and kind = 'agent'`,
+              [organizationId, input.memberId, input.title !== undefined, input.title ?? null, responsible],
+            );
+            return changed ? "ok" : "not_found";
+          },
           async setVisibilityRule(rule) {
             await c.query("update organizations set visibility_rule = $2 where id = $1", [organizationId, rule]);
           },
@@ -1906,6 +2047,11 @@ export function createPostgresTenancy(
       const scopeArgs = [ctx.organizationId, ctx.workspaceId, ctx.environment];
       return transaction(settings, (c) =>
         work({
+          ...clientOps(c, ctx, scope, scopeArgs),
+          ...brainOps(c, ctx, scope, scopeArgs),
+          ...signalOps(c, ctx, scope, scopeArgs),
+          ...workflowOps(c, ctx, scope, scopeArgs),
+          ...conductOps(c, ctx),
           async getOrganizationProfile() {
             const r = await c.query<{
               name: string;
@@ -2004,8 +2150,8 @@ export function createPostgresTenancy(
           async insertAgent(input) {
             const r = await c.query<AgentRow>(
               `insert into agents (partner_id, enterprise_id, organization_id, workspace_id, environment, name, instructions, model,
-                                   created_by, area)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${AGENT_COLUMNS}`,
+                                   created_by, area, work, autonomy, review_deliveries)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning ${AGENT_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2017,11 +2163,111 @@ export function createPostgresTenancy(
                 input.model,
                 ctx.userId,
                 input.area,
+                input.work ?? null,
+                input.autonomy ?? "undoable",
+                input.reviewDeliveries ?? false,
               ],
             );
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toAgent(row);
+          },
+          async updateAgent(id, patch) {
+            const r = await c.query<AgentRow>(
+              `update agents set model = coalesce($5, model), work = case when $6 then $7 else work end,
+                                 autonomy = coalesce($8, autonomy), review_deliveries = coalesce($9, review_deliveries)
+                where ${scope} and id = $4 and archived_at is null returning ${AGENT_COLUMNS}`,
+              [
+                ...scopeArgs,
+                id,
+                patch.model ?? null,
+                patch.work !== undefined,
+                patch.work ?? null,
+                patch.autonomy ?? null,
+                patch.reviewDeliveries ?? null,
+              ],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : toAgent(row);
+          },
+          async listModelConnections() {
+            const r = await c.query<ModelConnectionDb>(
+              `select ${MODEL_CONNECTION_COLUMNS} from model_connections where ${scope} and deleted_at is null
+                order by created_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map(toModelConnection);
+          },
+          async saveModelConnection(input) {
+            const r = await c.query<ModelConnectionDb>(
+              `insert into model_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, vendor,
+                                              key_sealed, key_hint, models, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+               on conflict (workspace_id, environment, vendor) where deleted_at is null
+               do update set key_sealed = excluded.key_sealed, key_hint = excluded.key_hint, models = excluded.models,
+                             checked_at = now(), created_by = excluded.created_by
+               returning ${MODEL_CONNECTION_COLUMNS}`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                input.vendor,
+                input.keySealed,
+                input.keyHint,
+                JSON.stringify(input.models),
+                ctx.userId,
+              ],
+            );
+            const row = r.rows[0];
+            if (row === undefined) throw new Error("insert sem retorno");
+            return toModelConnection(row);
+          },
+          async removeModelConnection(vendor) {
+            const r = await c.query(
+              `update model_connections set key_sealed = null, deleted_at = now()
+                where ${scope} and vendor = $4 and deleted_at is null`,
+              [...scopeArgs, vendor],
+            );
+            return (r.rowCount ?? 0) > 0;
+          },
+          async listAgentConnections() {
+            const r = await c.query<{ agent_id: string; connection_id: string }>(
+              `select agent_id, connection_id from agent_connections where ${scope} and enabled order by updated_at, id`,
+              scopeArgs,
+            );
+            return r.rows.map((k) => ({ agentId: k.agent_id, connectionId: k.connection_id }));
+          },
+          async setAgentConnections(agentId, connectionIds) {
+            const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
+              ...scopeArgs,
+              agentId,
+            ]);
+            if (agent.rowCount !== 1) return false;
+            await c.query(
+              `update agent_connections set enabled = false, updated_at = now()
+                where ${scope} and agent_id = $4 and enabled and not (connection_id = any($5::uuid[]))`,
+              [...scopeArgs, agentId, connectionIds],
+            );
+            await c.query(
+              `insert into agent_connections (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id,
+                                              connection_id, created_by)
+               select $1, $2, $3, $4, $5, $6, x, $8 from unnest($7::uuid[]) x
+               on conflict (agent_id, connection_id) do update set enabled = true, updated_at = now()
+                 where not agent_connections.enabled`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                agentId,
+                connectionIds,
+                ctx.userId,
+              ],
+            );
+            return true;
           },
           async insertRun(input) {
             const agent = await c.query(`select 1 from agents where ${scope} and id = $4 and archived_at is null`, [
@@ -2039,8 +2285,8 @@ export function createPostgresTenancy(
             }
             const r = await c.query<RunRow>(
               `insert into agent_runs (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, input, created_by,
-                                       budget_micros, done_when, conversation_id, routine_id)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${RUN_COLUMNS}`,
+                                       budget_micros, done_when, conversation_id, routine_id, purpose)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning ${RUN_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2054,11 +2300,39 @@ export function createPostgresTenancy(
                 input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
                 conversationId,
                 input.routineId ?? null,
+                input.purpose ?? "task",
               ],
             );
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toRun(row);
+          },
+          async insertTaskRequest({ runId, previousRunId, metadata }) {
+            const r = await c.query(
+              `insert into task_requests (partner_id, enterprise_id, organization_id, workspace_id, environment, run_id,
+                                          previous_run_id, metadata)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)
+               on conflict (previous_run_id) where previous_run_id is not null do nothing`,
+              [
+                ctx.partnerId,
+                ctx.enterpriseId,
+                ctx.organizationId,
+                ctx.workspaceId,
+                ctx.environment,
+                runId,
+                previousRunId,
+                JSON.stringify(metadata),
+              ],
+            );
+            return r.rowCount === 1;
+          },
+          async getTaskRequest(runId) {
+            const r = await c.query<{ previous_run_id: string | null; metadata: Record<string, string> }>(
+              `select previous_run_id, metadata from task_requests where ${scope} and run_id = $4`,
+              [...scopeArgs, runId],
+            );
+            const row = r.rows[0];
+            return row === undefined ? null : { previousRunId: row.previous_run_id, metadata: row.metadata };
           },
           async listLiveRuns(since) {
             const r = await c.query<RunRow>(
@@ -2368,6 +2642,48 @@ export function createPostgresTenancy(
               createdAt: x.created_at,
             }));
           },
+          async listModelUsage(since) {
+            const r = await c.query<{
+              run_id: string;
+              agent_id: string;
+              model: string | null;
+              answered: string | null;
+              turns: string;
+              input_tokens: string;
+              output_tokens: string;
+              spent_micros: string;
+            }>(
+              `select r.id as run_id, r.agent_id, e.data ->> 'requested' as model, e.data ->> 'model' as answered, count(*) as turns,
+                      coalesce(sum((e.data -> 'usage' ->> 'inputTokens')::bigint), 0) as input_tokens,
+                      coalesce(sum((e.data -> 'usage' ->> 'outputTokens')::bigint), 0) as output_tokens,
+                      coalesce(sum((e.data -> 'usage' ->> 'costMicros')::bigint), 0) as spent_micros
+                 from agent_runs r
+                 join agent_run_events e on e.run_id = r.id and e.kind = 'model_turn'
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3 and r.created_at >= $4
+                group by r.id, 3, 4`,
+              [...scopeArgs, since],
+            );
+            return r.rows.map((x) => ({
+              runId: x.run_id,
+              agentId: x.agent_id,
+              model: x.model,
+              answered: x.answered,
+              turns: Number(x.turns),
+              inputTokens: Number(x.input_tokens),
+              outputTokens: Number(x.output_tokens),
+              spentMicros: Number(x.spent_micros),
+            }));
+          },
+          async listReviews(since) {
+            const r = await c.query<{ run_id: string; agent_id: string; data: CrossReview }>(
+              `select r.id as run_id, r.agent_id, e.data from agent_runs r
+                 join agent_run_events e on e.run_id = r.id and e.kind = 'review'
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3 and r.created_at >= $4
+                order by e.created_at, e.id`,
+              [...scopeArgs, since],
+            );
+            return r.rows.map((x) => ({ ...x.data, runId: x.run_id, agentId: x.agent_id }));
+          },
           async listRoiBaselines() {
             const r = await c.query<{ area: AgentArea; minutes_per_delivery: number; hourly_cost_micros: string }>(
               `select area, minutes_per_delivery, hourly_cost_micros from roi_baselines where ${scope} order by area`,
@@ -2414,8 +2730,8 @@ export function createPostgresTenancy(
             if (agent.rowCount !== 1) return null;
             const r = await c.query<RoutineDb>(
               `insert into agent_routines (partner_id, enterprise_id, organization_id, workspace_id, environment, agent_id, task, kind, at_time, weekday, every_hours, timezone,
-                                           next_run_at, done_when, created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning ${ROUTINE_COLUMNS}`,
+                                           next_run_at, done_when, created_by, purpose)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning ${ROUTINE_COLUMNS}`,
               [
                 ctx.partnerId,
                 ctx.enterpriseId,
@@ -2432,6 +2748,7 @@ export function createPostgresTenancy(
                 input.nextRunAt,
                 input.doneWhen === null ? null : JSON.stringify(input.doneWhen),
                 ctx.userId,
+                input.purpose ?? "task",
               ],
             );
             const row = r.rows[0];
@@ -2502,15 +2819,22 @@ export function createPostgresTenancy(
             }));
           },
           async upsertMapEntity(kind, name) {
-            await c.query(
-              `insert into map_entities (partner_id, enterprise_id, organization_id, workspace_id, environment, kind, name) values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
-              [ctx.partnerId, ctx.enterpriseId, ctx.organizationId, ctx.workspaceId, ctx.environment, kind, name],
-            );
-            const r = await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(
-              `select id, kind, name, created_at from map_entities where ${scope} and kind = $4 and lower(name) = lower($5)`,
-              [...scopeArgs, kind, name],
-            );
-            const row = r.rows[0];
+            const find = async () =>
+              (
+                await c.query<{ id: string; kind: EntityKind; name: string; created_at: Date }>(
+                  `select id, kind, name, created_at from map_entities
+                    where ${scope} and kind = $4 and wwa_name_key(name) = wwa_name_key($5) order by created_at, id limit 1`,
+                  [...scopeArgs, kind, name],
+                )
+              ).rows[0];
+            let row = await find();
+            if (row === undefined) {
+              await c.query(
+                `insert into map_entities (partner_id, enterprise_id, organization_id, workspace_id, environment, kind, name) values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
+                [ctx.partnerId, ctx.enterpriseId, ctx.organizationId, ctx.workspaceId, ctx.environment, kind, name],
+              );
+              row = await find();
+            }
             if (row === undefined) throw new Error("entidade sem retorno");
             return { id: row.id, kind: row.kind, name: row.name, createdAt: row.created_at };
           },
@@ -2547,7 +2871,9 @@ export function createPostgresTenancy(
             const r = await c.query<MapLinkDb>(
               `insert into map_links (partner_id, enterprise_id, organization_id, workspace_id, environment, from_id, to_id, relation, status, source_kind, source_id)
                values ($1, $2, $3, $4, $5, $6, $7, $8, 'accepted', 'person', $9)
-               on conflict (from_id, to_id, relation) do nothing
+               on conflict (from_id, to_id, relation) do update
+                 set status = 'accepted', source_kind = 'person', source_id = excluded.source_id, run_id = null, created_at = now()
+                 where map_links.status = 'withdrawn'
                returning id, from_id, to_id, relation, ${RECEIPT_COLUMNS}`,
               [
                 ctx.partnerId,
@@ -2575,25 +2901,41 @@ export function createPostgresTenancy(
             return (r.rowCount ?? 0) > 0;
           },
           async getAgentDefaults() {
-            const r = await c.query<{ area: AgentArea; run_budget_micros: string | null; updated_at: Date }>(
-              `select area, run_budget_micros, updated_at from agent_defaults where ${scope}`,
+            const r = await c.query<{
+              area: AgentArea;
+              run_budget_micros: string | null;
+              model_team: ModelTeam;
+              review_deliveries: boolean;
+              updated_at: Date;
+            }>(
+              `select area, run_budget_micros, model_team, review_deliveries, updated_at from agent_defaults where ${scope}`,
               scopeArgs,
             );
             const row = r.rows[0];
             return row === undefined
-              ? { area: "atendimento", runBudgetMicros: null, updatedAt: null }
+              ? {
+                  area: "atendimento",
+                  runBudgetMicros: null,
+                  modelTeam: "balanced",
+                  reviewDeliveries: false,
+                  updatedAt: null,
+                }
               : {
                   area: row.area,
                   runBudgetMicros: row.run_budget_micros === null ? null : Number(row.run_budget_micros),
+                  modelTeam: row.model_team,
+                  reviewDeliveries: row.review_deliveries,
                   updatedAt: row.updated_at,
                 };
           },
           async setAgentDefaults(input) {
             const r = await c.query<{ updated_at: Date }>(
-              `insert into agent_defaults (partner_id, enterprise_id, organization_id, workspace_id, environment, area, run_budget_micros, updated_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8)
+              `insert into agent_defaults (partner_id, enterprise_id, organization_id, workspace_id, environment, area, run_budget_micros, model_team,
+                                           updated_by, review_deliveries)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                on conflict (workspace_id, environment)
                do update set area = excluded.area, run_budget_micros = excluded.run_budget_micros,
+                             model_team = excluded.model_team, review_deliveries = excluded.review_deliveries,
                              updated_by = excluded.updated_by, updated_at = now()
                returning updated_at`,
               [
@@ -2604,7 +2946,9 @@ export function createPostgresTenancy(
                 ctx.environment,
                 input.area,
                 input.runBudgetMicros,
+                input.modelTeam,
                 ctx.userId,
+                input.reviewDeliveries,
               ],
             );
             return { ...input, updatedAt: r.rows[0]?.updated_at ?? new Date() };
@@ -2829,6 +3173,14 @@ export function createPostgresTenancy(
             ]);
             return (r.rowCount ?? 0) > 0;
           },
+          async listParts(runId) {
+            const r = await c.query<RunRow>(
+              `select ${RUN_COLUMNS} from agent_runs
+                where ${scope} and parent_run_id = $4 and parent_call_id is not null order by created_at, parent_part, id`,
+              [...scopeArgs, runId],
+            );
+            return r.rows.map(toRun);
+          },
           async listRuns(limit) {
             const r = await c.query<RunRow>(
               `select ${RUN_COLUMNS} from agent_runs where ${scope} order by created_at desc, id limit $4`,
@@ -2958,6 +3310,50 @@ export function createPostgresTenancy(
             const row = r.rows[0];
             if (row === undefined) throw new Error("insert sem retorno");
             return toMessage(row);
+          },
+          async listAttentionRuns(since, limit) {
+            const r = await c.query<RunRow & { agent_name: string }>(
+              `select ${RUN_COLUMNS.split(", ")
+                .map((col) => `r.${col}`)
+                .join(", ")}, a.name as agent_name
+                 from agent_runs r
+                 join agents a on a.id = r.agent_id
+                 left join members m on m.id = a.member_id
+                where r.organization_id = $1 and r.workspace_id = $2 and r.environment = $3
+                  and (r.status = 'awaiting_approval'
+                       or (r.created_at >= $5 and r.parent_run_id is null and r.purpose = 'task'
+                           and ((r.requester_chain -> 0 ->> 'kind' = 'person' and r.requester_chain -> 0 ->> 'id' = $4)
+                                or m.responsible_user_id = $4::uuid)
+                           and (r.status in ('escalated', 'failed')
+                                or (r.status = 'completed' and r.closing = 'needs_review'
+                                    and (r.routine_id is not null or r.review ->> 'outcome' <> 'approved')))
+                           and not exists (select 1 from attention_seen s where s.run_id = r.id and s.user_id = $4::uuid)
+                           and not exists (select 1 from agent_runs x
+                                            where x.conversation_id = r.conversation_id and x.created_at > r.created_at)))
+                order by (r.status = 'awaiting_approval') desc, r.created_at desc, r.id limit $6`,
+              [...scopeArgs, ctx.userId, since, limit],
+            );
+            return r.rows.map((row) => ({ run: toRun(row), agentName: row.agent_name }));
+          },
+          async markAttentionSeen(runId) {
+            const r = await c.query(
+              `insert into attention_seen (partner_id, enterprise_id, organization_id, workspace_id, environment, user_id, run_id)
+               select partner_id, enterprise_id, organization_id, workspace_id, environment, $5, id
+                 from agent_runs where organization_id = $1 and workspace_id = $2 and environment = $3 and id = $4
+               on conflict (user_id, run_id) do update set seen_at = attention_seen.seen_at`,
+              [...scopeArgs, runId, ctx.userId],
+            );
+            return (r.rowCount ?? 0) > 0;
+          },
+          async mapProposals() {
+            const r = await c.query<{ count: string; oldest: Date | null }>(
+              `select count(*) as count, min(created_at) as oldest from (
+                 select created_at from map_facts where ${scope} and status = 'proposed'
+                 union all
+                 select created_at from map_links where ${scope} and status = 'proposed') p`,
+              scopeArgs,
+            );
+            return { count: Number(r.rows[0]?.count ?? 0), oldest: r.rows[0]?.oldest ?? null };
           },
           async listRunsRequestedBy(userId, limit) {
             const r = await c.query<RunRow & { agent_name: string; has_receipt: boolean }>(
@@ -3387,8 +3783,13 @@ export function createPostgresTenancy(
               requested_at: Date;
               decided_by: string | null;
               decided_at: Date | null;
+              review: CrossReview | null;
+              conduct: ConductFinding | null;
             }>(
-              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at
+              `select a.id, a.run_id, a.call_id, a.tool, a.arguments, a.status, a.requested_at, a.decided_by, a.decided_at, a.conduct,
+                      (select e.data from agent_run_events e
+                        where e.run_id = a.run_id and e.kind = 'review' and e.data ->> 'callId' = a.call_id
+                        order by e.seq desc limit 1) as review
                  from run_approvals a join agent_runs r on r.id = a.run_id
                 where a.organization_id = $1 and a.workspace_id = $2 and a.environment = $3
                   and a.status = 'pending' and r.status = 'awaiting_approval'
@@ -3405,6 +3806,8 @@ export function createPostgresTenancy(
               requestedAt: a.requested_at,
               decidedBy: a.decided_by,
               decidedAt: a.decided_at,
+              review: a.review,
+              conduct: a.conduct,
             }));
           },
           async decideApproval(id, decision) {
@@ -3664,7 +4067,7 @@ export function createPostgresTenancy(
                 entry.action,
                 entry.targetType,
                 entry.targetId,
-                JSON.stringify(entry.data ?? {}),
+                JSON.stringify(ctx.origin === undefined ? (entry.data ?? {}) : { ...entry.data, origin: ctx.origin }),
               ],
             );
           },

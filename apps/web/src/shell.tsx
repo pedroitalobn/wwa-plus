@@ -1,176 +1,86 @@
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { formatDate } from "@wwa/i18n";
 import { Rich, usePreferences } from "@wwa/ui";
-import { auth, useRefreshIdentity, useSession } from "./auth.ts";
-import { ContextBar, useReach, workspacesOf } from "./context-bar.tsx";
-import { usePermissions } from "./permissions.ts";
-import { Preferences } from "./routes/preferences.tsx";
+import { useEffect, useRef } from "react";
+import { AttentionPill } from "./attention.tsx";
+import { auth, useRefreshIdentity } from "./auth.ts";
+import { useReach, useWorkspaceFallback, workspacesOf } from "./context-bar.tsx";
+import { useMedia } from "./media.ts";
 import { useSelection } from "./selection.ts";
+import { Sidebar } from "./sidebar.tsx";
+import { secondary } from "./styles.ts";
 
-const link = "rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text2)] no-underline";
-const active = "bg-[var(--surface2)] text-[var(--text1)]";
-
-/** Moldura comum: marca, navegação, barra de contexto (organização, workspace, ambiente) e preferências. */
+const WIDE = "(min-width: 1024px)";
+/** Moldura do app (spec 118): barra lateral no computador, gaveta no celular, e a tela ao lado. */
 export function Shell() {
   const { t } = usePreferences();
-  const session = useSession();
   const refresh = useRefreshIdentity();
   const navigate = useNavigate();
-  const { can, canInOrg } = usePermissions();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const wide = useMedia(WIDE);
+  useWorkspaceFallback();
   const signOut = async () => {
     await auth.signOut();
     await refresh();
     await navigate({ to: "/sign-in" });
   };
+  const drawer = useRef<HTMLDialogElement>(null);
+  const href = useRouterState({ select: (s) => s.location.href });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: trocar de tela fecha a gaveta
+  useEffect(() => drawer.current?.close(), [href]);
+  const menu = <Sidebar onSignOut={() => void signOut()} />;
+  // O início e a conversa têm as próprias colunas e cuidam do próprio espaço.
+  const full = path === "/" || path.startsWith("/conversations/");
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-8 px-4 py-10 sm:px-8">
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="text-2xl font-medium tracking-tight">
+    <div className="flex min-h-dvh">
+      {wide && (
+        <aside className="sticky top-0 h-dvh w-[272px] shrink-0 border-r border-[var(--border)] bg-[var(--surface1)]">
+          {menu}
+        </aside>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {!wide && (
+          <div className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--background)] px-4">
+            <span className="text-xl font-medium tracking-tight">
               <Rich text={t("app.marca")} />
             </span>
-            <nav className="flex gap-1">
-              <Link
-                to="/"
-                data-testid="nav-workspace"
-                className={link}
-                activeProps={{ className: active }}
-                activeOptions={{ exact: true }}
-              >
-                {t("nav.workspace")}
-              </Link>
-              {can("web.scrape") && (
-                <Link to="/web" data-testid="nav-web" className={link} activeProps={{ className: active }}>
-                  {t("nav.web")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/agents" data-testid="nav-agentes" className={link} activeProps={{ className: active }}>
-                  {t("nav.agentes")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/inbox" data-testid="nav-inbox" className={link} activeProps={{ className: active }}>
-                  {t("nav.inbox")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/gallery" data-testid="nav-galeria" className={link} activeProps={{ className: active }}>
-                  {t("nav.galeria")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/done-for-me" data-testid="nav-para-mim" className={link} activeProps={{ className: active }}>
-                  {t("nav.paraMim")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link
-                  to="/my-agents"
-                  data-testid="nav-meus-agentes"
-                  className={link}
-                  activeProps={{ className: active }}
-                >
-                  {t("nav.meusAgentes")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/team" data-testid="nav-time" className={link} activeProps={{ className: active }}>
-                  {t("nav.time")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/artifacts" data-testid="nav-artefatos" className={link} activeProps={{ className: active }}>
-                  {t("nav.artefatos")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/apps" data-testid="nav-apps" className={link} activeProps={{ className: active }}>
-                  {t("nav.apps")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/skills" data-testid="nav-skills" className={link} activeProps={{ className: active }}>
-                  {t("nav.skills")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/dashboard" data-testid="nav-painel" className={link} activeProps={{ className: active }}>
-                  {t("nav.painel")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/map" data-testid="nav-mapa" className={link} activeProps={{ className: active }}>
-                  {t("nav.mapa")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/tables" data-testid="nav-tabelas" className={link} activeProps={{ className: active }}>
-                  {t("nav.tabelas")}
-                </Link>
-              )}
-              {(can("agents.run") || can("live.tv")) && (
-                <Link to="/live" data-testid="nav-ao-vivo" className={link} activeProps={{ className: active }}>
-                  {t("nav.aoVivo")}
-                </Link>
-              )}
-              {can("agents.run") && (
-                <Link to="/connections" data-testid="nav-conexoes" className={link} activeProps={{ className: active }}>
-                  {t("nav.conexoes")}
-                </Link>
-              )}
-              {(canInOrg("access.manage") || (canInOrg("teams.manage") && canInOrg("members.read"))) && (
-                <Link to="/access" data-testid="nav-acessos" className={link} activeProps={{ className: active }}>
-                  {t("nav.acessos")}
-                </Link>
-              )}
-              {canInOrg("billing.manage") && (
-                <Link to="/billing" data-testid="nav-cobranca" className={link} activeProps={{ className: active }}>
-                  {t("nav.cobranca")}
-                </Link>
-              )}
-              {can("api_keys.manage") && (
-                <Link to="/developers" data-testid="nav-api" className={link} activeProps={{ className: active }}>
-                  {t("nav.desenvolvedores")}
-                </Link>
-              )}
-              <Link to="/settings" data-testid="nav-ajustes" className={link} activeProps={{ className: active }}>
-                {t("nav.ajustes")}
-              </Link>
-              <Link to="/status" className={link} activeProps={{ className: active }}>
-                {t("nav.status")}
-              </Link>
-            </nav>
+            <AttentionPill />
+            <button
+              type="button"
+              data-testid="abrir-menu"
+              className={secondary}
+              onClick={() => drawer.current?.showModal()}
+            >
+              {t("lateral.menu")}
+            </button>
+            <dialog
+              ref={drawer}
+              aria-label={t("lateral.menu")}
+              className="wwa-drawer m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none border-0 border-r border-[var(--border)] bg-[var(--surface1)] p-0 text-[var(--text1)]"
+              onClick={(e) => {
+                // Fora do painel, ou num destino do menu (mesmo o da tela atual, que não muda o endereço).
+                const link = e.target instanceof Element && e.target.closest("a") !== null;
+                if (e.target === drawer.current || link) drawer.current?.close();
+              }}
+              onKeyDown={(e) => e.key === "Escape" && drawer.current?.close()}
+            >
+              {menu}
+            </dialog>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {session.data ? (
-              <>
-                <Link to="/security" data-testid="nav-user" className={link} activeProps={{ className: active }}>
-                  {session.data.user.name}
-                </Link>
-                <button
-                  type="button"
-                  data-testid="nav-sair"
-                  onClick={signOut}
-                  className={`${link} cursor-pointer border-0 bg-transparent`}
-                >
-                  {t("nav.sair")}
-                </button>
-              </>
-            ) : (
-              <Link to="/sign-in" data-testid="nav-entrar" className={link} activeProps={{ className: active }}>
-                {t("nav.entrar")}
-              </Link>
-            )}
-            <Preferences />
-          </div>
-        </div>
-        <ContextBar />
-        <SupportNotice />
-      </header>
-      <Outlet />
-    </main>
+        )}
+        <main
+          className={
+            full
+              ? "flex min-w-0 flex-1 flex-col"
+              : "mx-auto flex w-full min-w-0 max-w-4xl flex-1 flex-col gap-8 px-4 py-8 sm:px-8 lg:py-12"
+          }
+        >
+          <SupportNotice />
+          <Outlet />
+        </main>
+      </div>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent } from "./nav.ts";
 
 /**
  * Spec 110 ponta a ponta (E3-002): "concluído quando" verificável; ENTREGUE só com evidência, PRECISA CONFERIR sem critério e
@@ -32,9 +33,7 @@ async function start(page: Page, label: string, task: string, contains?: string)
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: name })).toHaveCount(1);
+  await createAgent(page, name);
   await page.getByTestId("agente-escolha").selectOption({ label: name });
   await page.getByTestId("agente-tarefa").fill(task);
   if (contains !== undefined) {

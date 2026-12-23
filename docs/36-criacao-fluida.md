@@ -4,6 +4,9 @@ Criar um agente ou um workflow no WWA+ tem de ser tão fluido quanto pedir algo 
 empresa, não programador. Por isso a regra é: **conversa primeiro, cartões e prévias depois, terminal nunca** (para quem não pediu o modo
 desenvolvedor). Nada de telas que imitam terminal, painéis de log, JSON à mostra ou canvas de nós emaranhados como caminho padrão.
 
+> **No produto (fase E6-001, spec 139):** o workflow nasce de uma frase, vira cartões editáveis, simula sem efeitos e só então liga. O código
+> aparece como a mesma definição em TypeScript; código livre em sandbox, passos em paralelo e edição por conversa ficam para depois.
+
 ## Princípios
 
 1. **Começa por uma frase.** A pessoa diz o que quer em linguagem natural (escrevendo ou falando, inclusive no celular).

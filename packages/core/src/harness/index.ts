@@ -12,15 +12,21 @@ export {
 } from "./conversations.ts";
 export { listInbox, releaseConversation, replyAsPerson, takeConversation } from "./inbox.ts";
 export { canonicalJson, type NextStep, nextStep } from "./kernel.ts";
-export { MODEL_PRICES, turnUsage, usdToMicros } from "./pricing.ts";
+export { turnUsage, usdToMicros } from "./pricing.ts";
 export {
   cancelRun,
   createAgent,
   decideApproval,
   getRun,
+  listAgentConnections,
   listAgents,
   listApprovals,
+  listParts,
   listRuns,
+  setAgentConnections,
+  setAgentModel,
+  setAgentProfile,
+  setAgentReview,
   startRun,
 } from "./programs.ts";
 export {
@@ -30,8 +36,10 @@ export {
   sha256Base64Url,
   verifyReceipt,
 } from "./receipts.ts";
-export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunnerDeps, runOnce } from "./runner.ts";
+export { pickReviewers, REVIEW_VERDICT, reviewMessages, SIMULATED_REVIEWERS } from "./review.ts";
+export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunAccess, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
+export { MAX_PARTS, SPLIT_WORK, splitWorkTool } from "./team.ts";
 export {
   appWriteTool,
   artifactWriteTool,
@@ -52,10 +60,13 @@ export {
   type AgentArea,
   type AgentRecord,
   type ApprovalRecord,
+  AUTONOMIES,
+  type Autonomy,
   type ChainLink,
   type ClaimedRun,
   type Closing,
   type ConversationRecord,
+  type CrossReview,
   type DoneWhen,
   type Escalation,
   type Evidence,
@@ -64,19 +75,28 @@ export {
   isAgentArea,
   type JournalEvent,
   LeaseLost,
-  MODEL_CATALOG,
+  type ModelAnswer,
   type ModelMessage,
   type ModelProvider,
+  type ModelReplay,
   type ModelTurn,
+  type PartResult,
   type QueuedMessageRecord,
+  type ReviewOpinion,
+  type RunApp,
   type RunDetail,
+  type RunPurpose,
   type RunQueue,
   type RunRecord,
+  type RunResources,
   type RunStatus,
   type SignedReceipt,
+  type TeamMate,
   type ToolCall,
   type ToolContext,
   type ToolSpec,
   type TurnUsage,
   type UndoPrice,
+  WaitingForTeam,
+  type WorkPart,
 } from "./types.ts";

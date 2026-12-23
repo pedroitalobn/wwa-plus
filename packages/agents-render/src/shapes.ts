@@ -180,6 +180,32 @@ export const SHAPES: Readonly<Record<ShapeId, ShapeDef>> = {
       return Math.max(g - r, -y - 0.5);
     }, 0.38),
   },
+  // Seixo liso e achatado, um pouco torto: companheiro discreto.
+  seixo: {
+    sdf: (x, y, z) => {
+      const lean = y + 0.12 * x;
+      return len(x * (1 + 0.1 * lean), lean / 0.62, z / 0.8) - 1;
+    },
+  },
+  // Três lâminas arredondadas empilhadas.
+  pilha: {
+    sdf: (x, y, z) => {
+      const slab = (Math.abs(x / 0.92) ** 5 + Math.abs(z / 0.5) ** 5) ** 0.2;
+      const groove = 0.13 * Math.exp(-(((Math.abs(y) - 0.27) / 0.05) ** 2));
+      const edge = Math.max(0, (Math.abs(y) - 0.62) / 0.18);
+      return Math.max(slab + groove - Math.sqrt(Math.max(0, 1 - edge * edge)), Math.abs(y) - 0.8);
+    },
+    frontFacing: true,
+  },
+  // Balão de fala arredondado, com o lóbulo no canto de baixo, sem ponta.
+  balao: {
+    sdf: extrude((x, y) => {
+      const body = (Math.abs(x / 0.98) ** 3.2 + Math.abs((y + 0.12) / 0.74) ** 3.2) ** (1 / 3.2);
+      const lobe = Math.hypot((x + 0.42) / 0.36, (y - 0.42) / 0.46);
+      return Math.min(body, lobe);
+    }, 0.36),
+    frontFacing: true,
+  },
 };
 
 /** Densidade pelo tamanho (design system): 4200 grande, 2800 médio, 1500 abaixo de 120 px. */

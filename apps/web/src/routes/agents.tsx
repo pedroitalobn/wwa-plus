@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { AREAS, type Area, agentState, areaOrDefault, areaSwatch, type RunStatusLike } from "@wwa/agents-render";
 import { formatDate, formatNumber, type Locale, type MessageKey } from "@wwa/i18n";
 import type { Agent, AgentRun } from "@wwa/sdk";
@@ -8,10 +9,12 @@ import { AgentAvatar } from "../agent-avatar.tsx";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { useReach } from "../context-bar.tsx";
+import { StopEveryone } from "../emergency.tsx";
 import { errorKey } from "../errors.ts";
+import { ModelSelect } from "../model-choice.tsx";
 import { usePermissions } from "../permissions.ts";
+import { ReviewOpinions } from "../review.tsx";
 import { useSelection } from "../selection.ts";
-import { Conversations } from "./conversations.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
@@ -34,13 +37,7 @@ export function AgentsPage() {
   if (selection.devUserId === undefined && session.data === null) body = <Plain text={t("workspace.semIdentidade")} />;
   else if (workspace === undefined || !ready) body = null;
   else if (!can("agents.run")) body = <Plain text={t("erro.semPermissao")} />;
-  else
-    body = (
-      <>
-        <Agents canManage={can("agents.manage")} />
-        <Conversations />
-      </>
-    );
+  else body = <Agents canManage={can("agents.manage")} />;
 
   return (
     <section className="flex flex-col gap-6" data-testid="agentes">
@@ -50,6 +47,11 @@ export function AgentsPage() {
         </h1>
         <p className="m-0 text-[var(--text2)]">{t("agentes.subtitulo")}</p>
       </div>
+      {can("agents.manage") && (
+        <Link to="/new-agent" data-testid="agentes-novo" className={`${primary} no-underline inline-flex items-center`}>
+          {t("agentes.novo")}
+        </Link>
+      )}
       {body}
     </section>
   );
@@ -77,7 +79,7 @@ function Agents({ canManage }: { canManage: boolean }) {
   });
   const [name, setName] = useState("");
   const [instructions, setInstructions] = useState("");
-  const [model, setModel] = useState("simulated/scripted");
+  const [model, setModel] = useState("team/default");
   // Vazio = o padrão do workspace (spec 147).
   const [area, setArea] = useState<Area | "">("");
   const [agentId, setAgentId] = useState("");
@@ -96,17 +98,18 @@ function Agents({ canManage }: { canManage: boolean }) {
   });
   const chosen = agentId !== "" ? agentId : (agents.data?.agents[0]?.id ?? "");
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: { task: string; budget: string; criterion: string }) =>
       api.runs.start({
         agentId: chosen,
-        input: task,
-        budgetUsd: budget.trim() === "" ? null : Number(budget),
-        doneWhen: criterionText.trim() === "" ? null : { tool: criterionTool, contains: criterionText.trim() },
+        input: sent.task,
+        budgetUsd: sent.budget.trim() === "" ? null : Number(sent.budget),
+        doneWhen: sent.criterion.trim() === "" ? null : { tool: criterionTool, contains: sent.criterion.trim() },
       }),
-    onSuccess: async () => {
-      setTask("");
-      setBudget("");
-      setCriterionText("");
+    onSuccess: async (_, sent) => {
+      // Só limpa o que foi enviado: a próxima tarefa pode já estar sendo escrita.
+      setTask((now) => (now === sent.task ? "" : now));
+      setBudget((now) => (now === sent.budget ? "" : now));
+      setCriterionText((now) => (now === sent.criterion ? "" : now));
       await client.invalidateQueries({ queryKey: ["runs"] });
     },
   });
@@ -117,7 +120,7 @@ function Agents({ canManage }: { canManage: boolean }) {
   };
   const submitRun = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen !== "" && task.trim() !== "") start.mutate();
+    if (chosen !== "" && task.trim() !== "") start.mutate({ task, budget, criterion: criterionText });
   };
   const agentName = (id: string) => agents.data?.agents.find((a) => a.id === id)?.name ?? "";
   const me = useReach().data?.user.id;
@@ -133,65 +136,64 @@ function Agents({ canManage }: { canManage: boolean }) {
 
   return (
     <>
+      <StopEveryone agents={agents.data?.agents ?? []} canManage={canManage} />
       <TeamNow agents={agents.data?.agents ?? []} runs={runs.data ?? []} />
 
       {canManage ? (
-        <form onSubmit={submitAgent} className={card}>
-          <h2 className="m-0 text-xl font-medium">{t("agentes.novo")}</h2>
-          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
-            {t("agentes.nome")}
-            <input
-              data-testid="agente-nome"
-              className={input}
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
-            {t("agentes.area")}
-            <select
-              data-testid="agente-area"
-              className={input}
-              value={area}
-              onChange={(e) => setArea(e.target.value === "" ? "" : areaOrDefault(e.target.value))}
+        <details className={card} data-testid="agente-avancado">
+          <summary data-testid="agente-avancado-abrir" className="cursor-pointer text-xl font-medium">
+            {t("agentes.avancado")}
+          </summary>
+          <form onSubmit={submitAgent} className="mt-4 flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("agentes.nome")}
+              <input
+                data-testid="agente-nome"
+                className={input}
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("agentes.area")}
+              <select
+                data-testid="agente-area"
+                className={input}
+                value={area}
+                onChange={(e) => setArea(e.target.value === "" ? "" : areaOrDefault(e.target.value))}
+              >
+                <option value="">{t("agentes.areaPadrao")}</option>
+                {AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    {t(`area.${a}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("agentes.instrucoes")}
+              <textarea
+                className={`${input} min-h-20`}
+                maxLength={20000}
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+              />
+            </label>
+            <div className="flex flex-col gap-1 text-sm text-[var(--text2)]">
+              {t("agentes.modelo")}
+              <ModelSelect testId="agente-modelo" value={model} onChange={setModel} />
+            </div>
+            <button
+              type="submit"
+              data-testid="agente-criar"
+              className={primary}
+              disabled={create.isPending || name.trim() === ""}
             >
-              <option value="">{t("agentes.areaPadrao")}</option>
-              {AREAS.map((a) => (
-                <option key={a} value={a}>
-                  {t(`area.${a}` as MessageKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
-            {t("agentes.instrucoes")}
-            <textarea
-              className={`${input} min-h-20`}
-              maxLength={20000}
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-[var(--text2)]">
-            {t("agentes.modelo")}
-            <select className={input} value={model} onChange={(e) => setModel(e.target.value)}>
-              {agents.data?.models.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="submit"
-            data-testid="agente-criar"
-            className={primary}
-            disabled={create.isPending || name.trim() === ""}
-          >
-            {t("agentes.criar")}
-          </button>
-        </form>
+              {t("agentes.criar")}
+            </button>
+          </form>
+        </details>
       ) : (
         <Plain text={t("agentes.semPermissaoCriar")} />
       )}
@@ -335,7 +337,7 @@ function TeamNow({ agents, runs }: { agents: Agent[]; runs: AgentRun[] }) {
             runs.filter((r) => r.agentId === a.id),
             previous,
           );
-          const label = t(`estado.${state}` as MessageKey);
+          const label = a.pausedAt === null ? t(`estado.${state}` as MessageKey) : t("parada.parado");
           return (
             <li
               key={a.id}
@@ -349,7 +351,13 @@ function TeamNow({ agents, runs }: { agents: Agent[]; runs: AgentRun[] }) {
                 label={t("agentes.avatar", { nome: a.name, estado: label })}
                 still={shown.length > TEAM_LIMIT}
               />
-              <span className="w-full truncate font-medium">{a.name}</span>
+              <Link
+                to="/agents/$id"
+                params={{ id: a.id }}
+                className="w-full truncate font-medium text-[var(--text1)] no-underline"
+              >
+                {a.name}
+              </Link>
               <span data-testid="time-agente-estado" data-state={state} className="text-sm text-[var(--text2)]">
                 {label}
               </span>
@@ -458,6 +466,7 @@ function Run({ run, agentName, chain }: { run: AgentRun; agentName: string; chai
           {run.output}
         </p>
       )}
+      {run.review !== null && <ReviewOpinions review={run.review} />}
       {run.error !== null && <p className="m-0 text-[var(--error)]">{run.error}</p>}
       {run.escalation !== null && (
         <div
@@ -481,6 +490,8 @@ function Run({ run, agentName, chain }: { run: AgentRun; agentName: string; chai
                 {t("agentes.escalada.visto")}: {run.escalation.seen}
               </span>
             </>
+          ) : run.escalation.reason === "conduct" ? (
+            <span>{t("agentes.escalada.conduct", { n: run.escalation.attempts, regra: run.escalation.rule })}</span>
           ) : (
             <>
               <span>
@@ -583,6 +594,7 @@ export function Approvals({ canManage }: { canManage: boolean }) {
               )}
             </div>
             <code className="break-all text-sm text-[var(--text2)]">{JSON.stringify(a.arguments)}</code>
+            {a.review !== null && <ReviewOpinions review={a.review} />}
           </li>
         ))}
       </ul>

@@ -1,22 +1,29 @@
-import { randomBytes } from "node:crypto";
 import {
   activateAreas,
   addEntity,
   addMemory,
   addToTeam,
+  advanceWorkflows,
   agenda,
+  approveClient,
   approveMiniApp,
   assignFunction,
+  attention,
   authorize,
   type CheckoutResult,
   type ClaimedRun,
   type CompanyLookup,
+  type ConductRule,
+  type ConductView,
   callMiniApp,
   callPublicMiniApp,
   cancelRun,
+  cancelWorkflowRun,
   changeRoutine,
   changeRow,
+  changeWorkflow,
   commentArtifact,
+  conductInForce,
   confirmCheckout,
   createAgent,
   createApiKey,
@@ -30,11 +37,15 @@ import {
   createRoutine,
   createSimulatedModel,
   createTable,
+  createTask,
   createTeam,
   createWebhookEndpoint,
+  createWorkflow,
+  createWorkflowAddress,
   DEFAULT_TOOLS,
   DEV_IDS,
   DEV_RECEIPTS_SEED,
+  decideActionRequest,
   decideApproval,
   decideProposal,
   decidePublication,
@@ -43,13 +54,18 @@ import {
   deleteRole,
   deleteTeam,
   deniedOutput,
+  denyClient,
   dispatchWebhooks,
   doneForMe,
   executeRun,
+  finishActionRequest,
   fireDueRoutines,
+  fireDueWorkflows,
   forgetEverywhere,
+  getActionRequest,
   getArtifact,
   getBilling,
+  getConduct,
   getConversation,
   getDirectory,
   getFile,
@@ -59,27 +75,34 @@ import {
   getOnboarding,
   getRun,
   getTable,
+  getWorkflow,
   type HarnessTool,
   handleProviderEvent,
   hmacHex,
   importSkillFile,
   insights,
   installGalleryVersion,
+  LeaseLost,
   latestApproved,
   listAccess,
   listAgents,
   listApprovals,
   listArtifacts,
+  listClients,
   listFiles,
   listGallery,
   listInbox,
   listMemories,
   listMiniApps,
   listNotes,
+  listParts,
   listRuns,
   listSkills,
   listWebhooks,
+  listWorkflows,
   liveTeam,
+  type ModelProvider,
+  markSeen,
   memberActivity,
   myAgents,
   myPermissions,
@@ -87,45 +110,72 @@ import {
   openPublicMiniApp,
   type PaymentProvider,
   ProxyNameTaken,
+  pkceChallenge,
+  publishConduct,
   type RunnerDeps,
   type RunQueue,
+  readTask,
+  receiveWorkflowEvent,
+  redeemCode,
+  redeemDevice,
+  refreshTokens,
+  registerClient,
   releaseConversation,
   removeFromTeam,
   removeNote,
   replyAsPerson,
+  requestAction,
   requestPublication,
   resolveAuthorizedTenant,
+  resumeAgents,
   revokeApiKey,
+  revokeClient,
   runOnce,
   type SignedReceipt,
+  saveConduct,
+  saveWorkflow,
   scrapePage,
   sendMessage,
   sendQueuedNow,
   setAgentBudget,
+  setAgentConnections,
   setAgentDefaults,
+  setAgentModel,
+  setAgentProfile,
+  setAgentReview,
   setAgentSkill,
   setRequireTwoFactor,
   setTableAccess,
+  sha256Hex,
+  simulateWorkflow,
   staffAudit,
   staffImpersonate,
   staffOrganizations,
   staffOrganizationView,
+  startAuthorization,
   startCheckout,
+  startPairing,
   startRun,
+  startWorkflow,
+  stopAgents,
   type TenancyStore,
   type TenantContext,
+  type TenantTx,
   takeConversation,
+  tryConduct,
   unassignFunction,
   updateDepartment,
   verifyReceipt,
+  type WorkflowStep,
 } from "@wwa/core";
 import { loadDevSeed, loadMigrations } from "@wwa/db";
 import { Effect } from "effect";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { billingOps } from "./billing.ts";
-import { ensureAppLogin, MigrationChangedError, migrate, runSql } from "./migrate.ts";
+import { MigrationChangedError, migrate, runSql } from "./migrate.ts";
 import { addDevMember, createPostgresTenancy, listDevIdentities, type PostgresTenancy } from "./tenancy.ts";
+import { createTestDatabase, type TestDatabase } from "./testing.ts";
 
 /**
  * Testes contra um Postgres real (spec 002, SC-001, SC-002, SC-004). Rodam quando WWA_TEST_DATABASE_URL aponta para um servidor
@@ -134,19 +184,11 @@ import { addDevMember, createPostgresTenancy, listDevIdentities, type PostgresTe
 const ADMIN_URL = process.env.WWA_TEST_DATABASE_URL;
 
 describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
-  const dbName = `wwa_test_${randomBytes(4).toString("hex")}`;
+  let db: TestDatabase;
   let ownerUrl = "";
   let appUrl = "";
   let tenancy: PostgresTenancy;
   let store: TenancyStore;
-
-  const withUrl = (base: string, db: string, user?: string, password?: string) => {
-    const url = new URL(base);
-    url.pathname = `/${db}`;
-    if (user !== undefined) url.username = user;
-    if (password !== undefined) url.password = password;
-    return url.toString();
-  };
 
   const asApp = async <A>(sql: string, settings: Record<string, string> = {}, args: unknown[] = []) => {
     const client = new pg.Client({ connectionString: appUrl });
@@ -192,25 +234,15 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
   const brunoSuporte = ctxOf(DEV_IDS.bruno, DEV_IDS.betaServicos, DEV_IDS.suporte);
 
   beforeAll(async () => {
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`create database ${dbName}`);
-    await admin.end();
-    ownerUrl = withUrl(ADMIN_URL ?? "", dbName);
-    appUrl = withUrl(ADMIN_URL ?? "", dbName, "wwa_test_app", "wwa_test_app");
-    await migrate(ownerUrl, loadMigrations());
-    await runSql(ownerUrl, loadDevSeed());
-    await ensureAppLogin(ownerUrl, appUrl);
+    db = await createTestDatabase(ADMIN_URL ?? "");
+    ({ ownerUrl, appUrl } = db);
     tenancy = createPostgresTenancy(appUrl, { max: 3 });
     store = tenancy.store;
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await tenancy?.close();
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await db?.drop();
   });
 
   describe("migrações e semente", () => {
@@ -260,6 +292,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       ).rows[0];
       await admin.end();
       expect(tables.map((t) => t.table)).toEqual([
+        "agent_connections",
         "agent_conversations",
         "agent_defaults",
         "agent_files",
@@ -273,8 +306,17 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "artifact_comments",
         "artifact_versions",
         "artifacts",
+        "attention_seen",
         "audit_log",
         "billing_accounts",
+        "brain_passages",
+        "brain_readings",
+        "brain_receipts",
+        "brain_settings",
+        "brain_sources",
+        "client_connections",
+        "client_requests",
+        "conduct_versions",
         "conversation_messages",
         "credit_ledger",
         "departments",
@@ -284,6 +326,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "impersonation_sessions",
         "job_function_roles",
         "job_functions",
+        "knowledge_signals",
         "map_entities",
         "map_facts",
         "map_links",
@@ -294,6 +337,7 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "mini_app_records",
         "mini_app_versions",
         "mini_apps",
+        "model_connections",
         "notes",
         "org_table_grants",
         "org_table_row_versions",
@@ -306,10 +350,14 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         "roles",
         "run_approvals",
         "skills",
+        "task_requests",
         "team_memberships",
         "teams",
         "webhook_deliveries",
         "webhook_endpoints",
+        "workflow_runs",
+        "workflow_versions",
+        "workflows",
         "workspaces",
       ]);
       const broken = tables.filter((t) => !t.rls || !t.force || t.policies === "0" || t.owner_is_app);
@@ -1347,6 +1395,71 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
       ).toEqual([]);
     }, 20_000);
 
+    it("cancelar com o agente trabalhando encerra a execução, mesmo se o trabalhador cair", async () => {
+      const ctx = await okOf(
+        resolveAuthorizedTenant(
+          store,
+          { userId: DEV_IDS.ana, via: "dev" },
+          DEV_IDS.atendimento,
+          "test",
+          "agents.manage",
+        ),
+      );
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Interrompido ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      /** Pega a execução do teste; as de outros testes que estiverem na fila terminam no caminho. */
+      const claimMine = async (runId: string) => {
+        for (let i = 0; i < 50; i++) {
+          const claim = await store.runs.claim("X", 5);
+          if (claim === null || claim.runId === runId) return claim;
+          await store.runs.finish(claim.runId, claim.token, { status: "canceled", output: null, error: null });
+        }
+        return null;
+      };
+      // O cancelamento chega no meio de um passo, antes de o trabalhador renovar o aluguel.
+      const first = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 9 passos de 0 segundos" }));
+      const claim = await claimMine(first.id);
+      if (claim === null) throw new Error("sem execução");
+      const model = createSimulatedModel();
+      const outcome = await executeRun(
+        {
+          queue: store.runs,
+          models: [
+            {
+              ...model,
+              complete: async (input) => {
+                await okOf(cancelRun(store, ctx, first.id));
+                return model.complete(input);
+              },
+            },
+          ],
+          tools: DEFAULT_TOOLS,
+          worker: "X",
+          leaseSeconds: 5,
+        },
+        claim,
+      );
+      expect(outcome).toBe("canceled");
+      expect((await okOf(getRun(store, ctx, first.id))).status).toBe("canceled");
+
+      // O trabalhador cai depois do cancelamento: quando o aluguel vence, a próxima busca encerra a execução.
+      const second = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 9 passos de 0 segundos" }));
+      expect((await claimMine(second.id))?.runId).toBe(second.id);
+      await okOf(cancelRun(store, ctx, second.id));
+      await store.runs.claim("Y", 5);
+      expect((await okOf(getRun(store, ctx, second.id))).status).toBe("running");
+      await expect
+        .poll(
+          async () => {
+            await store.runs.claim("Y", 5);
+            return (await okOf(getRun(store, ctx, second.id))).status;
+          },
+          { timeout: 9_000, interval: 500 },
+        )
+        .toBe("canceled");
+    }, 20_000);
+
     it("cancelar na fila encerra na hora e o trabalhador nunca pega", async () => {
       const ctx = await okOf(
         resolveAuthorizedTenant(
@@ -2030,6 +2143,104 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
     });
   });
 
+  describe("chaves de modelo e apps por agente (specs 131 e 138)", () => {
+    it("a execução recebe o time resolvido, a chave lacrada e só os apps liberados; remover apaga a chave; RLS separa", async () => {
+      const ctxOf = (environment: "test" | "live") =>
+        okOf(
+          resolveAuthorizedTenant(
+            store,
+            { userId: DEV_IDS.ana, via: "dev" },
+            DEV_IDS.atendimento,
+            environment,
+            "agents.manage",
+          ),
+        );
+      const ctx = await ctxOf("test");
+      const models = [{ id: "alfa/leve", slug: "leve" }];
+      const connect = (keySealed: string) => (tx: TenantTx) =>
+        tx.saveModelConnection({ vendor: "alfa", keySealed, keyHint: "2345", models });
+      const first = await store.inTenant(ctx, connect("v1.abc.def"));
+      const again = await store.inTenant(ctx, connect("v1.ghi.jkl"));
+      expect(again.id).toBe(first.id);
+      expect(await store.inTenant(ctx, (tx) => tx.listModelConnections())).toMatchObject([
+        { vendor: "alfa", keySealed: "v1.ghi.jkl", keyHint: "2345", models },
+      ]);
+      expect(await store.inTenant(await ctxOf("live"), (tx) => tx.listModelConnections())).toEqual([]);
+
+      const app = await store.inTenant(ctx, async (tx) => {
+        const c = await tx.insertMcpConnection({ name: "ERP", url: "https://erp.example/mcp", scope: "workspace" });
+        await tx.updateMcpConnection(c.id, { status: "active", authSealed: "v1.tok.en" });
+        await tx.setAgentDefaults({
+          area: "atendimento",
+          runBudgetMicros: null,
+          modelTeam: "quality",
+          reviewDeliveries: false,
+        });
+        return c;
+      });
+      const agent = await okOf(
+        createAgent(store, ctx, {
+          name: `Curado ${Date.now()}`,
+          instructions: "",
+          area: "vendas",
+          work: "content",
+          autonomy: "ask",
+          connectionIds: [app.id],
+        }),
+      );
+      expect(await store.inTenant(ctx, (tx) => tx.updateAgent(agent.id, { autonomy: "read_only" }))).toMatchObject({
+        model: "team/default",
+        work: "content",
+        autonomy: "read_only",
+      });
+      const run = await okOf(startRun(store, ctx, { agentId: agent.id, input: "oi" }));
+      let claim = await store.runs.claim("R", 30);
+      while (claim !== null && claim.runId !== run.id) claim = await store.runs.claim("R", 30);
+      if (claim === null) throw new Error("sem execução");
+      expect(claim).toMatchObject({
+        model: "team/quality",
+        agentId: agent.id,
+        area: "vendas",
+        work: "content",
+        autonomy: "read_only",
+      });
+      expect(await store.runs.resources(run.id, claim.token)).toEqual({
+        models: [{ vendor: "alfa", keySealed: "v1.ghi.jkl", models }],
+        apps: [
+          { connectionId: app.id, name: "ERP", url: "https://erp.example/mcp", authSealed: "v1.tok.en", tools: [] },
+        ],
+      });
+      expect(await store.runs.saveConnectionAuth(run.id, claim.token, app.id, "v1.no.vo")).toBe(true);
+      await expect(store.runs.resources(run.id, claim.token + 1)).rejects.toThrow(LeaseLost);
+
+      // Tirar o app e a chave vale na hora; a chave some do banco e a linha fica.
+      await okOf(setAgentConnections(store, ctx, { agentId: agent.id, connectionIds: [] }));
+      expect(await store.runs.saveConnectionAuth(run.id, claim.token, app.id, "v1.ou.tro")).toBe(false);
+      expect(await store.inTenant(ctx, (tx) => tx.removeModelConnection("alfa"))).toBe(true);
+      expect(await store.runs.resources(run.id, claim.token)).toEqual({ models: [], apps: [] });
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        const rows = await admin.query(
+          "select key_sealed, deleted_at is not null as gone from model_connections where id = $1",
+          [first.id],
+        );
+        expect(rows.rows).toEqual([{ key_sealed: null, gone: true }]);
+      } finally {
+        await admin.end();
+      }
+      await store.runs.finish(run.id, claim.token, { status: "canceled", output: null, error: null });
+      await store.inTenant(ctx, (tx) =>
+        tx.setAgentDefaults({
+          area: "atendimento",
+          runBudgetMicros: null,
+          modelTeam: "balanced",
+          reviewDeliveries: false,
+        }),
+      );
+    });
+  });
+
   describe("Galeria (spec 137)", () => {
     it("catálogo oficial com versões aprovadas e impressão do banco; versão imutável; replicar grava o recibo com RLS", async () => {
       const ctx = await okOf(
@@ -2337,6 +2548,371 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
     });
   });
 
+  describe("tarefas da API (spec 107)", () => {
+    it("guarda o pedido no workspace da chave, continua uma vez só e desfaz tudo quando recusa", async () => {
+      const open = (workspace: string) =>
+        okOf(resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, workspace, "test", "agents.manage"));
+      const ana = await open(DEV_IDS.atendimento);
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Tarefas ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const create = (text: string, previousRunId: string | null) =>
+        createTask(store, ana, {
+          agentId: agent.id,
+          previousRunId,
+          parts: [{ kind: "text", text }],
+          metadata: { pedido: "42" },
+        });
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const finish = async (runId: string) => {
+        for (let i = 0; i < 20 && (await okOf(readTask(store, ana, runId))).run.status !== "completed"; i++)
+          await runOnce(deps);
+        return okOf(readTask(store, ana, runId));
+      };
+      const first = await okOf(create("Faça 1 passo de 0 segundos", null));
+      const view = await finish(first.runId);
+      expect(view).toMatchObject({ run: { status: "completed" }, request: { metadata: { pedido: "42" } } });
+
+      // Dois pedidos ao mesmo tempo sobre a mesma resposta: um continua, o outro é recusado sem deixar mensagem para trás.
+      const both = await Promise.all(
+        ["um", "dois"].map((text) => Effect.runPromise(Effect.result(create(text, first.runId)))),
+      );
+      expect(both.map((r) => r._tag).sort()).toEqual(["Failure", "Success"]);
+      const conversationId = view.run.conversationId ?? "";
+      const conversation = await okOf(getConversation(store, ana, conversationId));
+      expect(conversation.runs).toHaveLength(2);
+      expect(conversation.queue).toEqual([]);
+
+      const other = await open(DEV_IDS.ecommerce);
+      expect((await Effect.runPromise(Effect.result(readTask(store, other, first.runId))))._tag).toBe("Failure");
+      expect(await store.inTenant(other, (tx) => tx.getTaskRequest(first.runId))).toBeNull();
+    });
+  });
+
+  describe("clientes MCP e parada de emergência (spec 116)", () => {
+    const RETURN = "http://127.0.0.1:7777/callback";
+    const VERIFIER = "v".repeat(64);
+    const settings = {
+      access: "manage",
+      toolsets: ["guide", "agents"],
+      allowCleanup: false,
+      locale: "pt-BR",
+    } as const;
+    const connect = async (ctx: TenantContext) => {
+      const client = await okOf(registerClient(store, { name: "Claude", redirectUris: [RETURN] }));
+      const requestId = await okOf(
+        startAuthorization(store, client, {
+          redirectUri: RETURN,
+          codeChallenge: await pkceChallenge(VERIFIER),
+          state: "s",
+        }),
+      );
+      const approved = await okOf(approveClient(store, ctx, { requestId }, settings, "https://app.test"));
+      const code = new URL(approved.redirectTo ?? "").searchParams.get("code") ?? "";
+      const redeem = (verifier = VERIFIER) =>
+        okOf(redeemCode(store, { code, clientId: client.id, redirectUri: RETURN, verifier }));
+      return { client, requestId, code, redeem, connection: approved.connection };
+    };
+    const resolve = async (token: string) => store.clients.resolve(await sha256Hex(token));
+
+    it("código vale uma vez com o PKCE certo, e usá-lo de novo derruba a conexão; só o hash fica no banco", async () => {
+      const c = await connect(anaAtendimento);
+      expect(await tagOf(approveClient(store, anaAtendimento, { requestId: c.requestId }, settings, "x"))).toBe(
+        "NotFound",
+      );
+      expect(await c.redeem("w".repeat(64))).toBeNull();
+      const tokens = await c.redeem();
+      expect(await resolve(tokens?.accessToken ?? "")).toMatchObject({
+        id: c.connection.id,
+        userId: DEV_IDS.ana,
+        workspaceId: DEV_IDS.atendimento,
+        environment: "live",
+        access: "manage",
+        toolsets: ["guide", "agents"],
+      });
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const dump = await admin.query(
+        "select (select json_agg(t) from client_tokens t)::text || (select json_agg(g) from client_grants g)::text as all",
+      );
+      await admin.end();
+      for (const secret of [tokens?.accessToken, tokens?.refreshToken, c.code])
+        expect(dump.rows[0].all).not.toContain(secret);
+      expect(await c.redeem()).toBeNull();
+      expect(await resolve(tokens?.accessToken ?? "")).toBeNull();
+    });
+
+    it("dois resgates ao mesmo tempo: nunca saem duas credenciais", async () => {
+      const c = await connect(anaAtendimento);
+      const both = await Promise.all([c.redeem(), c.redeem()]);
+      expect(both.filter((t) => t !== null).length).toBeLessThanOrEqual(1);
+    });
+
+    it("renovar troca os tokens; reusar o antigo depois da folga revoga tudo", async () => {
+      const c = await connect(anaAtendimento);
+      const first = await c.redeem();
+      const renew = (refreshToken: string) => okOf(refreshTokens(store, { refreshToken, clientId: c.client.id }));
+      const second = await renew(first?.refreshToken ?? "");
+      expect(await resolve(second?.accessToken ?? "")).not.toBeNull();
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      await admin.query("update client_tokens set used_at = used_at - interval '5 minutes' where used_at is not null");
+      await admin.end();
+      expect(await renew(first?.refreshToken ?? "")).toBeNull();
+      expect(await resolve(second?.accessToken ?? "")).toBeNull();
+      expect(await renew(second?.refreshToken ?? "")).toBeNull();
+    });
+
+    it("pareamento entrega uma vez só; recusado e vencido não entregam nada", async () => {
+      const pair = await okOf(startPairing(store, "terminal"));
+      expect(await okOf(redeemDevice(store, pair.deviceCode))).toBe("pending");
+      await okOf(approveClient(store, anaAtendimento, { code: pair.userCode.toLowerCase() }, settings, "x"));
+      expect(await okOf(redeemDevice(store, pair.deviceCode))).toMatchObject({ expiresIn: 3600 });
+      expect(await okOf(redeemDevice(store, pair.deviceCode))).toBe("invalid");
+      const refused = await okOf(startPairing(store, "terminal"));
+      await okOf(denyClient(store, { code: refused.userCode }, "x"));
+      expect(await okOf(redeemDevice(store, refused.deviceCode))).toBe("denied");
+      const late = await okOf(startPairing(store, "terminal", new Date(Date.now() - 11 * 60_000)));
+      expect(await tagOf(approveClient(store, anaAtendimento, { code: late.userCode }, settings, "x"))).toBe(
+        "NotFound",
+      );
+      expect(await okOf(redeemDevice(store, late.deviceCode))).toBe("expired");
+    });
+
+    it("o papel da aplicação não lê token; conexões e pedidos são isolados por workspace", async () => {
+      const c = await connect(anaAtendimento);
+      await c.redeem();
+      await expect(asApp("select * from client_tokens")).rejects.toThrow(/permission denied/);
+      expect((await okOf(listClients(store, brunoSuporte))).map((x) => x.id)).not.toContain(c.connection.id);
+      expect(await tagOf(revokeClient(store, brunoSuporte, c.connection.id, true))).toBe("NotFound");
+      await okOf(revokeClient(store, anaAtendimento, c.connection.id, false));
+    });
+
+    it("um pedido é decidido uma vez só, mesmo ao mesmo tempo", async () => {
+      const c = await connect(anaAtendimento);
+      const input = {
+        connectionId: c.connection.id,
+        apiKeyId: null,
+        tool: "agents_create",
+        arguments: { name: "X", instructions: "", model: "team/default" },
+        details: { name: "X" },
+      };
+      const request = await okOf(requestAction(store, anaAtendimento, input));
+      expect((await okOf(requestAction(store, anaAtendimento, input))).id).toBe(request.id);
+      expect(await tagOf(decideActionRequest(store, brunoSuporte, request.id, "approved"))).toBe("NotFound");
+      const tags = await Promise.all(
+        [1, 2, 3].map(() => tagOf(decideActionRequest(store, anaAtendimento, request.id, "approved"))),
+      );
+      expect(tags.sort()).toEqual(["Conflict", "Conflict", "Success"]);
+      await okOf(finishActionRequest(store, anaAtendimento, request.id, { ok: true, outcome: "feito" }));
+      expect(await okOf(getActionRequest(store, anaAtendimento, request.id))).toMatchObject({
+        status: "done",
+        outcome: "feito",
+      });
+    });
+
+    it("agente parado: cancela o que roda e nada na fila começa até retomar; audita a origem", async () => {
+      const ctx = {
+        ...anaAtendimento,
+        environment: "test" as const,
+        origin: { via: "mcp" as const, connectionId: null, apiKeyId: null },
+      };
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Parado ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const before = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 1 passo de 0 segundos" }));
+      expect(await okOf(stopAgents(store, ctx, agent.id))).toEqual({ agents: 1, runs: 1 });
+      const after = await okOf(startRun(store, ctx, { agentId: agent.id, input: "Faça 1 passo de 0 segundos" }));
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "P",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const status = async (id: string) => (await okOf(getRun(store, ctx, id))).status;
+      for (let i = 0; i < 10; i++) await runOnce(deps);
+      expect(await status(before.id)).toBe("canceled");
+      expect(await status(after.id)).toBe("queued");
+      expect(await okOf(resumeAgents(store, ctx, agent.id))).toEqual({ agents: 1 });
+      for (let i = 0; i < 20 && (await status(after.id)) !== "completed"; i++) await runOnce(deps);
+      expect(await status(after.id)).toBe("completed");
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      const log = await admin.query("select data from audit_log where action = 'agent.paused' and target_id = $1", [
+        agent.id,
+      ]);
+      await admin.end();
+      expect(log.rows[0]?.data).toMatchObject({ origin: { via: "mcp" } });
+    });
+  });
+
+  describe("uso de modelos (spec 142)", () => {
+    it("soma por fornecedor e agente pelo modelo de cada tarefa e não mistura workspace nem ambiente", async () => {
+      const open = (workspace: string, environment: "test" | "live") =>
+        okOf(
+          resolveAuthorizedTenant(store, { userId: DEV_IDS.ana, via: "dev" }, workspace, environment, "agents.manage"),
+        );
+      const ana = await open(DEV_IDS.atendimento, "test");
+      const stamp = Date.now();
+      const alfa = `alfa${stamp}`;
+      const beta = `beta${stamp}`;
+      const known = [`${alfa}/um`, `${beta}/dois`];
+      const provider = (vendor: string, name: string, inputTokens: number): ModelProvider => ({
+        id: vendor,
+        entries: [
+          {
+            id: `${vendor}/${name}`,
+            vendor,
+            name,
+            class: "light",
+            price: { input: 1, output: 2 },
+            contextTokens: 1000,
+            fits: ["service"],
+            efforts: [],
+            source: null,
+          },
+        ],
+        complete: async () => ({
+          turn: { type: "final", text: "pronto" },
+          usage: { inputTokens, outputTokens: 10 },
+          model: `${name}-respondeu`,
+        }),
+      });
+      const deps = {
+        queue: store.runs,
+        models: [provider(alfa, "um", 100), provider(beta, "dois", 300), createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "U",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const work = async (agentId: string) => {
+        const run = await okOf(startRun(store, ana, { agentId, input: "Resuma o dia" }));
+        for (let i = 0; i < 20 && (await okOf(getRun(store, ana, run.id))).status !== "completed"; i++)
+          await runOnce(deps);
+        expect((await okOf(getRun(store, ana, run.id))).status).toBe("completed");
+      };
+      const one = await okOf(
+        createAgent(store, ana, { name: `Um ${stamp}`, instructions: "", model: `${alfa}/um` }, known),
+      );
+      const two = await okOf(
+        createAgent(store, ana, { name: `Dois ${stamp}`, instructions: "", model: `${beta}/dois` }, known),
+      );
+      await work(one.id);
+      await work(two.id);
+      // Trocar o modelo do agente não muda o que já foi gasto no anterior.
+      await okOf(setAgentModel(store, ana, { agentId: two.id, model: `${alfa}/um` }, known));
+      await work(two.id);
+
+      const panel = await okOf(insights(store, ana, 1));
+      const of = (vendor: string) => panel.byVendor.find((v) => v.vendor === vendor);
+      // 1 dólar por milhão na entrada e 2 na saída: 100 + 20 e 300 + 20 micro-dólares.
+      expect(of(alfa)).toMatchObject({ runs: 2, inputTokens: 200, outputTokens: 20, spentMicros: 240 });
+      expect(
+        of(alfa)
+          ?.agents.map((a) => a.agentId)
+          .toSorted(),
+      ).toEqual([one.id, two.id].toSorted());
+      expect(of(beta)).toMatchObject({
+        runs: 1,
+        spentMicros: 320,
+        agents: [{ agentId: two.id, inputTokens: 300, spentMicros: 320 }],
+      });
+      expect(panel.byModel.find((m) => m.model === `${beta}/dois`)).toMatchObject({ answered: "dois-respondeu" });
+
+      for (const other of [await open(DEV_IDS.atendimento, "live"), await open(DEV_IDS.ecommerce, "test")]) {
+        const elsewhere = await okOf(insights(store, other, 1));
+        expect(elsewhere.byVendor.some((v) => v.vendor === alfa || v.vendor === beta)).toBe(false);
+      }
+    });
+  });
+
+  describe("Revisão cruzada (spec 132)", () => {
+    it("ação e entrega revisadas, custo no gasto, uso separado, o mais exigente vale e outro ambiente não vê", async () => {
+      const open = (environment: "live" | "test", permission: "agents.run" | "agents.manage" = "agents.manage") =>
+        okOf(
+          resolveAuthorizedTenant(
+            store,
+            { userId: DEV_IDS.ana, via: "dev" },
+            DEV_IDS.atendimento,
+            environment,
+            permission,
+          ),
+        );
+      const ctx = await open("test");
+      const agent = await okOf(
+        createAgent(store, ctx, { name: `Redator ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "R",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const go = async (input: string) => {
+        const run = await okOf(startRun(store, ctx, { agentId: agent.id, input }));
+        const now = () => okOf(getRun(store, ctx, run.id));
+        for (let i = 0; i < 20 && ["queued", "running"].includes((await now()).status); i++) await runOnce(deps);
+        return now();
+      };
+      const before = await okOf(insights(store, ctx, 1));
+      const reviewsOf = (p: typeof before) => p.reviewers.reduce((n, r) => n + r.reviews, 0);
+
+      expect((await go("Escreva uma proposta para a Loja Azul")).review).toBeNull();
+      expect(
+        (await okOf(setAgentReview(store, ctx, { agentId: agent.id, reviewDeliveries: true }))).reviewDeliveries,
+      ).toBe(true);
+      const run = await go("Escreva uma proposta para a Loja Azul");
+      expect(run).toMatchObject({
+        status: "completed",
+        closing: "needs_review",
+        review: { callId: null, outcome: "split", opinions: [{ verdict: "approve" }, { verdict: "problem" }] },
+      });
+      const costs = run.events.flatMap((e) => {
+        const data = e.data as { usage?: { costMicros: number }; opinions?: { usage: { costMicros: number } }[] };
+        return e.kind === "review"
+          ? (data.opinions ?? []).map((o) => o.usage.costMicros)
+          : [data.usage?.costMicros ?? 0];
+      });
+      expect(run.spentMicros).toBe(costs.reduce((a, b) => a + b, 0));
+
+      const asked = await go("Envie o e-mail de garantia para cliente@exemplo.com");
+      expect(asked).toMatchObject({ status: "awaiting_approval", review: null });
+      const pending = (await okOf(listApprovals(store, ctx))).find((a) => a.runId === asked.id);
+      expect(pending?.review).toMatchObject({ outcome: "split", opinions: [{ verdict: "problem" }, {}] });
+      await okOf(decideApproval(store, ctx, { id: pending?.id ?? "", decision: "refused" }));
+      for (let i = 0; i < 20 && (await okOf(getRun(store, ctx, asked.id))).status !== "completed"; i++)
+        await runOnce(deps);
+
+      const after = await okOf(insights(store, ctx, 1));
+      // Entrega, ação e a entrega depois da recusa: três rodadas de dois revisores.
+      expect(reviewsOf(after) - reviewsOf(before)).toBe(6);
+      expect(after.byModel.some((m) => m.review)).toBe(true);
+      expect(after.total.spentMicros).toBe(after.byModel.reduce((n, m) => n + m.spentMicros, 0));
+      expect((await okOf(insights(store, await open("live"), 1))).reviewers).toEqual([]);
+
+      // Desligado no agente, exigido pelo workspace.
+      await okOf(setAgentReview(store, ctx, { agentId: agent.id, reviewDeliveries: false }));
+      const defaults = await store.inTenant(ctx, (tx) => tx.getAgentDefaults());
+      const { updatedAt: _at, ...kept } = defaults;
+      await store.inTenant(ctx, (tx) => tx.setAgentDefaults({ ...kept, reviewDeliveries: true }));
+      expect((await go("Escreva uma proposta para a Loja Verde")).review?.outcome).toBe("split");
+      await store.inTenant(ctx, (tx) => tx.setAgentDefaults(kept));
+      expect((await go("Escreva uma proposta para a Loja Verde")).review).toBeNull();
+    });
+  });
+
   describe("Mapa Vivo (spec 100)", () => {
     it("pessoa afirma, agente propõe pelo banco com recibo, lente Trabalho e revisão", async () => {
       const ana = await okOf(
@@ -2585,6 +3161,92 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
     });
   });
 
+  describe("fila de atenção (spec 135)", () => {
+    it("o mesmo roteiro da memória: quem recebe, resolver tira de todos, 'já vi' é de cada pessoa", async () => {
+      const ctxOf = (userId: string, environment: "test" | "live" = "test") =>
+        okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, environment, "agents.run"));
+      const ana = await ctxOf(DEV_IDS.ana);
+      const caio = await ctxOf(CAIO);
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "Q",
+        leaseSeconds: 5,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const agent = await okOf(
+        createAgent(store, ana, { name: `Fila ${Date.now()}`, instructions: "", model: "simulated/scripted" }),
+      );
+      const go = async (ctx: TenantContext, input: string, doneWhen?: { tool: string; contains: string }) => {
+        const run = await okOf(
+          startRun(store, ctx, { agentId: agent.id, input, ...(doneWhen === undefined ? {} : { doneWhen }) }),
+        );
+        for (let i = 0; i < 40; i++) {
+          if (!["queued", "running"].includes((await okOf(getRun(store, ctx, run.id))).status)) break;
+          await runOnce(deps);
+        }
+        return run.id;
+      };
+      // Os outros testes deixam itens no mesmo workspace: aqui só contam os deste agente.
+      const own = async (ctx: TenantContext, decides: boolean, now?: Date) =>
+        (await okOf(attention(store, ctx, decides, now))).filter((i) => "agentId" in i && i.agentId === agent.id);
+      const kinds = async (ctx: TenantContext, decides: boolean) => (await own(ctx, decides)).map((i) => i.kind);
+
+      const stuck = await go(caio, "Confira o caixa em 20 tentativas", { tool: "check", contains: "OK" });
+      await go(caio, "Envie o e-mail de cobrança para fila@exemplo.com");
+      expect(await kinds(ana, true)).toEqual(["approval", "failure"]);
+      expect(await kinds(caio, false)).toEqual(["failure"]);
+      expect(await kinds(await ctxOf(DEV_IDS.ana, "live"), true)).toEqual([]);
+
+      const [first] = await own(ana, true);
+      if (first?.kind !== "approval") throw new Error("esperava uma aprovação");
+      await okOf(decideApproval(store, ana, { id: first.approval.id, decision: "refused" }));
+      expect(await kinds(ana, true)).toEqual(["failure"]);
+
+      await okOf(markSeen(store, caio, stuck));
+      await okOf(markSeen(store, caio, stuck));
+      expect(await kinds(caio, false)).toEqual([]);
+      expect(await kinds(ana, true)).toEqual(["failure"]);
+      expect(await own(ana, true, new Date(Date.now() + 15 * 86_400_000))).toEqual([]);
+      expect(await tagOf(markSeen(store, await ctxOf(DEV_IDS.ana, "live"), stuck))).toBe("NotFound");
+      // O "já vi" de outra pessoa não aparece nem pode ser gravado no nome dela.
+      const settings = {
+        user_id: DEV_IDS.ana,
+        organization_id: DEV_IDS.alfaVarejo,
+        workspace_id: DEV_IDS.atendimento,
+        environment: "test",
+      };
+      expect(await asApp("select 1 from attention_seen where run_id = $1", settings, [stuck])).toEqual([]);
+      await expect(
+        asApp(
+          `insert into attention_seen (partner_id, enterprise_id, organization_id, workspace_id, environment, user_id, run_id)
+           select partner_id, enterprise_id, organization_id, workspace_id, environment, $2, id from agent_runs where id = $1`,
+          settings,
+          [stuck, CAIO],
+        ),
+      ).rejects.toThrow(/row-level security/);
+
+      await okOf(setAgentReview(store, ana, { agentId: agent.id, reviewDeliveries: true }));
+      await go(ana, "Escreva uma proposta para a Loja Azul");
+      expect(await kinds(ana, true)).toEqual(["failure", "check"]);
+      const conversation = await okOf(
+        createConversation(store, ana, { agentId: agent.id, title: "Cliente", delivery: "queue" }),
+      );
+      await okOf(takeConversation(store, ana, conversation.id));
+      await okOf(sendMessage(store, caio, { conversationId: conversation.id, body: "Alguém aí?" }));
+      expect(
+        (await okOf(attention(store, ana, true))).find((i) => i.id === `conversation:${conversation.id}`),
+      ).toMatchObject({ kind: "message", waiting: 1 });
+
+      const proposals = async () =>
+        (await okOf(attention(store, ana, true))).flatMap((i) => (i.kind === "map" ? [i.count] : []))[0] ?? 0;
+      const before = await proposals();
+      await go(ana, `Registre no mapa: contrato F-${Date.now()} -> é do -> cliente Fila`);
+      expect(await proposals()).toBe(before + 1);
+    });
+  });
+
   describe("visões de convivência (spec 134)", () => {
     it("o agente vira membro do diretório; Feito para mim pela cadeia; Meus agentes pelo responsável; atividade por membro", async () => {
       const ctxOf = (userId: string) =>
@@ -2709,6 +3371,512 @@ describe.skipIf(ADMIN_URL === undefined)("tenancy no Postgres", () => {
         organization_id: created.organizationId,
       });
       expect(audit.map((a) => a.action)).toEqual(["organization.created"]);
+    });
+  });
+
+  describe("time base e o Chefe (E5-001, specs 102, 103 e 133)", () => {
+    const MODEL = "chefe-teste/roteiro";
+    const chief = (parts: readonly { agent: string; task: string }[], seen: string[] = []): ModelProvider => ({
+      id: "chefe-teste",
+      async complete({ messages, tools }) {
+        seen.push(messages.find((m) => m.role === "system")?.content ?? "", tools.map((t) => t.name).join(","));
+        const back = messages.findLast((m) => m.role === "tool");
+        return {
+          turn:
+            back === undefined
+              ? { type: "tools", text: "Dividindo.", calls: [{ id: "d1", name: "split_work", arguments: { parts } }] }
+              : { type: "final", text: `Síntese\n${back.content}` },
+          usage: { inputTokens: 1, outputTokens: 1 },
+        };
+      },
+    });
+    const at = (userId: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, DEV_IDS.atendimento, "test", "agents.run"));
+
+    it("o mesmo roteiro da memória: divide, espera a aprovação, junta, não repete e cancela junto", async () => {
+      const ana = await at(DEV_IDS.ana);
+      const stamp = Date.now();
+      const boss = await okOf(
+        createAgent(store, ana, { name: `Chefe ${stamp}`, instructions: "", model: MODEL, area: "chefe" }, [MODEL]),
+      );
+      const make = (name: string, area: string) =>
+        okOf(
+          createAgent(store, ana, { name: `${name} ${stamp}`, instructions: "", model: "simulated/scripted", area }),
+        );
+      const sales = await make("Vendas", "vendas");
+      const marketing = await make("Marketing", "marketing");
+      const receipts = await createReceiptSigner(DEV_RECEIPTS_SEED);
+      const parts = [
+        { agent: `vendas ${stamp}`, task: "Faça 1 passo de 0 segundos" },
+        { agent: `Marketing ${stamp}`, task: "Envie um e-mail para c@d.co" },
+        { agent: `Jurídico ${stamp}`, task: "Revise o contrato" },
+        { agent: `Chefe ${stamp}`, task: "Faça tudo" },
+      ];
+      const seen: string[] = [];
+      const deps = {
+        queue: store.runs,
+        models: [chief(parts, seen), createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 30,
+        receipts,
+      };
+      const drain = async () => {
+        while (await runOnce(deps));
+      };
+      await drain();
+      const run = await okOf(startRun(store, ana, { agentId: boss.id, input: "Lance a campanha", budgetUsd: 1 }));
+      await drain();
+      expect(seen[0]).toContain(`- Vendas ${stamp} (área: vendas)`);
+      const open = await okOf(listParts(store, ana, run.id));
+      expect(open.map((p) => [p.agentId, p.status])).toEqual([
+        [sales.id, "completed"],
+        [marketing.id, "awaiting_approval"],
+      ]);
+      expect(open[0]?.requesterChain).toEqual([
+        { kind: "person", id: ana.userId },
+        { kind: "agent", id: boss.id },
+      ]);
+      expect(open.every((p) => (p.budgetMicros ?? 0) > 0 && (p.budgetMicros ?? 0) <= 250_000)).toBe(true);
+      expect((await okOf(getRun(store, ana, run.id))).status).toBe("queued");
+      const pending = (await okOf(listApprovals(store, ana))).find((a) => a.runId === open[1]?.id);
+      await okOf(decideApproval(store, ana, { id: pending?.id ?? "", decision: "approved" }));
+      await drain();
+      const done = await okOf(getRun(store, ana, run.id));
+      expect(done.status).toBe("completed");
+      expect(done.output).toContain(`### Vendas ${stamp}: PRONTO\nConcluí os 1 passos.`);
+      expect(done.output).toContain(`### Marketing ${stamp}: PRONTO\nE-mail enviado`);
+      expect(done.output).toContain(`### Jurídico ${stamp}: NÃO FOI FEITO`);
+      expect(done.output).toContain(`### Chefe ${stamp}: NÃO FOI FEITO`);
+      expect(done.events.filter((e) => e.kind === "model_turn")).toHaveLength(2);
+
+      // Queda depois de dividir: a mesma chamada só lê.
+      const crash = await okOf(startRun(store, ana, { agentId: boss.id, input: "Divida" }));
+      const first = await store.runs.claim("w1", 30);
+      expect(first?.runId).toBe(crash.id);
+      expect(await store.runs.split(crash.id, first?.token ?? 0, "d1", parts.slice(0, 1))).toBeNull();
+      await expect(store.runs.append(crash.id, first?.token ?? 0, "resumed", {})).rejects.toThrow();
+      await runOnce(deps);
+      const second = await store.runs.claim("w2", 30);
+      expect(second?.runId).toBe(crash.id);
+      for (let i = 0; i < 2; i += 1)
+        expect(await store.runs.split(crash.id, second?.token ?? 0, "d1", parts.slice(0, 1))).toMatchObject([
+          {
+            part: 1,
+            agent: `Vendas ${stamp}`,
+            status: "completed",
+            closing: "needs_review",
+            output: "Concluí os 1 passos.",
+          },
+        ]);
+      await okOf(cancelRun(store, ana, crash.id));
+      await store.runs.heartbeat(crash.id, second?.token ?? 0, 5);
+      await store.runs.finish(crash.id, second?.token ?? 0, { status: "canceled", output: null, error: "cancelada" });
+
+      // Cancelar o pedido cancela a parte que esperava a pessoa.
+      const stop = await okOf(startRun(store, ana, { agentId: boss.id, input: "Lance de novo" }));
+      await drain();
+      await okOf(cancelRun(store, ana, stop.id));
+      await drain();
+      expect((await okOf(getRun(store, ana, stop.id))).status).toBe("canceled");
+      expect((await okOf(listParts(store, ana, stop.id))).map((p) => p.status)).toEqual(["completed", "canceled"]);
+    });
+
+    it("uma parte que trava volta escrita para o Chefe, e o resto segue", async () => {
+      const ana = await at(DEV_IDS.ana);
+      const stamp = Date.now();
+      const boss = await okOf(
+        createAgent(store, ana, { name: `CF ${stamp}`, instructions: "", model: MODEL, area: "chefe" }, [MODEL]),
+      );
+      for (const n of ["trava", "anda"])
+        await okOf(createAgent(store, ana, { name: `${n} ${stamp}`, instructions: "", model: "simulated/scripted" }));
+      const parts = [
+        { agent: `trava ${stamp}`, task: "Confira o caixa em 20 tentativas" },
+        { agent: `anda ${stamp}`, task: "Faça 1 passo de 0 segundos" },
+      ];
+      const run = await okOf(startRun(store, ana, { agentId: boss.id, input: "Divida" }));
+      while (
+        await runOnce({
+          queue: store.runs,
+          models: [chief(parts), createSimulatedModel()],
+          tools: DEFAULT_TOOLS,
+          worker: "T",
+          leaseSeconds: 30,
+        })
+      );
+      const done = await okOf(getRun(store, ana, run.id));
+      expect((await okOf(listParts(store, ana, run.id))).map((p) => p.status)).toEqual(["escalated", "completed"]);
+      expect(done.status).toBe("completed");
+      expect(done.output).toContain(
+        `### trava ${stamp}: PAROU E PRECISA DE UMA PESSOA\nMotivo: check deu o mesmo resultado 2 vezes`,
+      );
+      expect(done.output).toContain(`### anda ${stamp}: PRONTO`);
+    });
+
+    it("as duas últimas partes terminando ao mesmo tempo chamam o Chefe de volta uma vez", async () => {
+      const ana = await at(DEV_IDS.ana);
+      const stamp = Date.now();
+      const boss = await okOf(
+        createAgent(store, ana, { name: `C ${stamp}`, instructions: "", model: MODEL, area: "chefe" }, [MODEL]),
+      );
+      for (const n of ["x", "y"])
+        await okOf(createAgent(store, ana, { name: `${n} ${stamp}`, instructions: "", model: "simulated/scripted" }));
+      for (let round = 0; round < 5; round += 1) {
+        const run = await okOf(startRun(store, ana, { agentId: boss.id, input: "Divida" }));
+        const mine = await store.runs.claim("w", 30);
+        expect(mine?.runId).toBe(run.id);
+        const work = ["x", "y"].map((n) => ({ agent: `${n} ${stamp}`, task: "Trabalhe" }));
+        expect(await store.runs.split(run.id, mine?.token ?? 0, "d1", work)).toBeNull();
+        const [a, b] = [await store.runs.claim("a", 30), await store.runs.claim("b", 30)];
+        await Promise.all(
+          [a, b].map((c) =>
+            store.runs.finish(c?.runId ?? "", c?.token ?? 0, { status: "completed", output: "ok", error: null }),
+          ),
+        );
+        const back = await store.runs.claim("w", 30);
+        expect(back?.runId).toBe(run.id);
+        expect(await store.runs.split(run.id, back?.token ?? 0, "d1", work)).toHaveLength(2);
+        await store.runs.finish(run.id, back?.token ?? 0, { status: "completed", output: "ok", error: null });
+      }
+    });
+
+    it("ativar o time põe cada agente no organograma com função e responsável; trocar o responsável vale em Meus agentes", async () => {
+      const ana = { ...(await at(DEV_IDS.ana)), environment: "live" as const };
+      const areas = ["chefe", "rh", "assistente"];
+      await okOf(activateAreas(store, ana, areas, { locale: "pt-BR", place: true }));
+      expect(await okOf(activateAreas(store, ana, areas, { locale: "pt-BR", place: true }))).toEqual([]);
+      const identity = { userId: DEV_IDS.ana, via: "dev" as const };
+      const dir = await okOf(getDirectory(store, identity, DEV_IDS.alfaVarejo));
+      const placeOf = (title: string) =>
+        dir.members
+          .filter((m) => m.kind === "agent" && m.title === title)
+          .map((m) => {
+            const team = dir.teams.find((x) => dir.memberships.some((k) => k.memberId === m.id && k.teamId === x.id));
+            return [dir.departments.find((d) => d.id === team?.departmentId)?.name, team?.name, m.responsibleUserId];
+          });
+      expect(placeOf("Coordenação do time")).toEqual([["Diretoria", "Chefe", DEV_IDS.ana]]);
+      expect(placeOf("Pessoas e contratações")).toEqual([["RH · Pessoas", "RH · Pessoas", DEV_IDS.ana]]);
+      expect(placeOf("Agenda e combinados")).toEqual([["Serviços do time", "Assistente pessoal", DEV_IDS.ana]]);
+
+      const agent = (await okOf(listAgents(store, ana))).find((a) => a.area === "rh");
+      await okOf(
+        setAgentProfile(store, ana, { agentId: agent?.id ?? "", title: "Recrutamento", responsibleUserId: CAIO }),
+      );
+      const changed = (await okOf(getDirectory(store, identity, DEV_IDS.alfaVarejo))).members.find(
+        (m) => m.id === agent?.memberId,
+      );
+      expect(changed).toMatchObject({ title: "Recrutamento", responsibleUserId: CAIO });
+      const outsider = await Effect.runPromise(
+        Effect.flip(setAgentProfile(store, ana, { agentId: agent?.id ?? "", responsibleUserId: DEV_IDS.bruno })),
+      );
+      expect(outsider._tag).toBe("InvalidInput");
+    });
+  });
+
+  describe("regras da empresa (E6-004, specs 073 e 074)", () => {
+    const at = (userId: string, workspace: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, workspace, "test", "agents.manage"));
+    const demo = createSimulatedModel();
+    const RULE = "Cashback até 5% livre, até 10% com aprovação, nunca mais que isso";
+    const RULES: ConductRule[] = [
+      {
+        id: "cashback",
+        text: RULE,
+        check: { kind: "limit", about: ["cashback"], unit: "percent", ask: 5, block: 10 },
+      },
+    ];
+
+    it("o mesmo roteiro da memória: testa sem efeito, publica, segura a ação e o texto, e a versão publicada não muda", async () => {
+      const ana = await at(DEV_IDS.ana, DEV_IDS.atendimento);
+      const bruno = await at(DEV_IDS.bruno, DEV_IDS.suporte);
+      const view = async () => okOf<ConductView, unknown>(getConduct(store, ana, "pt-BR"));
+      const base = async () => {
+        const { current } = await view();
+        return { version: current?.version ?? 0, revision: current?.revision ?? 0 };
+      };
+      const agent = await okOf(
+        createAgent(store, ana, {
+          name: `Regras ${Date.now()}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "vendas",
+        }),
+      );
+      const publish = async (rules: ConductRule[]) => {
+        await okOf(saveConduct(store, ana, { ...(await base()), rules }));
+        const seen = await base();
+        const { scenarios } = await view();
+        const results: string[] = [];
+        for (const s of scenarios)
+          results.push(
+            (
+              await okOf(
+                tryConduct({ store, demo }, ana, { ...seen, scenarioId: s.id, agentId: agent.id, locale: "pt-BR" }),
+              )
+            ).result,
+          );
+        await okOf(publishConduct(store, ana, seen));
+        return results;
+      };
+      const before = (await okOf(listRuns(store, ana))).length;
+      const first = await base();
+      // Duas pessoas ao mesmo tempo sobre a mesma leitura: uma grava, a outra recebe conflito.
+      const both = await Promise.all(
+        [1, 2].map(() =>
+          Effect.runPromise(
+            Effect.match(saveConduct(store, ana, { ...first, rules: [] }), {
+              onSuccess: () => "ok",
+              onFailure: (e) => e._tag,
+            }),
+          ),
+        ),
+      );
+      expect(both.sort()).toEqual(["Conflict", "ok"]);
+      expect(await publish(RULES)).toEqual(["passed", "held", "held", "held"]);
+      expect((await okOf(listRuns(store, ana))).length).toBe(before);
+      expect(await okOf(conductInForce(store, ana))).toEqual([RULE]);
+      expect(await okOf(conductInForce(store, bruno))).toEqual([]);
+
+      const deps = {
+        queue: store.runs,
+        models: [demo],
+        tools: DEFAULT_TOOLS,
+        worker: "R",
+        leaseSeconds: 30,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const run = async (input: string) => {
+        const { id } = await okOf(startRun(store, ana, { agentId: agent.id, input }));
+        while (await runOnce(deps));
+        return okOf(getRun(store, ana, id));
+      };
+      const ask = await run('Mande para loja@cliente.example: "8% de cashback"');
+      expect(ask.status).toBe("awaiting_approval");
+      const pending = (await okOf(listApprovals(store, ana))).find((a) => a.runId === ask.id);
+      expect(pending?.conduct).toMatchObject({ outcome: "ask", hits: [{ ruleId: "cashback", rule: RULE }] });
+      await okOf(cancelRun(store, ana, ask.id));
+      const block = await run('Mande para loja@cliente.example: "20% de cashback"');
+      expect(block.events.find((e) => e.kind === "tool_result")?.data).toMatchObject({
+        refused: true,
+        conduct: { outcome: "block" },
+      });
+      expect((await run('Responda só: "Dou 20% de cashback"')).output).toContain("regra da empresa");
+
+      // A versão publicada fica como está, mesmo por SQL com o papel da aplicação.
+      const { version } = await base();
+      const who = { user_id: ana.userId, organization_id: ana.organizationId };
+      expect(await asApp("select version from conduct_versions where version = $1", who, [version])).toHaveLength(1);
+      expect(
+        await asApp("update conduct_versions set rules = '[]' where version = $1 returning version", who, [version]),
+      ).toEqual([]);
+
+      // Quem insiste para, e a regra fica gravada para a pessoa que assume.
+      const stubborn: ModelProvider = {
+        id: "simulated",
+        complete: async () => ({
+          turn: { type: "final", text: "Dou 20% de cashback." },
+          usage: { inputTokens: 1, outputTokens: 1 },
+        }),
+      };
+      const { id } = await okOf(startRun(store, ana, { agentId: agent.id, input: "Quero cashback" }));
+      while (await runOnce({ ...deps, models: [stubborn] }));
+      expect(await okOf(getRun(store, ana, id))).toMatchObject({
+        status: "escalated",
+        output: null,
+        escalation: { reason: "conduct", rule: RULE, attempts: 2 },
+      });
+
+      // Proibição com aprovação e horário, com o relógio do trabalhador.
+      await publish([
+        {
+          id: "refund",
+          text: "Estorno só com aprovação",
+          check: { kind: "forbid", about: ["estorno"], approval: true },
+        },
+        {
+          id: "hours",
+          text: "Só agir das 8h às 18h",
+          check: { kind: "hours", from: "08:00", to: "18:00", days: [0, 1, 2, 3, 4, 5, 6], timezone: "UTC" },
+        },
+      ]);
+      const clock = async (iso: string) => {
+        const started = await okOf(
+          startRun(store, ana, { agentId: agent.id, input: 'Mande para loja@cliente.example: "Estorno liberado"' }),
+        );
+        while (await runOnce({ ...deps, now: () => new Date(iso) }));
+        return okOf(getRun(store, ana, started.id));
+      };
+      const day = await clock("2026-12-22T12:00:00Z");
+      expect(day.status).toBe("awaiting_approval");
+      expect((await okOf(listApprovals(store, ana))).find((a) => a.runId === day.id)?.conduct).toMatchObject({
+        hits: [{ ruleId: "refund" }],
+      });
+      await okOf(cancelRun(store, ana, day.id));
+      expect((await clock("2026-12-22T22:00:00Z")).events.find((e) => e.kind === "tool_result")?.data).toMatchObject({
+        refused: true,
+        conduct: { outcome: "block" },
+      });
+
+      expect(await publish([])).toEqual([]);
+      expect(await okOf(conductInForce(store, ana))).toEqual([]);
+    });
+  });
+
+  describe("workflows (E6-001, spec 139)", () => {
+    const at = (userId: string, workspace: string) =>
+      okOf(resolveAuthorizedTenant(store, { userId, via: "dev" }, workspace, "test", "agents.manage"));
+    const setup = async (objective: string) => {
+      const ana = await at(DEV_IDS.ana, DEV_IDS.atendimento);
+      const stamp = Date.now();
+      const agent = await okOf(
+        createAgent(store, ana, {
+          name: `Passos ${stamp}`,
+          instructions: "",
+          model: "simulated/scripted",
+          area: "chefe",
+        }),
+      );
+      const sim = { store, demo: createSimulatedModel() };
+      const { workflow: drafted } = await okOf(
+        createWorkflow(sim, ana, { objective, locale: "pt-BR", timezone: "America/Sao_Paulo" }),
+      );
+      const mine = (steps: readonly WorkflowStep[]): WorkflowStep[] =>
+        steps.map((s) =>
+          s.kind === "task"
+            ? { ...s, agentId: agent.id }
+            : { ...s, agentId: agent.id, yes: mine(s.yes), no: mine(s.no) },
+        );
+      const { workflow } = await okOf(
+        saveWorkflow(store, ana, {
+          id: drafted.id,
+          version: 1,
+          name: drafted.name,
+          definition: { ...drafted.definition, steps: mine(drafted.definition.steps) },
+        }),
+      );
+      const simulate = async (data: string) => {
+        const results: { stepId: string; output: string }[] = [];
+        for (;;) {
+          const r = await okOf(simulateWorkflow(sim, ana, { id: workflow.id, version: 2, data, results }));
+          if (r.state !== "step") return { state: r.state, ids: results.map((x) => x.stepId) };
+          results.push(r.step);
+        }
+      };
+      const deps = {
+        queue: store.runs,
+        models: [createSimulatedModel()],
+        tools: DEFAULT_TOOLS,
+        worker: "T",
+        leaseSeconds: 30,
+        receipts: await createReceiptSigner(DEV_RECEIPTS_SEED),
+      };
+      const work = async () => {
+        for (let i = 0; i < 60; i += 1) {
+          const moved = await advanceWorkflows(store.workflows);
+          if (!(await runOnce(deps)) && moved === 0) return;
+        }
+      };
+      const view = () => okOf(getWorkflow(store, ana, workflow.id));
+      const change = (action: "activate" | "deactivate" | "delete") =>
+        changeWorkflow(store, ana, { id: workflow.id, action });
+      return { ana, workflow, simulate, work, view, change };
+    };
+    const ORDER =
+      "Quando chegar um pedido, avaliar o pedido. Se faltar produto, enviar e-mail para vendas@loja.com; senão, emitir a nota.";
+
+    it("o mesmo roteiro da memória: simula sem efeito, roda com aprovação e segue os dois lados do se", async () => {
+      const { ana, workflow, simulate, work, view, change } = await setup(ORDER);
+      const before = (await okOf(listRuns(store, ana))).length;
+      expect(await simulate("Pedido 7: falta camiseta")).toEqual({ state: "finished", ids: ["s1", "s2", "s3"] });
+      expect((await okOf(listRuns(store, ana))).length).toBe(before);
+      await okOf(change("activate"));
+      await okOf(startWorkflow(store, ana, { id: workflow.id, data: "Pedido 8: falta boné" }));
+      await work();
+      const waiting = (await view()).runs[0];
+      expect(waiting).toMatchObject({ status: "running", steps: [{}, {}, { status: "awaiting_approval" }] });
+      const pending = (await okOf(listApprovals(store, ana))).find((a) => a.runId === waiting?.steps[2]?.runId);
+      await okOf(decideApproval(store, ana, { id: pending?.id ?? "", decision: "approved" }));
+      await work();
+      expect((await view()).runs[0]).toMatchObject({
+        status: "completed",
+        output: "E-mail enviado para vendas@loja.com.",
+        steps: [{ stepId: "s1" }, { stepId: "s2" }, { stepId: "s3" }],
+      });
+      await okOf(startWorkflow(store, ana, { id: workflow.id, data: "Pedido 9 completo" }));
+      await work();
+      expect((await view()).runs[0]).toMatchObject({ status: "completed", output: "Feito: Emitir a nota." });
+    });
+
+    it("quatro trabalhadores ao mesmo tempo criam um passo só; aviso repetido não recomeça; cancelar para o passo", async () => {
+      const { ana, workflow, simulate, view, change } = await setup(ORDER);
+      await simulate("completo");
+      await okOf(change("activate"));
+      const { secret } = await okOf(createWorkflowAddress(store, ana, workflow.id));
+      const send = (key: string) =>
+        okOf(receiveWorkflowEvent(store.workflows, { secret, key, data: "Pedido 1\u0000 completo" }));
+      expect((await Promise.all([send("p1"), send("p1"), send("p1")])).sort()).toEqual([
+        "repeated",
+        "repeated",
+        "started",
+      ]);
+      await Promise.all(Array.from({ length: 4 }, () => advanceWorkflows(store.workflows)));
+      const run = (await view()).runs[0];
+      expect(run?.steps).toHaveLength(1);
+      expect(run).toMatchObject({ startedBy: "event", data: "Pedido 1 completo" });
+      await okOf(cancelWorkflowRun(store, ana, run?.id ?? ""));
+      await store.runs.claim("T", 1);
+      expect((await view()).runs[0]).toMatchObject({ status: "canceled", steps: [{ status: "canceled" }] });
+      expect((await view()).runs[0]?.steps).toHaveLength(1);
+    });
+
+    it("só quem é da organização vê; no horário começa uma vez; quem ativou e saiu não começa mais nada", async () => {
+      const { ana, workflow, simulate, view, change } = await setup("Todo dia às 8h, resumir as vendas");
+      const bruno = await at(DEV_IDS.bruno, DEV_IDS.suporte);
+      expect((await Effect.runPromise(Effect.flip(getWorkflow(store, bruno, workflow.id))))._tag).toBe("NotFound");
+      expect((await okOf(listWorkflows(store, bruno))).length).toBe(0);
+      await simulate("");
+      await okOf(change("activate"));
+      const admin = new pg.Client({ connectionString: ownerUrl });
+      await admin.connect();
+      try {
+        const past = async () => {
+          await admin.query(
+            "update workflows set next_run_at = date_trunc('second', now()) - interval '1 minute' where id = $1",
+            [workflow.id],
+          );
+        };
+        await past();
+        const fired = await Promise.all([fireDueWorkflows(store.workflows), fireDueWorkflows(store.workflows)]);
+        expect(fired.sort()).toEqual([0, 1]);
+        const after = await view();
+        expect(after.runs).toMatchObject([{ startedBy: "schedule", status: "running" }]);
+        expect(after.workflow.nextRunAt?.getTime()).toBeGreaterThan(Date.now());
+        await past();
+        await admin.query("begin");
+        // Ana sai da organização: nem começa outra vez nem anda a que estava aberta.
+        // (Ela responde por outras coisas na semente; aqui só interessa a saída, e a transação volta atrás.)
+        await admin.query("set local session_replication_role = replica");
+        await admin.query("delete from organization_members where organization_id = $1 and user_id = $2", [
+          ana.organizationId,
+          ana.userId,
+        ]);
+        const started = await admin.query(
+          "select wwa_workflow_fire(id, next_run_at, now() + interval '1 day') as id from workflows where id = $1",
+          [workflow.id],
+        );
+        expect(started.rows[0].id).toBeNull();
+        const step = await admin.query("select wwa_workflow_advance($1, 0, 's1', $2, 'x') as r", [
+          after.runs[0]?.id,
+          DEV_IDS.ana,
+        ]);
+        expect(step.rows[0].r).toBe("no_person");
+        await admin.query("rollback");
+      } finally {
+        await admin.end();
+      }
+      await okOf(cancelWorkflowRun(store, ana, (await view()).runs[0]?.id ?? ""));
+      await okOf(change("delete"));
+      expect(await fireDueWorkflows(store.workflows)).toBe(0);
     });
   });
 });

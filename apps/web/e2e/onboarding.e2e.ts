@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 105 ponta a ponta (E5-006): criar uma organização informando site e CNPJ e ver as áreas e conexões sugeridas, com o motivo de
@@ -59,7 +60,11 @@ test("criar uma organização pelo site e pelo CNPJ e ver as áreas e conexões 
   // Escolhe as áreas (tira Produção), dá o nome e cria.
   await page.locator('[data-testid="onboarding-area"][data-area="producao"]').locator("input").uncheck();
   await page.getByTestId("onboarding-nome").fill(name);
-  const total = (await areas.count()) - 1;
+  // Os três agentes da empresa toda vêm marcados; as áreas que a empresa não sugeriu ficam à mão, desmarcadas.
+  await expect(page.getByTestId("onboarding-para-todos").getByTestId("onboarding-area")).toHaveCount(3);
+  for (const more of await page.getByTestId("onboarding-mais-areas").locator("input").all())
+    await expect(more).not.toBeChecked();
+  const total = await areas.locator("input:checked").count();
   await expect(page.getByTestId("onboarding-criar")).toHaveText(`Criar organização com ${total} áreas`);
   await page.getByTestId("onboarding-criar").click();
   await expect(page.getByTestId("onboarding-pronto")).toContainText(`${name} está pronta`);
@@ -71,6 +76,6 @@ test("criar uma organização pelo site e pelo CNPJ e ver as áreas e conexões 
   await expect(choices.filter({ hasText: "Chefe" })).toHaveCount(1);
   await expect(choices.filter({ hasText: "Produção" })).toHaveCount(0);
 
-  await page.getByTestId("nav-workspace").click();
+  await nav(page, "nav-workspace");
   await expect(page.getByTestId("workspace-name")).toHaveText(`${name} · Principal`);
 });

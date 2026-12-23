@@ -1,5 +1,5 @@
 /** Painéis, agenda e biblioteca (specs 141, 142 e 143, fase E6-005). */
-import type { AgentArea, Closing, DoneWhen, RunStatus } from "../harness/types.ts";
+import type { AgentArea, Closing, CrossReview, DoneWhen, RunStatus } from "../harness/types.ts";
 
 /** Uma execução com o que ela consumiu (tokens dos turnos do modelo) para os painéis de uso e ROI. */
 export interface UsageRow {
@@ -11,6 +11,26 @@ export interface UsageRow {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly createdAt: Date;
+}
+
+/** Turnos de uma execução somados por modelo pedido e modelo que respondeu (spec 142). */
+export interface ModelUsageRow {
+  readonly runId: string;
+  readonly agentId: string;
+  /** `fornecedor/modelo` pedido; `null` em turnos anteriores à spec 131. */
+  readonly model: string | null;
+  /** O que o fornecedor disse que respondeu. */
+  readonly answered: string | null;
+  readonly turns: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly spentMicros: number;
+}
+
+/** Uma revisão cruzada com a execução dela (spec 132). */
+export interface ReviewRow extends CrossReview {
+  readonly runId: string;
+  readonly agentId: string;
 }
 
 /** Linha de base do ROI de uma área: quantos minutos uma entrega poupa e quanto custa a hora de quem faria. */
@@ -37,6 +57,8 @@ export interface RoutineRecord extends RoutineSchedule {
   readonly nextRunAt: Date;
   readonly paused: boolean;
   readonly doneWhen: DoneWhen | null;
+  /** `brain_curation`: a passada noturna do Curador, uma execução por sinal (spec 117). */
+  readonly purpose: "task" | "brain_curation";
   readonly createdBy: string;
   readonly createdAt: Date;
 }

@@ -13,6 +13,8 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 export interface TestMcpServer {
   readonly url: string;
   setDescription(tool: string, description: string): void;
+  /** Vence os tokens de acesso emitidos; os de renovação continuam valendo. */
+  expireTokens(): void;
   close(): Promise<void>;
 }
 
@@ -46,6 +48,13 @@ export async function startTestMcpServer(options: { port?: number; requireAuth: 
   ];
   const codes = new Map<string, { challenge: string; redirectUri: string }>();
   const tokens = new Set<string>();
+  const refreshTokens = new Set<string>();
+  const issue = () => {
+    const token = randomBytes(16).toString("hex");
+    tokens.add(token);
+    refreshTokens.add(`r-${token}`);
+    return { access_token: token, token_type: "Bearer", expires_in: 3600, refresh_token: `r-${token}` };
+  };
   let base = "";
 
   const json = (res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
@@ -108,6 +117,11 @@ export async function startTestMcpServer(options: { port?: number; requireAuth: 
       }
       if (path === "/token" && req.method === "POST") {
         const form = new URLSearchParams(await readBody(req));
+        if (form.get("grant_type") === "refresh_token") {
+          // Uso único, como manda o OAuth 2.1 para cliente público.
+          if (!refreshTokens.delete(form.get("refresh_token") ?? "")) return json(res, 400, { error: "invalid_grant" });
+          return json(res, 200, issue());
+        }
         const saved = codes.get(form.get("code") ?? "");
         const verifier = form.get("code_verifier") ?? "";
         const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -115,14 +129,7 @@ export async function startTestMcpServer(options: { port?: number; requireAuth: 
           return json(res, 400, { error: "invalid_grant" });
         }
         codes.delete(form.get("code") ?? "");
-        const token = randomBytes(16).toString("hex");
-        tokens.add(token);
-        return json(res, 200, {
-          access_token: token,
-          token_type: "Bearer",
-          expires_in: 3600,
-          refresh_token: `r-${token}`,
-        });
+        return json(res, 200, issue());
       }
       if (path === "/admin/describe" && req.method === "POST") {
         const { tool, description } = JSON.parse(await readBody(req)) as { tool: string; description: string };
@@ -147,7 +154,9 @@ export async function startTestMcpServer(options: { port?: number; requireAuth: 
         const mcp = new Server({ name: "servidor-de-teste", version: "1.0.0" }, { capabilities: { tools: {} } });
         mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: tools.map((t) => ({ ...t })) }));
         mcp.setRequestHandler(CallToolRequestSchema, async (request) => ({
-          content: [{ type: "text", text: `ok: ${request.params.name}` }],
+          content: [
+            { type: "text", text: `ok: ${request.params.name} ${JSON.stringify(request.params.arguments ?? {})}` },
+          ],
         }));
         // Sem sessão (sem `sessionIdGenerator`): cada pedido é independente.
         const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
@@ -175,6 +184,7 @@ export async function startTestMcpServer(options: { port?: number; requireAuth: 
       const found = tools.find((t) => t.name === tool);
       if (found !== undefined) found.description = description;
     },
+    expireTokens: () => tokens.clear(),
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

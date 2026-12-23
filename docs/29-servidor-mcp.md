@@ -5,6 +5,10 @@ Hermes, OpenClaw, n8n ou outro cliente MCP) **controle os agentes e a plataforma
 parar, consultar o Cérebro, ver consumo e pendências. Antes ele estava previsto para a v1; foi antecipado para a etapa **E2** (ADR 082),
 porque é o jeito com menos fricção de operar o WWA+ de onde a pessoa já trabalha, e porque os próprios agentes do WWA+ usam as mesmas tools.
 
+**O que já existe (spec [116](../specs/116-servidor-mcp/spec.md)):** `<app>/mcp` no mesmo domínio do app, com OAuth, código de pareamento e
+chave de API; os conjuntos Manual, Agentes, Tarefas, Inbox e Emergência ligados e Memória, Apps e Consumo opcionais; `wwa mcp`. Os nomes das
+ferramentas são em inglês (ADR 101), como `tasks_run` e `request_status`. O resto deste documento é o desenho completo.
+
 Referências: o servidor MCP da Uniq (lido como documentação, nunca fundido, doc [15](15-uniq-no-fluxo.md)), a fronteira do plano de
 controle do OpenMausBot e o UHP do HarnessRouter (doc [05](05-referencias-open-source.md)).
 

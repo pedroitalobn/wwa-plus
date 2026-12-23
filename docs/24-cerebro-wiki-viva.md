@@ -4,6 +4,9 @@
 > agentes, cinco handbooks (grafos de conhecimento, gates, harnesses, loops, evals) e um projeto prático de **segundo cérebro**, uma base
 > de conhecimento que um agente constrói e mantém em markdown simples (padrão "LLM wiki"), com 18 skills, 72 comandos e 6 sub-agentes.
 
+> **Situação:** a primeira fase está no ar em `/brain` (documentos, páginas com recibo, busca sem modelo, retirada e saúde); ver a
+> [spec 097](../specs/097-cerebro/spec.md). Curador noturno, segundo cérebro pessoal e exportação ainda não.
+
 ## A ideia
 
 O conhecimento de uma empresa não deveria ficar só em vetores opacos. O WWA+ mantém o **Cérebro da Empresa** (doc 07) também como uma

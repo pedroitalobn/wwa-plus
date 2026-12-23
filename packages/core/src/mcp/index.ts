@@ -9,7 +9,9 @@ export {
   type McpDeps,
   refreshMcp,
 } from "./programs.ts";
+export { appToolName, appTools } from "./tools.ts";
 export type {
+  CallToolResult,
   ListToolsResult,
   McpConnectionRecord,
   McpConnectionStatus,

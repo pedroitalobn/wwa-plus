@@ -69,7 +69,8 @@ export const installGalleryVersion = (
       const agent = await tx.insertAgent({
         name,
         instructions: version.package.instructions,
-        model: version.package.model,
+        // Pacote feito com o modelo de demonstração segue o time do workspace (spec 131).
+        model: version.package.model.startsWith("simulated/") ? "team/default" : version.package.model,
         area: isAgentArea(item.area) ? item.area : "atendimento",
       });
       const permissions = version.package.tools.map((tool) => ({

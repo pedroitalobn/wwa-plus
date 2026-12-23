@@ -1,10 +1,15 @@
 /** Padrões dos agentes e memória (spec 147, fase E6-007). */
 import type { AgentArea } from "../harness/types.ts";
+import type { ModelTeam } from "../models/types.ts";
 
 /** O que todo agente novo segue (área) e o que os agentes "no padrão" acompanham (orçamento por tarefa). */
 export interface AgentDefaults {
   readonly area: AgentArea;
   readonly runBudgetMicros: number | null;
+  /** Time de modelos dos agentes "no padrão" (spec 131). */
+  readonly modelTeam: ModelTeam;
+  /** Toda entrega do workspace passa por dois revisores (spec 132). */
+  readonly reviewDeliveries: boolean;
   /** `null` enquanto ninguém mudou os padrões deste workspace e ambiente. */
   readonly updatedAt: Date | null;
 }

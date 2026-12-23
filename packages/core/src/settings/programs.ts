@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { usdToMicros } from "../harness/pricing.ts";
 import { isAgentArea } from "../harness/types.ts";
+import type { ModelTeam } from "../models/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
 
@@ -29,7 +30,12 @@ export const getAgentDefaults = (store: TenancyStore, ctx: TenantContext) =>
 export const setAgentDefaults = (
   store: TenancyStore,
   ctx: TenantContext,
-  input: { area: string; runBudgetUsd: number | null },
+  input: {
+    area: string;
+    runBudgetUsd: number | null;
+    modelTeam?: ModelTeam | undefined;
+    reviewDeliveries?: boolean | undefined;
+  },
 ) =>
   Effect.gen(function* () {
     if (!isAgentArea(input.area)) return yield* Effect.fail(new InvalidInput({ field: "area" }));
@@ -37,12 +43,15 @@ export const setAgentDefaults = (
     const budget = budgetOf(input.runBudgetUsd);
     if (!budget.ok) return yield* Effect.fail(new InvalidInput({ field: "runBudgetUsd" }));
     return yield* inTenant(store, ctx, async (tx) => {
-      const saved = await tx.setAgentDefaults({ area, runBudgetMicros: budget.micros });
+      const current = await tx.getAgentDefaults();
+      const modelTeam = input.modelTeam ?? current.modelTeam;
+      const reviewDeliveries = input.reviewDeliveries ?? current.reviewDeliveries;
+      const saved = await tx.setAgentDefaults({ area, runBudgetMicros: budget.micros, modelTeam, reviewDeliveries });
       await tx.appendAudit({
         action: "agent_defaults.updated",
         targetType: "workspace",
         targetId: ctx.workspaceId,
-        data: { area, runBudgetMicros: budget.micros },
+        data: { area, runBudgetMicros: budget.micros, modelTeam, reviewDeliveries },
       });
       return saved;
     });

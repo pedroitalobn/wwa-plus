@@ -68,3 +68,15 @@ export function nextRun(s: RoutineSchedule, after: Date, anchor?: Date): Date {
   }
   throw new Error("agenda sem próxima vez");
 }
+
+/** O campo que está errado numa agenda; `null` se ela vale. */
+export function scheduleProblem(s: RoutineSchedule): "timezone" | "atTime" | "weekday" | "everyHours" | null {
+  if (!isTimezone(s.timezone)) return "timezone";
+  if (s.kind === "hourly")
+    return s.everyHours === null || !Number.isInteger(s.everyHours) || s.everyHours < 1 || s.everyHours > 168
+      ? "everyHours"
+      : null;
+  if (s.atTime === null || !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.atTime)) return "atTime";
+  if (s.kind === "weekly" && (s.weekday === null || s.weekday < 0 || s.weekday > 6)) return "weekday";
+  return null;
+}

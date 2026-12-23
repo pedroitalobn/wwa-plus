@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent } from "./nav.ts";
 
 /**
  * Spec 010 ponta a ponta (E3-001): uma tarefa longa entra pela tela, o trabalhador é morto (SIGKILL) no meio e outro sobe; a
@@ -39,9 +40,7 @@ test("tarefa longa sobrevive à queda do trabalhador e termina pela tela", async
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
 
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: name })).toHaveCount(1);
+  await createAgent(page, name);
   await page.getByTestId("agente-escolha").selectOption({ label: name });
   await page.getByTestId("agente-tarefa").fill("Faça 20 passos de 0.5 segundos");
   await page.getByTestId("agente-executar").click();

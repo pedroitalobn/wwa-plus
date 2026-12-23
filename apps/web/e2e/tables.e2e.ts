@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Spec 151 ponta a ponta (E6-006): criar uma tabela, inserir e editar pela tela, dar acesso a um time, fazer um agente do time inserir
@@ -53,7 +54,7 @@ test("tabela com acesso por time: agente do time insere, auditoria mostra, leito
   await enterAs(page, "Ana Alfa", "Alfa Varejo · Atendimento");
 
   // Criar a tabela pela tela.
-  await page.getByTestId("nav-tabelas").click();
+  await nav(page, "nav-tabelas");
   await page.getByTestId("tabela-nome").fill(name);
   await page.getByTestId("coluna-rotulo").nth(0).fill("Pedido");
   await page.getByTestId("coluna-mais").click();
@@ -84,9 +85,7 @@ test("tabela com acesso por time: agente do time insere, auditoria mostra, leito
 
   // Um time com o Caio (leitura) e um time com o agente (escrita).
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agentName);
-  await page.getByTestId("agente-criar").click();
-  await expect(page.getByTestId("agente-escolha").locator("option", { hasText: agentName })).toHaveCount(1);
+  await createAgent(page, agentName);
   const dept = await rpc<{ id: string }>(page, "departments/create", { organizationId: ORG, name: `Tabelas ${stamp}` });
   const readers = await rpc<{ id: string }>(page, "teams/create", {
     organizationId: ORG,
@@ -113,7 +112,7 @@ test("tabela com acesso por time: agente do time insere, auditoria mostra, leito
   await rpc(page, "memberships/add", { organizationId: ORG, teamId: writers.id, memberId: bot });
 
   // O dono dá os acessos pela tela.
-  await page.getByTestId("nav-tabelas").click();
+  await nav(page, "nav-tabelas");
   await page.getByTestId("tabela-item").filter({ hasText: name }).click();
   const owner = page.getByTestId("tabela-dono");
   await owner.getByTestId("acesso-time").selectOption({ label: `Escrita ${stamp}` });
@@ -137,7 +136,7 @@ test("tabela com acesso por time: agente do time insere, auditoria mostra, leito
   const run = page.getByTestId("execucao").filter({ hasText: agentName }).first();
   await expect(run.getByTestId("execucao-saida")).toHaveText(`Linha inserida na tabela ${name}.`, { timeout: 20_000 });
 
-  await page.getByTestId("nav-tabelas").click();
+  await nav(page, "nav-tabelas");
   await page.getByTestId("tabela-item").filter({ hasText: name }).click();
   const agentRow = opened.getByTestId("tabela-linha").filter({ hasText: "P-2" });
   await expect(agentRow).toContainText("Agente");
@@ -149,7 +148,7 @@ test("tabela com acesso por time: agente do time insere, auditoria mostra, leito
 
   // Caio, no time de leitura, vê a tabela sem poder editar.
   await enterAs(page, "Caio Colaborador", "Atendimento");
-  await page.getByTestId("nav-tabelas").click();
+  await nav(page, "nav-tabelas");
   await page.getByTestId("tabela-item").filter({ hasText: name }).click();
   await expect(opened.getByTestId("tabela-acesso")).toHaveText("Só leitura");
   await expect(opened.getByTestId("tabela-linha")).toHaveCount(2);

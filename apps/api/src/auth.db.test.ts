@@ -97,7 +97,7 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
       auth,
       devOutbox: outbox,
     });
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await auth?.close();
@@ -224,6 +224,13 @@ describe.skipIf(ADMIN_URL === undefined)("auth com Postgres (spec 003)", () => {
     } finally {
       await strict.close();
     }
+  });
+
+  it("um escritório inteiro atrás do mesmo IP lê a própria sessão sem esbarrar no limite", async () => {
+    const statuses = new Set<number>();
+    for (let i = 0; i < 130; i += 1)
+      statuses.add((await call("/api/auth/get-session", { headers: { "x-forwarded-for": "203.0.113.9" } })).status);
+    expect([...statuses]).toEqual([200]);
   });
 
   it("a identidade de desenvolvimento continua valendo sem cookie (fora de produção)", async () => {

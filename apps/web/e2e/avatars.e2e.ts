@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent } from "./nav.ts";
 
 /**
  * Spec 119 ponta a ponta (E5-008): na tela de controle, o agente aparece com a forma e a cor da área e a expressão do estado real. Quando
@@ -36,9 +37,7 @@ test("a expressão muda de Trabalhando para Aguardando você quando o agente ped
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
 
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-area").selectOption("financas");
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, name, "financas");
   const member = page.getByTestId("time-agente").filter({ hasText: name });
   await expect(member).toHaveCount(1);
   const avatar = member.getByTestId("agente-avatar");
@@ -92,8 +91,7 @@ test("com movimento reduzido o avatar desenha um quadro só", async ({ browser }
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
   const name = `Parado ${Date.now()}`;
-  await page.getByTestId("agente-nome").fill(name);
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, name);
   const avatar = page.getByTestId("time-agente").filter({ hasText: name }).getByTestId("agente-avatar");
   await expect(avatar).toHaveCount(1);
   const frame = () => avatar.evaluate((c: HTMLCanvasElement) => c.toDataURL());

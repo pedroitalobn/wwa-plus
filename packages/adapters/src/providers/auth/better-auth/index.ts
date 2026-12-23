@@ -227,6 +227,9 @@ export function createBetterAuth(options: BetterAuthOptions): BetterAuthService 
       window: 60,
       max: 100,
       customRules: {
+        // Ler a própria sessão não tem o que adivinhar (cookie assinado), e toda tela faz isso. A contagem só zera depois de uma janela
+        // inteira sem pedidos: um escritório atrás de um IP só chegava a 100 e ficava de fora.
+        "/get-session": false,
         "/sign-in/email": { window: 60, max: options.signInAttemptsPerMinute ?? 5 },
         "/two-factor/verify-totp": { window: 60, max: options.signInAttemptsPerMinute ?? 5 },
         "/sign-in/username": { window: 60, max: options.signInAttemptsPerMinute ?? 5 },

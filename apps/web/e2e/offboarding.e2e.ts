@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 129 ponta a ponta (E4-007): ver o estado de cada conexão e desligar uma pessoa, vendo a conexão pessoal dela cair. A pessoa é
@@ -31,7 +32,7 @@ test("ver o estado das conexões e desligar uma pessoa derruba a conexão pessoa
 
   // A Eva conecta a conta pessoal dela (só pode a pessoal: não tem agents.manage).
   await enter(page, eva, "Atendimento");
-  await page.getByTestId("nav-conexoes").click();
+  await nav(page, "nav-conexoes");
   await expect(page.getByTestId("mcp-escopo").locator("option")).toHaveText(["Pessoal (minha conta)"]);
   await page.getByTestId("mcp-nome").fill(`CRM da ${eva}`);
   await page.getByTestId("mcp-url").fill("http://127.0.0.1:4331/mcp");
@@ -42,13 +43,13 @@ test("ver o estado das conexões e desligar uma pessoa derruba a conexão pessoa
 
   // A Ana vê o estado de cada conexão, inclusive a pessoal da Eva.
   await enter(page, "Ana Alfa", "Alfa Varejo · Atendimento");
-  await page.getByTestId("nav-conexoes").click();
+  await nav(page, "nav-conexoes");
   await expect(hers.getByTestId("mcp-estado")).toHaveText("Conectada");
   await expect(hers.getByTestId("mcp-saude")).toContainText("Pessoal, de outra pessoa");
   await expect(hers.getByTestId("mcp-saude")).toContainText("última verificação boa");
 
   // Desligar a Eva na tela "Acessos".
-  await page.getByTestId("nav-acessos").click();
+  await nav(page, "nav-acessos");
   const person = page.getByTestId("acessos-pessoa").filter({ hasText: eva });
   await person.getByTestId("desligar-pessoa").click();
   await person.getByTestId("confirmar-desligamento").click();
@@ -58,7 +59,7 @@ test("ver o estado das conexões e desligar uma pessoa derruba a conexão pessoa
   await expect(page.getByTestId("acessos-pessoa").filter({ hasText: eva })).toHaveCount(0);
 
   // A conexão pessoal dela caiu e o alerta aparece.
-  await page.getByTestId("nav-conexoes").click();
+  await nav(page, "nav-conexoes");
   await expect(hers.getByTestId("mcp-estado")).toHaveText("Revogada");
   await expect(hers).toContainText("a pessoa saiu da organização");
   await expect(hers.getByTestId("mcp-atualizar")).toHaveCount(0);

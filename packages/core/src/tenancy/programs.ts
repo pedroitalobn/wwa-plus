@@ -68,6 +68,7 @@ export const resolveTenant = (
       enterpriseId: placement.enterpriseId,
       organizationId: placement.organizationId,
       workspaceId: placement.workspaceId,
+      ...(identity.origin === undefined ? {} : { origin: identity.origin }),
     };
     return context;
   });

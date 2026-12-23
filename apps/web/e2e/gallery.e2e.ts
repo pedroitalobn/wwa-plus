@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 137 ponta a ponta (E5-003): procurar um agente por área, experimentar sem instalar (execuções gravadas, nada criado) e replicar,
@@ -33,7 +34,7 @@ test("procurar por área, experimentar sem instalar e replicar com recibo", asyn
   };
   const before = await countAgents();
 
-  await page.getByTestId("nav-galeria").click();
+  await nav(page, "nav-galeria");
   // A versão oferecida é a aprovada mais recente (a 1.2.0 ainda está em revisão).
   await page.getByTestId("galeria-area").selectOption("atendimento");
   await expect(page.getByTestId("galeria-item")).toHaveCount(1);

@@ -59,12 +59,23 @@ describe("agentes e execuções pela API (spec 010)", () => {
     const listed = await ana.agents.list();
     expect(listed).toEqual({
       agents: [],
-      models: ["simulated/scripted"],
+      models: [
+        "team/default",
+        "team/economy",
+        "team/balanced",
+        "team/quality",
+        "simulated/light",
+        "simulated/medium",
+        "simulated/strong",
+        "simulated/scripted",
+      ],
+      connections: [],
       tools: [
         { name: "wait", undo: "one_click" },
         { name: "check", undo: "one_click" },
         { name: "send_email", undo: "none" },
         { name: "delegate", undo: "one_click" },
+        { name: "split_work", undo: "one_click" },
         { name: "list_members", undo: "one_click" },
         { name: "table_insert", undo: "cleanup" },
         { name: "remember", undo: "one_click" },
@@ -72,6 +83,8 @@ describe("agentes e execuções pela API (spec 010)", () => {
         { name: "save_file", undo: "one_click" },
         { name: "artifact_write", undo: "one_click" },
         { name: "app_write", undo: "one_click" },
+        { name: "brain_search", undo: "one_click" },
+        { name: "flag_knowledge", undo: "one_click" },
       ],
     });
     const agent = await ana.agents.create({

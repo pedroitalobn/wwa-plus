@@ -1,4 +1,8 @@
+import { conductFeedback } from "../conduct/match.ts";
+import type { ConductFinding } from "../conduct/types.ts";
+import type { ReviewSubject } from "./review.ts";
 import type {
+  CrossReview,
   DoneWhen,
   Escalation,
   Evidence,
@@ -23,8 +27,12 @@ export type NextStep =
   | { readonly action: "verification_failed"; readonly expected: string; readonly seen: string }
   | { readonly action: "fail"; readonly error: string }
   | { readonly action: "escalate"; readonly escalation: Escalation }
+  /** Revisão cruzada (spec 132) antes de pedir a assinatura ou de fechar a entrega; `skip` = sem dinheiro para revisar. */
+  | { readonly action: "review"; readonly subject: ReviewSubject; readonly skip: "budget" | null }
   /** Portão (spec 111): chamada sem desfazer espera a assinatura de uma pessoa. */
-  | { readonly action: "request_approval"; readonly call: ToolCall }
+  | { readonly action: "request_approval"; readonly call: ToolCall; readonly conduct?: ConductFinding }
+  /** Uma regra da empresa barra a ação (spec 073), mesmo que alguém já tenha aprovado. */
+  | { readonly action: "conduct_block"; readonly call: ToolCall; readonly conduct: ConductFinding }
   /** A pessoa recusou: grava "recusado" sem rodar a ferramenta. */
   | { readonly action: "refuse_tool"; readonly call: ToolCall }
   /** Ação com efeito rodou e ainda não tem recibo (por exemplo, o trabalhador caiu logo depois). */
@@ -52,6 +60,8 @@ export function canonicalJson(value: unknown): string {
  * - Governor: com o gasto estimado no teto, a execução para antes de chamar o modelo de novo.
  * - Portão (spec 111): chamada a ferramenta sem desfazer só roda com a aprovação de uma pessoa no diário; recusa não roda. Toda ação com
  *   efeito (sem desfazer ou com limpeza) que rodou ganha um recibo. Com portão, as chamadas rodam uma de cada vez.
+ * - Revisão (spec 132): ação sem desfazer passa por dois revisores antes de ir para a pessoa; a entrega também, quando ligado. Entrega com
+ *   revisão só fecha ENTREGUE com evidência e os dois de acordo.
  */
 export function nextStep(input: {
   instructions: string;
@@ -65,6 +75,10 @@ export function nextStep(input: {
   doneWhen?: DoneWhen | null;
   /** Turnos anteriores da conversa (spec 152). */
   history?: readonly { readonly input: string | null; readonly output: string | null }[];
+  /** O que passa pela revisão cruzada (spec 132); sem isso, nada é revisado. */
+  review?: { readonly deliveries: boolean; readonly actions: boolean };
+  /** O que as regras da empresa dizem de uma ação (spec 073). */
+  conductOf?: (call: ToolCall) => ConductFinding | null;
 }): NextStep {
   const messages: ModelMessage[] = [];
   if (input.instructions.trim() !== "") messages.push({ role: "system", content: input.instructions });
@@ -85,18 +99,36 @@ export function nextStep(input: {
   const receipts = new Set<string>();
   const failures: string[] = [];
   let verifiedAfterLastTurn = false;
+  const reviewed = new Set<string>();
+  let deliveryReview: CrossReview | null = null;
+  const barred: ConductFinding[] = [];
   for (const event of input.journal) {
     if (event.kind === "model_turn") {
       verifiedAfterLastTurn = false;
+      deliveryReview = null;
       turns += 1;
       lastTurn = event.data.turn;
       spentMicros += event.data.usage?.costMicros ?? 0;
       if (lastTurn.type === "tools") for (const c of lastTurn.calls) calls.set(c.id, c);
       messages.push(
         lastTurn.type === "tools"
-          ? { role: "assistant", content: lastTurn.text, calls: lastTurn.calls }
+          ? {
+              role: "assistant",
+              content: lastTurn.text,
+              calls: lastTurn.calls,
+              ...(event.data.replay === undefined ? {} : { replay: event.data.replay }),
+            }
           : { role: "assistant", content: lastTurn.text },
       );
+      if (lastTurn.type === "final" && event.data.conduct !== undefined) {
+        barred.push(event.data.conduct);
+        messages.push({ role: "user", content: conductFeedback(event.data.conduct), origin: "feedback" });
+        lastTurn = null;
+      }
+    } else if (event.kind === "review") {
+      for (const o of event.data.opinions) spentMicros += o.usage.costMicros;
+      if (event.data.callId === null) deliveryReview = event.data;
+      else reviewed.add(event.data.callId);
     } else if (event.kind === "verification") {
       verifiedAfterLastTurn = true;
       failures.push(event.data.seen);
@@ -149,10 +181,19 @@ export function nextStep(input: {
       approval: d?.decision === "approved" ? { id: d.id, by: d.by } : null,
     };
   }
+  const budget = input.budgetMicros ?? null;
+  const broke = budget !== null && spentMicros >= budget;
+  /** A entrega pronta: revisa antes, se for o caso, e só chama de ENTREGUE o que tem evidência e consenso. */
+  const deliver = (output: string, evidence: Evidence | null): NextStep => {
+    if (input.review?.deliveries === true && deliveryReview === null)
+      return { action: "review", subject: { kind: "delivery", output, evidence }, skip: broke ? "budget" : null };
+    const agreed = deliveryReview === null || deliveryReview.outcome === "approved";
+    return { action: "finish", output, closing: evidence !== null && agreed ? "delivered" : "needs_review", evidence };
+  };
   if (lastTurn?.type === "final" && !verifiedAfterLastTurn) {
     // O harness verifica, o modelo não se declara pronto (doc 28 §2).
     const doneWhen = input.doneWhen ?? null;
-    if (doneWhen === null) return { action: "finish", output: lastTurn.text, closing: "needs_review", evidence: null };
+    if (doneWhen === null) return deliver(lastTurn.text, null);
     let evidence: Evidence | null = null;
     let lastSeen: string | null = null;
     for (const [callId, r] of results) {
@@ -162,7 +203,7 @@ export function nextStep(input: {
       if (evidence === null && r.output.includes(doneWhen.contains))
         evidence = { tool: call.name, callId, output: r.output };
     }
-    if (evidence !== null) return { action: "finish", output: lastTurn.text, closing: "delivered", evidence };
+    if (evidence !== null) return deliver(lastTurn.text, evidence);
     const expected = `um resultado de ${doneWhen.tool} com "${doneWhen.contains}"`;
     const seen = lastSeen ?? `nenhum resultado de ${doneWhen.tool}`;
     const attempts = failures.filter((f) => f === seen).length + 1;
@@ -171,18 +212,30 @@ export function nextStep(input: {
     return { action: "verification_failed", expected, seen };
   }
   if (repeated !== null) return { action: "escalate", escalation: repeated };
+  // Reescrever uma vez é normal; insistir na mesma regra é caso para uma pessoa.
+  const hit = barred.at(-1)?.hits[0];
+  const again = barred.filter((f) => f.hits.some((h) => h.ruleId === hit?.ruleId)).length;
+  if (hit !== undefined && lastTurn === null && again >= 2)
+    return { action: "escalate", escalation: { reason: "conduct", rule: hit.rule, seen: hit.seen, attempts: again } };
   if (lastTurn?.type === "tools") {
     const pending = lastTurn.calls.filter((c) => !done.has(c.id));
     const next = pending[0];
     if (next !== undefined) {
-      if (input.undoOf(next.name) !== "none") return { action: "run_tools", calls: [next] };
+      const conduct = input.conductOf?.(next) ?? null;
+      if (conduct?.outcome === "block") return { action: "conduct_block", call: next, conduct };
+      if (input.undoOf(next.name) !== "none" && conduct === null) return { action: "run_tools", calls: [next] };
       const d = decisions.get(next.id);
-      if (d === undefined) return { action: "request_approval", call: next };
+      if (d === undefined && input.review?.actions === true && !reviewed.has(next.id))
+        return {
+          action: "review",
+          subject: { kind: "action", call: next, said: lastTurn.text },
+          skip: broke ? "budget" : null,
+        };
+      if (d === undefined) return { action: "request_approval", call: next, ...(conduct === null ? {} : { conduct }) };
       return d.decision === "approved" ? { action: "run_tools", calls: [next] } : { action: "refuse_tool", call: next };
     }
   }
-  const budget = input.budgetMicros ?? null;
-  if (budget !== null && spentMicros >= budget) {
+  if (budget !== null && broke) {
     return { action: "escalate", escalation: { reason: "budget", spentMicros, budgetMicros: budget } };
   }
   if (turns >= input.maxSteps) return { action: "fail", error: `limite de ${input.maxSteps} passos atingido` };

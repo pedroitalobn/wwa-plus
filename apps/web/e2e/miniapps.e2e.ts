@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Frame, type Page, test } from "@playwright/test";
+import { createAgent, nav } from "./nav.ts";
 
 /**
  * Specs 122 e 123 ponta a ponta (E6-002): pedir um mini app ao agente; o app roda isolado e não faz nada antes de aprovar as capacidades;
@@ -45,8 +46,7 @@ test("pedir um mini app, aprovar as capacidades e publicar fora com aprovação 
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-criar").click();
+  await createAgent(page, agent);
   await page.getByTestId("agente-escolha").selectOption({ label: agent });
   await page.getByTestId("agente-tarefa").fill(`Faça um mini app de pedidos ${stamp}`);
   await page.getByTestId("agente-executar").click();
@@ -57,7 +57,7 @@ test("pedir um mini app, aprovar as capacidades e publicar fora com aprovação 
   );
 
   // O app abre isolado: sem acesso à página de fora, sem rede, e nada funciona antes da aprovação.
-  await page.getByTestId("nav-apps").click();
+  await nav(page, "nav-apps");
   await page.getByTestId("mini-app-item").filter({ hasText: title }).click();
   await expect(page.getByTestId("mini-app-estado")).toHaveText("Aguardando aprovação");
   await expect(page.getByTestId("mini-app-capacidade")).toHaveCount(2);
@@ -113,7 +113,7 @@ test("pedir um mini app, aprovar as capacidades e publicar fora com aprovação 
   const visitorContext = await browser.newContext();
   const visitor = await visitorContext.newPage();
   await visitor.goto(link);
-  await expect(visitor.getByTestId("nav-workspace")).toHaveCount(0);
+  await expect(visitor.getByTestId("nav-inicio")).toHaveCount(0);
   const outside = await appFrame(visitor);
   await expect(outside.getByTestId("app-quem")).toHaveText("Faça o seu pedido.");
   await expect(outside.getByTestId("app-lista").locator("li")).toHaveCount(0);

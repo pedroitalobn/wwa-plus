@@ -1,22 +1,38 @@
 import type { ArtifactComment, ArtifactRecord, ArtifactVersion } from "../artifacts/types.ts";
+import type { AttentionRun } from "../attention/types.ts";
 import type { AccessStore } from "../authz/types.ts";
 import type { BillingStore, RatedResource } from "../billing/types.ts";
+import type { SignalTx } from "../brain/signals.ts";
+import type { BrainTx } from "../brain/types.ts";
+import type { ClientStore, ClientTx } from "../clients/types.ts";
+import type { ConductTx } from "../conduct/types.ts";
 import type { DirectoryStore } from "../directory/types.ts";
 import type { GalleryInstallationRecord, GalleryItemRecord } from "../gallery/types.ts";
 import type {
   AgentArea,
   AgentRecord,
   ApprovalRecord,
+  Autonomy,
   ConversationRecord,
   DoneWhen,
   InboxItem,
   QueuedMessageRecord,
   RunDetail,
+  RunPurpose,
   RunQueue,
   RunRecord,
   UndoPrice,
 } from "../harness/types.ts";
-import type { FileMeta, FileRecord, RoiBaseline, RoutineKind, RoutineRecord, UsageRow } from "../insights/types.ts";
+import type {
+  FileMeta,
+  FileRecord,
+  ModelUsageRow,
+  ReviewRow,
+  RoiBaseline,
+  RoutineKind,
+  RoutineRecord,
+  UsageRow,
+} from "../insights/types.ts";
 import type { EntityKind, MapEntity, MapFact, MapLink } from "../map/types.ts";
 import type { McpConnectionRecord, McpToolDefinition, McpToolRecord } from "../mcp/types.ts";
 import type {
@@ -28,21 +44,24 @@ import type {
   PublicationStatus,
   PublicMiniApp,
 } from "../miniapps/types.ts";
+import type { ModelConnectionRecord, ModelTeam, ServedModel, WorkKind } from "../models/types.ts";
 import type { NewOrganization, OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { NewSkill, SkillRecord, SkillStatus } from "../skills/types.ts";
 import type { StaffStore } from "../staff/types.ts";
 import type { OrgTableRecord, OrgTableRow, TableColumn, TableHistoryEntry } from "../tables/types.ts";
+import type { TaskRequest } from "../tasks/types.ts";
 import type { AgentStats, DoneForMeItem, MemberActivity } from "../views/types.ts";
 import type { NewProxyProfile, ProxyProfileRecord } from "../web/types.ts";
 import type { WebhookDeliveryRecord, WebhookEndpointRecord, WebhookQueue } from "../webhooks/types.ts";
+import type { WorkflowQueue, WorkflowTx } from "../workflows/types.ts";
 
 export type EnvironmentName = "live" | "test";
 
 /** Quem faz o pedido. Nesta spec vem da identidade de desenvolvimento; na 003, da sessão. */
 export interface Identity {
   readonly userId: string;
-  readonly via: "dev" | "session" | "api_key";
+  readonly via: "dev" | "session" | "api_key" | "client";
   /**
    * Chave de API (spec 007): permissões que a chave permite (a pessoa nunca passa disso; `authorize` intersecta) e o workspace e o
    * ambiente a que ela está presa.
@@ -53,7 +72,16 @@ export interface Identity {
     readonly workspaceId: string;
     readonly environment: EnvironmentName;
   };
+  /** Pedido que chegou por um cliente MCP (spec 116). */
+  readonly origin?: RequestOrigin;
 }
+
+/** De onde veio o pedido, quando não foi a tela: entra em `data` de tudo que a auditoria gravar. */
+export type RequestOrigin = {
+  readonly via: "mcp";
+  readonly connectionId: string | null;
+  readonly apiKeyId: string | null;
+};
 
 /** Onde o pedido opera, resolvido no servidor depois de conferir a membresia (spec 002, data-model.md). */
 export interface TenantContext {
@@ -65,6 +93,7 @@ export interface TenantContext {
   readonly environment: EnvironmentName;
   /** A pessoa vê o trabalho de todos no workspace (permissão visibility.all); sem isso vale a régua de times (spec 133). */
   readonly seesAll?: boolean;
+  readonly origin?: RequestOrigin;
 }
 
 export type WorkspacePlacement = Pick<TenantContext, "partnerId" | "enterpriseId" | "organizationId" | "workspaceId">;
@@ -117,7 +146,7 @@ export interface NewAudit {
 }
 
 /** Operações dentro de uma transação já presa ao tenant (o banco aplica o RLS com o mesmo contexto). */
-export interface TenantTx {
+export interface TenantTx extends ClientTx, BrainTx, SignalTx, WorkflowTx, ConductTx {
   /** Mini apps (specs 122 e 123). */
   listMiniApps(): Promise<MiniAppRecord[]>;
   getMiniApp(
@@ -166,7 +195,33 @@ export interface TenantTx {
   idempotencyFinish(input: { apiKeyId: string; key: string; status: number; body: unknown }): Promise<void>;
   /** Agentes e execuções (spec 010). */
   listAgents(): Promise<AgentRecord[]>;
-  insertAgent(input: { name: string; instructions: string; model: string; area: AgentArea }): Promise<AgentRecord>;
+  insertAgent(input: {
+    name: string;
+    instructions: string;
+    model: string;
+    area: AgentArea;
+    work?: WorkKind | null;
+    autonomy?: Autonomy;
+    reviewDeliveries?: boolean;
+  }): Promise<AgentRecord>;
+  /** Muda só o que veio; `null` se o agente não existe neste workspace e ambiente. */
+  updateAgent(
+    id: string,
+    patch: { model?: string; work?: WorkKind | null; autonomy?: Autonomy; reviewDeliveries?: boolean },
+  ): Promise<AgentRecord | null>;
+  /** Chaves de fornecedor de modelo (spec 131), lacradas; uma por fornecedor. */
+  listModelConnections(): Promise<ModelConnectionRecord[]>;
+  saveModelConnection(input: {
+    vendor: string;
+    keySealed: string;
+    keyHint: string;
+    models: readonly ServedModel[];
+  }): Promise<ModelConnectionRecord>;
+  /** Apaga a chave e mantém a linha; `false` se não havia. */
+  removeModelConnection(vendor: string): Promise<boolean>;
+  /** Apps liberados por agente (spec 138). `false` se o agente não existe. */
+  listAgentConnections(): Promise<{ agentId: string; connectionId: string }[]>;
+  setAgentConnections(agentId: string, connectionIds: readonly string[]): Promise<boolean>;
   /** `null` se o agente não existe neste workspace e ambiente. */
   insertRun(input: {
     agentId: string;
@@ -176,7 +231,16 @@ export interface TenantTx {
     conversationId?: string | null;
     /** Rotina que gerou a execução (agenda, spec 141). */
     routineId?: string | null;
+    /** Leitura de uma fonte do Cérebro (spec 097); sem isso, uma tarefa comum. */
+    purpose?: RunPurpose;
   }): Promise<RunRecord | null>;
+  /** Tarefa pedida pela API (spec 107); `false` se a resposta anterior já foi continuada. */
+  insertTaskRequest(input: {
+    runId: string;
+    previousRunId: string | null;
+    metadata: Readonly<Record<string, string>>;
+  }): Promise<boolean>;
+  getTaskRequest(runId: string): Promise<TaskRequest | null>;
   /** Conversas e fila de mensagens (spec 152). */
   listConversations(agentId: string | null): Promise<ConversationRecord[]>;
   /** `null` se o agente não existe neste workspace e ambiente. */
@@ -203,6 +267,15 @@ export interface TenantTx {
   /** Inbox do workspace e ambiente (spec 015), mais recente primeiro. */
   listInbox(): Promise<InboxItem[]>;
   /** Visões de convivência (spec 134). */
+  /**
+   * Fila de atenção (spec 135): toda execução que espera aprovação e, desde `since`, as que a pessoa do contexto pediu (ou cujo agente é dela)
+   * e que travaram ou ficaram por conferir, menos as que ela já viu e as que a conversa já passou adiante.
+   */
+  listAttentionRuns(since: Date, limit: number): Promise<AttentionRun[]>;
+  /** `false` se a execução não existe neste workspace e ambiente. */
+  markAttentionSeen(runId: string): Promise<boolean>;
+  /** Propostas de agentes que esperam uma pessoa no Mapa Vivo. */
+  mapProposals(): Promise<{ count: number; oldest: Date | null }>;
   listRunsRequestedBy(userId: string, limit: number): Promise<DoneForMeItem[]>;
   listAgentStats(): Promise<AgentStats[]>;
   listMemberActivity(): Promise<MemberActivity[]>;
@@ -264,6 +337,8 @@ export interface TenantTx {
     id: string,
     patch: { body?: string; position?: number; status?: "queued" | "steer_pending" | "removed" },
   ): Promise<boolean>;
+  /** Partes em que o Chefe dividiu a execução (spec 102), na ordem. */
+  listParts(runId: string): Promise<RunRecord[]>;
   listRuns(limit: number): Promise<RunRecord[]>;
   /** Artefatos de tipo (spec 121). */
   listArtifacts(): Promise<ArtifactRecord[]>;
@@ -285,6 +360,9 @@ export interface TenantTx {
   deleteSkill(id: string): Promise<boolean>;
   /** Painéis, agenda e biblioteca (specs 141, 142 e 143). */
   listUsage(since: Date): Promise<UsageRow[]>;
+  listModelUsage(since: Date): Promise<ModelUsageRow[]>;
+  /** Revisões cruzadas do período (spec 132). */
+  listReviews(since: Date): Promise<ReviewRow[]>;
   listRoiBaselines(): Promise<RoiBaseline[]>;
   setRoiBaseline(input: RoiBaseline): Promise<void>;
   listRoutines(): Promise<RoutineRecord[]>;
@@ -299,6 +377,7 @@ export interface TenantTx {
     timezone: string;
     nextRunAt: Date;
     doneWhen: DoneWhen | null;
+    purpose?: RoutineRecord["purpose"];
   }): Promise<RoutineRecord | null>;
   updateRoutine(id: string, patch: { paused: boolean; nextRunAt: Date }): Promise<void>;
   deleteRoutine(id: string): Promise<void>;
@@ -317,7 +396,12 @@ export interface TenantTx {
   decideMapItem(kind: "fact" | "link", id: string, decision: "accepted" | "rejected"): Promise<boolean>;
   /** Padrões dos agentes e memória (spec 147). */
   getAgentDefaults(): Promise<AgentDefaults>;
-  setAgentDefaults(input: { area: AgentArea; runBudgetMicros: number | null }): Promise<AgentDefaults>;
+  setAgentDefaults(input: {
+    area: AgentArea;
+    runBudgetMicros: number | null;
+    modelTeam: ModelTeam;
+    reviewDeliveries: boolean;
+  }): Promise<AgentDefaults>;
   /** `false` se o agente não existe neste workspace e ambiente. */
   setAgentRunBudget(agentId: string, runBudgetMicros: number | null): Promise<boolean>;
   listMemories(filter: { agentId: string | null; query: string | null }): Promise<MemoryRecord[]>;
@@ -380,10 +464,14 @@ export interface TenantTx {
 
 /** Porta do armazenamento de tenancy e acesso (implementada em packages/adapters/src/providers/database/<id>). */
 export interface TenancyStore extends AccessStore, DirectoryStore, BillingStore, ApiKeyResolver, StaffStore {
+  /** Clientes MCP (spec 116): registro, pedidos de acesso e tokens. */
+  readonly clients: ClientStore;
   /** Fila de entregas de webhooks para o despachante (todos os tenants). */
   readonly webhooks: WebhookQueue;
   /** Fila de execuções do harness para o trabalhador (todos os tenants). */
   readonly runs: RunQueue;
+  /** Workflows vistos pelo trabalhador e pelo endereço secreto (spec 139). */
+  readonly workflows: WorkflowQueue;
   /** O que a pessoa alcança; `null` se a pessoa não existe. */
   reach(userId: string): Promise<Reach | null>;
   /**

@@ -1,4 +1,4 @@
-export { addEntity, addLink, decideProposal, getMap, isEntityKind, type MapWork } from "./programs.ts";
+export { addEntity, addLink, decideProposal, getMap, isEntityKind, isVisible, type MapWork } from "./programs.ts";
 export {
   ENTITY_KINDS,
   type EntityKind,

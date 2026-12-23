@@ -131,7 +131,7 @@ describe("execuções com Governor e Supervisor (spec 043)", () => {
     const dying: RunQueue = { ...store.runs, finish: async () => undefined };
     const claim = await store.runs.claim("A", 5);
     if (claim === null) throw new Error("sem execução");
-    expect(await executeRun({ ...deps, queue: dying }, claim)).toBe("escalated");
+    expect(await executeRun({ ...deps, queue: dying, leaseSeconds: 5 }, claim)).toBe("escalated");
     expect((await ok(getRun(store, ctx, run.id))).status).toBe("running");
     clock.now = new Date(clock.now.getTime() + 6_000); // aluguel de A vence
     expect(await runOnce(deps)).toBe(true);

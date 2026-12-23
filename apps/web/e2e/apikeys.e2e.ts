@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 007 ponta a ponta: chave wwa_test criada pela tela, leitura pela API pública, escrita recusada pelo escopo, idempotência e
@@ -32,7 +33,7 @@ test("chave wwa_test de leitura lê pela API, escrita é recusada, Idempotency-K
   await page.getByTestId("dev-user").selectOption({ label: "Ana Alfa" });
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
-  await page.getByTestId("nav-api").click();
+  await nav(page, "nav-api");
   await expect(page.getByTestId("chaves")).toContainText("Estas chaves só alcançam o ambiente Teste deste workspace.");
 
   // Passo 1 e 2: chave só de leitura; ler funciona, escrever não.
@@ -58,11 +59,11 @@ test("chave wwa_test de leitura lê pela API, escrita é recusada, Idempotency-K
   expect(second.status()).toBe(201);
   expect(second.headers()["idempotent-replayed"]).toBe("true");
   expect((await second.json()).id).toBe((await first.json()).id);
-  await page.getByTestId("nav-workspace").click();
+  await nav(page, "nav-workspace");
   await expect(page.getByTestId("note").filter({ hasText: title })).toHaveCount(1);
 
   // Revogar a chave de leitura: o próximo pedido é recusado.
-  await page.getByTestId("nav-api").click();
+  await nav(page, "nav-api");
   await page
     .getByTestId("chave")
     .filter({ hasText: `Leitura ${stamp}` })
@@ -94,7 +95,7 @@ test("webhook assinado: a anotação criada chega ao receptor com WWA-Signature 
     await page.getByTestId("dev-user").selectOption({ label: "Ana Alfa" });
     await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · E-commerce" });
     await page.getByTestId("env-test").click();
-    await page.getByTestId("nav-api").click();
+    await nav(page, "nav-api");
     const url = `http://127.0.0.1:${port}/hook-${stamp}`;
     await page.getByTestId("webhook-url").fill(url);
     await page.getByTestId("webhook-criar").click();
@@ -103,7 +104,7 @@ test("webhook assinado: a anotação criada chega ao receptor com WWA-Signature 
     expect(secret).toMatch(/^whsec_/);
 
     const title = `Com webhook ${stamp}`;
-    await page.getByTestId("nav-workspace").click();
+    await nav(page, "nav-workspace");
     await page.getByTestId("note-title").fill(title);
     await page.getByTestId("note-create").click();
     await expect.poll(() => received.filter((r) => r.body.includes(title)).length, { timeout: 15_000 }).toBe(1);
@@ -112,7 +113,7 @@ test("webhook assinado: a anotação criada chega ao receptor com WWA-Signature 
     expect(v1).toBe(createHmac("sha256", secret).update(`${t}.${hit?.body}`).digest("hex"));
     expect(hit?.event).toBe("note.created");
 
-    await page.getByTestId("nav-api").click();
+    await nav(page, "nav-api");
     await expect(page.getByTestId("webhook-entrega").first()).toContainText("Anotação criada · Entregue · HTTP 204");
     await page.getByTestId("webhook").filter({ hasText: url }).getByRole("button").click();
     await expect(page.getByTestId("webhook").filter({ hasText: url })).toHaveCount(0);

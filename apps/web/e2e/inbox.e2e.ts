@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { createAgent, startConversation } from "./nav.ts";
 
 /**
  * Spec 015 ponta a ponta (E4-003): ver a conversa no inbox, assumir (o agente para), responder como pessoa e devolver ao agente, que
@@ -34,22 +35,17 @@ test("ver no inbox, assumir, responder como pessoa e devolver ao agente", async 
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
   await page.getByTestId("nav-agentes").click();
-  await page.getByTestId("agente-nome").fill(agent);
-  await page.getByTestId("agente-criar").click();
-  const panel = page.getByTestId("conversas");
-  await panel.getByTestId("conversa-agente").selectOption({ label: agent });
-  await panel.getByTestId("conversa-titulo").fill(title);
-  await panel.getByTestId("conversa-criar").click();
+  await createAgent(page, agent);
+  await startConversation(page, agent, title, "Faça 20 passos de 0.5 segundos");
+  const panel = page.getByTestId("conversa");
   const say = async (text: string) => {
     await panel.getByTestId("conversa-mensagem").fill(text);
     await panel.getByTestId("conversa-enviar").click();
   };
   const openConversation = async () => {
-    await page.getByTestId("nav-agentes").click();
-    await panel.getByTestId("conversa-agente").selectOption({ label: agent });
-    await panel.getByTestId("conversa-item").filter({ hasText: title }).click();
+    await page.getByTestId("lateral-conversa").filter({ hasText: title }).click();
+    await expect(panel).toBeVisible();
   };
-  await say("Faça 20 passos de 0.5 segundos");
 
   // Ver no inbox: a conversa está com o agente.
   await page.getByTestId("nav-inbox").click();

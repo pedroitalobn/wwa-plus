@@ -74,6 +74,9 @@ const ORDER: readonly AgentArea[] = [
   "inteligencia",
   "juridico",
   "ti",
+  "assistente",
+  "tarefas",
+  "comunicacoes",
 ];
 
 /**

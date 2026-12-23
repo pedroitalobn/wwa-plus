@@ -32,7 +32,7 @@ describe.skipIf(ADMIN_URL === undefined)("gateway MCP no Postgres", () => {
   beforeAll(async () => {
     db = await createTestDatabase(ADMIN_URL ?? "");
     tenancy = createPostgresTenancy(db.appUrl);
-  });
+  }, 120_000);
   afterAll(async () => {
     await tenancy?.close();
     await db?.drop();

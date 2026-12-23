@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nav } from "./nav.ts";
 
 /**
  * Spec 127 ponta a ponta (E4-005): conectar um servidor MCP só com a URL (sem autorização e com OAuth), ver as tools com o preço de
@@ -28,7 +29,7 @@ test("conecta só com a URL, com e sem OAuth, mostra o preço de desfazer e põe
   await page.getByTestId("dev-user").selectOption({ label: "Ana Alfa" });
   await page.getByTestId("workspace").selectOption({ label: "Alfa Varejo · Atendimento" });
   await page.getByTestId("env-test").click();
-  await page.getByTestId("nav-conexoes").click();
+  await nav(page, "nav-conexoes");
 
   // Sem autorização: conecta na hora.
   const erp = page.getByTestId("mcp-conexao").filter({ hasText: `ERP ${stamp}` });

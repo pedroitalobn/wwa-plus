@@ -1,8 +1,21 @@
 /** WWA+ Harness: kernel, porta de modelo e execuções duráveis (specs 010 e 041, fase E3-001). */
+
 import type { ArtifactWrite, ArtifactWriteResult } from "../artifacts/types.ts";
+import type {
+  FlagResult,
+  NewSignal,
+  SignalCloseResult,
+  SignalOutcome,
+  SignalPart,
+  SignalRuns,
+} from "../brain/signals.ts";
+import type { BrainCandidates, BrainEntry, BrainPart, BrainRuns, BrainWriteResult } from "../brain/types.ts";
+import type { ConductFinding, ConductRule } from "../conduct/types.ts";
 import type { DueRoutine } from "../insights/types.ts";
 import type { MapProposal, MapProposeResult } from "../map/types.ts";
+import type { McpToolDefinition } from "../mcp/types.ts";
 import type { MiniAppWrite, MiniAppWriteResult } from "../miniapps/types.ts";
+import type { Effort, ModelEntry, ModelRole, ServedModel, WorkKind } from "../models/types.ts";
 import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
 
@@ -21,8 +34,20 @@ export type ModelMessage =
   | { readonly role: "system"; readonly content: string }
   /** `origin`: de onde veio a mensagem da pessoa além da tarefa (histórico da conversa, direcionamento, feedback da verificação). */
   | { readonly role: "user"; readonly content: string; readonly origin?: "history" | "steer" | "feedback" }
-  | { readonly role: "assistant"; readonly content: string; readonly calls?: readonly ToolCall[] }
+  /** `replay`: o turno como o fornecedor o devolveu; volta igual, e só para o mesmo modelo (spec 131, R7). */
+  | {
+      readonly role: "assistant";
+      readonly content: string;
+      readonly calls?: readonly ToolCall[];
+      readonly replay?: ModelReplay;
+    }
   | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string };
+
+/** Conteúdo original de um turno (raciocínio cifrado, assinaturas), que o fornecedor exige de volta na chamada seguinte. */
+export interface ModelReplay {
+  readonly model: string;
+  readonly content: unknown;
+}
 
 /**
  * Preço de desfazer (doc 28 §4, spec 111): um clique, com limpeza ou sem desfazer. Ferramenta sem preço declarado conta como sem desfazer.
@@ -36,10 +61,44 @@ export interface ToolSpec {
   readonly undo?: UndoPrice;
   /** Permissão que a pessoa que começou a cadeia precisa ter para a ferramenta rodar (spec 152). */
   readonly requires?: string;
+  /** Ferramenta de exemplo, sem efeito real: só o modelo de demonstração a recebe. */
+  readonly sample?: true;
+}
+
+/** Um agente do time que o Chefe pode chamar (spec 102). */
+export interface TeamMate {
+  readonly name: string;
+  readonly area: AgentArea;
+  readonly title: string | null;
+}
+/** Uma parte do pedido, para um agente. */
+export interface WorkPart {
+  readonly agent: string;
+  readonly task: string;
+}
+/** Como a parte terminou. `part` é a posição (a partir de 1); parte que não pôde ser criada não aparece. */
+export interface PartResult {
+  readonly part: number;
+  readonly agent: string;
+  readonly status: RunStatus;
+  readonly closing: Closing | null;
+  readonly output: string | null;
+  /** Por que falhou ou parou, quando não entregou: o Chefe diz o que ficou pendente em vez de calar. */
+  readonly error: string | null;
+  readonly escalation: Escalation | null;
+}
+/** A execução dividiu o trabalho e espera as partes: o trabalhador a solta, e ela volta à fila quando a última termina. */
+export class WaitingForTeam extends Error {
+  constructor() {
+    super("esperando o time");
+    this.name = "WaitingForTeam";
+  }
 }
 
 /** O que o harness oferece às ferramentas durante a execução. */
 export interface ToolContext {
+  /** Divide o pedido entre agentes do time (spec 102). Lança `WaitingForTeam` enquanto houver parte em aberto. */
+  splitWork(parts: readonly WorkPart[]): Promise<readonly PartResult[]>;
   /** Delega uma tarefa a outro agente do mesmo workspace; a cadeia de quem pediu segue junto. `null` se o agente não existe. */
   delegate(agentName: string, task: string): Promise<string | null>;
   /** Insere uma linha numa tabela da organização como o agente (spec 151): o agente precisa estar num time com acesso de escrita. */
@@ -54,7 +113,21 @@ export interface ToolContext {
   artifactWrite(input: ArtifactWrite): Promise<ArtifactWriteResult>;
   /** Cria um mini app ou grava a próxima versão (spec 122); as verificações rodam antes, na ferramenta. */
   appWrite(input: MiniAppWrite): Promise<MiniAppWriteResult>;
+  /** Cérebro (spec 097): a parte que esta execução lê, a gravação dela e a busca. */
+  brainPart(): Promise<BrainPart | null>;
+  brainWrite(entries: readonly BrainEntry[]): Promise<BrainWriteResult>;
+  brainSearch(terms: readonly string[]): Promise<BrainCandidates>;
+  /** Fábrica de conhecimento (spec 117): sinalizar, e o sinal que esta execução do Curador resolve. */
+  flagKnowledge(signal: NewSignal): Promise<FlagResult>;
+  signalPart(): Promise<SignalPart | null>;
+  signalClose(outcome: SignalOutcome): Promise<SignalCloseResult>;
 }
+
+/**
+ * `brain_reading` lê uma fonte do Cérebro (spec 097) e `brain_curation` resolve um sinal (spec 117): cada uma só alcança as próprias
+ * ferramentas.
+ */
+export type RunPurpose = "task" | "brain_reading" | "brain_curation";
 
 /** Elo da cadeia de quem pediu (spec 152): a primeira é sempre a pessoa que começou. */
 export interface ChainLink {
@@ -62,20 +135,60 @@ export interface ChainLink {
   readonly id: string;
 }
 
-/** Porta do modelo (spec 006 traz os provedores reais; aqui o contrato e o simulado). */
+/** Porta do modelo (spec 131): um provedor atende as entradas do catálogo que a credencial dele alcança. */
 export interface ModelProvider {
-  /** Prefixo do id do modelo que este provedor atende (`simulated`, `openai`, `anthropic`…). */
+  /** Fornecedor (`simulated`, `openai`…); no gateway, o id do gateway. */
   readonly id: string;
+  /** Modelos que ele atende. Sem a lista, atende o prefixo `<id>/`. */
+  readonly entries?: readonly ModelEntry[];
   complete(input: {
+    /** Id do catálogo, `fornecedor/modelo`. */
     model: string;
     messages: readonly ModelMessage[];
     tools: readonly ToolSpec[];
-  }): Promise<{ turn: ModelTurn; usage?: { inputTokens: number; outputTokens: number } }>;
+    effort?: Effort | null;
+    signal?: AbortSignal;
+  }): Promise<ModelAnswer>;
+}
+export interface ModelAnswer {
+  readonly turn: ModelTurn;
+  readonly usage?: { readonly inputTokens: number; readonly outputTokens: number };
+  /** Modelo que de fato respondeu, como o fornecedor informou. */
+  readonly model?: string;
+  readonly replay?: unknown;
+}
+
+/** Autonomia do agente (spec 138), aplicada pelo harness: só consulta; pergunta antes de tudo; faz sozinho o que dá para desfazer. */
+export const AUTONOMIES = ["read_only", "ask", "undoable"] as const;
+export type Autonomy = (typeof AUTONOMIES)[number];
+
+/** App liberado para o agente da execução, com o token lacrado (spec 138). */
+export interface RunApp {
+  readonly connectionId: string;
+  readonly name: string;
+  readonly url: string;
+  readonly authSealed: string | null;
+  readonly tools: readonly {
+    readonly name: string;
+    readonly definition: McpToolDefinition;
+    readonly undo: UndoPrice;
+  }[];
+}
+/** O que a execução pode usar; os segredos chegam lacrados. */
+export interface RunResources {
+  readonly models: readonly {
+    readonly vendor: string;
+    readonly keySealed: string;
+    readonly models: readonly ServedModel[];
+  }[];
+  readonly apps: readonly RunApp[];
 }
 
 /** Ferramenta do harness. `run` pode demorar; o resultado volta como texto para o modelo. */
 export interface HarnessTool {
   readonly spec: ToolSpec;
+  /** Só agentes destas áreas recebem a ferramenta; sem a lista, todos. */
+  readonly areas?: readonly AgentArea[];
   run(args: Readonly<Record<string, unknown>>, signal: AbortSignal, context: ToolContext): Promise<string>;
 }
 
@@ -120,6 +233,26 @@ export interface Evidence {
   readonly output: string;
 }
 
+/** Parecer de um revisor (spec 132). `failed`: não respondeu ou não veio no formato; nunca conta como aprovação. */
+export interface ReviewOpinion {
+  /** Quem criou o modelo, não o gateway que o entrega. */
+  readonly vendor: string;
+  readonly requested: string;
+  readonly model: string;
+  readonly effort: Effort | null;
+  readonly verdict: "approve" | "problem" | "failed";
+  readonly findings: readonly string[];
+  readonly usage: TurnUsage;
+}
+/** Revisão cruzada de uma ação sem desfazer (`callId`) ou da entrega (`null`). O código conta o consenso; ninguém desempata. */
+export interface CrossReview {
+  readonly callId: string | null;
+  readonly outcome: "approved" | "split" | "flagged" | "incomplete" | "unavailable";
+  /** Por que não houve revisão: faltam dois fornecedores além do executor, ou o teto de gasto acabou. */
+  readonly why: "vendors" | "budget" | null;
+  readonly opinions: readonly ReviewOpinion[];
+}
+
 /** Por que a execução parou e precisa da pessoa (spec 043): teto de gasto ou o mesmo resultado duas vezes. */
 export type Escalation =
   | {
@@ -128,6 +261,8 @@ export type Escalation =
       readonly seen: string;
       readonly attempts: number;
     }
+  /** Insistiu em algo que uma regra da empresa barra (spec 073). */
+  | { readonly reason: "conduct"; readonly rule: string; readonly seen: string; readonly attempts: number }
   | { readonly reason: "budget"; readonly spentMicros: number; readonly budgetMicros: number }
   | {
       readonly reason: "repeated_result";
@@ -142,7 +277,18 @@ export type JournalEvent =
   | {
       readonly seq: number;
       readonly kind: "model_turn";
-      readonly data: { readonly turn: ModelTurn; readonly usage?: TurnUsage };
+      readonly data: {
+        readonly turn: ModelTurn;
+        readonly usage?: TurnUsage;
+        /** Papel, modelo pedido, modelo que respondeu e esforço (spec 131). */
+        readonly role?: ModelRole;
+        readonly requested?: string;
+        readonly model?: string;
+        readonly effort?: Effort | null;
+        readonly replay?: ModelReplay;
+        /** O texto feriu uma regra da empresa (spec 073): não vale como resposta e não sai daqui. */
+        readonly conduct?: ConductFinding;
+      };
     }
   | {
       readonly seq: number;
@@ -152,6 +298,8 @@ export type JournalEvent =
         readonly name: string;
         readonly output: string;
         readonly refused?: boolean;
+        /** A regra da empresa que barrou a ação (spec 073). */
+        readonly conduct?: ConductFinding;
       };
     }
   | {
@@ -175,6 +323,7 @@ export type JournalEvent =
         readonly decidedAt: string;
       };
     }
+  | { readonly seq: number; readonly kind: "review"; readonly data: CrossReview }
   | { readonly seq: number; readonly kind: "receipt"; readonly data: SignedReceipt }
   | { readonly seq: number; readonly kind: "steer"; readonly data: { readonly body: string } }
   | {
@@ -206,19 +355,37 @@ export interface ClaimedRun {
   readonly requesterChain: readonly ChainLink[];
   readonly organizationId: string;
   readonly workspaceId: string;
+  readonly agentId: string;
+  readonly area: AgentArea;
+  /** Tipo de trabalho; `null` = o típico da área. */
+  readonly work: WorkKind | null;
+  readonly autonomy: Autonomy;
+  readonly purpose: RunPurpose;
+  /** As regras da empresa que valem agora (spec 073). */
+  readonly conduct: readonly ConductRule[];
+  /** A entrega também passa por dois revisores (spec 132): ligado no agente ou no workspace. */
+  readonly reviewDeliveries: boolean;
 }
 
 /** Fila de execuções vista pelo trabalhador (no Postgres, funções do papel wwa_owner com aluguel e fencing). */
-export interface RunQueue {
+export interface RunQueue extends BrainRuns, SignalRuns {
   claim(worker: string, leaseSeconds: number): Promise<ClaimedRun | null>;
   journal(runId: string, token: number): Promise<JournalEvent[]>;
   /** Grava um passo; lança `LeaseLost` se o aluguel foi perdido. */
   append(runId: string, token: number, kind: JournalEvent["kind"], data: unknown): Promise<number>;
+  /** Chaves de modelo e apps que a execução pode usar (specs 131 e 138); lança `LeaseLost` se o aluguel foi perdido. */
+  resources(runId: string, token: number): Promise<RunResources>;
+  /** Guarda o token renovado de um app liberado para o agente. */
+  saveConnectionAuth(runId: string, token: number, connectionId: string, authSealed: string): Promise<boolean>;
   heartbeat(runId: string, token: number, leaseSeconds: number): Promise<"ok" | "lost" | "canceled">;
   /** Consome as mensagens direcionadas ao turno (spec 152): viram eventos `steer` no diário, na ordem da fila. */
   takeSteers(runId: string, token: number): Promise<{ seq: number; body: string }[]>;
   /** Cria a execução filha para outro agente com a cadeia estendida (spec 152). */
   delegate(runId: string, token: number, agentName: string, task: string): Promise<string | null>;
+  /** Agentes ativos do workspace que a execução pode chamar (spec 102). */
+  team(runId: string, token: number): Promise<TeamMate[]>;
+  /** Divide em partes uma vez por chamada; `null` = há parte em aberto, e o aluguel já foi solto. */
+  split(runId: string, token: number, callId: string, parts: readonly WorkPart[]): Promise<PartResult[] | null>;
   /** Rotinas vencidas e o disparo de uma vez (agenda, spec 141); `null` se outra já disparou. */
   dueRoutines(limit: number): Promise<DueRoutine[]>;
   fireRoutine(id: string, expected: Date, next: Date): Promise<string | null>;
@@ -240,7 +407,8 @@ export interface RunQueue {
     values: Readonly<Record<string, unknown>>,
   ): Promise<TableInsertResult>;
   /** Pede a assinatura de uma pessoa para uma chamada sem desfazer: grava o pedido, para a execução e solta o aluguel (spec 111). */
-  requestApproval(runId: string, token: number, call: ToolCall): Promise<string>;
+  /** `conduct`: a regra da empresa que pediu a aprovação (spec 073). */
+  requestApproval(runId: string, token: number, call: ToolCall, conduct?: ConductFinding | null): Promise<string>;
   finish(
     runId: string,
     token: number,
@@ -274,6 +442,13 @@ export interface AgentRecord {
   readonly area: AgentArea;
   /** Orçamento próprio por tarefa (spec 147); `null` segue o padrão do workspace. */
   readonly runBudgetMicros: number | null;
+  /** Tipo de trabalho para a curadoria de modelos (spec 131); `null` = o típico da área. */
+  readonly work: WorkKind | null;
+  readonly autonomy: Autonomy;
+  /** Dois revisores também nas entregas (spec 132). Ações sem desfazer são sempre revisadas. */
+  readonly reviewDeliveries: boolean;
+  /** Parado por uma pessoa (spec 116): não começa nada até alguém retomar. */
+  readonly pausedAt: Date | null;
   readonly createdAt: Date;
 }
 
@@ -290,6 +465,10 @@ export interface ApprovalRecord {
   readonly requestedAt: Date;
   readonly decidedBy: string | null;
   readonly decidedAt: Date | null;
+  /** Os pareceres sobre a ação (spec 132); `null` em pedidos anteriores à revisão. */
+  readonly review: CrossReview | null;
+  /** A regra da empresa que pediu a aprovação (spec 073). */
+  readonly conduct: ConductFinding | null;
 }
 
 export interface RunRecord {
@@ -306,6 +485,8 @@ export interface RunRecord {
   readonly doneWhen: DoneWhen | null;
   readonly closing: Closing | null;
   readonly evidence: Evidence | null;
+  /** Revisão cruzada da entrega (spec 132); `null` quando ela não passou por revisão. */
+  readonly review: CrossReview | null;
   readonly conversationId: string | null;
   readonly parentRunId: string | null;
   readonly requesterChain: readonly ChainLink[];
@@ -324,7 +505,7 @@ export interface RunDetail extends RunRecord {
   }[];
 }
 
-/** As 18 áreas do time base (doc 26, spec 119). */
+/** As 18 áreas do time base e os 3 transversais (doc 26, specs 119 e 102). */
 export const AGENT_AREAS = [
   "chefe",
   "atendimento",
@@ -344,12 +525,12 @@ export const AGENT_AREAS = [
   "contabil",
   "projetos",
   "qualidade",
+  "assistente",
+  "tarefas",
+  "comunicacoes",
 ] as const;
 export type AgentArea = (typeof AGENT_AREAS)[number];
 export const isAgentArea = (value: string): value is AgentArea => (AGENT_AREAS as readonly string[]).includes(value);
-
-/** Modelos oferecidos nesta fase (os provedores reais entram com a spec 006). */
-export const MODEL_CATALOG = ["simulated/scripted"] as const;
 
 export type { EnvironmentName };
 

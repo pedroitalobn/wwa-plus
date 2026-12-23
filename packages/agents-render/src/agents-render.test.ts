@@ -32,10 +32,10 @@ const run = (
 });
 
 describe("áreas e cores", () => {
-  it("18 áreas, cada uma com forma e cor próprias", () => {
-    expect(AREAS).toHaveLength(18);
-    expect(new Set(AREAS.map((a) => AREA_LOOK[a].shape)).size).toBe(18);
-    expect(new Set(AREAS.map(areaSwatch)).size).toBe(18);
+  it("21 áreas, cada uma com forma e cor próprias", () => {
+    expect(AREAS).toHaveLength(21);
+    expect(new Set(AREAS.map((a) => AREA_LOOK[a].shape)).size).toBe(21);
+    expect(new Set(AREAS.map(areaSwatch)).size).toBe(21);
   });
   it("OKLCH converte para sRGB dentro da gama", () => {
     expect(oklchToRgb(1, 0, 0)).toEqual([255, 255, 255]);
@@ -72,7 +72,7 @@ describe("formas", () => {
       const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
       return [avg(xs), Math.min(...ys), avg(zs), g.dots.length / 1500].map((v) => v.toFixed(3)).join("|");
     };
-    expect(new Set(AREAS.map(signature)).size).toBe(18);
+    expect(new Set(AREAS.map(signature)).size).toBe(21);
   });
 });
 
@@ -151,7 +151,7 @@ describe("desenho", () => {
     for (const area of AREAS) {
       drawAgent(ctx, 48, 48, 36, { area, expression: "atento", t: 1, dark: true, animate: false, sizePx: 96 });
     }
-    expect(calls.filter((c) => c === "fill").length).toBeGreaterThan(18 * 6);
+    expect(calls.filter((c) => c === "fill").length).toBeGreaterThan(21 * 6);
     expect(calls.at(-1)).toBe("restore");
   });
 });

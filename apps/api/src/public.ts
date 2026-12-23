@@ -2,7 +2,7 @@ import { OpenAPIGenerator } from "@orpc/openapi";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { implement, ORPCError } from "@orpc/server";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
-import { API_VERSIONS, publicContract } from "@wwa/contracts";
+import { API_VERSIONS, publicContract, resourcesContract, type tasksContract } from "@wwa/contracts";
 import {
   createNote,
   type Identity,
@@ -21,10 +21,14 @@ import {
   withIdempotency,
 } from "@wwa/core";
 import { Data, Effect } from "effect";
+import { createTaskApi, problem, type TaskApiOptions } from "./tasks.ts";
 import { type Log, runOrThrow, type TenancyDeps, toAuditEntry, toNote } from "./tenancy.ts";
 
 /** Todo procedimento público e o que ele exige (spec 007): o `satisfies` obriga rota nova a declarar. */
-type PublicPath = "me" | `notes.${keyof (typeof publicContract)["notes"] & string}` | "audit.list";
+type TaskPath = {
+  [K in keyof typeof tasksContract & string]: `${K}.${keyof (typeof tasksContract)[K] & string}`;
+}[keyof typeof tasksContract & string];
+type ResourcePath = "me" | `notes.${keyof (typeof publicContract)["notes"] & string}` | "audit.list";
 export const PUBLIC_ACCESS = {
   me: "identity",
   "notes.list": "notes.read",
@@ -32,30 +36,34 @@ export const PUBLIC_ACCESS = {
   "notes.update": "notes.write",
   "notes.remove": "notes.write",
   "audit.list": "audit.read",
-} as const satisfies Record<PublicPath, Permission | "identity">;
+  "agents.list": "agents.run",
+  "harnesses.list": "agents.run",
+  "responses.create": "agents.run",
+  "responses.get": "agents.run",
+  "responses.cancel": "agents.run",
+  "files.get": "agents.run",
+  "files.content": "agents.run",
+} as const satisfies Record<ResourcePath | TaskPath, Permission | "identity">;
 
-interface PublicContext {
+export interface PublicContext {
   readonly identity: Identity & { readonly apiKey: NonNullable<Identity["apiKey"]> };
 }
 
 class ServerFailure extends Data.TaggedError("ServerFailure")<{ readonly response: Response }> {}
 
-const problem = (status: number, code: string) =>
-  new Response(JSON.stringify({ code, status }), { status, headers: { "content-type": "application/json" } });
-
 /**
  * API pública em `/v1` (spec 007): chave de API no lugar da sessão, workspace e ambiente da chave, `Idempotency-Key` nas escritas,
  * `WWA-Version` e o documento OpenAPI em `/v1/openapi.json`.
  */
-export function createPublicApi(deps: { tenancy: TenancyDeps | undefined; log?: Log }) {
-  const os = implement(publicContract).$context<PublicContext>();
+export function createPublicApi(deps: { tenancy: TenancyDeps | undefined; log?: Log; tasks?: TaskApiOptions }) {
+  const os = implement(resourcesContract).$context<PublicContext>();
   const need = () => {
     if (deps.tenancy === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
     return deps.tenancy;
   };
   const inTenant = <A>(
     identity: PublicContext["identity"],
-    route: Exclude<PublicPath, "me">,
+    route: Exclude<ResourcePath, "me">,
     program: (t: TenancyDeps) => (ctx: TenantContext) => Effect.Effect<A, TenancyError | WebError>,
   ) => {
     const t = need();
@@ -120,6 +128,7 @@ export function createPublicApi(deps: { tenancy: TenancyDeps | undefined; log?: 
     },
   });
 
+  const tasks = createTaskApi(deps);
   const handler = new OpenAPIHandler(router);
   let document: Promise<unknown> | undefined;
   const openapi = () => {
@@ -147,13 +156,20 @@ export function createPublicApi(deps: { tenancy: TenancyDeps | undefined; log?: 
     const t = deps.tenancy;
     if (t === undefined) return problem(503, "SERVICE_UNAVAILABLE");
     const secret = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-    const key = secret === undefined ? null : await t.store.resolveApiKey(secret);
-    if (key === null) return problem(401, "UNAUTHORIZED");
-    const identity: PublicContext["identity"] = {
-      userId: key.userId,
-      via: "api_key",
-      apiKey: { id: key.id, scopes: key.scopes, workspaceId: key.workspaceId, environment: key.environment },
+    const identify = async (): Promise<PublicContext["identity"] | null> => {
+      const found = secret === undefined ? null : await t.store.resolveApiKey(secret);
+      if (found === null) return null;
+      return {
+        userId: found.userId,
+        via: "api_key",
+        apiKey: { id: found.id, scopes: found.scopes, workspaceId: found.workspaceId, environment: found.environment },
+      };
     };
+    const identity = await identify();
+    if (identity === null) return problem(401, "UNAUTHORIZED");
+    const key = identity.apiKey;
+    const task = await tasks.handle(request, url, identity, identify);
+    if (task !== null) return task;
 
     const idempotencyKey = request.headers.get("idempotency-key");
     if (request.method === "GET" || idempotencyKey === null) return run(request, identity);

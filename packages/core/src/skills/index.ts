@@ -1,4 +1,4 @@
-export { contextTokens, licenseOk, parseSkill, rawSkillUrl, scan, toolPrices } from "./parse.ts";
+export { contextTokens, licenseOk, parseSkill, rawSkillUrl, toolPrices } from "./parse.ts";
 export {
   askScout,
   convert,
@@ -9,6 +9,7 @@ export {
   searchAll,
   setAgentSkill,
 } from "./programs.ts";
+export { scan } from "./scan.ts";
 export type {
   MarketEntry,
   NewSkill,

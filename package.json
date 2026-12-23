@@ -15,6 +15,7 @@
     "check:links": "node tools/harness/src/check-links.ts",
     "check:routes": "node tools/harness/src/check-routes.ts",
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:manifests && pnpm check:boundaries && pnpm check:i18n && pnpm check:deps && pnpm check:context && pnpm check:features && pnpm check:links && pnpm check:routes",
+    "check:conformance": "node tools/conformance/src/main.ts",
     "check:manifests": "node tools/harness/src/check-manifests.ts",
     "check:boundaries": "node tools/harness/src/check-boundaries.ts",
     "check:i18n": "node tools/harness/src/check-i18n.ts",

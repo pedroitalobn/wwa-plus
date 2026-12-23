@@ -129,7 +129,7 @@ marco M2 as frentes andam juntas.
 ### Cérebro e decisões · ver [docs/24](../docs/24-cerebro-wiki-viva.md) e [docs/22](../docs/22-configuracao-dos-modelos.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 097 | **Wiki viva da empresa** (raw/wiki/projects, página por entidade, recibos, ingestão, busca texto + links, /health) | 084, 012 | MVP |
+| 097 | **Wiki viva da empresa** ([spec](097-cerebro/spec.md)) (raw/wiki/projects, página por entidade, recibos, ingestão, busca texto + links, /health) | 084, 012 | MVP |
 | 098 | **Segundo cérebro pessoal** (privado, promoção para o time, exportação completa em arquivos simples, diagnóstico de memória) | 097 | v0.2 |
 | 099 | **Modelos de decisão** (Jev e similares no gateway; filtros, juiz, roteamento, gates; LLM juiz em amostras) | 006, 092 | MVP |
 | 100 | **Mapa Vivo** (lentes de conhecimento e trabalho, modelos por setor, propostas com recibo, revisão em cartas, pergunte ao mapa, visão em lista; depois jardim, missões, simulação e replay) ([docs/25](../docs/25-grafos-faceis-e-ludicos.md)) | 097, 066 | MVP · v0.2 |
@@ -148,7 +148,7 @@ marco M2 as frentes andam juntas.
 ### Harness como backend (UHP) · ver [docs/09](../docs/09-orquestracao-e-controle-remoto.md#harnesses-como-backends-plugáveis-compatível-com-uhp)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 107 | **API pública de tarefas compatível com o UHP** (`/v1/responses` com `agent_id`/`harness_id`, SSE, continuação, arquivos, cancelamento, falhas, idempotência, trace W3C, segredos por referência com mascaramento) e suíte de conformidade no CI | 007, 031, 091 | MVP |
+| 107 | **API pública de tarefas compatível com o UHP** (`/v1/responses` com `agent_id`/`harness_id`, SSE, continuação, arquivos, cancelamento, falhas, idempotência, trace W3C, segredos por referência com mascaramento) e suíte de conformidade no CI · **[primeira fase feita: tarefas, stream, continuação, arquivos, cancelamento, idempotência e suíte própria](107-api-de-tarefas/spec.md)** | 007, 031, 091 | MVP |
 | 108 | **Matriz de verificação de harness** (5 cenários × 4 regras em código) que libera harness e modelo no catálogo, e **benchmark por tarefa de negócio** que alimenta o roteamento | 031, 091, 092 | MVP |
 | 109 | **Memória por tipo de agente** (fatos por pessoa, grafo temporal, lições, notas, nenhuma; motivo exibido; adaptadores para motores externos) e **execuções gravadas** na Galeria | 097, 094 | MVP · v0.2 |
 
@@ -166,12 +166,12 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 116 | **Servidor MCP do WWA+** (endpoint e `wwa mcp`, OAuth com registro dinâmico, código de pareamento, chaves escopadas, consentimento com workspace/ambiente/escopo, conjuntos Manual, Agentes, Tarefas, Inbox e Emergência, escrita pelo preço de desfazer, guarda de resposta, tools geradas dos contratos e teste que executa todas) | 003, 007, 107 | MVP (E2) |
-| 117 | **Fábrica de conhecimento** (`sinalizar_conhecimento`, Curador noturno e sob demanda, guias de acesso a dados, régua de aprovação por tipo de mudança, métricas de lacunas) | 097, 045, 012 | MVP (E3) |
+| 117 | **Fábrica de conhecimento** ([spec](117-fabrica-de-conhecimento/spec.md)) (`sinalizar_conhecimento`, Curador noturno e sob demanda, guias de acesso a dados, régua de aprovação por tipo de mudança, métricas de lacunas) | 097, 045, 012 | MVP (E3) |
 
 ### Interface · ver [docs/30](../docs/30-interface-e-design.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 118 | **Design system WWA no código** (`packages/ui`, tokens Roxo/Papel + camada white-label, shadcn redesenhado, AI Elements, ícones de vidro, fontes auto-hospedadas, Storybook, regressão visual e acessibilidade) | 001 | MVP (E1 base · E6 completo) |
+| 118 | **Design system WWA no código** (`packages/ui`, tokens Roxo/Papel + camada white-label, shadcn redesenhado, AI Elements, ícones de vidro, fontes auto-hospedadas, Storybook, regressão visual e acessibilidade) · **[interface da conversa feita: barra lateral, início, conversa e celular](118-interface-conversa/spec.md)** | 001 | MVP (E1 base · E6 completo) |
 | 119 | **Agentes animados** (`@wwa/agents-render` web e mobile, 18 formas, 12 expressões ligadas aos estados reais, versão estática e de movimento reduzido) | 118, 091 | MVP (E5) |
 | 120 | **Componentes próprios e UI gerada** (aprovação, contrato de conclusão, presença, roster, mapa do Run, ledger, consumo; catálogo tipado para UI gerada pelos agentes) | 118 | MVP (E4–E6) |
 
@@ -200,8 +200,8 @@ marco M2 as frentes andam juntas.
 ### Times de modelos · ver [docs/22](../docs/22-configuracao-dos-modelos.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) | 092, 108 | MVP (E3) |
-| 132 | **Revisão cruzada entre fornecedores** (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
+| 131 | **Times de modelos prontos** (Econômico, Equilibrado, Máxima qualidade e personalizados; classes resolvidas pelo catálogo; por agente, Run e workspace; custo e taxa de sucesso medidos; mínimo imposto pela política) · **[primeira fase feita: catálogo, chave por workspace, times e custo estimado](131-curadoria-modelos/spec.md)** | 092, 108 | MVP (E3) |
+| 132 | **Revisão cruzada entre fornecedores** ([spec](132-revisao-cruzada/spec.md)) (revisores de fornecedores distintos em contextos separados, regra de consenso, obrigatória em ações sem desfazer, custo separado e medida de quem pegou o quê) | 110, 111, 131 | MVP (E3) |
 
 ### Agentes como membros · ver [docs/34](../docs/34-agentes-como-membros.md)
 | # | Spec | Depende de | Fase |
@@ -212,13 +212,13 @@ marco M2 as frentes andam juntas.
 ### Ilha e fila de atenção · ver [docs/35](../docs/35-ilha-e-fila-de-atencao.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 135 | **Fila de atenção** (projeção por pessoa, prioridade, resolver em um lugar e sumir de todos; alimenta inbox, push, Live Activity e Android) | 015, 040, 134 | MVP (E4) |
+| 135 | **Fila de atenção** ([spec](135-fila-de-atencao/spec.md)) (projeção por pessoa, prioridade, resolver em um lugar e sumir de todos; alimenta inbox, push, Live Activity e Android) | 015, 040, 134 | MVP (E4) |
 | 136 | **Ilha do desktop** (estados, ações rápidas com portões, Touch ID e Windows Hello, proteção contra captura de tela, ajustes, cuidados por sistema; pílula na web) | 135, 030, 119 | Com o desktop, depois do núcleo |
 
 ### Criação fluida · ver [docs/36](../docs/36-criacao-fluida.md)
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
-| 138 | **Criação de agente em conversa** (frase → cartão de prévia → até 3 perguntas → conexões → teste → publicar; a partir de documento; editar em linguagem natural com antes e depois) | 106, 133 | MVP (E5) |
+| 138 | **Criação de agente em conversa** (frase → cartão de prévia → até 3 perguntas → conexões → teste → publicar; a partir de documento; editar em linguagem natural com antes e depois) · **[primeira fase feita: do objetivo à publicação, com apps no fluxo](138-criacao-guiada/spec.md)** | 106, 133 | MVP (E5) |
 | 139 | **Workflow descrito em linguagem natural** (código como fonte, cartões verticais editáveis, ramos legíveis, simulação sem efeitos, avisos em palavras) | 087, 112 | MVP (E6) |
 | 140 | **Me observe fazendo** (aprender skill ou workflow por demonstração) | 138 | v0.2 |
 
@@ -226,7 +226,7 @@ marco M2 as frentes andam juntas.
 | # | Spec | Depende de | Fase |
 |---|---|---|---|
 | 141 | **Agenda dos agentes** (rotinas e escutas por agente, time e departamento; histórico com nota de cada execução; fuso) | 024, 086 | MVP (E6) |
-| 142 | **Uso de modelos** (por provedor, modelo, agente, time e pessoa; estimativa; alertas e tetos) | 092 | MVP (E2 base · E6 painel) |
+| 142 | **Uso de modelos** (por provedor, modelo, agente, time e pessoa; estimativa; alertas e tetos) · **[primeira fase feita: por fornecedor, modelo e agente](142-uso-de-modelos/spec.md)** | 092 | MVP (E2 base · E6 painel) |
 | 143 | **Biblioteca de arquivos e armazenamento** | 121 | MVP (E6) |
 | 144 | **Importar de outras plataformas** (OpenBot, OpenClaw, Claude Code, Codex; depois n8n e CrewAI) | 138 | v0.2 |
 | 145 | **Exportar e importar a organização** (nuvem ↔ self-host, backup, sem credenciais) | 002 | v1 |

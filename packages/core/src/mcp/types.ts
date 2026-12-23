@@ -19,10 +19,17 @@ export interface PendingAuthorization {
 export interface McpTokens {
   readonly accessToken: string;
   readonly refreshToken: string | null;
+  /** Registro do cliente no servidor de autorização: sem ele não dá para renovar. */
+  readonly clientInformation?: unknown;
 }
 
 export type ListToolsResult =
   | { readonly kind: "ok"; readonly tools: readonly McpToolDefinition[] }
+  | { readonly kind: "unauthorized" }
+  | { readonly kind: "error"; readonly message: string };
+
+export type CallToolResult =
+  | { readonly kind: "ok"; readonly text: string }
   | { readonly kind: "unauthorized" }
   | { readonly kind: "error"; readonly message: string };
 
@@ -41,6 +48,16 @@ export interface McpGateway {
     code: string;
     pending: PendingAuthorization;
   }): Promise<McpTokens>;
+  /** Chama uma tool; o resultado volta como texto para o modelo. */
+  callTool(input: {
+    url: string;
+    accessToken: string | null;
+    name: string;
+    arguments: Readonly<Record<string, unknown>>;
+    signal: AbortSignal;
+  }): Promise<CallToolResult>;
+  /** Renova o token vencido; `null` quando a pessoa precisa entrar de novo. */
+  refreshTokens(url: string, tokens: McpTokens): Promise<McpTokens | null>;
 }
 
 export type McpConnectionStatus = "connecting" | "needs_auth" | "active" | "error" | "revoked";

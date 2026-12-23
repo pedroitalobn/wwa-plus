@@ -1,11 +1,15 @@
+import { flagKnowledgeTool } from "../brain/curation.ts";
+import { brainSearchTool } from "../brain/tools.ts";
 import { checkMiniApp } from "../miniapps/checks.ts";
 import { CAPABILITIES } from "../miniapps/types.ts";
+import { splitWorkTool } from "./team.ts";
 import type { HarnessTool } from "./types.ts";
 
 /** Ferramenta de teste: espera alguns segundos (simula trabalho longo, como uma consulta lenta). */
 export const waitTool: HarnessTool = {
   spec: {
     name: "wait",
+    sample: true,
     description: "Espera alguns segundos (trabalho longo de exemplo).",
     undo: "one_click",
     parameters: {
@@ -36,6 +40,7 @@ export const waitTool: HarnessTool = {
 export const checkTool: HarnessTool = {
   spec: {
     name: "check",
+    sample: true,
     description: "Confere um item e devolve o esperado e o visto.",
     undo: "one_click",
     parameters: { type: "object", properties: { item: { type: "string" } }, required: ["item"] },
@@ -55,6 +60,7 @@ export const checkTool: HarnessTool = {
 export const sendEmailTool: HarnessTool = {
   spec: {
     name: "send_email",
+    sample: true,
     description: "Envia um e-mail a um cliente (simulado).",
     parameters: {
       type: "object",
@@ -72,7 +78,7 @@ export const sendEmailTool: HarnessTool = {
 export const delegateTool: HarnessTool = {
   spec: {
     name: "delegate",
-    description: "Delega uma tarefa a outro agente do workspace.",
+    description: "Delega uma tarefa a outro agente do workspace e segue sem esperar o resultado.",
     parameters: {
       type: "object",
       properties: { agent: { type: "string" }, task: { type: "string" } },
@@ -146,7 +152,7 @@ export const mapProposeTool: HarnessTool = {
   spec: {
     name: "map_propose",
     description:
-      "Propõe no mapa da empresa uma entidade (cliente, produto, contrato, processo ou pessoa), um fato sobre ela ou uma ligação com outra.",
+      "Propõe no mapa da empresa uma entidade (cliente, produto, contrato, processo, pessoa, fornecedor ou politica), um fato sobre ela ou uma ligação com outra.",
     parameters: {
       type: "object",
       properties: {
@@ -288,6 +294,7 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   checkTool,
   sendEmailTool,
   delegateTool,
+  splitWorkTool,
   listMembersTool,
   tableInsertTool,
   rememberTool,
@@ -295,4 +302,6 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   saveFileTool,
   artifactWriteTool,
   appWriteTool,
+  brainSearchTool,
+  flagKnowledgeTool,
 ];

@@ -1,14 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AREAS, type Area, areaOrDefault, areaSwatch, runState } from "@wwa/agents-render";
 import { formatDate, formatNumber, type Locale, type MessageKey } from "@wwa/i18n";
-import type { AgentFile, AgentRoutine, AgentRun } from "@wwa/sdk";
+import type { AgentRoutine, AgentRun, InsightsPanel } from "@wwa/sdk";
 import { Rich, usePreferences } from "@wwa/ui";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { useSession } from "../auth.ts";
 import { errorKey } from "../errors.ts";
 import { usePermissions } from "../permissions.ts";
+import { modelName, useModels } from "../queries.ts";
+import { useReviewerName } from "../review.tsx";
 import { useSelection } from "../selection.ts";
+import { saveFile } from "../workbench.tsx";
 
 const card =
   "flex flex-col gap-3 rounded-[28px] border border-[var(--border)] bg-[var(--surface1)] p-6 shadow-[var(--shadow-1)]";
@@ -154,7 +157,7 @@ function Panel() {
             className="flex flex-col gap-1 rounded-[20px] bg-[var(--surface2)] px-4 py-3"
             data-testid={`painel-total-${key}`}
           >
-            <span className="text-3xl font-medium tracking-tight">{value}</span>
+            <span className="text-2xl font-medium tracking-tight md:text-3xl">{value}</span>
             <span className="text-sm text-[var(--text2)]">{t(`painel.total.${key}` as MessageKey)}</span>
           </div>
         ))}
@@ -217,6 +220,8 @@ function Panel() {
         </>
       ) : (
         <>
+          <ModelUsage data={data} nameOf={nameOf} />
+          <h2 className="m-0 text-xl font-medium">{t("painel.porAgente")}</h2>
           <div className="overflow-x-auto rounded-[20px] border border-[var(--border)] bg-[var(--surface1)]">
             <table className="w-full border-collapse text-sm" data-testid="painel-consumo">
               <thead>
@@ -260,6 +265,143 @@ function Panel() {
                 </li>
               ))}
             </ul>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+const USAGE_COLUMNS = ["custo", "execucoes", "tokensEntrada", "tokensSaida"] as const;
+
+function UsageCells({
+  row,
+}: {
+  row: Pick<InsightsPanel["byModel"][number], "runs" | "inputTokens" | "outputTokens" | "spentMicros">;
+}) {
+  const { locale } = usePreferences();
+  return (
+    <>
+      <td className={`${td} whitespace-nowrap`}>{usd(row.spentMicros, locale)}</td>
+      <td className={td}>{formatNumber(row.runs, locale)}</td>
+      <td className={td}>{formatNumber(row.inputTokens, locale)}</td>
+      <td className={td}>{formatNumber(row.outputTokens, locale)}</td>
+    </>
+  );
+}
+
+/** Consumo por fornecedor, com a parte de cada agente, e por modelo (spec 142). */
+function ModelUsage({ data, nameOf }: { data: InsightsPanel; nameOf: (agentId: string) => string }) {
+  const { t, locale } = usePreferences();
+  const models = useModels();
+  const vendorName = (id: string) => {
+    if (id === "simulated") return t("modelos.demonstracao");
+    if (id === "unknown") return t("painel.naoRegistrado");
+    return models.data?.vendors.find((v) => v.id === id)?.name ?? id;
+  };
+  const reviewerName = useReviewerName();
+  const nameOfModel = (id: string) => {
+    if (id.startsWith("simulated/review-")) return reviewerName(id);
+    if (id.startsWith("simulated/")) return t("modelos.demonstracao");
+    if (id === "unknown") return t("painel.naoRegistrado");
+    return modelName(models.data, id) ?? id.split("/").at(-1) ?? id;
+  };
+  if (data.byVendor.length === 0) return <p className="m-0 text-[var(--text2)]">{t("painel.vazio")}</p>;
+  const head = (first: string) => (
+    <thead>
+      <tr>
+        {[first, ...USAGE_COLUMNS].map((c) => (
+          <th key={c} className={th}>
+            {t(`painel.col.${c}` as MessageKey)}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+  const frame = "overflow-x-auto rounded-[20px] border border-[var(--border)] bg-[var(--surface1)]";
+  return (
+    <>
+      <h2 className="m-0 text-xl font-medium">{t("painel.porFornecedor")}</h2>
+      <div className={frame}>
+        <table className="w-full border-collapse text-sm" data-testid="painel-fornecedores">
+          {head("fornecedor")}
+          {data.byVendor.map((v) => (
+            <tbody key={v.vendor} data-testid="painel-fornecedor" data-vendor={v.vendor}>
+              <tr className="border-t border-[var(--border)] font-medium">
+                <td className={td}>{vendorName(v.vendor)}</td>
+                <UsageCells row={v} />
+              </tr>
+              {v.agents.map((a) => (
+                <tr key={a.agentId} data-testid="painel-fornecedor-agente" className="text-[var(--text2)]">
+                  <td className={`${td} pl-8`}>{nameOf(a.agentId)}</td>
+                  <UsageCells row={a} />
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <h2 className="m-0 text-xl font-medium">{t("painel.porModelo")}</h2>
+      <div className={frame}>
+        <table className="w-full border-collapse text-sm" data-testid="painel-modelos">
+          {head("modelo")}
+          <tbody>
+            {data.byModel.map((m) => {
+              const name = nameOfModel(m.model);
+              const answered = m.answered === null ? name : nameOfModel(m.answered);
+              return (
+                <tr
+                  key={`${m.model} ${m.answered} ${m.review}`}
+                  data-testid="painel-modelo"
+                  data-model={m.model}
+                  className="border-t border-[var(--border)]"
+                >
+                  <td className={td}>
+                    {name}
+                    {m.review && <span className="block text-[var(--text3)]">{t("painel.revisao")}</span>}
+                    {answered !== name && (
+                      <span className="block text-[var(--text3)]">{t("painel.respondeu", { modelo: answered })}</span>
+                    )}
+                  </td>
+                  <UsageCells row={m} />
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {data.reviewers.length > 0 && (
+        <>
+          <h2 className="m-0 text-xl font-medium">{t("painel.revisores")}</h2>
+          <p className="m-0 text-sm text-[var(--text2)]">{t("painel.revisoresDica")}</p>
+          <div className={frame}>
+            <table className="w-full border-collapse text-sm" data-testid="painel-revisores">
+              <thead>
+                <tr>
+                  {(["modelo", "revisoes", "problemas", "sozinho", "custo"] as const).map((c) => (
+                    <th key={c} className={th}>
+                      {t(`painel.col.${c}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.reviewers.map((r) => (
+                  <tr
+                    key={r.model}
+                    data-testid="painel-revisor"
+                    data-model={r.model}
+                    className="border-t border-[var(--border)]"
+                  >
+                    <td className={td}>{nameOfModel(r.model)}</td>
+                    <td className={td}>{formatNumber(r.reviews, locale)}</td>
+                    <td className={td}>{formatNumber(r.problems, locale)}</td>
+                    <td className={td}>{formatNumber(r.alone, locale)}</td>
+                    <td className={`${td} whitespace-nowrap`}>{usd(r.spentMicros, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </>
       )}
@@ -344,7 +486,10 @@ function Baseline() {
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
-function scheduleText(r: AgentRoutine, t: ReturnType<typeof usePreferences>["t"]) {
+export function scheduleText(
+  r: Pick<AgentRoutine, "kind" | "everyHours" | "weekday" | "atTime">,
+  t: ReturnType<typeof usePreferences>["t"],
+) {
   if (r.kind === "hourly") return t("agenda.cadaHoras", { n: r.everyHours ?? 1 });
   if (r.kind === "weekly")
     return t("agenda.semanal", { dia: t(`agenda.dia.${r.weekday ?? 1}` as MessageKey), hora: r.atTime ?? "" });
@@ -418,14 +563,17 @@ function Agenda() {
               </span>
               {manage && (
                 <span className="flex gap-2">
-                  <button
-                    type="button"
-                    data-testid="agenda-rodar"
-                    className={secondary}
-                    onClick={() => runNow.mutate(r.id)}
-                  >
-                    {t("agenda.rodarAgora")}
-                  </button>
+                  {/* A passada do Curador se chama na tela do Cérebro, onde estão os sinais. */}
+                  {r.purpose === "task" && (
+                    <button
+                      type="button"
+                      data-testid="agenda-rodar"
+                      className={secondary}
+                      onClick={() => runNow.mutate(r.id)}
+                    >
+                      {t("agenda.rodarAgora")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="agenda-pausar"
@@ -654,14 +802,6 @@ function Library() {
     },
   });
   const nameOf = (id: string) => agents.data?.agents.find((a) => a.id === id)?.name ?? "";
-  const download = (f: AgentFile & { content: string }) => {
-    const url = URL.createObjectURL(new Blob([f.content], { type: `${f.mime};charset=utf-8` }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = f.name;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
@@ -727,7 +867,7 @@ function Library() {
               type="button"
               data-testid="biblioteca-baixar"
               className={secondary}
-              onClick={() => file.data && download(file.data)}
+              onClick={() => file.data && saveFile(file.data)}
             >
               {t("biblioteca.baixar")}
             </button>

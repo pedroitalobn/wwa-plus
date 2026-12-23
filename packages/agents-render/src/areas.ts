@@ -1,4 +1,4 @@
-/** As 18 áreas do time base (doc 26 e design system): uma área, uma forma, uma cor. */
+/** As 18 áreas do time base e os 3 transversais (doc 26 e design system): uma área, uma forma, uma cor. */
 export const AREAS = [
   "chefe",
   "atendimento",
@@ -18,6 +18,9 @@ export const AREAS = [
   "contabil",
   "projetos",
   "qualidade",
+  "assistente",
+  "tarefas",
+  "comunicacoes",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -39,7 +42,10 @@ export type ShapeId =
   | "engrenagem"
   | "almofada"
   | "hexagono"
-  | "brilhante";
+  | "brilhante"
+  | "seixo"
+  | "pilha"
+  | "balao";
 
 export interface AreaLook {
   readonly shape: ShapeId;
@@ -67,6 +73,9 @@ export const AREA_LOOK: Readonly<Record<Area, AreaLook>> = {
   contabil: { shape: "almofada", hue: 92, chroma: 0.95 },
   projetos: { shape: "hexagono", hue: 212, chroma: 1 },
   qualidade: { shape: "brilhante", hue: 332, chroma: 1 },
+  assistente: { shape: "seixo", hue: 118, chroma: 0.95 },
+  tarefas: { shape: "pilha", hue: 158, chroma: 0.9 },
+  comunicacoes: { shape: "balao", hue: 186, chroma: 0.6 },
 };
 
 export const isArea = (value: string): value is Area => (AREAS as readonly string[]).includes(value);

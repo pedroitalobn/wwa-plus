@@ -68,6 +68,7 @@ export const VENDOR_PACKAGES: readonly string[] = [
   "pdf-lib",
   "pptxgenjs",
   "jszip",
+  "unpdf",
   // protocolos de ferramentas (spec 127)
   "@modelcontextprotocol/",
   // mensageria

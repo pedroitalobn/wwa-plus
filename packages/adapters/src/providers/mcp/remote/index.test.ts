@@ -50,6 +50,24 @@ describe("cliente MCP remoto (spec 127)", () => {
     });
     const listed = await gateway.listTools(secured.url, tokens.accessToken);
     expect(listed.kind === "ok" && listed.tools.length).toBe(3);
+
+    // Chamar, vencer o token, renovar e chamar de novo (spec 138); o token de renovação só vale uma vez.
+    const call = (accessToken: string) =>
+      gateway.callTool({
+        url: secured.url,
+        accessToken,
+        name: "buscar_pedido",
+        arguments: { numero: "42" },
+        signal: AbortSignal.timeout(5000),
+      });
+    expect(await call(tokens.accessToken)).toEqual({ kind: "ok", text: 'ok: buscar_pedido {"numero":"42"}' });
+    secured.expireTokens();
+    expect(await call(tokens.accessToken)).toEqual({ kind: "unauthorized" });
+    const renewed = await gateway.refreshTokens(secured.url, tokens);
+    expect(renewed?.accessToken).not.toBe(tokens.accessToken);
+    expect((await call(renewed?.accessToken ?? "")).kind).toBe("ok");
+    expect(await gateway.refreshTokens(secured.url, tokens)).toBeNull();
+    expect(await gateway.refreshTokens(secured.url, { ...tokens, refreshToken: null })).toBeNull();
   });
 
   it("guarda SSRF: destino interno recusado quando não é permitido", async () => {

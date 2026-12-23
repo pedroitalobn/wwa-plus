@@ -96,7 +96,8 @@ describe("Galeria (spec 137)", () => {
     expect(r.agent).toMatchObject({
       name: "Atendente",
       instructions: "instruções 1.10.0",
-      model: "simulated/scripted",
+      // Pacote feito com o modelo de demonstração segue o time do workspace (spec 131).
+      model: "team/default",
     });
     expect(r.receipt).toMatchObject({
       version: "1.10.0",

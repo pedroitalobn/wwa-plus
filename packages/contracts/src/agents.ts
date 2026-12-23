@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { conductFinding } from "./conduct.ts";
 
 /** Agentes do workspace e ambiente selecionados (spec 010). Criar exige `agents.manage`; listar e executar, `agents.run`. */
 /** As 18 áreas do time base (spec 119): definem a forma e a cor do agente. */
@@ -22,17 +23,37 @@ export const agentArea = z.enum([
   "contabil",
   "projetos",
   "qualidade",
+  "assistente",
+  "tarefas",
+  "comunicacoes",
 ]);
 export type AgentArea = z.infer<typeof agentArea>;
 
+/** Tipo de trabalho: o que a curadoria usa para achar o modelo certo (spec 131). */
+export const workKind = z.enum(["service", "sales", "content", "analysis", "documents", "code", "operations"]);
+export type WorkKind = z.infer<typeof workKind>;
+/** Autonomia (spec 138): só consulta; pergunta antes de qualquer mudança; faz sozinho o que dá para desfazer. */
+export const autonomy = z.enum(["read_only", "ask", "undoable"]);
+export type Autonomy = z.infer<typeof autonomy>;
+
 export const agent = z.object({
   id: z.uuid(),
+  /** Membro do diretório que representa o agente no organograma (spec 134). */
+  memberId: z.uuid().nullable(),
   name: z.string(),
   instructions: z.string(),
+  /** `fornecedor/modelo` ou `team/default`, `team/economy`, `team/balanced`, `team/quality`. */
   model: z.string(),
   area: agentArea,
+  /** `null` segue o trabalho típico da área. */
+  work: workKind.nullable(),
+  autonomy,
+  /** Dois revisores também nas entregas (spec 132). Ações sem desfazer são sempre revisadas. */
+  reviewDeliveries: z.boolean(),
   /** Orçamento próprio por tarefa em dólar (spec 147); `null` segue o padrão do workspace. */
   runBudgetUsd: z.number().nullable(),
+  /** Parado por uma pessoa (spec 116): não começa nada até alguém retomar. */
+  pausedAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 
@@ -68,7 +89,25 @@ export const runEscalation = z.discriminatedUnion("reason", [
     result: z.string(),
     attempts: z.number().int(),
   }),
+  /** Insistiu em algo que uma regra da empresa barra (spec 073). */
+  z.object({ reason: z.literal("conduct"), rule: z.string(), seen: z.string(), attempts: z.number().int() }),
 ]);
+
+/** Revisão cruzada (spec 132): dois modelos de fornecedores diferentes, cada um sem ver o outro. Ninguém desempata. */
+export const crossReview = z.object({
+  /** `incomplete`: um revisor não respondeu. `unavailable`: não houve revisão, e `why` diz por quê. */
+  outcome: z.enum(["approved", "split", "flagged", "incomplete", "unavailable"]),
+  why: z.enum(["vendors", "budget"]).nullable(),
+  opinions: z.array(
+    z.object({
+      vendor: z.string(),
+      model: z.string(),
+      verdict: z.enum(["approve", "problem", "failed"]),
+      findings: z.array(z.string()),
+    }),
+  ),
+});
+export type CrossReview = z.infer<typeof crossReview>;
 
 export const agentRun = z.object({
   id: z.uuid(),
@@ -86,6 +125,8 @@ export const agentRun = z.object({
   doneWhen: doneWhen.nullable(),
   closing: runClosing.nullable(),
   evidence: runEvidence.nullable(),
+  /** Revisão da entrega; `null` quando ela não passou por revisão. */
+  review: crossReview.nullable(),
   /** Conversa (spec 152), execução mãe na delegação e a cadeia de quem pediu (a primeira é a pessoa que começou). */
   conversationId: z.uuid().nullable(),
   parentRunId: z.uuid().nullable(),
@@ -113,6 +154,10 @@ export const runApproval = z.object({
   tool: z.string(),
   arguments: z.record(z.string(), z.unknown()),
   requestedAt: z.iso.datetime({ offset: true }),
+  /** Os pareceres sobre a ação; `null` em pedidos anteriores à revisão. */
+  review: crossReview.nullable(),
+  /** A regra da empresa que pediu a aprovação (spec 073). */
+  conduct: conductFinding.nullable(),
 });
 export type RunApproval = z.infer<typeof runApproval>;
 
@@ -133,7 +178,10 @@ export const agentsContract = {
   list: oc.output(
     z.object({
       agents: z.array(agent),
+      /** Escolhas de modelo aceitas ao criar: os times e os modelos exatos do catálogo. */
       models: z.array(z.string()),
+      /** Apps do workspace que cada agente pode usar (spec 138). */
+      connections: z.array(z.object({ agentId: z.uuid(), connectionId: z.uuid() })),
       /** Ferramentas do harness e o preço de desfazer de cada uma (spec 111), para o critério de conclusão (spec 110). */
       tools: z.array(z.object({ name: z.string(), undo: z.enum(["one_click", "cleanup", "none"]) })),
     }),
@@ -143,11 +191,35 @@ export const agentsContract = {
       z.object({
         name: z.string().trim().min(1).max(80),
         instructions: z.string().max(20000),
-        model: z.string().min(3).max(120),
+        /** Sem escolha, o agente segue o time padrão do workspace. */
+        model: z.string().min(3).max(120).optional(),
         area: agentArea.nullable().optional(),
+        work: workKind.nullable().optional(),
+        autonomy: autonomy.optional(),
+        connectionIds: z.array(z.uuid()).max(50).optional(),
       }),
     )
     .output(agent),
+  /** Vale a partir da próxima execução. */
+  /** Liga a revisão cruzada das entregas do agente (spec 132). */
+  /** Função e responsável no organograma (spec 133); muda só o que veio. Exige `agents.manage`. */
+  setProfile: oc
+    .input(
+      z
+        .object({
+          agentId: z.string(),
+          title: z.string().trim().max(120).nullable().optional(),
+          responsibleUserId: z.uuid().optional(),
+        })
+        .refine((v) => v.title !== undefined || v.responsibleUserId !== undefined, { message: "nada para alterar" }),
+    )
+    .output(z.object({ agentId: z.uuid() })),
+  setReview: oc.input(z.object({ agentId: z.string(), reviewDeliveries: z.boolean() })).output(agent),
+  setModel: oc.input(z.object({ agentId: z.string(), model: z.string().min(3).max(120) })).output(agent),
+  /** Define a lista inteira de apps do agente; só conexões do workspace. */
+  setConnections: oc
+    .input(z.object({ agentId: z.string(), connectionIds: z.array(z.uuid()).max(50) }))
+    .output(z.object({ agentId: z.string(), connectionIds: z.array(z.string()) })),
 };
 
 export const runsContract = {
@@ -166,6 +238,8 @@ export const runsContract = {
     .output(agentRun),
   get: oc.input(z.object({ id: z.string() })).output(agentRun.extend({ events: z.array(agentRunEvent) })),
   cancel: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
+  /** As partes em que o Chefe dividiu a execução (spec 102), na ordem; vazio se ele não dividiu. */
+  parts: oc.input(z.object({ id: z.string() })).output(z.array(agentRun)),
 };
 
 /** Conversas com agentes e fila de mensagens (spec 152). Tudo exige `agents.run`. */

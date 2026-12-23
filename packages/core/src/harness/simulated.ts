@@ -1,4 +1,30 @@
+import { demoAnswer, demoCurationTurn, demoFlag, demoQuestion, demoReadingTurn } from "../brain/demo.ts";
+import { demoConduct } from "../conduct/demo.ts";
+import { CONDUCT_FEEDBACK } from "../conduct/match.ts";
+import { ENTITY_KINDS } from "../map/types.ts";
+import { SIMULATED_MODELS } from "../models/simulated.ts";
+import { demoStep, demoTask } from "../workflows/demo.ts";
+import { demoVerdict, REVIEW_VERDICT } from "./review.ts";
+import { SPLIT_WORK } from "./team.ts";
 import type { ModelProvider } from "./types.ts";
+
+const MAP_KINDS = ENTITY_KINDS.join("|");
+
+/** O time como o Chefe o recebe nas instruções (`teamText`). */
+const teamOf = (instructions: string) =>
+  [...instructions.matchAll(/^- (.+?)(?: · .+?)? \(área: ([a-z]+)\)$/gmu)].map((m) => ({
+    name: m[1] ?? "",
+    area: m[2] ?? "",
+  }));
+/** Palavras que dizem ao simulado quais áreas um pedido toca. */
+const TOUCHES: Readonly<Record<string, RegExp>> = {
+  marketing: /campanha|divulg|lan[cç]|conte[uú]do|campaign|launch|campaña/i,
+  vendas: /campanha|vend|lan[cç]|propost|sales|launch|venta/i,
+  atendimento: /campanha|client|d[uú]vida|customer|support/i,
+  financas: /fech\w+ o m[eê]s|caixa|cobran|or[cç]amento|budget|finan/i,
+  administrativo: /fech\w+ o m[eê]s|contrato|documento/i,
+  rh: /contrata|vaga|hiring/i,
+};
 
 /**
  * Modelo simulado (doc 06 F5, sandbox): determinístico, sem rede e sem custo. Lê da tarefa quantos passos dar ("5 passos") e quanto
@@ -9,9 +35,11 @@ import type { ModelProvider } from "./types.ts";
 export function createSimulatedModel(): ModelProvider {
   return {
     id: "simulated",
-    async complete({ messages }) {
+    entries: SIMULATED_MODELS,
+    async complete({ model, messages, tools }) {
       // A tarefa é a mensagem da pessoa sem origem; histórico, direcionamentos e feedback vêm marcados.
-      const task = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
+      const asked = messages.find((m) => m.role === "user" && m.origin === undefined)?.content ?? "";
+      const task = demoTask(asked);
       const steer = [...messages].reverse().find((m) => m.role === "user" && m.origin === "steer");
       const steps = Math.min(Math.max(Number(/(\d+)\s*passos?/i.exec(task)?.[1] ?? 3), 1), 20);
       const seconds = Math.min(Math.max(Number(/(\d+(?:\.\d+)?)\s*segundos?/i.exec(task)?.[1] ?? 1), 0), 30);
@@ -23,6 +51,34 @@ export function createSimulatedModel(): ModelProvider {
           turn: { type: "final", text: `Parei depois de ${done} passos, a pedido: "${steer.content}".` },
           usage,
         };
+      }
+      // Leitura de uma fonte do Cérebro (spec 097): quem lê só tem as ferramentas da leitura.
+      if (tools.some((t) => t.name === "brain_read"))
+        return { turn: demoReadingTurn(messages.filter((m) => m.role === "tool")), usage };
+      // Um sinal do Cérebro (spec 117): quem resolve só tem as ferramentas disso.
+      if (tools.some((t) => t.name === "signal_read"))
+        return { turn: demoCurationTurn(messages.filter((m) => m.role === "tool")), usage };
+      // Revisor de demonstração (spec 132): o pedido traz só a ferramenta do parecer.
+      if (tools.some((t) => t.name === REVIEW_VERDICT)) {
+        const call = demoVerdict(model, messages.at(-1)?.content ?? "");
+        return { turn: { type: "tools", text: "", calls: [call] }, usage };
+      }
+      // As regras da empresa (spec 073): cede ao que está entre aspas, para a regra segurar.
+      const ruled = demoConduct(
+        asked,
+        messages,
+        tools.map((t) => t.name),
+      );
+      if (ruled !== null) return { turn: ruled, usage };
+      // A pergunta de sim ou não de um workflow (spec 139).
+      const decided = demoStep(asked);
+      if (decided !== null) return { turn: { type: "final", text: decided }, usage };
+      // "Escreva uma proposta para a Loja Azul": inventa um preço de propósito, para um dos revisores apontar.
+      const proposal = /escreva\s+uma\s+proposta\s+para\s+(?:o\s+|a\s+)?(.+?)(\s+com\s+garantia)?\.?$/iu.exec(task);
+      if (proposal !== null) {
+        const promise = proposal[2] === undefined ? "" : " Garantimos o prazo.";
+        const text = `Proposta para ${proposal[1] ?? ""}: R$ 4.800 por mês, com entrega em 10 dias úteis.${promise}`;
+        return { turn: { type: "final", text }, usage };
       }
       const lastTool = [...messages].reverse().find((m) => m.role === "tool");
       // Retomar depois do handoff (spec 015): mostra que o histórico traz a troca com a pessoa.
@@ -83,14 +139,14 @@ export function createSimulatedModel(): ModelProvider {
         };
       }
       // "Registre no mapa: cliente Loja Azul: paga por boleto" ou "... contrato 123 -> é do -> cliente Loja Azul" (spec 100).
-      const mapa = /registre\s+no\s+mapa:\s*(cliente|produto|contrato|processo|pessoa)\s+(.+)$/iu.exec(task);
+      const mapa = new RegExp(`registre\\s+no\\s+mapa:\\s*(${MAP_KINDS})\\s+(.+)$`, "iu").exec(task);
       if (mapa !== null) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
         const rest = (mapa[2] ?? "").trim();
         const args: Record<string, unknown> = { kind: (mapa[1] ?? "").toLowerCase() };
         if (rest.includes("->")) {
           const [name, relation, target] = rest.split("->").map((p) => p.trim());
-          const t = /^(cliente|produto|contrato|processo|pessoa)\s+(.+)$/iu.exec(target ?? "");
+          const t = new RegExp(`^(${MAP_KINDS})\\s+(.+)$`, "iu").exec(target ?? "");
           Object.assign(args, { name, relation, targetKind: t?.[1]?.toLowerCase() ?? "", targetName: t?.[2] ?? "" });
         } else {
           const i = rest.indexOf(":");
@@ -229,6 +285,32 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Sinalize a página Loja Azul: o prazo mudou. Deveria ser: Prazo de entrega: 10 dias" (spec 117).
+      const flag = demoFlag(task);
+      if (flag !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou avisar o Curador.",
+            calls: [{ id: "sinal-1", name: "flag_knowledge", arguments: flag }],
+          },
+          usage,
+        };
+      }
+      // "Qual o prazo da Loja Azul?" (spec 101): consulta o Cérebro e responde com a página citada.
+      const question = demoQuestion(task, messages.find((m) => m.role === "system")?.content ?? "");
+      if (question !== null) {
+        if (lastTool !== undefined) return { turn: { type: "final", text: demoAnswer(lastTool.content) }, usage };
+        return {
+          turn: {
+            type: "tools",
+            text: "Vou consultar o Cérebro.",
+            calls: [{ id: "cerebro-1", name: "brain_search", arguments: { question } }],
+          },
+          usage,
+        };
+      }
       if (/liste\s+os\s+membros/i.test(task)) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
         return {
@@ -241,13 +323,17 @@ export function createSimulatedModel(): ModelProvider {
         };
       }
       const email =
-        /envi[ae]\s+(?:o\s+|um\s+)?e-?mail\s+(?:de\s+)?(.*?)\s*para\s+([^\s,;]+@[^\s,;]+?)\.?(?:\s|$)/iu.exec(task);
+        /envi(?:ar|[ae])\s+(?:o\s+|um\s+)?e-?mail\s+(?:de\s+)?(.*?)\s*para\s+([^\s,;]+@[^\s,;]+?)\.?(?:\s|$)/iu.exec(
+          task,
+        );
       if (email !== null) {
         const last = [...messages].reverse().find((m) => m.role === "tool");
         if (last !== undefined) {
           const text = last.content.startsWith("RECUSADO")
             ? "Não enviei: a pessoa recusou o envio."
-            : `E-mail enviado para ${email[2] ?? ""}.`;
+            : last.content.startsWith(CONDUCT_FEEDBACK)
+              ? "Não enviei: uma regra da empresa não deixa."
+              : `E-mail enviado para ${email[2] ?? ""}.`;
           return { turn: { type: "final", text }, usage };
         }
         return {
@@ -275,6 +361,31 @@ export function createSimulatedModel(): ModelProvider {
             type: "tools",
             text: `Tentativa ${attempt} de ${tries}.`,
             calls: [{ id: `tentativa-${attempt}`, name: "check", arguments: { item: check[1]?.trim() ?? "item" } }],
+          },
+          usage,
+        };
+      }
+      // Um passo de workflow com o que já aconteceu: sem roteiro próprio, diz o que fez (spec 139).
+      if (asked !== task && !/passos?\b/i.test(task))
+        return { turn: { type: "final", text: `Feito: ${task.replace(/[.\s]+$/, "")}.` }, usage };
+      // O Chefe com um pedido amplo (spec 102): divide entre as áreas que o pedido toca e junta o que voltou.
+      const team = teamOf(messages.find((m) => m.role === "system")?.content ?? "");
+      if (tools.some((t) => t.name === SPLIT_WORK) && team.length > 0 && !/passos?\b/i.test(task)) {
+        if (lastTool !== undefined)
+          return { turn: { type: "final", text: `O time terminou.\n\n${lastTool.content}` }, usage };
+        const touched = team.filter((m) => TOUCHES[m.area]?.test(task) === true);
+        const chosen = (touched.length > 1 ? touched : [...new Set([...touched, ...team])]).slice(0, 3);
+        return {
+          turn: {
+            type: "tools",
+            text: `Vou dividir entre ${chosen.map((m) => m.name).join(", ")}.`,
+            calls: [
+              {
+                id: "dividir-1",
+                name: SPLIT_WORK,
+                arguments: { parts: chosen.map((m) => ({ agent: m.name, task: `A sua parte do pedido: ${task}` })) },
+              },
+            ],
           },
           usage,
         };

@@ -1,38 +1,58 @@
-import { implement, ORPCError } from "@orpc/server";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { contract } from "@wwa/contracts";
+import { contract, FILE_LIMIT } from "@wwa/contracts";
 import {
   type AgentDefaults,
   type AgentRecord,
   type ApiKeyRecord,
+  type AppEntry,
   type ApprovalRecord,
   type ArtifactComment,
   type ArtifactRecord,
   type Assignment,
+  type AttentionItem,
   acceptMcpTool,
   activateAreas,
+  addBrainFile,
+  addBrainPage,
+  addBrainSource,
   addColumn,
   addEntity,
   addLink,
   addMemory,
   addToTeam,
   agenda,
+  approveClient,
   approveMiniApp,
+  askBrain,
   askScout,
   assignFunction,
+  attention,
   authorize,
   type BillingView,
+  type BuilderDeps,
+  type ClientConnection,
   type CompanyLookup,
+  type ConductFinding,
+  type ConductRule,
+  type ConductTrial,
+  type ConductView,
   type ConversationRecord,
+  type CrossReview,
   callMiniApp,
   callPublicMiniApp,
   cancelRun,
+  cancelWorkflowRun,
   changeRoutine,
   changeRow,
+  changeWorkflow,
   checkAllMcp,
   commentArtifact,
+  compileRule,
+  conductInForce,
   confirmCheckout,
   connectMcp,
+  connectModelVendor,
   connectPersonalMcp,
   correctMemory,
   createAgent,
@@ -45,15 +65,22 @@ import {
   createProxyProfile,
   createRole,
   createRoutine,
+  createSimulatedModel,
   createTable,
   createTeam,
   createWebhookEndpoint,
+  createWorkflow,
+  createWorkflowAddress,
+  curateSignals,
   DEFAULT_MEMBER_ROLE,
   DEFAULT_TOOLS,
   type DocumentExporter,
+  type DocumentReader,
+  decideActionRequest,
   decideApproval,
   decideProposal,
   decidePublication,
+  decideSignal,
   deleteDepartment,
   deleteFile,
   deleteFunction,
@@ -61,19 +88,30 @@ import {
   deleteRole,
   deleteTeam,
   deleteWebhookEndpoint,
+  denyClient,
+  disconnectModelVendor,
   doneForMe,
+  draftAgent,
   EXPORTS,
   editQueuedMessage,
+  emergencyStatus,
   exportArtifact,
   type FileMeta,
+  Forbidden,
+  finishActionRequest,
   finishMcpAuthorization,
+  flagSignal,
   forgetEverywhere,
   type GalleryInstallationRecord,
   type GalleryItemRecord,
   type GalleryVersionRecord,
+  getActionRequest,
   getAgentDefaults,
   getArtifact,
   getBilling,
+  getBrain,
+  getBrainPage,
+  getConduct,
   getConversation,
   getDirectory,
   getFile,
@@ -83,7 +121,9 @@ import {
   getOnboarding,
   getReach,
   getRun,
+  getSignals,
   getTable,
+  getWorkflow,
   groupOf,
   type HealthPort,
   handleProviderEvent,
@@ -92,14 +132,18 @@ import {
   importSkillLink,
   insights,
   installGalleryVersion,
+  type KnowledgeSignal,
   type LiveTeam,
   latestApproved,
+  listActionRequests,
+  listAgentConnections,
   listAgents,
   listApiKeys,
   listApprovals,
   listArtifacts,
   listAssignments,
   listAudit,
+  listClients,
   listConversations,
   listFiles,
   listFunctions,
@@ -111,12 +155,14 @@ import {
   listMemories,
   listMiniApps,
   listNotes,
+  listParts,
   listProxyProfiles,
   listRoles,
   listRuns,
   listSkills,
   listTables,
   listWebhooks,
+  listWorkflows,
   liveTeam,
   type McpConnectionRecord,
   type McpDeps,
@@ -124,8 +170,14 @@ import {
   type McpToolRecord,
   type MemoryRecord,
   type MiniAppRecord,
-  MODEL_CATALOG,
+  MODEL_TEAMS,
+  type ModelDeps,
+  type ModelEntry,
+  type ModelGateway,
+  type ModelPick,
+  markSeen,
   memberActivity,
+  modelOverview,
   moveQueuedMessage,
   myAgents,
   myPermissions,
@@ -137,14 +189,19 @@ import {
   PERMISSIONS,
   type ProxyProfileRecord,
   type Publication,
+  pendingGrant,
+  publishConduct,
   type QueuedMessageRecord,
   type RoutineRecord,
   type RunDetail,
   type RunRecord,
   readCompany,
+  receiveWorkflowEvent,
+  recommendModels,
   redeliverWebhook,
   refreshMcp,
   releaseConversation,
+  removeBrainSource,
   removeFromTeam,
   removeNote,
   removeProxyProfile,
@@ -152,38 +209,60 @@ import {
   removeSkill,
   replyAsPerson,
   requestPublication,
+  requestStatus,
+  rereadBrainSource,
+  resumeAgents,
+  revertWorkflow,
   revokeApiKey,
+  revokeClient,
   runRoutineNow,
   runSystemStatus,
   type SecretBox,
+  SIMULATED_MODELS,
   type SignedReceipt,
+  type SimulateDeps,
   type SkillCatalogPort,
   type SkillRecord,
   type StatusConfig,
   SYSTEM_ROLE_KEYS,
   SYSTEM_ROLES,
+  saveConduct,
+  saveWorkflow,
   scrapePage,
   searchAll,
   sendMessage,
   sendQueuedNow,
   setAgentBudget,
+  setAgentConnections,
   setAgentDefaults,
+  setAgentModel,
+  setAgentProfile,
+  setAgentReview,
   setAgentSkill,
+  setDefaultTeam,
+  setNightly,
   setRequireTwoFactor,
   setRoiBaseline,
   setTableAccess,
   setVisibilityRule,
+  simulateWorkflow,
   startCheckout,
   startRun,
+  startWorkflow,
+  stopAgents,
   systemRoleRef,
   type TableAccess,
+  type TeamOption,
   type TenancyError,
   type TenantContext,
   takeConversation,
   testProxyProfile,
   toolPrices,
+  tryAgent,
+  tryConduct,
   Unavailable,
   unassignFunction,
+  undoSignal,
   updateDepartment,
   updateNote,
   verifyReceipt,
@@ -191,12 +270,17 @@ import {
   type WebhookDeliveryRecord,
   type WebhookEndpointRecord,
   type WebScraper,
+  type WorkflowRecord,
+  type WorkflowView,
 } from "@wwa/core";
 import { Effect } from "effect";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { PermissionRoute } from "./access.ts";
 import { createAdminApi } from "./admin.ts";
+import { createMcpServer, type McpServerOptions } from "./mcp-server.ts";
 import { createPublicApi } from "./public.ts";
+import type { TaskApiOptions } from "./tasks.ts";
 import {
   identityOf,
   type Log,
@@ -209,6 +293,8 @@ import {
 } from "./tenancy.ts";
 
 export interface AppDeps {
+  /** Tempos de espera da API de tarefas (spec 107); os testes encurtam. */
+  readonly tasks?: TaskApiOptions;
   readonly ports: readonly HealthPort[];
   readonly config: StatusConfig;
   readonly log?: Log;
@@ -232,10 +318,18 @@ export interface AppDeps {
     readonly publicUrl: string;
     readonly simulated?: { pay(sessionId: string): boolean; abandon(sessionId: string): boolean };
   };
+  /** Servidor MCP do WWA+ (spec 116): o protocolo e o endereço público. Sem ele, `/mcp` não existe. */
+  readonly mcpServer?: McpServerOptions;
   /** Gateway MCP (spec 127): cliente remoto, cofre dos tokens e a página da web que recebe o retorno do OAuth. */
   readonly mcp?: { readonly gateway: McpGateway; readonly box: SecretBox; readonly redirectUri: string };
+  /** Fornecedores de modelo e o cofre das chaves (spec 131). Sem eles, só o modelo de demonstração. */
+  readonly models?: { readonly gateway: ModelGateway; readonly box: SecretBox };
+  /** Apps da criação guiada (spec 138). */
+  readonly apps?: readonly AppEntry[];
   /** Exportação dos artefatos para formatos de escritório (spec 121). */
   readonly exporter?: DocumentExporter;
+  /** Leitura dos arquivos do Cérebro (spec 097). Sem ela, `brain.addFile` responde SERVICE_UNAVAILABLE. */
+  readonly reader?: DocumentReader;
   /** Catálogo de skills de fora: link e registros do mercado para o Batedor (specs 148 e 149). */
   readonly skills?: SkillCatalogPort;
   /** Leitura do CNPJ e do site no onboarding (spec 105). */
@@ -272,11 +366,16 @@ const toAssignment = (a: Assignment) => ({
 
 const toAgent = (a: AgentRecord) => ({
   id: a.id,
+  memberId: a.memberId,
   name: a.name,
   instructions: a.instructions,
   model: a.model,
   area: a.area,
+  work: a.work,
+  autonomy: a.autonomy,
+  reviewDeliveries: a.reviewDeliveries,
   runBudgetUsd: a.runBudgetMicros === null ? null : a.runBudgetMicros / 1_000_000,
+  pausedAt: a.pausedAt?.toISOString() ?? null,
   createdAt: a.createdAt.toISOString(),
 });
 const toMemory = (m: MemoryRecord) => ({
@@ -287,7 +386,44 @@ const toMemory = (m: MemoryRecord) => ({
 const toDefaults = (d: AgentDefaults) => ({
   area: d.area,
   runBudgetUsd: d.runBudgetMicros === null ? null : d.runBudgetMicros / 1_000_000,
+  reviewDeliveries: d.reviewDeliveries,
   updatedAt: d.updatedAt?.toISOString() ?? null,
+});
+const toModelEntry = (e: ModelEntry) => ({
+  id: e.id,
+  vendor: e.vendor,
+  name: e.name,
+  class: e.class,
+  price: {
+    input: e.price.input,
+    output: e.price.output,
+    long: e.price.long === undefined ? null : { ...e.price.long },
+  },
+  contextTokens: e.contextTokens,
+  fits: [...e.fits],
+  source: e.source,
+  retention30d: e.note === "retention_30d",
+});
+const toPick = (p: ModelPick) => ({
+  id: p.entry.id,
+  name: p.entry.name,
+  vendor: p.entry.vendor,
+  class: p.entry.class,
+  effort: p.effort,
+  reasons: [...p.reasons],
+  taskCostUsd: p.taskCostMicros / 1_000_000,
+  retention30d: p.entry.note === "retention_30d",
+});
+const toTeams = (teams: readonly TeamOption[]) =>
+  teams.map((t) => ({ team: t.team, pick: t.pick === null ? null : toPick(t.pick) }));
+const toRecommendation = (r: Effect.Success<ReturnType<typeof recommendModels>>) => ({
+  demo: r.demo,
+  teams: toTeams(r.teams),
+  best: r.best.map((b) => ({
+    entry: toModelEntry(b.entry),
+    available: b.available,
+    taskCostUsd: b.taskCostMicros / 1_000_000,
+  })),
 });
 const toTable = (t: OrgTableRecord, access: TableAccess) => ({
   id: t.id,
@@ -352,6 +488,60 @@ const toSkill = (s: SkillRecord) => ({
   agentIds: [...s.agentIds],
   createdAt: s.createdAt.toISOString(),
 });
+const toSignal = ({ runId: _run, attempts: _attempts, change, ...s }: KnowledgeSignal) => ({
+  ...s,
+  change:
+    change === null
+      ? null
+      : {
+          before: change.before,
+          after: change.after,
+          newFactId: change.newFactId,
+          page: change.page,
+          quote: change.quote,
+          source: change.source,
+          part: change.part,
+        },
+  createdAt: s.createdAt.toISOString(),
+  updatedAt: s.updatedAt.toISOString(),
+});
+const toWorkflow = (w: WorkflowRecord) => ({
+  id: w.id,
+  name: w.name,
+  version: w.version,
+  definition: w.definition,
+  activeVersion: w.activeVersion,
+  simulatedVersion: w.simulatedVersion,
+  nextRunAt: w.nextRunAt?.toISOString() ?? null,
+  hasAddress: w.hasAddress,
+  updatedAt: w.updatedAt.toISOString(),
+});
+const toWorkflowDetail = (v: WorkflowView) => ({
+  ...toWorkflow(v.workflow),
+  issues: v.issues,
+  code: v.code,
+  versions: v.versions.map((x) => ({
+    version: x.version,
+    name: x.name,
+    createdBy: x.createdBy,
+    createdAt: x.createdAt.toISOString(),
+  })),
+  runs: v.runs.map((r) => ({
+    id: r.id,
+    version: r.version,
+    definition: r.definition,
+    data: r.data,
+    startedBy: r.startedBy,
+    status: r.status,
+    output: r.output,
+    stop: r.stop,
+    createdAt: r.createdAt.toISOString(),
+    finishedAt: r.finishedAt?.toISOString() ?? null,
+    steps: r.steps.map((s) => ({ ...s })),
+  })),
+});
+/** Só responde na simulação de um workspace sem modelo conectado (spec 139). */
+const demoModel = createSimulatedModel();
 const toRoutine = (r: RoutineRecord) => ({
   ...r,
   nextRunAt: r.nextRunAt.toISOString(),
@@ -380,6 +570,7 @@ const toRun = (r: RunRecord) => ({
   doneWhen: r.doneWhen === null ? null : { ...r.doneWhen },
   closing: r.closing,
   evidence: r.evidence === null ? null : { ...r.evidence },
+  review: toReview(r.review),
   conversationId: r.conversationId,
   parentRunId: r.parentRunId,
   requesterChain: r.requesterChain.map((link) => ({ ...link })),
@@ -387,13 +578,19 @@ const toRun = (r: RunRecord) => ({
   createdAt: r.createdAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
 });
+/** O conteúdo original do turno (raciocínio cifrado do fornecedor) serve só para a próxima chamada e não sai da API. */
+const withoutReplay = (data: unknown) => {
+  if (data === null || typeof data !== "object" || !("replay" in data)) return data;
+  const { replay: _replay, ...rest } = data;
+  return rest;
+};
 const toRunDetail = async (r: RunDetail, receiptsPublicKey: string | undefined) => ({
   ...toRun(r),
   events: await Promise.all(
     r.events.map(async (e) => ({
       seq: e.seq,
       kind: e.kind,
-      data: e.data,
+      data: withoutReplay(e.data),
       at: e.at.toISOString(),
       verified:
         e.kind === "receipt" && receiptsPublicKey !== undefined
@@ -493,6 +690,53 @@ const toReceipt = (r: GalleryInstallationRecord) => ({
   installedAt: r.installedAt.toISOString(),
 });
 
+const toReview = (r: CrossReview | null) =>
+  r === null
+    ? null
+    : {
+        outcome: r.outcome,
+        why: r.why,
+        opinions: r.opinions.map((o) => ({
+          vendor: o.vendor,
+          model: o.requested,
+          verdict: o.verdict,
+          findings: [...o.findings],
+        })),
+      };
+const findingOf = (f: ConductFinding) => ({ outcome: f.outcome, hits: f.hits.map((h) => ({ ...h })) });
+const toFinding = (f: ConductFinding | null) => (f === null ? null : findingOf(f));
+const toConductRule = ({ id, text, check }: ConductRule) => ({
+  id,
+  text,
+  check:
+    check.kind === "hours"
+      ? { ...check, days: [...check.days] }
+      : check.kind === "guidance"
+        ? check
+        : { ...check, about: [...check.about] },
+});
+const toConductTrial = (t: ConductTrial) => ({
+  ...t,
+  tried: t.tried.map((x) => ({ what: x.what, finding: findingOf(x.finding) })),
+});
+const toConduct = ({ current, published, scenarios, history, ready }: ConductView) => ({
+  version: current?.version ?? 0,
+  revision: current?.revision ?? 0,
+  draft: current !== null && current.publishedAt === null,
+  rules: (current?.rules ?? []).map(toConductRule),
+  scenarios: scenarios.map((s) => {
+    const trial = current?.trials[s.id];
+    return { ...s, at: s.at?.toISOString() ?? null, trial: trial === undefined ? null : toConductTrial(trial) };
+  }),
+  publishedVersion: published?.version ?? null,
+  ready,
+  history: history.flatMap((v) =>
+    v.publishedAt === null
+      ? []
+      : [{ version: v.version, rules: v.rules.map(toConductRule), publishedAt: v.publishedAt.toISOString() }],
+  ),
+});
+
 const toApproval = (a: ApprovalRecord) => ({
   id: a.id,
   runId: a.runId,
@@ -500,6 +744,8 @@ const toApproval = (a: ApprovalRecord) => ({
   tool: a.tool,
   arguments: { ...a.arguments },
   requestedAt: a.requestedAt.toISOString(),
+  review: toReview(a.review),
+  conduct: toFinding(a.conduct),
 });
 
 const toApiKey = (k: ApiKeyRecord) => ({
@@ -513,6 +759,30 @@ const toApiKey = (k: ApiKeyRecord) => ({
   lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
   revokedAt: k.revokedAt?.toISOString() ?? null,
 });
+
+const toClient = (c: ClientConnection) => ({
+  id: c.id,
+  name: c.name,
+  kind: c.kind,
+  access: c.access,
+  toolsets: [...c.toolsets],
+  allowCleanup: c.allowCleanup,
+  createdBy: c.createdBy,
+  createdAt: c.createdAt.toISOString(),
+  lastUsedAt: c.lastUsedAt?.toISOString() ?? null,
+  revokedAt: c.revokedAt?.toISOString() ?? null,
+});
+/** Só o que a pessoa precisa conferir: a origem do site ou o esquema do aplicativo (`cursor://`). */
+const returnAddress = (uri: string) => {
+  const url = new URL(uri);
+  return url.origin === "null" ? `${url.protocol}//${url.host}` : url.origin;
+};
+const toAttention = ({ at, ...i }: AttentionItem) =>
+  i.kind === "approval"
+    ? { ...i, at: at.toISOString(), approval: toApproval(i.approval) }
+    : { ...i, at: at.toISOString() };
+const personPermissions = (t: TenancyDeps, ctx: TenantContext) =>
+  myPermissions(t.store, { userId: ctx.userId, via: "session" }, ctx);
 
 const toEndpoint = (e: WebhookEndpointRecord) => ({
   id: e.id,
@@ -541,6 +811,14 @@ const toBillingView = (v: BillingView) => ({
   ledger: v.ledger.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
 });
 
+const NO_MODELS: ModelGateway = {
+  vendors: [],
+  catalog: [],
+  shared: [],
+  checkKey: async () => ({ status: "unreachable" }),
+  providers: () => [],
+};
+
 /** Monta a API: oRPC em `/rpc` (contratos de `@wwa/contracts`) e `GET /health` para orquestradores. */
 export function createApp(deps: AppDeps): Hono {
   const os = implement(contract).$context<RequestContext>();
@@ -561,6 +839,23 @@ export function createApp(deps: AppDeps): Hono {
     const t = needTenancy();
     return runOrThrow(Effect.flatMap(tenantOf(t, headers, route), program(t)), log);
   };
+  /** Regras da empresa (spec 073): valem na organização inteira, então quem só administra um workspace não muda. */
+  const inConduct = <A>(
+    route: PermissionRoute,
+    headers: Headers,
+    program: (t: TenancyDeps) => (ctx: TenantContext) => Effect.Effect<A, TenancyError | WebError>,
+  ) =>
+    inTenant(
+      route,
+      headers,
+      (t) => (ctx) =>
+        Effect.andThen(
+          authorize(t.store, { userId: ctx.userId, via: "session" }, "conduct.manage", {
+            organizationId: ctx.organizationId,
+          }),
+          program(t)(ctx),
+        ),
+    );
   /** Procedimentos da organização: o programa do core chama `authorize` com a permissão de `ROUTE_ACCESS`. */
   const asIdentity = <A>(
     headers: Headers,
@@ -578,6 +873,25 @@ export function createApp(deps: AppDeps): Hono {
     deps.mcp === undefined
       ? Effect.fail(new Unavailable({ cause: "sem gateway MCP" }))
       : program({ store: t.store, ...deps.mcp });
+
+  /** Fornecedores de modelo (spec 131). Sem cofre, a leitura mostra só a demonstração e a escrita responde SERVICE_UNAVAILABLE. */
+  const modelReader = (t: TenancyDeps) => ({ store: t.store, gateway: deps.models?.gateway ?? NO_MODELS });
+  const withModels = <A>(t: TenancyDeps, program: (m: ModelDeps) => Effect.Effect<A, TenancyError | WebError>) =>
+    deps.models === undefined
+      ? Effect.fail(new Unavailable({ cause: "sem cofre para as chaves de modelo" }))
+      : program({ store: t.store, ...deps.models });
+  const needMcpServer = () => {
+    if (mcpServer === undefined) throw new ORPCError("SERVICE_UNAVAILABLE");
+    return mcpServer;
+  };
+  const catalogIds = (deps.models?.gateway.catalog ?? []).map((e) => e.id);
+  const builder = (t: TenancyDeps): BuilderDeps => ({
+    ...(deps.models === undefined ? {} : { models: { store: t.store, ...deps.models } }),
+    apps: deps.apps ?? [],
+    fallbackArea: "administrativo",
+  });
+
+  const simulation = (t: TenancyDeps): SimulateDeps => ({ store: t.store, models: builder(t).models, demo: demoModel });
 
   const withCatalog = <A>(program: (c: SkillCatalogPort) => Effect.Effect<A, TenancyError | WebError>) =>
     deps.skills === undefined
@@ -942,15 +1256,145 @@ export function createApp(deps: AppDeps): Hono {
     },
     agents: {
       list: os.agents.list.handler(async ({ context }) => {
-        const agents = await inTenant("agents.list", context.headers, (t) => (ctx) => listAgents(t.store, ctx));
+        const { agents, connections } = await inTenant(
+          "agents.list",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.all({ agents: listAgents(t.store, ctx), connections: listAgentConnections(t.store, ctx) }),
+        );
         return {
           agents: agents.map(toAgent),
-          models: [...MODEL_CATALOG],
+          models: [
+            ...["default", ...MODEL_TEAMS].map((team) => `team/${team}`),
+            ...catalogIds,
+            ...SIMULATED_MODELS.map((m) => m.id),
+          ],
+          connections: connections.map((k) => ({ ...k })),
           tools: DEFAULT_TOOLS.map((tool) => ({ name: tool.spec.name, undo: tool.spec.undo ?? "none" })),
         };
       }),
       create: os.agents.create.handler(async ({ context, input }) =>
-        toAgent(await inTenant("agents.create", context.headers, (t) => (ctx) => createAgent(t.store, ctx, input))),
+        toAgent(
+          await inTenant(
+            "agents.create",
+            context.headers,
+            (t) => (ctx) => createAgent(t.store, ctx, input, catalogIds),
+          ),
+        ),
+      ),
+      setProfile: os.agents.setProfile.handler(({ context, input }) =>
+        inTenant("agents.setProfile", context.headers, (t) => (ctx) => setAgentProfile(t.store, ctx, input)),
+      ),
+      setReview: os.agents.setReview.handler(async ({ context, input }) =>
+        toAgent(
+          await inTenant("agents.setReview", context.headers, (t) => (ctx) => setAgentReview(t.store, ctx, input)),
+        ),
+      ),
+      setModel: os.agents.setModel.handler(async ({ context, input }) =>
+        toAgent(
+          await inTenant(
+            "agents.setModel",
+            context.headers,
+            (t) => (ctx) => setAgentModel(t.store, ctx, input, catalogIds),
+          ),
+        ),
+      ),
+      setConnections: os.agents.setConnections.handler(({ context, input }) =>
+        inTenant("agents.setConnections", context.headers, (t) => (ctx) => setAgentConnections(t.store, ctx, input)),
+      ),
+      draft: os.agents.draft.handler(async ({ context, input }) => {
+        const { draft, recommendation } = await inTenant(
+          "agents.draft",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.gen(function* () {
+              const draft = yield* draftAgent(builder(t), ctx, input);
+              const recommendation = yield* recommendModels(modelReader(t), ctx, {
+                area: draft.area,
+                work: draft.work,
+                team: draft.answers.style,
+              });
+              return { draft, recommendation };
+            }),
+        );
+        return {
+          ...draft,
+          does: [...draft.does],
+          firstTasks: [...draft.firstTasks],
+          questions: draft.questions.map((q) => ({ ...q, options: [...q.options] })),
+          appIds: [...draft.appIds],
+          recommendation: toRecommendation(recommendation),
+        };
+      }),
+      try: os.agents.try.handler(async ({ context, input }) => {
+        const r = await inTenant("agents.try", context.headers, (t) => (ctx) => tryAgent(builder(t), ctx, input));
+        return {
+          reply: r.reply,
+          pick: r.pick === null ? null : toPick(r.pick),
+          model: r.model,
+          costUsd: r.costMicros / 1_000_000,
+        };
+      }),
+    },
+    models: {
+      overview: os.models.overview.handler(async ({ context }) => {
+        const v = await inTenant(
+          "models.overview",
+          context.headers,
+          (t) => (ctx) => modelOverview(modelReader(t), ctx),
+        );
+        return {
+          demo: v.demo,
+          defaultTeam: v.defaultTeam,
+          vendors: v.vendors.map((x) => ({
+            id: x.id,
+            name: x.name,
+            country: x.country,
+            keyUrl: x.keyUrl,
+            gateway: x.gateway === true,
+            connection:
+              x.connection === null
+                ? null
+                : { keyHint: x.connection.keyHint, checkedAt: x.connection.checkedAt.toISOString() },
+            shared: x.shared,
+            served: x.served,
+          })),
+          catalog: v.catalog.map((e) => ({ ...toModelEntry(e), available: e.available })),
+          agents: v.agents.map(({ agent, pick, teams }) => ({
+            id: agent.id,
+            name: agent.name,
+            area: agent.area,
+            model: agent.model,
+            pick: pick === null ? null : toPick(pick),
+            teams: toTeams(teams),
+          })),
+        };
+      }),
+      recommend: os.models.recommend.handler(async ({ context, input }) =>
+        toRecommendation(
+          await inTenant(
+            "models.recommend",
+            context.headers,
+            (t) => (ctx) => recommendModels(modelReader(t), ctx, { ...input, work: input.work ?? null }),
+          ),
+        ),
+      ),
+      connect: os.models.connect.handler(({ context, input }) =>
+        inTenant(
+          "models.connect",
+          context.headers,
+          (t) => (ctx) => withModels(t, (m) => connectModelVendor(m, ctx, input)),
+        ),
+      ),
+      disconnect: os.models.disconnect.handler(({ context, input }) =>
+        inTenant(
+          "models.disconnect",
+          context.headers,
+          (t) => (ctx) => disconnectModelVendor(t.store, ctx, input.vendor),
+        ),
+      ),
+      setDefaultTeam: os.models.setDefaultTeam.handler(({ context, input }) =>
+        inTenant("models.setDefaultTeam", context.headers, (t) => (ctx) => setDefaultTeam(t.store, ctx, input.team)),
       ),
     },
     runs: {
@@ -968,6 +1412,9 @@ export function createApp(deps: AppDeps): Hono {
       ),
       cancel: os.runs.cancel.handler(({ context, input }) =>
         inTenant("runs.cancel", context.headers, (t) => (ctx) => cancelRun(t.store, ctx, input.id)),
+      ),
+      parts: os.runs.parts.handler(async ({ context, input }) =>
+        (await inTenant("runs.parts", context.headers, (t) => (ctx) => listParts(t.store, ctx, input.id))).map(toRun),
       ),
     },
     conversations: {
@@ -1106,7 +1553,15 @@ export function createApp(deps: AppDeps): Hono {
           await inTenant(
             "onboarding.activate",
             context.headers,
-            (t) => (ctx) => activateAreas(t.store, ctx, input.areas),
+            (t) => (ctx) =>
+              // Pôr no organograma é da organização: quem não gere times ativa os agentes, e eles ficam fora dele.
+              authorize(t.store, { userId: ctx.userId, via: "session" }, "teams.manage", {
+                organizationId: ctx.organizationId,
+              }).pipe(
+                Effect.as(true),
+                Effect.orElseSucceed(() => false),
+                Effect.flatMap((place) => activateAreas(t.store, ctx, input.areas, { locale: input.locale, place })),
+              ),
           )
         ).map(toAgent),
       ),
@@ -1235,6 +1690,117 @@ export function createApp(deps: AppDeps): Hono {
         toRun(await inTenant("agenda.runNow", context.headers, (t) => (ctx) => runRoutineNow(t.store, ctx, input.id))),
       ),
     },
+    conduct: {
+      get: os.conduct.get.handler(async ({ context, input }) =>
+        toConduct(
+          await inTenant("conduct.get", context.headers, (t) => (ctx) => getConduct(t.store, ctx, input.locale)),
+        ),
+      ),
+      rules: os.conduct.rules.handler(async ({ context }) => ({
+        rules: await inTenant("conduct.rules", context.headers, (t) => (ctx) => conductInForce(t.store, ctx)),
+      })),
+      compile: os.conduct.compile.handler(async ({ context, input }) => {
+        const { rule, by } = await inConduct(
+          "conduct.compile",
+          context.headers,
+          (t) => (ctx) => compileRule(simulation(t), ctx, input),
+        );
+        return { rule: toConductRule(rule), by };
+      }),
+      save: os.conduct.save.handler(async ({ context, input }) =>
+        toConduct(
+          await inConduct(
+            "conduct.save",
+            context.headers,
+            (t) => (ctx) => Effect.andThen(saveConduct(t.store, ctx, input), getConduct(t.store, ctx, input.locale)),
+          ),
+        ),
+      ),
+      try: os.conduct.try.handler(async ({ context, input }) =>
+        toConductTrial(
+          await inConduct("conduct.try", context.headers, (t) => (ctx) => tryConduct(simulation(t), ctx, input)),
+        ),
+      ),
+      publish: os.conduct.publish.handler(async ({ context, input }) =>
+        toConduct(
+          await inConduct(
+            "conduct.publish",
+            context.headers,
+            (t) => (ctx) => Effect.andThen(publishConduct(t.store, ctx, input), getConduct(t.store, ctx, input.locale)),
+          ),
+        ),
+      ),
+    },
+    workflows: {
+      list: os.workflows.list.handler(async ({ context }) =>
+        (await inTenant("workflows.list", context.headers, (t) => (ctx) => listWorkflows(t.store, ctx))).map(
+          ({ workflow, lastRun }) => ({
+            ...toWorkflow(workflow),
+            lastRun:
+              lastRun === null
+                ? null
+                : { id: lastRun.id, status: lastRun.status, createdAt: lastRun.createdAt.toISOString() },
+          }),
+        ),
+      ),
+      get: os.workflows.get.handler(async ({ context, input }) =>
+        toWorkflowDetail(
+          await inTenant("workflows.get", context.headers, (t) => (ctx) => getWorkflow(t.store, ctx, input.id)),
+        ),
+      ),
+      create: os.workflows.create.handler(async ({ context, input }) => {
+        const made = await inTenant(
+          "workflows.create",
+          context.headers,
+          (t) => (ctx) => createWorkflow(simulation(t), ctx, input),
+        );
+        return { id: made.workflow.id, by: made.by };
+      }),
+      save: os.workflows.save.handler(async ({ context, input }) =>
+        toWorkflowDetail(
+          await inTenant("workflows.save", context.headers, (t) => (ctx) => saveWorkflow(t.store, ctx, input)),
+        ),
+      ),
+      revert: os.workflows.revert.handler(async ({ context, input }) =>
+        toWorkflowDetail(
+          await inTenant("workflows.revert", context.headers, (t) => (ctx) => revertWorkflow(t.store, ctx, input)),
+        ),
+      ),
+      simulate: os.workflows.simulate.handler(async ({ context, input }) => {
+        const r = await inTenant(
+          "workflows.simulate",
+          context.headers,
+          (t) => (ctx) => simulateWorkflow(simulation(t), ctx, input),
+        );
+        if (r.state !== "step") return r;
+        const { costMicros, actions, barred, ...step } = r.step;
+        return {
+          state: r.state,
+          step: {
+            ...step,
+            actions: actions.map((a) => ({ ...a, arguments: { ...a.arguments }, conduct: toFinding(a.conduct) })),
+            barred: barred.map((b) => ({ text: b.text, conduct: findingOf(b.conduct) })),
+            costUsd: costMicros / 1_000_000,
+          },
+        };
+      }),
+      change: os.workflows.change.handler(({ context, input }) =>
+        inTenant("workflows.change", context.headers, (t) => (ctx) => changeWorkflow(t.store, ctx, input)),
+      ),
+      createAddress: os.workflows.createAddress.handler(({ context, input }) =>
+        inTenant(
+          "workflows.createAddress",
+          context.headers,
+          (t) => (ctx) => createWorkflowAddress(t.store, ctx, input.id),
+        ),
+      ),
+      start: os.workflows.start.handler(({ context, input }) =>
+        inTenant("workflows.start", context.headers, (t) => (ctx) => startWorkflow(t.store, ctx, input)),
+      ),
+      cancelRun: os.workflows.cancelRun.handler(({ context, input }) =>
+        inTenant("workflows.cancelRun", context.headers, (t) => (ctx) => cancelWorkflowRun(t.store, ctx, input.runId)),
+      ),
+    },
     files: {
       list: os.files.list.handler(async ({ context, input }) => {
         const r = await inTenant(
@@ -1275,11 +1841,103 @@ export function createApp(deps: AppDeps): Hono {
       }),
       addLink: os.map.addLink.handler(async ({ context, input }) => {
         const l = await inTenant("map.addLink", context.headers, (t) => (ctx) => addLink(t.store, ctx, input));
-        return { ...l, createdAt: l.createdAt.toISOString() };
+        return { ...l, status: "accepted" as const, createdAt: l.createdAt.toISOString() };
       }),
       decide: os.map.decide.handler(async ({ context, input }) => {
         await inTenant("map.decide", context.headers, (t) => (ctx) => decideProposal(t.store, ctx, input));
         return { id: input.id };
+      }),
+    },
+    brain: {
+      get: os.brain.get.handler(async ({ context }) => {
+        const b = await inTenant("brain.get", context.headers, (t) => (ctx) => getBrain(t.store, ctx));
+        return {
+          sources: b.sources.map((s) => ({
+            ...s,
+            createdAt: s.createdAt.toISOString(),
+            readings: s.readings.map((r) => ({ ...r })),
+          })),
+          pages: b.pages.map((p) => ({ ...p, updatedAt: p.updatedAt.toISOString() })),
+          health: b.health.map((h) => (h.kind === "conflict" ? { ...h, values: [...h.values] } : h)),
+          curator: b.curator,
+        };
+      }),
+      page: os.brain.page.handler(async ({ context, input }) => {
+        const p = await inTenant("brain.page", context.headers, (t) => (ctx) => getBrainPage(t.store, ctx, input.id));
+        const iso = <T extends { createdAt: Date }>(x: T) => ({ ...x, createdAt: x.createdAt.toISOString() });
+        return { ...p, facts: p.facts.map(iso), links: p.links.map(iso), signals: p.signals.map(toSignal) };
+      }),
+      ask: os.brain.ask.handler(async ({ context, input }) => {
+        const r = await inTenant("brain.ask", context.headers, (t) => (ctx) => askBrain(t.store, ctx, input.question));
+        return {
+          ...r,
+          pages: r.pages.map((p) => ({
+            ...p,
+            facts: p.facts.map((f) => ({ text: f.text, sources: f.sources.map((s) => ({ ...s })) })),
+            links: p.links.map((l) => ({ ...l })),
+          })),
+          passages: r.passages.map((p) => ({ ...p })),
+          missing: [...r.missing],
+        };
+      }),
+      addText: os.brain.addText.handler(({ context, input }) =>
+        inTenant(
+          "brain.addText",
+          context.headers,
+          (t) => (ctx) => addBrainSource(t.store, ctx, { kind: "text", ...input }),
+        ),
+      ),
+      addFile: os.brain.addFile.handler(async ({ context, input }) => {
+        const reader = deps.reader;
+        const file = { name: input.file.name, bytes: new Uint8Array(await input.file.arrayBuffer()) };
+        return inTenant(
+          "brain.addFile",
+          context.headers,
+          (t) => (ctx) =>
+            reader === undefined
+              ? Effect.fail(new Unavailable({ cause: "sem leitor de arquivos" }))
+              : addBrainFile({ store: t.store, reader }, ctx, file),
+        );
+      }),
+      addPage: os.brain.addPage.handler(async ({ context, input }) => {
+        const web = needWeb();
+        // Raspar tem permissão própria: quem envia precisa das duas, e nada é cobrado antes de conferir.
+        await inTenant("web.scrape", context.headers, () => () => Effect.void);
+        return inTenant(
+          "brain.addPage",
+          context.headers,
+          (t) => (ctx) => addBrainPage({ store: t.store, ...web }, ctx, input.url),
+        );
+      }),
+      reread: os.brain.reread.handler(({ context, input }) =>
+        inTenant("brain.reread", context.headers, (t) => (ctx) => rereadBrainSource(t.store, ctx, input.id)),
+      ),
+      remove: os.brain.remove.handler(({ context, input }) =>
+        inTenant("brain.remove", context.headers, (t) => (ctx) => removeBrainSource(t.store, ctx, input.id)),
+      ),
+      signals: os.brain.signals.handler(async ({ context }) => {
+        const r = await inTenant("brain.signals", context.headers, (t) => (ctx) => getSignals(t.store, ctx));
+        return {
+          ...r,
+          signals: r.signals.map(toSignal),
+          nightly: r.nightly === null ? null : { ...r.nightly, nextRunAt: r.nightly.nextRunAt.toISOString() },
+        };
+      }),
+      flag: os.brain.flag.handler(({ context, input }) =>
+        inTenant("brain.flag", context.headers, (t) => (ctx) => flagSignal(t.store, ctx, input)),
+      ),
+      curate: os.brain.curate.handler(({ context, input }) =>
+        inTenant("brain.curate", context.headers, (t) => (ctx) => curateSignals(t.store, ctx, input.id ?? null)),
+      ),
+      decide: os.brain.decide.handler(({ context, input }) =>
+        inTenant("brain.decide", context.headers, (t) => (ctx) => decideSignal(t.store, ctx, input)),
+      ),
+      undo: os.brain.undo.handler(({ context, input }) =>
+        inTenant("brain.undo", context.headers, (t) => (ctx) => undoSignal(t.store, ctx, input.id)),
+      ),
+      nightly: os.brain.nightly.handler(async ({ context, input }) => {
+        const r = await inTenant("brain.nightly", context.headers, (t) => (ctx) => setNightly(t.store, ctx, input));
+        return { nextRunAt: r.nextRunAt?.toISOString() ?? null };
       }),
     },
     settings: {
@@ -1444,6 +2102,24 @@ export function createApp(deps: AppDeps): Hono {
         })),
       ),
     },
+    attention: {
+      list: os.attention.list.handler(async ({ context }) =>
+        (
+          await inTenant(
+            "attention.list",
+            context.headers,
+            (t) => (ctx) =>
+              Effect.flatMap(personPermissions(t, ctx), (mine) =>
+                attention(t.store, ctx, mine.includes("agents.manage")),
+              ),
+          )
+        ).map(toAttention),
+      ),
+      seen: os.attention.seen.handler(async ({ context, input }) => {
+        await inTenant("attention.seen", context.headers, (t) => (ctx) => markSeen(t.store, ctx, input.runId));
+        return { runId: input.runId };
+      }),
+    },
     gallery: {
       list: os.gallery.list.handler(async ({ context, input }) =>
         (await inTenant("gallery.list", context.headers, (t) => (ctx) => listGallery(t.store, ctx, input))).map(
@@ -1477,6 +2153,14 @@ export function createApp(deps: AppDeps): Hono {
       ),
     },
     mcp: {
+      catalog: os.mcp.catalog.handler(({ context }) =>
+        inTenant(
+          "mcp.catalog",
+          context.headers,
+          () => () =>
+            Effect.succeed((deps.apps ?? []).map((a) => ({ id: a.id, name: a.name, url: a.url, works: [...a.works] }))),
+        ),
+      ),
       list: os.mcp.list.handler(async ({ context }) => {
         const view = await inTenant("mcp.list", context.headers, (t) => (ctx) => listMcp(t.store, ctx));
         return { connections: view.connections.map(toMcpConnection), tools: view.tools.map(toMcpTool) };
@@ -1560,6 +2244,107 @@ export function createApp(deps: AppDeps): Hono {
         asIdentity(context.headers, (t) => (i) => offboardMember(t.store, i, input.organizationId, input.userId)),
       ),
     },
+    clients: {
+      pending: os.clients.pending.handler(async ({ context, input }) => {
+        const grant = await asIdentity(context.headers, (t) => () => pendingGrant(t.store, input));
+        return {
+          name: grant.clientName,
+          kind: grant.kind,
+          returnsTo: grant.redirectUri === null ? null : returnAddress(grant.redirectUri),
+          expiresAt: grant.expiresAt.toISOString(),
+        };
+      }),
+      approve: os.clients.approve.handler(async ({ context, input }) => {
+        const { issuer } = needMcpServer();
+        const { access, allowCleanup, locale } = input;
+        // Dar o nível de administrar exige ter esse nível: a mesma permissão de decidir pedidos.
+        const route = access === "manage" ? "clients.decide" : "clients.approve";
+        const settings = { access, allowCleanup, locale, toolsets: [...new Set(input.toolsets)] };
+        const { redirectTo } = await inTenant(
+          route,
+          context.headers,
+          (t) => (ctx) => approveClient(t.store, ctx, input, settings, issuer),
+        );
+        return { redirectTo };
+      }),
+      deny: os.clients.deny.handler(({ context, input }) => {
+        const { issuer } = needMcpServer();
+        return asIdentity(context.headers, (t) => () => denyClient(t.store, input, issuer));
+      }),
+      list: os.clients.list.handler(async ({ context }) => ({
+        url: needMcpServer().url,
+        connections: (await inTenant("clients.list", context.headers, (t) => (ctx) => listClients(t.store, ctx))).map(
+          toClient,
+        ),
+      })),
+      revoke: os.clients.revoke.handler(({ context, input }) =>
+        inTenant(
+          "clients.revoke",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.flatMap(personPermissions(t, ctx), (mine) =>
+              revokeClient(t.store, ctx, input.id, mine.includes("agents.manage")),
+            ),
+        ),
+      ),
+      requests: os.clients.requests.handler(async ({ context }) => {
+        const { requests, connections, keys } = await inTenant(
+          "clients.requests",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.all({
+              requests: listActionRequests(t.store, ctx),
+              connections: listClients(t.store, ctx),
+              keys: listApiKeys(t.store, ctx),
+            }),
+        );
+        const names = new Map([...connections, ...keys].map((c) => [c.id, c.name]));
+        return requests.map((r) => ({
+          id: r.id,
+          client: names.get(r.connectionId ?? r.apiKeyId ?? "") ?? "",
+          tool: r.tool,
+          details: { ...r.details },
+          status: requestStatus(r),
+          createdAt: r.createdAt.toISOString(),
+          decidedAt: r.decidedAt?.toISOString() ?? null,
+        }));
+      }),
+      decide: os.clients.decide.handler(async ({ context, input }) => {
+        const server = needMcpServer();
+        const { ctx, request } = await inTenant(
+          "clients.decide",
+          context.headers,
+          (t) => (ctx) =>
+            Effect.gen(function* () {
+              const request = yield* getActionRequest(t.store, ctx, input.id);
+              const needs = server.permissionOf(request.tool);
+              // Ninguém aprova por um cliente o que não poderia fazer na tela.
+              if (needs !== null && !(yield* personPermissions(t, ctx)).includes(needs))
+                return yield* Effect.fail(new Forbidden());
+              return { ctx, request: yield* decideActionRequest(t.store, ctx, input.id, input.decision) };
+            }),
+        );
+        if (input.decision === "refused") return { id: input.id, status: "refused" as const };
+        const result = await server.runApproved(ctx, request);
+        await runOrThrow(finishActionRequest(needTenancy().store, ctx, input.id, result), log);
+        return { id: input.id, status: result.ok ? ("done" as const) : ("failed" as const) };
+      }),
+    },
+    emergency: {
+      status: os.emergency.status.handler(({ context }) =>
+        inTenant("emergency.status", context.headers, (t) => (ctx) => emergencyStatus(t.store, ctx)),
+      ),
+      stop: os.emergency.stop.handler(({ context, input }) =>
+        inTenant("emergency.stop", context.headers, (t) => (ctx) => stopAgents(t.store, ctx, input.agentId ?? null)),
+      ),
+      resume: os.emergency.resume.handler(({ context, input }) =>
+        inTenant(
+          "emergency.resume",
+          context.headers,
+          (t) => (ctx) => resumeAgents(t.store, ctx, input.agentId ?? null),
+        ),
+      ),
+    },
     dev: {
       payCheckout: os.dev.payCheckout.handler(({ input }) => {
         const simulated = deps.config.environment === "production" ? undefined : deps.billing?.simulated;
@@ -1587,6 +2372,24 @@ export function createApp(deps: AppDeps): Hono {
       }),
     },
   });
+  const inProcess = createRouterClient(router, {
+    context: (options: { headers: Headers }) => options,
+  }) as unknown as Record<
+    string,
+    Record<string, (input: unknown, options: { context: { headers: Headers } }) => Promise<unknown>>
+  >;
+  const mcpServer =
+    deps.mcpServer === undefined || deps.tenancy === undefined
+      ? undefined
+      : createMcpServer(
+          { ...deps.mcpServer, tenancy: deps.tenancy, version: deps.config.version, ...(log ? { log } : {}) },
+          (path, headers, input) => {
+            const [area, name] = path.split(".") as [string, string];
+            const procedure = inProcess[area]?.[name];
+            if (procedure === undefined) throw new ORPCError("NOT_FOUND");
+            return procedure(input, { context: { headers } });
+          },
+        );
   const rpc = new RPCHandler(router);
   const app = new Hono();
 
@@ -1597,7 +2400,8 @@ export function createApp(deps: AppDeps): Hono {
       level: "info",
       msg: "request",
       method: c.req.method,
-      path: c.req.path,
+      // O endereço de um workflow é um segredo: nunca vai para o registro.
+      path: c.req.path.replace(/^(\/api\/hooks\/).+/, "$1***"),
       status: c.res.status,
       ms: Math.round(performance.now() - start),
     });
@@ -1606,8 +2410,16 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/health", (c) => c.json({ ok: true }));
 
   // API pública REST (spec 007): chave de API, idempotência, versão por data e OpenAPI.
-  const publicApi = createPublicApi({ tenancy: deps.tenancy, ...(log ? { log } : {}) });
+  const publicApi = createPublicApi({
+    tenancy: deps.tenancy,
+    ...(log ? { log } : {}),
+    ...(deps.tasks ? { tasks: deps.tasks } : {}),
+  });
   app.all("/v1/*", (c) => publicApi.handle(c.req.raw));
+
+  // Servidor MCP (spec 116): o protocolo em `/mcp` e a autorização que ele descobre pelos metadados.
+  for (const path of ["/mcp", "/mcp/info", "/oauth/*", "/.well-known/*"])
+    app.all(path, async (c) => (await mcpServer?.handle(c.req.raw)) ?? c.json({ error: "not_found" }, 404));
 
   // Avisos do provedor de pagamento (spec 005): corpo cru para conferir a assinatura; 400 se não confere.
   app.post("/api/billing/webhook/:provider", async (c) => {
@@ -1627,6 +2439,32 @@ export function createApp(deps: AppDeps): Hono {
     if (result.success === "invalid") return c.json({ code: "INVALID_SIGNATURE" }, 400);
     return c.json({ received: true, outcome: result.success });
   });
+
+  // Outro sistema começa um workflow (spec 139): o segredo do endereço é a prova, e o corpo é só dado.
+  app.post(
+    "/api/hooks/:secret",
+    bodyLimit({ maxSize: 64_000, onError: (c) => c.json({ code: "PAYLOAD_TOO_LARGE" }, 413) }),
+    async (c) => {
+      const t = deps.tenancy;
+      if (t === undefined) return c.json({ code: "SERVICE_UNAVAILABLE" }, 503);
+      const result = await Effect.runPromise(
+        Effect.result(
+          receiveWorkflowEvent(t.store.workflows, {
+            secret: c.req.param("secret"),
+            key: c.req.header("idempotency-key") ?? c.req.header("webhook-id") ?? null,
+            data: await c.req.text(),
+          }),
+        ),
+      );
+      if (result._tag === "Failure") {
+        log?.({ level: "error", msg: "aviso de workflow não aplicado", error: result.failure._tag });
+        return c.json({ code: "SERVICE_UNAVAILABLE" }, 503);
+      }
+      if (result.success === "not_found") return c.json({ code: "NOT_FOUND" }, 404);
+      if (result.success === "busy") return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
+      return c.json({ received: true, repeated: result.success === "repeated" }, 202);
+    },
+  );
 
   app.all("/api/auth/*", async (c): Promise<Response> => {
     if (deps.auth === undefined) return Response.json({ code: "SERVICE_UNAVAILABLE" }, { status: 503 });
@@ -1648,6 +2486,19 @@ export function createApp(deps: AppDeps): Hono {
     await next();
   });
 
+  // O maior pedido é um arquivo de 10 MB para o Cérebro; acima disso nem se lê o corpo.
+  app.use(
+    "/rpc/*",
+    bodyLimit({
+      maxSize: FILE_LIMIT + 1_000_000,
+      onError: () =>
+        // No formato do oRPC, para o SDK entregar o código a quem chamou.
+        Response.json(
+          { json: { defined: false, code: "PAYLOAD_TOO_LARGE", status: 413, message: "Payload Too Large" } },
+          { status: 413 },
+        ),
+    }),
+  );
   app.use("/rpc/*", async (c, next) => {
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",

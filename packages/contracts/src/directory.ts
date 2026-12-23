@@ -18,6 +18,10 @@ export const directoryMember = z.object({
   userId: id.nullable(),
   name: z.string(),
   email: z.string().nullable(),
+  /** Função (cargo) no organograma. */
+  title: z.string().nullable(),
+  /** Pessoa que responde pelo agente; `null` em pessoas. */
+  responsibleUserId: id.nullable(),
 });
 export const department = z.object({ id, name: z.string(), parentId: id.nullable(), leadMemberId: id.nullable() });
 export const team = z.object({ id, name: z.string(), departmentId: id });
