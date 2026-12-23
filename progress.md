@@ -583,3 +583,10 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 **Feito**
 - Pedido do dono do produto: comparar os três produtos com o WWA+, feature a feature, contra o código. Resultado e ordem sugerida em
   `docs/44-lacunas-orca-openbot-agentes-chat.md`. Só documento; nenhum código de produto nem feature mudou.
+
+## 2026-12-23 · Mapa do OpenBot por área, com a facilidade de uso como régua
+
+**Feito**
+- Pedido do dono do produto. Resultado em `docs/45-mapa-openbot-por-area.md`: treze áreas com o que o OpenBot tem, a distância, o que é difícil
+  na nossa tela e a versão simples a construir. Só documento.
+- Achado principal: memória, tabelas e arquivos são gravados pelo agente e nunca voltam para ele. Vira o próximo item da leva 1.
