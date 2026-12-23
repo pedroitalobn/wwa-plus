@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { createAgent, nav } from "./nav.ts";
+import { createAgent, nav, startConversation } from "./nav.ts";
 
 /**
  * Spec 147 ponta a ponta (E6-007): Ajustes por hierarquia (membro e admin veem seções diferentes), padrões dos agentes que um agente
@@ -120,4 +120,60 @@ test("o agente novo segue os padrões; orçamento próprio difere; a memória mo
   await page.getByTestId("padrao-orcamento").fill("");
   await page.getByTestId("padrao-salvar").click();
   await expect(page.getByTestId("padrao-area")).toHaveValue("atendimento");
+});
+
+test("dito numa conversa, sabido na outra; a pessoa marca o que não pode faltar (spec 170)", async ({ page }) => {
+  const stamp = Date.now();
+  const agent = `Memorioso ${stamp}`;
+  const fact = `a Loja ${stamp} paga por boleto`;
+  await enterAs(page, "Ana Alfa", "Alfa Varejo · E-commerce");
+  await page.getByTestId("nav-agentes").click();
+  await createAgent(page, agent);
+
+  await startConversation(page, agent, `Primeira ${stamp}`, `Lembre que ${fact}`);
+  const chat = page.getByTestId("conversa");
+  await expect(chat).toContainText(`Guardei na memória: ${fact}`, { timeout: 20_000 });
+  await chat.getByTestId("turno-passos").first().click();
+  await expect(chat.getByTestId("turno-diario")).toContainText("Guardou uma anotação");
+
+  // Outra conversa, sem passar por nenhum ajuste.
+  await startConversation(page, agent, `Segunda ${stamp}`, "Do que você se lembra?");
+  await expect(chat).toContainText(`Lembro disto: ${fact}.`, { timeout: 20_000 });
+  await chat.getByTestId("turno-passos").first().click();
+  const remembered = chat.getByTestId("passo-lembrou");
+  await expect(remembered).toHaveText("Lembrou de 1 anotação");
+  await remembered.click();
+  await expect(chat.getByTestId("turno-diario").locator("details li")).toHaveText(fact);
+
+  // Marcar "sempre lembrar" fica gravado; esquecida, ela não volta nem no diário.
+  await nav(page, "nav-ajustes");
+  await page.getByTestId("ajustes-item-memoria").click();
+  await page.getByTestId("memoria-busca").fill(`Loja ${stamp}`);
+  const item = page.getByTestId("memoria-item");
+  await expect(item).toHaveCount(1);
+  await item.getByTestId("memoria-sempre").click();
+  await expect(item.getByTestId("memoria-sempre")).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await page.getByTestId("memoria-busca").fill(`Loja ${stamp}`);
+  await expect(item.getByTestId("memoria-sempre")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("memoria-esquecer-termo").fill(`Loja ${stamp}`);
+  await page.getByTestId("memoria-esquecer").click();
+  await expect(item).toHaveCount(0);
+  await startConversation(page, agent, `Terceira ${stamp}`, "Do que você se lembra?");
+  await expect(chat).toContainText("Ainda não guardei nada.", { timeout: 20_000 });
+});
+
+test("o agente lê o arquivo que salvou em outra conversa (spec 170)", async ({ page }) => {
+  const stamp = Date.now();
+  const agent = `Leitor ${stamp}`;
+  await enterAs(page, "Ana Alfa", "Alfa Varejo · E-commerce");
+  await page.getByTestId("nav-agentes").click();
+  await createAgent(page, agent);
+  const chat = page.getByTestId("conversa");
+  await startConversation(page, agent, `Salvar ${stamp}`, `Salve o arquivo resumo-${stamp}.md com: Total de ${stamp}`);
+  await expect(chat).toContainText(`Arquivo resumo-${stamp}.md salvo na biblioteca.`, { timeout: 20_000 });
+  await startConversation(page, agent, `Ler ${stamp}`, `Leia o arquivo resumo-${stamp}.md`);
+  await expect(chat).toContainText(`Total de ${stamp}`, { timeout: 20_000 });
+  await chat.getByTestId("turno-passos").first().click();
+  await expect(chat.getByTestId("turno-diario")).toContainText("Consultou a biblioteca");
 });

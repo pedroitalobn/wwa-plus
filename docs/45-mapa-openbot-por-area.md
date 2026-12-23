@@ -204,7 +204,8 @@ programa; para a empresa que está começando, são motivo para desistir.
 A leva 1 do doc 44 continua valendo, com outra ordem e três entradas novas (**em negrito**):
 
 1. Resposta de app conectado tratada como dado (feito, spec 127).
-2. **O agente usa o que guardou: memória, tabelas e arquivos.** É o que faz o agente parecer melhor a cada semana.
+2. **O agente usa o que guardou: memória, tabelas e arquivos** (feito em 23/12/2026, spec 170; falta ver com um modelo de verdade). É o que faz o
+   agente parecer melhor a cada semana.
 3. **Página do agente em quatro partes**, com editar nome, instruções e autonomia, arquivar e restaurar, e quem pode usar.
 4. Conversas: renomear, fixar, arquivar, apagar, não lida, "Precisam de você" e busca no que foi dito.
 5. **Rotina escrita como se fala**, com editar, dias úteis, mensal, uma vez só e "só me avise se houver novidade".

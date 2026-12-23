@@ -4,6 +4,7 @@ import { isAgentArea } from "../harness/types.ts";
 import type { ModelTeam } from "../models/types.ts";
 import { InvalidInput, NotFound, Unavailable } from "../tenancy/errors.ts";
 import type { TenancyStore, TenantContext, TenantTx } from "../tenancy/types.ts";
+import { PINNED_CHARACTERS } from "./notes.ts";
 
 /**
  * Padrões dos agentes e memória (spec 147). Ler exige `agents.run`; mudar, `agents.manage` (a rota confere). Toda mudança feita por
@@ -130,6 +131,27 @@ export const correctMemory = (store: TenancyStore, ctx: TenantContext, input: { 
       }
       return memory;
     });
+    if (saved === null) return yield* Effect.fail(new NotFound());
+    return saved;
+  });
+
+/** "Sempre lembrar" (spec 170). O que está marcado precisa caber nas instruções. */
+export const pinMemory = (store: TenancyStore, ctx: TenantContext, input: { id: string; pinned: boolean }) =>
+  Effect.gen(function* () {
+    if (!UUID.test(input.id)) return yield* Effect.fail(new NotFound());
+    const saved = yield* inTenant(store, ctx, async (tx) => {
+      const memory = await tx.pinMemory(input.id, input.pinned, PINNED_CHARACTERS);
+      if (memory !== null && memory !== "full") {
+        await tx.appendAudit({
+          action: input.pinned ? "memory.pinned" : "memory.unpinned",
+          targetType: "agent_memory",
+          targetId: memory.id,
+          data: { agentId: memory.agentId },
+        });
+      }
+      return memory;
+    });
+    if (saved === "full") return yield* Effect.fail(new InvalidInput({ field: "pinned" }));
     if (saved === null) return yield* Effect.fail(new NotFound());
     return saved;
   });

@@ -278,6 +278,7 @@ marco M2 as frentes andam juntas.
 | 167 | **Backup e restauração** (backup contínuo do Postgres, restauração a um ponto no tempo, teste automático mensal, runbook) | 001 | MVP (já) |
 | 168 | **Auditoria automática e erro seguro** (middleware que registra toda mutação, filtro central de erro técnico na API e no SDK) | 002, 007 | MVP (E2) |
 | 169 | **Armazenamento de objetos** (S3 compatível, MinIO no compose, links assinados, limites por plano) | 001, 005 | MVP (E4) |
+| 170 | **O agente usa o que guardou** (anotações nas instruções, "sempre lembrar", consulta e correção de tabelas com a permissão do agente e a de quem pediu, leitura da biblioteca) | 101, 141, 147, 151, 152 | MVP (E6) |
 
 ### Frente H · WWA+ Harness (MVP base, evolui na v0.2) · ver [docs/10](../docs/10-harness-wwa.md)
 | # | Spec | Depende de | Fase |

@@ -590,3 +590,12 @@ outro, corrigir esta seção e o `features.json` antes da próxima sessão de c�
 - Pedido do dono do produto. Resultado em `docs/45-mapa-openbot-por-area.md`: treze áreas com o que o OpenBot tem, a distância, o que é difícil
   na nossa tela e a versão simples a construir. Só documento.
 - Achado principal: memória, tabelas e arquivos são gravados pelo agente e nunca voltam para ele. Vira o próximo item da leva 1.
+
+## 2026-12-23 · O agente usa o que guardou (E6-010, spec 170)
+
+**Feito**
+- Segundo item da leva 1, na ordem do doc 45. As anotações entram nas instruções; `table_read`, `table_update` e `file_read`; "Sempre lembrar" na
+  tela de memória; a conversa mostra o que ele lembrou e diz os passos em palavras. Migração 0042.
+
+**Próximo**
+- Página do agente em quatro partes, com editar nome, instruções e autonomia, arquivar e restaurar, e quem pode usar (doc 45, item 3).

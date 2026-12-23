@@ -4,6 +4,7 @@ import { CONDUCT_FEEDBACK } from "../conduct/match.ts";
 import { ENTITY_KINDS } from "../map/types.ts";
 import { SIMULATED_MODELS } from "../models/simulated.ts";
 import { demoStep, demoTask } from "../workflows/demo.ts";
+import { demoStored, demoValues } from "./demo-stored.ts";
 import { demoVerdict, REVIEW_VERDICT } from "./review.ts";
 import { SPLIT_WORK } from "./team.ts";
 import type { ModelProvider } from "./types.ts";
@@ -116,19 +117,7 @@ export function createSimulatedModel(): ModelProvider {
       const note = /anote\s+na\s+tabela\s+([^:]+?):\s*(.+)$/iu.exec(task);
       if (note !== null) {
         if (lastTool !== undefined) return { turn: { type: "final", text: lastTool.content }, usage };
-        const values: Record<string, unknown> = {};
-        for (const pair of (note[2] ?? "").split(";")) {
-          const [key, ...rest] = pair.split("=");
-          const raw = rest.join("=").trim();
-          if (key === undefined || key.trim() === "") continue;
-          values[key.trim()] = /^-?\d+(?:\.\d+)?$/.test(raw)
-            ? Number(raw)
-            : raw === "true"
-              ? true
-              : raw === "false"
-                ? false
-                : raw;
-        }
+        const values = demoValues(note[2] ?? "");
         return {
           turn: {
             type: "tools",
@@ -272,6 +261,9 @@ export function createSimulatedModel(): ModelProvider {
           usage,
         };
       }
+      // "Do que você se lembra?", "Consulte a tabela X com Y", "Corrija na tabela X a linha de Y: pago=true", "Leia o arquivo Z" (spec 170).
+      const stored = demoStored(task, messages);
+      if (stored !== null) return { turn: stored, usage };
       // "Lembre que o cliente X prefere boleto" (spec 147).
       const memo = /^\s*lembr[ea]\s+que\s+(.+)$/iu.exec(task);
       if (memo !== null) {

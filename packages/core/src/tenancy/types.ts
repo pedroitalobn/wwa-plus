@@ -408,6 +408,8 @@ export interface TenantTx extends ClientTx, BrainTx, SignalTx, WorkflowTx, Condu
   /** `null` se o agente não existe neste workspace e ambiente. */
   insertMemory(agentId: string, content: string): Promise<MemoryRecord | null>;
   updateMemory(id: string, content: string): Promise<MemoryRecord | null>;
+  /** Marca ou desmarca "sempre lembrar"; `full` quando o que o agente tem marcado passaria de `max` letras (spec 170). */
+  pinMemory(id: string, pinned: boolean, max: number): Promise<MemoryRecord | "full" | null>;
   deleteMemory(id: string): Promise<boolean>;
   /** Apaga (exclusão lógica) toda memória que contém o termo; devolve quantas. */
   forgetMemories(term: string): Promise<number>;

@@ -20,6 +20,8 @@ export interface MemoryRecord {
   readonly content: string;
   /** Quem guardou: o próprio agente (pela execução) ou uma pessoa. */
   readonly source: "agent" | "person";
+  /** "Sempre lembrar" (spec 170): entra antes das outras quando não cabem todas. */
+  readonly pinned: boolean;
   readonly createdBy: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;

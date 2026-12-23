@@ -160,6 +160,7 @@ export const ROUTE_ACCESS = {
   "memory.list": "agents.run",
   "memory.add": "agents.manage",
   "memory.correct": "agents.manage",
+  "memory.pin": "agents.manage",
   "memory.remove": "agents.manage",
   "memory.forget": "agents.manage",
   "tables.list": "agents.run",

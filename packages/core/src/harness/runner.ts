@@ -8,6 +8,7 @@ import { actionFinding, conductBlocked, conductText, textFinding } from "../cond
 import type { MapProposal } from "../map/types.ts";
 import type { MiniAppWrite } from "../miniapps/types.ts";
 import { effortFor, pickModel, workOf } from "../models/curation.ts";
+import { chooseNotes, notesText } from "../settings/notes.ts";
 import { EXTERNAL_RULE } from "./external.ts";
 import { canonicalJson, nextStep } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
@@ -153,7 +154,14 @@ export async function executeRun(
       return { callId, outcome: outcomeOf(opinions), why: null, opinions };
     };
     const journal = await deps.queue.journal(claim.runId, claim.token);
-    await deps.queue.append(claim.runId, claim.token, "resumed", { worker: deps.worker, claim: claim.token });
+    // O que o agente já sabe (spec 170). O diário guarda só quais anotações: quem pede para esquecer não deixa cópia ali.
+    const asked = [claim.input, ...claim.history.slice(-2).map((h) => h.input ?? "")].join("\n");
+    const notes = closed === null ? chooseNotes(await deps.queue.notes(claim.runId, claim.token), asked) : [];
+    await deps.queue.append(claim.runId, claim.token, "resumed", {
+      worker: deps.worker,
+      claim: claim.token,
+      ...(notes.length === 0 ? {} : { notes: notes.map((n) => n.id) }),
+    });
     const extra = closed !== null ? closed.rules : routerText(await deps.queue.brainRouter(claim.runId, claim.token));
     const team =
       closed === null && tools.some((t) => t.spec.name === SPLIT_WORK)
@@ -167,7 +175,7 @@ export async function executeRun(
       return tool === undefined ? (name.startsWith("app_") ? "app desconectado" : null) : (tool.source ?? null);
     };
     const outside = tools.some((t) => t.source !== undefined) ? EXTERNAL_RULE : "";
-    const instructions = [conductText(rules), claim.instructions, team, extra, outside]
+    const instructions = [conductText(rules), claim.instructions, notesText(notes), team, extra, outside]
       .filter((x) => x.trim() !== "")
       .join("\n\n");
     for (let guard = 0; guard < 10_000; guard += 1) {
@@ -328,7 +336,15 @@ export async function executeRun(
           delegate: (agentName: string, task: string) => deps.queue.delegate(claim.runId, claim.token, agentName, task),
           tableInsert: (table: string, values: Readonly<Record<string, unknown>>) =>
             deps.queue.tableInsert(claim.runId, claim.token, table, values),
-          remember: (content: string) => deps.queue.remember(claim.runId, claim.token, content),
+          tables: () => deps.queue.tables(claim.runId, claim.token),
+          tableRows: (tableId: string, max: number) => deps.queue.tableRows(claim.runId, claim.token, tableId, max),
+          tableUpdate: (tableId: string, rowId: string, values: Readonly<Record<string, unknown>>) =>
+            deps.queue.tableUpdate(claim.runId, claim.token, tableId, rowId, values),
+          notes: () => deps.queue.notes(claim.runId, claim.token),
+          remember: (content: string, replaces: string | null) =>
+            deps.queue.remember(claim.runId, claim.token, content, replaces),
+          files: () => deps.queue.files(claim.runId, claim.token),
+          fileText: (fileId: string) => deps.queue.fileText(claim.runId, claim.token, fileId),
           mapPropose: (proposal: MapProposal) => deps.queue.mapPropose(claim.runId, claim.token, proposal),
           saveFile: (name: string, mime: string, content: string) =>
             deps.queue.saveFile(claim.runId, claim.token, name, mime, content),
