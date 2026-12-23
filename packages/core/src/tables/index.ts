@@ -1,3 +1,4 @@
+export type { AgentTable, AgentTableRow, AgentTableRows, TableUpdateResult } from "./agent.ts";
 export {
   accessOf,
   addColumn,

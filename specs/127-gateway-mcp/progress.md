@@ -24,3 +24,13 @@
 **Limites desta fase**
 - As tools MCP ainda não entram no harness dos agentes (vem com os conjuntos de tools por agente, ainda na spec 127). Renovação de token
   com `refresh_token`, Client ID Metadata Document e MCP local (spec 130) ficam para depois.
+
+## 2026-12-23 · Resposta de app marcada como dado (US4, doc 44)
+
+**Feito**
+- O resultado de app conectado chega ao modelo entre marcas com o número da chamada, e as instruções dizem que aquilo é informação, nunca
+  ordem. A marca nasce na hora de montar a conversa com o modelo, então vale também para execuções que já tinham começado.
+
+**Verificado**
+- Testes do motor com um app que imita a marca e manda ignorar as regras. Com um modelo de verdade ainda não foi visto: falta a chave
+  (docs/99 #18). A marca reduz o risco, não o zera; ação sem desfazer continua esperando uma pessoa.

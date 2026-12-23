@@ -49,6 +49,7 @@ import type { OrganizationProfile } from "../onboarding/types.ts";
 import type { AgentDefaults, MemoryRecord } from "../settings/types.ts";
 import type { SkillRecord } from "../skills/types.ts";
 import type { ImpersonationView, StaffAuditEntry, StaffRole } from "../staff/types.ts";
+import { accessOf } from "../tables/programs.ts";
 import type { OrgTableRecord, OrgTableRow } from "../tables/types.ts";
 import type { TaskRequest } from "../tasks/types.ts";
 import { ProxyNameTaken, type ProxyProfileRecord } from "../web/types.ts";
@@ -145,6 +146,7 @@ const toMemory = (m: MemoryRecord): MemoryRecord => ({
   agentId: m.agentId,
   content: m.content,
   source: m.source,
+  pinned: m.pinned,
   createdBy: m.createdBy,
   createdAt: m.createdAt,
   updatedAt: m.updatedAt,
@@ -577,6 +579,28 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
     const r = runs[runBy(id)];
     if (r === undefined || leaseState(id, token) !== "ok") throw new LeaseLost();
     return r;
+  };
+  /** As anotações do agente da execução, das marcadas para as mais recentes (spec 170). */
+  const notesOf = (r: RunRecord & RunScope) =>
+    memories
+      .filter(
+        (m) =>
+          m.agentId === r.agentId && m.workspaceId === r.workspaceId && m.environment === r.environment && !m.deleted,
+      )
+      .reverse()
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.getTime() - a.updatedAt.getTime());
+  /** O menor entre o acesso do agente (pelos times) e o de quem começou a cadeia (spec 170). */
+  const runAccess = (r: RunRecord & RunScope, t: OrgTableRecord & RunScope): "read" | "write" | null => {
+    if (t.workspaceId !== r.workspaceId || t.environment !== r.environment) return null;
+    const asker = r.requesterChain[0];
+    if (asker?.kind !== "person") return null;
+    const person = memberOf(asker.id, r.organizationId);
+    const bot = agents.find((a) => a.id === r.agentId)?.memberId ?? null;
+    // O agente nunca é dono de tabela: só os times contam.
+    const theirs = person === undefined ? null : accessOf(t, asker.id, teamsOf(person.id));
+    const own = bot === null ? null : accessOf(t, "", teamsOf(bot));
+    if (theirs === null || own === null) return null;
+    return own === "write" && theirs !== "read" ? "write" : "read";
   };
   // Cérebro (spec 097): as páginas são as entidades do mapa.
   const brain = createMemoryBrain({
@@ -1229,16 +1253,43 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
         }
         return { status: "ok", entityId: entity.id };
       },
-      async remember(runId, token, content) {
-        if (leaseState(runId, token) !== "ok") throw new LeaseLost();
-        const r = runs[runBy(runId)];
-        if (r === undefined) throw new LeaseLost();
+      async notes(runId, token) {
+        const r = holder(runId, token);
+        return notesOf(r).map((m) => ({ id: m.id, content: m.content, pinned: m.pinned }));
+      },
+      async remember(runId, token, content, replaces = null) {
+        const r = holder(runId, token);
         const at = now();
+        const body = content.trim().slice(0, 2000);
+        const mine = notesOf(r);
+        const old = mine.find((m) => m.id === replaces && m.source === "agent");
+        const saved = (id: string, action: string) =>
+          audit.push({
+            id: nextId(),
+            actorId: r.agentId,
+            actorKind: "agent",
+            action,
+            targetType: "agent_memory",
+            targetId: id,
+            at,
+            environment: r.environment as EnvironmentName,
+            organizationId: r.organizationId,
+            workspaceId: r.workspaceId,
+            data: { agentId: r.agentId, runId: r.id },
+          });
+        if (old !== undefined) {
+          memories[memories.indexOf(old)] = { ...old, content: body, updatedAt: at };
+          saved(old.id, "memory.corrected");
+          return { id: old.id, outcome: "replaced" };
+        }
+        const known = mine.findLast((m) => m.content.trim().toLowerCase() === body.toLowerCase());
+        if (known !== undefined) return { id: known.id, outcome: "known" };
         const memory = {
           id: nextId(),
           agentId: r.agentId,
-          content: content.trim().slice(0, 2000),
+          content: body,
           source: "agent" as const,
+          pinned: false,
           createdBy: r.agentId,
           createdAt: at,
           updatedAt: at,
@@ -1248,20 +1299,72 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           deleted: false,
         };
         memories.push(memory);
+        saved(memory.id, "memory.saved");
+        return { id: memory.id, outcome: replaces === null ? "saved" : "kept" };
+      },
+      async tables(runId, token) {
+        const r = holder(runId, token);
+        return orgTables
+          .flatMap((t) => {
+            const access = runAccess(r, t);
+            return access === null ? [] : [{ id: t.id, name: t.name, columns: t.columns, access }];
+          })
+          .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      },
+      async tableRows(runId, token, tableId, max) {
+        const r = holder(runId, token);
+        const t = orgTables.find((x) => x.id === tableId);
+        if (t === undefined || runAccess(r, t) === null) return null;
+        const all = tableRows.filter((x) => x.tableId === tableId && !x.deleted);
+        return { total: all.length, rows: all.slice(-max).map((x) => ({ id: x.id, data: x.data })) };
+      },
+      async tableUpdate(runId, token, tableId, rowId, values) {
+        const r = holder(runId, token);
+        const t = orgTables.find((x) => x.id === tableId);
+        const access = t === undefined ? null : runAccess(r, t);
+        if (t === undefined || access === null) return { status: "not_found" };
+        if (access !== "write") return { status: "forbidden" };
+        const entries = Object.entries(values);
+        if (entries.length === 0) return { status: "invalid", field: "values" };
+        for (const [key, value] of entries) {
+          const column = t.columns.find((c) => c.key === key);
+          if (column === undefined || !COLUMN_OK(column.type, value)) return { status: "invalid", field: key };
+        }
+        const i = tableRows.findIndex((x) => x.id === rowId && x.tableId === tableId && !x.deleted);
+        const row = tableRows[i];
+        if (row === undefined) return { status: "not_found" };
+        const at = now();
+        const next = { ...row, data: { ...row.data, ...values }, version: row.version + 1, updatedAt: at };
+        tableRows[i] = next;
+        rowVersions.push({ rowId, version: next.version, data: next.data, deleted: false });
         audit.push({
           id: nextId(),
           actorId: r.agentId,
           actorKind: "agent",
-          action: "memory.saved",
-          targetType: "agent_memory",
-          targetId: memory.id,
+          action: "table.row_updated",
+          targetType: "org_table",
+          targetId: t.id,
           at,
           environment: r.environment as EnvironmentName,
           organizationId: r.organizationId,
           workspaceId: r.workspaceId,
-          data: { agentId: r.agentId, runId: r.id },
+          data: { rowId, version: next.version, runId: r.id, values },
         });
-        return memory.id;
+        return { status: "ok", rowId };
+      },
+      async files(runId, token) {
+        const r = holder(runId, token);
+        return files
+          .filter((f) => !f.deleted && f.workspaceId === r.workspaceId && f.environment === r.environment)
+          .map((f) => ({ id: f.id, name: f.name, at: f.createdAt.toISOString() }))
+          .reverse();
+      },
+      async fileText(runId, token, fileId) {
+        const r = holder(runId, token);
+        const file = files.find(
+          (f) => f.id === fileId && !f.deleted && f.workspaceId === r.workspaceId && f.environment === r.environment,
+        );
+        return file?.content ?? null;
       },
       async tableInsert(runId, token, tableName, values) {
         if (leaseState(runId, token) !== "ok") throw new LeaseLost();
@@ -2677,6 +2780,7 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
             agentId,
             content,
             source: "person" as const,
+            pinned: false,
             createdBy: ctx.userId,
             createdAt: at,
             updatedAt: at,
@@ -2693,6 +2797,15 @@ export function createMemoryTenancyStore(seedInput: MemorySeed, now: () => Date 
           const m = memories[i];
           if (m === undefined) return null;
           memories[i] = { ...m, content, updatedAt: now() };
+          return toMemory(memories[i] ?? m);
+        },
+        async pinMemory(id, pinned, max) {
+          const i = memories.findIndex((m) => m.id === id && scoped(m) && !m.deleted);
+          const m = memories[i];
+          if (m === undefined) return null;
+          const others = memories.filter((x) => x.agentId === m.agentId && x.id !== id && x.pinned && !x.deleted);
+          if (pinned && others.reduce((n, x) => n + x.content.length, m.content.length) > max) return "full";
+          memories[i] = { ...m, pinned };
           return toMemory(memories[i] ?? m);
         },
         async deleteMemory(id) {

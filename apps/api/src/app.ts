@@ -190,6 +190,7 @@ import {
   type ProxyProfileRecord,
   type Publication,
   pendingGrant,
+  pinMemory,
   publishConduct,
   type QueuedMessageRecord,
   type RoutineRecord,
@@ -1986,6 +1987,9 @@ export function createApp(deps: AppDeps): Hono {
       ),
       correct: os.memory.correct.handler(async ({ context, input }) =>
         toMemory(await inTenant("memory.correct", context.headers, (t) => (ctx) => correctMemory(t.store, ctx, input))),
+      ),
+      pin: os.memory.pin.handler(async ({ context, input }) =>
+        toMemory(await inTenant("memory.pin", context.headers, (t) => (ctx) => pinMemory(t.store, ctx, input))),
       ),
       remove: os.memory.remove.handler(async ({ context, input }) => {
         await inTenant("memory.remove", context.headers, (t) => (ctx) => deleteMemory(t.store, ctx, input.id));

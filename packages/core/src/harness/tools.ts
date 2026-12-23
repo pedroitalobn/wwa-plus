@@ -2,6 +2,7 @@ import { flagKnowledgeTool } from "../brain/curation.ts";
 import { brainSearchTool } from "../brain/tools.ts";
 import { checkMiniApp } from "../miniapps/checks.ts";
 import { CAPABILITIES } from "../miniapps/types.ts";
+import { fileReadTool, rememberTool, tableReadTool, tableUpdateTool } from "./stored-tools.ts";
 import { splitWorkTool } from "./team.ts";
 import type { HarnessTool } from "./types.ts";
 
@@ -111,7 +112,8 @@ export const listMembersTool: HarnessTool = {
 export const tableInsertTool: HarnessTool = {
   spec: {
     name: "table_insert",
-    description: "Insere uma linha numa tabela da organização. Informe o nome da tabela e os valores por coluna.",
+    description:
+      "Insere uma linha numa tabela da empresa. Informe o nome da tabela e os valores pela chave da coluna (table_read mostra as tabelas e as colunas).",
     parameters: {
       type: "object",
       properties: { table: { type: "string" }, values: { type: "object" } },
@@ -128,22 +130,6 @@ export const tableInsertTool: HarnessTool = {
     if (r.status === "invalid") return `Valor inválido na coluna ${r.field}.`;
     if (r.status === "not_found") return `Não achei a tabela ${table}.`;
     return `Sem acesso de escrita à tabela ${table}: o agente precisa estar num time com acesso.`;
-  },
-};
-
-/** Guarda algo na memória do agente (spec 147). Desfazer em um clique: a pessoa apaga na tela de memória. */
-export const rememberTool: HarnessTool = {
-  spec: {
-    name: "remember",
-    description: "Guarda um fato na memória do agente para as próximas tarefas.",
-    parameters: { type: "object", properties: { content: { type: "string" } }, required: ["content"] },
-    undo: "one_click",
-  },
-  async run(args, _signal, context) {
-    const content = typeof args.content === "string" ? args.content.trim() : "";
-    if (content === "") return "Nada para guardar.";
-    await context.remember(content.slice(0, 2000));
-    return `Guardei na memória: ${content.slice(0, 200)}`;
   },
 };
 
@@ -296,9 +282,12 @@ export const DEFAULT_TOOLS: readonly HarnessTool[] = [
   delegateTool,
   splitWorkTool,
   listMembersTool,
+  tableReadTool,
   tableInsertTool,
+  tableUpdateTool,
   rememberTool,
   mapProposeTool,
+  fileReadTool,
   saveFileTool,
   artifactWriteTool,
   appWriteTool,

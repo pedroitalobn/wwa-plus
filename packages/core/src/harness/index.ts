@@ -39,6 +39,7 @@ export {
 export { pickReviewers, REVIEW_VERDICT, reviewMessages, SIMULATED_REVIEWERS } from "./review.ts";
 export { deniedOutput, executeRun, REFUSED_OUTPUT, type RunAccess, type RunnerDeps, runOnce } from "./runner.ts";
 export { createSimulatedModel } from "./simulated.ts";
+export { fileReadTool, rememberTool, tableReadTool, tableUpdateTool } from "./stored-tools.ts";
 export { MAX_PARTS, SPLIT_WORK, splitWorkTool } from "./team.ts";
 export {
   appWriteTool,
@@ -48,7 +49,6 @@ export {
   delegateTool,
   listMembersTool,
   mapProposeTool,
-  rememberTool,
   saveFileTool,
   sendEmailTool,
   tableInsertTool,
@@ -91,6 +91,7 @@ export {
   type RunResources,
   type RunStatus,
   type SignedReceipt,
+  type StoredFile,
   type TeamMate,
   type ToolCall,
   type ToolContext,

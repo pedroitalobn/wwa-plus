@@ -2,7 +2,10 @@ import {
   AccessNameTaken,
   type AccessTx,
   type AgentArea,
+  type AgentNote,
   type AgentRecord,
+  type AgentTable,
+  type AgentTableRows,
   type ApiKeyRecord,
   type ArtifactComment,
   type ArtifactKind,
@@ -59,6 +62,7 @@ import {
   type PublicationStatus,
   type QueuedMessageRecord,
   type Reach,
+  type RememberResult,
   type RoleRef,
   type RoutineKind,
   type RoutineRecord,
@@ -72,9 +76,11 @@ import {
   type SkillSourceKind,
   type SkillStatus,
   type StaffRole,
+  type StoredFile,
   sha256Hex,
   type TableColumn,
   type TableInsertResult,
+  type TableUpdateResult,
   type TeamMate,
   type TenancyStore,
   type TenantContext,
@@ -491,16 +497,18 @@ interface MemoryRowDb {
   agent_id: string;
   content: string;
   source: "agent" | "person";
+  pinned: boolean;
   created_by: string;
   created_at: Date;
   updated_at: Date;
 }
-const MEMORY_COLUMNS = "id, agent_id, content, source, created_by, created_at, updated_at";
+const MEMORY_COLUMNS = "id, agent_id, content, source, pinned, created_by, created_at, updated_at";
 const toMemory = (r: MemoryRowDb): MemoryRecord => ({
   id: r.id,
   agentId: r.agent_id,
   content: r.content,
   source: r.source,
+  pinned: r.pinned,
   createdBy: r.created_by,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -832,6 +840,14 @@ export function createPostgresTenancy(
       throw error;
     }
   }
+  /** Função do banco que confere o aluguel e devolve o resultado em jsonb ou texto. */
+  const stored = <A>(sql: string, values: unknown[]) =>
+    leased(() =>
+      transaction({}, async (c) => {
+        const r = await c.query<{ result: A }>(`select ${sql} as result`, values);
+        return (r.rows[0] as { result: A }).result;
+      }),
+    );
 
   const store: TenancyStore = {
     reach(userId) {
@@ -1494,20 +1510,22 @@ export function createPostgresTenancy(
           }),
         );
       },
-      remember(runId, token, content) {
-        return leased(() =>
-          transaction({}, async (c) => {
-            const r = await c.query<{ id: string }>("select wwa_run_remember($1, $2, $3) as id", [
-              runId,
-              token,
-              content,
-            ]);
-            const id = r.rows[0]?.id;
-            if (id === undefined) throw new Error("memória sem id");
-            return id;
-          }),
-        );
-      },
+      notes: (runId, token) => stored<AgentNote[]>("wwa_run_memories($1, $2)", [runId, token]),
+      remember: (runId, token, content, replaces = null) =>
+        stored<RememberResult>("wwa_run_remember($1, $2, $3, $4)", [runId, token, content, replaces]),
+      tables: (runId, token) => stored<AgentTable[]>("wwa_run_tables($1, $2)", [runId, token]),
+      tableRows: (runId, token, tableId, max) =>
+        stored<AgentTableRows | null>("wwa_run_table_rows($1, $2, $3, $4)", [runId, token, tableId, max]),
+      tableUpdate: (runId, token, tableId, rowId, values) =>
+        stored<TableUpdateResult>("wwa_run_table_update($1, $2, $3, $4, $5)", [
+          runId,
+          token,
+          tableId,
+          rowId,
+          JSON.stringify(values),
+        ]),
+      files: (runId, token) => stored<StoredFile[]>("wwa_run_files($1, $2)", [runId, token]),
+      fileText: (runId, token, fileId) => stored<string | null>("wwa_run_file($1, $2, $3)", [runId, token, fileId]),
       tableInsert(runId, token, table, values) {
         return leased(() =>
           transaction({}, async (c) => {
@@ -3000,6 +3018,27 @@ export function createPostgresTenancy(
             );
             const row = r.rows[0];
             return row === undefined ? null : toMemory(row);
+          },
+          async pinMemory(id, pinned, max) {
+            // Uma marcação por vez em cada agente: duas ao mesmo tempo não passam juntas do limite.
+            const locked = await c.query<{ agent_id: string }>(
+              `select a.id as agent_id from agents a
+                 join agent_memories m on m.agent_id = a.id and m.id = $4 and m.deleted_at is null
+                where a.workspace_id = $2 and m.organization_id = $1 and m.workspace_id = $2 and m.environment = $3 for no key update of a`,
+              [...scopeArgs, id],
+            );
+            const agentId = locked.rows[0]?.agent_id;
+            if (agentId === undefined) return null;
+            const r = await c.query<MemoryRowDb>(
+              `update agent_memories set pinned = $5
+                where ${scope} and id = $4 and deleted_at is null
+                  and (not $5 or char_length(content) + coalesce((select sum(char_length(o.content)) from agent_memories o
+                       where o.agent_id = $6 and o.id <> $4 and o.pinned and o.deleted_at is null), 0) <= $7)
+              returning ${MEMORY_COLUMNS}`,
+              [...scopeArgs, id, pinned, agentId, max],
+            );
+            const row = r.rows[0];
+            return row === undefined ? "full" : toMemory(row);
           },
           async deleteMemory(id) {
             const r = await c.query(

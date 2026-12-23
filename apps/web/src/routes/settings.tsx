@@ -508,6 +508,10 @@ function Memory({
     },
   });
   const remove = useMutation({ mutationFn: () => api.memory.remove({ id: memory.id }), onSuccess: onChange });
+  const pin = useMutation({
+    mutationFn: () => api.memory.pin({ id: memory.id, pinned: !memory.pinned }),
+    onSuccess: onChange,
+  });
   return (
     <li data-testid="memoria-item" className="flex flex-col gap-1 rounded-[14px] bg-[var(--surface2)] px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text3)]">
@@ -541,7 +545,16 @@ function Memory({
         </p>
       )}
       {canManage && !editing && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            data-testid="memoria-sempre"
+            aria-pressed={memory.pinned}
+            className={`${secondary} aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]`}
+            onClick={() => pin.mutate()}
+          >
+            {t("memoria.sempre")}
+          </button>
           <button type="button" data-testid="memoria-corrigir" className={secondary} onClick={() => setEditing(true)}>
             {t("memoria.corrigir")}
           </button>
@@ -549,6 +562,11 @@ function Memory({
             {t("tabelas.apagar")}
           </button>
         </div>
+      )}
+      {pin.error && (
+        <p role="alert" className="m-0 text-sm text-[var(--error)]">
+          {t(errorKey(pin.error) === "erro.invalido" ? "memoria.sempreCheio" : errorKey(pin.error))}
+        </p>
       )}
     </li>
   );

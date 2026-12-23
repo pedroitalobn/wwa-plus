@@ -1,4 +1,5 @@
 import { EFFORTS, MODEL_CLASSES, type ModelEntry, type WorkKind } from "../models/types.ts";
+import { block as marked } from "./external.ts";
 import { canonicalJson } from "./kernel.ts";
 import { turnUsage } from "./pricing.ts";
 import type {
@@ -95,9 +96,7 @@ const RULES = `Você revisa o trabalho de outro modelo de IA antes de ele seguir
 
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max)}\n[cortado: mais ${text.length - max} caracteres]`;
-/** Marca escrita dentro do material perde a forma, para ele não fechar o próprio bloco. */
-const quoted = (text: string) => text.replace(/^(?=\s*(?:INÍCIO|FIM)\s)/gmu, "> ");
-const block = (name: string, text: string, max = 20_000) => `INÍCIO ${name}\n${quoted(clip(text, max))}\nFIM ${name}`;
+const block = (name: string, text: string, max = 20_000) => marked(name, clip(text, max));
 
 /** O revisor recebe só o que vai revisar (FR-002): nunca a conversa, as instruções do agente ou o parecer do outro. */
 export function reviewMessages(input: {

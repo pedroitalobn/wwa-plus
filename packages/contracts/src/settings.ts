@@ -20,6 +20,8 @@ export const agentMemory = z.object({
   agentId: z.uuid(),
   content: z.string(),
   source: z.enum(["agent", "person"]),
+  /** "Sempre lembrar" (spec 170). */
+  pinned: z.boolean(),
   createdBy: z.uuid(),
   createdAt: at,
   updatedAt: at,
@@ -50,6 +52,8 @@ export const memoryContract = {
     .output(z.array(agentMemory)),
   add: oc.input(z.object({ agentId: z.string(), content })).output(agentMemory),
   correct: oc.input(z.object({ id: z.string(), content })).output(agentMemory),
+  /** Marca ou desmarca "sempre lembrar". `BAD_REQUEST` quando o que está marcado não cabe mais. */
+  pin: oc.input(z.object({ id: z.string(), pinned: z.boolean() })).output(agentMemory),
   remove: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
   /** "Esquecer" do titular: apaga o termo de todas as memórias do workspace e ambiente. */
   forget: oc.input(z.object({ term: z.string().trim().min(3).max(200) })).output(z.object({ count: z.number().int() })),

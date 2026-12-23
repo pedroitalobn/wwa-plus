@@ -1,5 +1,6 @@
 import { conductFeedback } from "../conduct/match.ts";
 import type { ConductFinding } from "../conduct/types.ts";
+import { externalResult } from "./external.ts";
 import type { ReviewSubject } from "./review.ts";
 import type {
   CrossReview,
@@ -77,6 +78,8 @@ export function nextStep(input: {
   history?: readonly { readonly input: string | null; readonly output: string | null }[];
   /** O que passa pela revisão cruzada (spec 132); sem isso, nada é revisado. */
   review?: { readonly deliveries: boolean; readonly actions: boolean };
+  /** De qual app de fora vem o resultado desta ferramenta (spec 127); `null` quando é nossa. */
+  sourceOf?: (tool: string) => string | null;
   /** O que as regras da empresa dizem de uma ação (spec 073). */
   conductOf?: (call: ToolCall) => ConductFinding | null;
 }): NextStep {
@@ -150,7 +153,14 @@ export function nextStep(input: {
     } else if (event.kind === "tool_result") {
       done.add(event.data.callId);
       results.set(event.data.callId, { output: event.data.output, refused: event.data.refused === true });
-      messages.push({ role: "tool", callId: event.data.callId, name: event.data.name, content: event.data.output });
+      // Recusa e regra são texto nosso; o que o app respondeu, não.
+      const source = event.data.refused === true ? null : (input.sourceOf?.(event.data.name) ?? null);
+      messages.push({
+        role: "tool",
+        callId: event.data.callId,
+        name: event.data.name,
+        content: source === null ? event.data.output : externalResult(source, event.data.callId, event.data.output),
+      });
       const args = calls.get(event.data.callId)?.arguments ?? {};
       const signature = `${event.data.name}\u0000${canonicalJson(args)}\u0000${event.data.output}`;
       const attempts = (seen.get(signature) ?? 0) + 1;

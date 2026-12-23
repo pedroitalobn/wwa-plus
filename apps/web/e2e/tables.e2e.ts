@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { createAgent, nav } from "./nav.ts";
+import { createAgent, nav, startConversation } from "./nav.ts";
 
 /**
  * Spec 151 ponta a ponta (E6-006): criar uma tabela, inserir e editar pela tela, dar acesso a um time, fazer um agente do time inserir
@@ -145,6 +145,26 @@ test("tabela com acesso por time: agente do time insere, auditoria mostra, leito
   await expect(history.filter({ hasText: agentName })).toContainText("Inseriu uma linha");
   await expect(history.filter({ hasText: "Mudou o acesso de um time" })).toHaveCount(2);
   await expect(history.filter({ hasText: "Editou uma linha" })).toHaveCount(1);
+
+  // Pela conversa (spec 170): perguntar pelas linhas e corrigir uma delas; a tela mostra a correção.
+  const chat = page.getByTestId("conversa");
+  await startConversation(page, agentName, `Perguntar ${stamp}`, `Consulte a tabela ${name}`);
+  await expect(chat).toContainText("Soma: valor = 200.", { timeout: 20_000 });
+  await chat.getByTestId("turno-passos").first().click();
+  await expect(chat.getByTestId("turno-diario")).toContainText("Consultou as tabelas");
+  await startConversation(
+    page,
+    agentName,
+    `Corrigir ${stamp}`,
+    `Corrija na tabela ${name} a linha de P-2: pago=true; valor=95`,
+  );
+  await expect(chat).toContainText(`Linha corrigida na tabela ${name}`, { timeout: 20_000 });
+  await nav(page, "nav-tabelas");
+  await page.getByTestId("tabela-item").filter({ hasText: name }).click();
+  await expect(agentRow).toContainText("95");
+  await expect(agentRow).toContainText("Sim");
+  await expect(agentRow).toContainText("v2");
+  await expect(history.filter({ hasText: agentName }).filter({ hasText: "Editou uma linha" })).toHaveCount(1);
 
   // Caio, no time de leitura, vê a tabela sem poder editar.
   await enterAs(page, "Caio Colaborador", "Atendimento");

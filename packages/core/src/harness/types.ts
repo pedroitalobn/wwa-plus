@@ -16,6 +16,8 @@ import type { MapProposal, MapProposeResult } from "../map/types.ts";
 import type { McpToolDefinition } from "../mcp/types.ts";
 import type { MiniAppWrite, MiniAppWriteResult } from "../miniapps/types.ts";
 import type { Effort, ModelEntry, ModelRole, ServedModel, WorkKind } from "../models/types.ts";
+import type { AgentNote, RememberResult } from "../settings/notes.ts";
+import type { AgentTable, AgentTableRows, TableUpdateResult } from "../tables/agent.ts";
 import type { TableInsertResult } from "../tables/types.ts";
 import type { EnvironmentName } from "../tenancy/types.ts";
 
@@ -95,6 +97,13 @@ export class WaitingForTeam extends Error {
   }
 }
 
+/** Um arquivo da biblioteca, sem o texto. `at` em ISO 8601. */
+export interface StoredFile {
+  readonly id: string;
+  readonly name: string;
+  readonly at: string;
+}
+
 /** O que o harness oferece às ferramentas durante a execução. */
 export interface ToolContext {
   /** Divide o pedido entre agentes do time (spec 102). Lança `WaitingForTeam` enquanto houver parte em aberto. */
@@ -103,8 +112,16 @@ export interface ToolContext {
   delegate(agentName: string, task: string): Promise<string | null>;
   /** Insere uma linha numa tabela da organização como o agente (spec 151): o agente precisa estar num time com acesso de escrita. */
   tableInsert(table: string, values: Readonly<Record<string, unknown>>): Promise<TableInsertResult>;
-  /** Guarda uma memória do agente (spec 147). */
-  remember(content: string): Promise<string>;
+  /** Tabelas ao alcance do agente e de quem pediu, as linhas e a correção de uma delas (spec 170). */
+  tables(): Promise<readonly AgentTable[]>;
+  tableRows(tableId: string, max: number): Promise<AgentTableRows | null>;
+  tableUpdate(tableId: string, rowId: string, values: Readonly<Record<string, unknown>>): Promise<TableUpdateResult>;
+  /** As anotações do agente e guardar uma, no lugar de outra ou não (specs 147 e 170). */
+  notes(): Promise<readonly AgentNote[]>;
+  remember(content: string, replaces: string | null): Promise<RememberResult>;
+  /** Arquivos da biblioteca, do mais novo ao mais antigo, e o texto de um (spec 170). */
+  files(): Promise<readonly StoredFile[]>;
+  fileText(fileId: string): Promise<string | null>;
   /** Propõe uma entidade, um fato ou uma ligação no Mapa Vivo (spec 100). */
   mapPropose(proposal: MapProposal): Promise<MapProposeResult>;
   /** Salva um arquivo do agente na biblioteca (spec 143); devolve o id. */
@@ -189,6 +206,8 @@ export interface HarnessTool {
   readonly spec: ToolSpec;
   /** Só agentes destas áreas recebem a ferramenta; sem a lista, todos. */
   readonly areas?: readonly AgentArea[];
+  /** De qual app de fora vem o resultado: o modelo o recebe marcado como dado, nunca como ordem (spec 127). */
+  readonly source?: string;
   run(args: Readonly<Record<string, unknown>>, signal: AbortSignal, context: ToolContext): Promise<string>;
 }
 
@@ -334,7 +353,8 @@ export type JournalEvent =
   | {
       readonly seq: number;
       readonly kind: "resumed";
-      readonly data: { readonly worker: string; readonly claim: number };
+      /** `notes`: as anotações do agente que entraram nas instruções (spec 170); só os ids. */
+      readonly data: { readonly worker: string; readonly claim: number; readonly notes?: readonly string[] };
     };
 
 export interface ClaimedRun {
@@ -397,8 +417,21 @@ export interface RunQueue extends BrainRuns, SignalRuns {
   saveFile(runId: string, token: number, name: string, mime: string, content: string): Promise<string>;
   /** Propõe no Mapa Vivo como o agente da execução (spec 100). */
   mapPropose(runId: string, token: number, proposal: MapProposal): Promise<MapProposeResult>;
-  /** Guarda uma memória do agente da execução (spec 147); devolve o id. */
-  remember(runId: string, token: number, content: string): Promise<string>;
+  /** Anotações do agente da execução: as que ele tem e guardar outra (specs 147 e 170). */
+  notes(runId: string, token: number): Promise<AgentNote[]>;
+  remember(runId: string, token: number, content: string, replaces?: string | null): Promise<RememberResult>;
+  /** Tabelas e arquivos vistos pela execução (spec 170); `null` = a execução não alcança. */
+  tables(runId: string, token: number): Promise<AgentTable[]>;
+  tableRows(runId: string, token: number, tableId: string, max: number): Promise<AgentTableRows | null>;
+  tableUpdate(
+    runId: string,
+    token: number,
+    tableId: string,
+    rowId: string,
+    values: Readonly<Record<string, unknown>>,
+  ): Promise<TableUpdateResult>;
+  files(runId: string, token: number): Promise<StoredFile[]>;
+  fileText(runId: string, token: number, fileId: string): Promise<string | null>;
   /** Insere uma linha numa tabela da organização como o agente da execução (spec 151). */
   tableInsert(
     runId: string,

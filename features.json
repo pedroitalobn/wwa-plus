@@ -525,5 +525,16 @@
       "Exportar em CSV e ver a exportação registrada na auditoria"
     ],
     "passes": false
+  },
+  {
+    "id": "E6-010",
+    "category": "E6",
+    "description": "O agente usa o que guardou: memória, tabelas e arquivos voltam para ele, com \"sempre lembrar\" (spec 170)",
+    "steps": [
+      "Dizer ao agente algo para lembrar, abrir outra conversa e ver que ele sabe",
+      "Perguntar por linhas de uma tabela e corrigir uma delas pela conversa",
+      "Pedir o que diz um arquivo salvo em outra conversa"
+    ],
+    "passes": false
   }
 ]

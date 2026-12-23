@@ -244,6 +244,7 @@ const SAMPLE: Record<PermissionRoute, unknown> = {
   "memory.list": {},
   "memory.add": { agentId: SOME_ID, content: "x" },
   "memory.correct": { id: SOME_ID, content: "x" },
+  "memory.pin": { id: SOME_ID, pinned: true },
   "memory.remove": { id: SOME_ID },
   "memory.forget": { term: "abc" },
   "tables.list": undefined,

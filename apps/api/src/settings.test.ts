@@ -148,6 +148,13 @@ describe("padrões dos agentes e memória pela API (spec 147)", () => {
     const corrected = await ana.memory.correct({ id: added.id, content: "Loja Azul prefere contato de manhã" });
     expect(corrected.content).toBe("Loja Azul prefere contato de manhã");
 
+    // "Sempre lembrar" (spec 170): quem gerencia marca, e a lista mostra.
+    expect(added.pinned).toBe(false);
+    expect((await ana.memory.pin({ id: added.id, pinned: true })).pinned).toBe(true);
+    expect((await ana.memory.list({ agentId: other.id })).filter((m) => m.pinned).map((m) => m.id)).toEqual([added.id]);
+    expect(await codeOf(caio.memory.pin({ id: added.id, pinned: false }))).toBe("FORBIDDEN");
+    expect(await codeOf(ana.memory.pin({ id: crypto.randomUUID(), pinned: true }))).toBe("NOT_FOUND");
+
     // Membro vê, não edita.
     expect((await caio.memory.list({})).length).toBe(3);
     expect(await codeOf(caio.memory.add({ agentId: agent.id, content: "x" }))).toBe("FORBIDDEN");
@@ -161,7 +168,7 @@ describe("padrões dos agentes e memória pela API (spec 147)", () => {
     expect(await ana.memory.list({})).toEqual([]);
     expect(await codeOf(ana.memory.remove({ id: verde?.id ?? "" }))).toBe("NOT_FOUND");
     const actions = (await ana.audit.list({})).map((a) => a.action);
-    for (const a of ["memory.added", "memory.corrected", "memory.forgotten", "memory.deleted"])
+    for (const a of ["memory.added", "memory.corrected", "memory.pinned", "memory.forgotten", "memory.deleted"])
       expect(actions).toContain(a);
     expect(JSON.stringify(await ana.audit.list({}))).not.toContain("Loja Azul");
   });

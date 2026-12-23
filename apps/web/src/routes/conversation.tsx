@@ -386,6 +386,27 @@ interface Call {
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v) => typeof v === "string") : []);
+/** Ferramentas da casa: o passo diz o que o agente fez, e não o nome da ferramenta (spec 170, FR-007). */
+const DONE = [
+  "remember",
+  "table_read",
+  "table_insert",
+  "table_update",
+  "file_read",
+  "save_file",
+  "artifact_write",
+  "app_write",
+  "map_propose",
+  "brain_search",
+  "flag_knowledge",
+  "delegate",
+  "split_work",
+  "list_members",
+  "send_email",
+  "wait",
+  "check",
+] as const;
 /** A regra da empresa que barrou este texto ou esta ação (spec 073). */
 const ruleOf = (data: Record<string, unknown>) => {
   const { hits } = record(data.conduct);
@@ -418,6 +439,8 @@ function Steps({ run, latest }: { run: AgentRun; latest: boolean }) {
     ["model_turn", "review", "approval", "steer", "verification", "receipt"].includes(e.kind),
   );
   const count = steps.reduce((n, e) => n + Math.max(1, callsOf(e).length), 0);
+  // Quem retomou a execução leu de novo: vale o que entrou por último.
+  const notes = strings(record(events.findLast((e) => e.kind === "resumed")?.data).notes);
   const nameOf = (id: string) =>
     id.startsWith("simulated/") ? t("modelos.demonstracao") : (modelName(models.data, id) ?? id.split("/")[1] ?? id);
   const used = [...new Set(events.map((e) => text(record(e.data).model)).filter((m) => m !== ""))].map(nameOf);
@@ -444,12 +467,43 @@ function Steps({ run, latest }: { run: AgentRun; latest: boolean }) {
           data-testid="turno-diario"
           className="m-0 flex list-none flex-col gap-2 border-l border-[var(--border-visible)] p-0 pl-4 text-sm text-[var(--text2)]"
         >
+          {notes.length > 0 && <Remembered ids={notes} agentId={run.agentId} />}
           {steps.map((e) => (
             <Step key={e.seq} event={e} results={results} nameOf={nameOf} />
           ))}
         </ol>
       )}
     </div>
+  );
+}
+
+/** O que o agente já sabia ao começar (spec 170). O diário só tem os ids: anotação esquecida depois não aparece mais aqui. */
+function Remembered({ ids, agentId }: { ids: readonly string[]; agentId: string }) {
+  const { t } = usePreferences();
+  const list = useQuery({
+    queryKey: ["memories", agentId, ""],
+    queryFn: () => api.memory.list({ agentId, query: null }),
+    retry: false,
+  });
+  const known = list.data?.filter((m) => ids.includes(m.id)) ?? [];
+  return (
+    <li>
+      <details>
+        <summary data-testid="passo-lembrou" className="cursor-pointer">
+          {t("conversa.lembrou", { count: ids.length })}
+        </summary>
+        <ul className="m-0 mt-2 flex list-none flex-col gap-1 rounded-[14px] bg-[var(--surface2)] p-3">
+          {known.map((m) => (
+            <li key={m.id} className="break-words">
+              {m.content}
+            </li>
+          ))}
+          {list.data !== undefined && known.length < ids.length && (
+            <li className="text-[var(--text3)]">{t("conversa.esqueceu", { count: ids.length - known.length })}</li>
+          )}
+        </ul>
+      </details>
+    </li>
   );
 }
 
@@ -493,7 +547,9 @@ function Step({
           return (
             <details key={call.id}>
               <summary className="cursor-pointer">
-                {t(result.refused === true ? "conversa.naoUsou" : "conversa.usou", { ferramenta: call.name })}
+                {!(DONE as readonly string[]).includes(call.name)
+                  ? t(result.refused === true ? "conversa.naoUsou" : "conversa.usou", { ferramenta: call.name })
+                  : t(result.refused === true ? "conversa.recusada" : (`feito.${call.name}` as MessageKey))}
                 {ruleOf(result) !== "" && (
                   <span data-testid="passo-regra" className="text-[var(--warning)]">
                     {" "}

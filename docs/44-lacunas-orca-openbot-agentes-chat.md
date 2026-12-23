@@ -10,6 +10,9 @@ do que falta; o doc 39 continua valendo como mapa de arquitetura do OpenBot.
 - **65** têm valor alto para empresas: 27 em parte, 32 só no plano e 6 sem nada.
 - **25** não têm spec nem documento que as cubra (9 de valor alto). São as primeiras a decidir, porque ninguém as tinha anotado.
 
+- **Correção de 23/12/2026:** este levantamento contou memória e tabelas como prontas porque a tela existe. O agente grava, mas não lê o que
+  gravou. O [doc 45](45-mapa-openbot-por-area.md) corrige isso, detalha cada área e muda a ordem da leva 1.
+
 ## O que foi lido
 
 | Produto | Versão | Fonte | Licença, e o que ela permite |
